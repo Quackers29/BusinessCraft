@@ -134,15 +134,9 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
                             entity.setChanged(); // Triggers sendBlockUpdated -> getUpdateTag -> ClientSyncHelper
                         }
 
-                        // --- REPLACED BY TownInterfaceViewModelSyncPacket (Phase 2.3) ---
-                        // Town stats are now synced via updateTownInterfaceViewModel in
-                        // TownInterfaceEntity
-                        // which is triggered by ticks or events, minimizing packet spam.
-                        // Force a sync of the view model to this player right now
+                        // Force a sync of the view models to this player right now
                         if (be instanceof TownInterfaceEntity entity
                                 && inv.player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                            entity.updateInterfaceVM();
-                            entity.syncAllDirtyTownVMsToPlayers();
                             entity.syncAllTownVMsTo(sp);
                         }
 

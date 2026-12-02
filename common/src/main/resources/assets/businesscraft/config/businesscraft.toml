@@ -223,5 +223,7 @@
     maxStorageSlotIndex = 64
     # Maximum item stack count accepted in a single C2S storage/trade packet
     maxItemTransferCount = 64
+    # Least ticks between client updates while items drain through a Town Centre's input slot
+    slotSyncIntervalTicks = 10
     # Maximum bid amount accepted in C2S contract bid packets
     maxBidAmount = 1000000.0

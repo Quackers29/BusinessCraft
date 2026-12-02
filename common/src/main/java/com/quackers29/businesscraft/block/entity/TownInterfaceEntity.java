@@ -13,14 +13,14 @@ import com.quackers29.businesscraft.contract.SellContract;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
-import io.netty.buffer.Unpooled;
+import com.quackers29.businesscraft.town.viewmodel.ViewModelPushGate;
+import com.quackers29.businesscraft.util.SyncCoalescer;
 import com.quackers29.businesscraft.util.LoadedBlockEntities;
 import com.quackers29.businesscraft.town.data.TouristDestinationLearning;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -143,7 +143,9 @@ public class TownInterfaceEntity extends BlockEntity
     private ITownDataProvider townDataProvider;
 
     private static final double SYNC_RADIUS_SQR = 64.0D * 64.0D;
-    private int lastPushedRevision = -1;
+    private final ViewModelPushGate viewModelPushGate = new ViewModelPushGate();
+    /** Holds back client syncs while items drain through slot 0. */
+    private final SyncCoalescer slotSync = new SyncCoalescer();
     private boolean removedTownsPruned;
 
     private final TouristVehicleManager touristVehicleManager = new TouristVehicleManager();
@@ -209,17 +211,12 @@ public class TownInterfaceEntity extends BlockEntity
     }
 
     /**
-     * Sends every cached view-model to one player, dirty or not. The dirty flag is cleared
-     * after a send even when nobody was in range, so a player who opens the screen later
-     * would otherwise never receive the production/upgrade models and sit on "Loading...".
+     * Builds and sends every view-model to one player, dirty or not. Periodic builds are skipped
+     * while nobody is around, so a player opening the screen needs a fresh set.
      */
     public void syncAllTownVMsTo(ServerPlayer player) {
         if (level == null || level.isClientSide() || player == null) return;
-        if (vmCache.get(ProductionStatusViewModel.class) == null
-                || vmCache.get(com.quackers29.businesscraft.town.viewmodel.UpgradeStatusViewModel.class) == null
-                || vmCache.get(TownResourceViewModel.class) == null) {
-            updateAllTownVMs();
-        }
+        updateAllTownVMs();
         BlockPos pos = getBlockPos();
         for (Class<?> type : new Class<?>[] { TownResourceViewModel.class, ProductionStatusViewModel.class,
                 com.quackers29.businesscraft.town.viewmodel.UpgradeStatusViewModel.class,
@@ -268,7 +265,7 @@ public ViewModelCache getVmCache() {
             return;
         if (!(level instanceof ServerLevel serverLevel))
             return;
-        if (townId == null)
+        if (townId == null || !hasSyncRecipient(serverLevel))
             return;
 
         Town town = TownManager.get(serverLevel).getTown(townId);
@@ -383,8 +380,6 @@ public ViewModelCache getVmCache() {
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
-        buffer.writeBlockPos(this.getBlockPos());
         return new TownInterfaceMenu(id, inventory, this.getBlockPos());
     }
 
@@ -668,6 +663,9 @@ public ViewModelCache getVmCache() {
     @Override
     public void tick(Level level, BlockPos pos, BlockState state, TownInterfaceEntity blockEntity) {
         processResourcesInSlot();
+        if (slotSync.takeDue(level.getGameTime(), ConfigLoader.slotSyncIntervalTicks)) {
+            syncTownData();
+        }
         catchUpRouteLearning(level);
 
         if (level.getGameTime() % 10 == 0) {
@@ -679,11 +677,10 @@ public ViewModelCache getVmCache() {
             if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
                 Town town = townId == null ? null : TownManager.get(serverLevel).getTown(townId);
                 int revision = town == null ? 0 : town.getRevision();
-                if (fieldsChanged || revision != lastPushedRevision) {
+                if (viewModelPushGate.takeDue(fieldsChanged, revision, () -> hasSyncRecipient(serverLevel))) {
                     updateAllTownVMs();
                     syncAllDirtyTownVMsToPlayers();
                     syncTradingViewModelToNearbyPlayers();
-                    lastPushedRevision = revision;
                 }
             }
 
@@ -917,21 +914,13 @@ public ViewModelCache getVmCache() {
         if (level != null && !level.isClientSide()) {
             updateFromTownProvider();
 
-            if (townId != null && level instanceof ServerLevel serverLevel) {
-                Town town = TownManager.get(serverLevel).getTown(townId);
-                if (town != null) {
-                    clientSyncHelper.updateClientResourcesFromTown(town);
-                    clientSyncHelper.updateClientResourcesFromTown(town);
-                }
-            }
-
             containerData.markAllDirty();
 
             if (level instanceof ServerLevel) {
                 syncTradingViewModelToNearbyPlayers();
             }
 
-            level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
+            // Refreshes the client resource cache and sends the block update
             setChanged();
         }
     }
@@ -1035,6 +1024,15 @@ public ViewModelCache getVmCache() {
         return player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= SYNC_RADIUS_SQR;
     }
 
+    private boolean hasSyncRecipient(ServerLevel serverLevel) {
+        for (ServerPlayer player : serverLevel.players()) {
+            if (shouldSyncTo(player, getBlockPos())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean isViewingThisTown(ServerPlayer player, BlockPos pos) {
         var menu = player.containerMenu;
         if (menu instanceof TownInterfaceMenu townMenu) {
@@ -1069,9 +1067,7 @@ public ViewModelCache getVmCache() {
                             UUID contractId = com.quackers29.businesscraft.util.ContractItemHelper.getContractId(stack);
                             if (ContractBoard.get(sLevel).processCourierDelivery(contractId, 1L)) {
                                 stack.shrink(1);
-                                setChanged();
-                                level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(),
-                                        Block.UPDATE_ALL);
+                                queueSlotSync();
                             }
                         }
                         return;
@@ -1083,11 +1079,17 @@ public ViewModelCache getVmCache() {
                         stack.shrink(1);
                         town.addResource(item, 1);
 
-                        syncTownData();
+                        queueSlotSync();
                     }
                 }
             }
         }
+    }
+
+    /** Marks the block for saving now and leaves the client sync to the coalescer. */
+    private void queueSlotSync() {
+        super.setChanged();
+        slotSync.markPending();
     }
 
     /** Pays out every buffered arrival in {@code serverLevel}. Run while the server is stopping. */

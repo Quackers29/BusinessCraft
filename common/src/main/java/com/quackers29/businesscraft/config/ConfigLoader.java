@@ -163,6 +163,8 @@ public class ConfigLoader {
     public static volatile boolean researchEnabled = false;
     /** Ticks between recalculations of what a town wants for its next upgrade. */
     public static volatile int researchWantsIntervalTicks = 100;
+    /** Least ticks between client syncs while items drain through a Town Centre's input slot. */
+    public static volatile int slotSyncIntervalTicks = 10;
 
     // Jade tooltip integration (optional mod; these toggles apply when Jade is installed)
     public static volatile boolean jadePlatformInterfaceTooltip = true;
@@ -378,6 +380,7 @@ public class ConfigLoader {
                 maxStorageSlotIndex = Math.max(0, config.getIntOrElse("network.maxStorageSlotIndex", 64));
                 maxItemTransferCount = readPositiveInt(config, "network.maxItemTransferCount", 64);
                 maxBidAmount = (float) readPositiveDouble(config, "network.maxBidAmount", 1_000_000.0);
+                slotSyncIntervalTicks = readPositiveInt(config, "network.slotSyncIntervalTicks", 10);
             }
 
             // Load registries after config
@@ -716,6 +719,9 @@ public class ConfigLoader {
                 config.set("network.maxTownNameLength", maxTownNameLength);
                 config.setComment("network.maxTownNameLength",
                         " Maximum character length of a town name");
+                config.set("network.slotSyncIntervalTicks", slotSyncIntervalTicks);
+                config.setComment("network.slotSyncIntervalTicks",
+                        " Least ticks between client updates while items drain through a Town Centre's input slot");
                 config.set("network.maxPlatformNameLength", maxPlatformNameLength);
                 config.setComment("network.maxPlatformNameLength",
                         " Maximum character length of a platform name");
