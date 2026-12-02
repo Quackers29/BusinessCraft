@@ -2,12 +2,11 @@ package com.quackers29.businesscraft.fabric.platform;
 
 import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.SlotBasedStorageAccess;
+import com.quackers29.businesscraft.util.VanillaContainerHandlers;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.world.Container;
-import net.minecraft.world.ContainerHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,14 +45,6 @@ public class FabricItemHandlerHelper implements ItemHandlerHelper {
             return container.getItem(slot);
         }
         return ItemStack.EMPTY;
-    }
-
-    @Override
-    public Object createSlot(Object itemHandler, int index, int x, int y) {
-        if (itemHandler instanceof Container container) {
-            return new net.minecraft.world.inventory.Slot(container, index, x, y);
-        }
-        return null;
     }
 
     @Override
@@ -99,10 +90,13 @@ public class FabricItemHandlerHelper implements ItemHandlerHelper {
 
     @Override
     public Object createCustomItemStackHandler(int size, Runnable onContentsChanged) {
-        // SimpleContainer with listener
-        SimpleContainer container = new SimpleContainer(size);
-        container.addListener(c -> onContentsChanged.run());
-        return container;
+        return VanillaContainerHandlers.extractionOnly(size, onContentsChanged);
+    }
+
+    @Override
+    public Object createFilteredItemStackHandler(int size, java.util.function.Predicate<ItemStack> accepts,
+            Runnable onContentsChanged) {
+        return VanillaContainerHandlers.filtered(size, accepts, onContentsChanged);
     }
 
     @Override
@@ -112,60 +106,23 @@ public class FabricItemHandlerHelper implements ItemHandlerHelper {
 
     @Override
     public Object serializeNBT(Object itemHandler) {
-        if (itemHandler instanceof SimpleContainer container) {
-            ListTag listTag = new ListTag();
-            for (int i = 0; i < container.getContainerSize(); ++i) {
-                ItemStack itemStack = container.getItem(i);
-                if (!itemStack.isEmpty()) {
-                    CompoundTag compoundTag = new CompoundTag();
-                    compoundTag.putByte("Slot", (byte) i);
-                    itemStack.save(compoundTag);
-                    listTag.add(compoundTag);
-                }
-            }
-            CompoundTag root = new CompoundTag();
-            root.put("Items", listTag);
-            root.putInt("Size", container.getContainerSize());
-            return root;
+        if (itemHandler instanceof Container container) {
+            return VanillaContainerHandlers.serialize(container);
         }
         return new CompoundTag();
     }
 
     @Override
     public void deserializeNBT(Object itemHandler, Object nbt) {
-        if (itemHandler instanceof SimpleContainer container && nbt instanceof CompoundTag tag) {
-            if (tag.contains("Items", 9)) {
-                ListTag listTag = tag.getList("Items", 10);
-                for (int i = 0; i < listTag.size(); ++i) {
-                    CompoundTag compoundTag = listTag.getCompound(i);
-                    int j = compoundTag.getByte("Slot") & 255;
-                    if (j >= 0 && j < container.getContainerSize()) {
-                        container.setItem(j, ItemStack.of(compoundTag));
-                    }
-                }
-            }
+        if (itemHandler instanceof Container container && nbt instanceof CompoundTag tag) {
+            VanillaContainerHandlers.deserialize(container, tag);
         }
     }
 
     @Override
     public Object extractItem(Object itemHandler, int slot, int amount, boolean simulate) {
         if (itemHandler instanceof Container container) {
-            if (slot >= 0 && slot < container.getContainerSize()) {
-                ItemStack stack = container.getItem(slot);
-                if (stack.isEmpty()) {
-                    return ItemStack.EMPTY;
-                }
-
-                int extract = Math.min(amount, stack.getCount());
-                ItemStack result = stack.copy();
-                result.setCount(extract);
-
-                if (!simulate) {
-                    container.removeItem(slot, extract);
-                }
-
-                return result;
-            }
+            return VanillaContainerHandlers.extract(container, slot, amount, simulate);
         }
         return ItemStack.EMPTY;
     }
@@ -173,50 +130,22 @@ public class FabricItemHandlerHelper implements ItemHandlerHelper {
     @Override
     public Object insertItem(Object itemHandler, int slot, Object stack, boolean simulate) {
         if (itemHandler instanceof Container container && stack instanceof ItemStack itemStack) {
-            if (slot >= 0 && slot < container.getContainerSize()) {
-                ItemStack existing = container.getItem(slot);
-
-                if (existing.isEmpty()) {
-                    int limit = Math.min(container.getMaxStackSize(), itemStack.getMaxStackSize());
-                    int insert = Math.min(itemStack.getCount(), limit);
-
-                    if (!simulate) {
-                        ItemStack toInsert = itemStack.copy();
-                        toInsert.setCount(insert);
-                        container.setItem(slot, toInsert);
-                    }
-
-                    if (insert < itemStack.getCount()) {
-                        ItemStack remainder = itemStack.copy();
-                        remainder.setCount(itemStack.getCount() - insert);
-                        return remainder;
-                    }
-                    return ItemStack.EMPTY;
-                } else {
-                    if (ItemStack.isSameItemSameTags(existing, itemStack)) {
-                        int limit = Math.min(container.getMaxStackSize(), existing.getMaxStackSize());
-                        int space = limit - existing.getCount();
-                        int insert = Math.min(itemStack.getCount(), space);
-
-                        if (insert > 0) {
-                            if (!simulate) {
-                                ItemStack updated = existing.copy();
-                                updated.grow(insert);
-                                container.setItem(slot, updated);
-                            }
-
-                            if (insert < itemStack.getCount()) {
-                                ItemStack remainder = itemStack.copy();
-                                remainder.setCount(itemStack.getCount() - insert);
-                                return remainder;
-                            }
-                            return ItemStack.EMPTY;
-                        }
-                    }
-                }
-            }
+            return VanillaContainerHandlers.insert(container, slot, itemStack, simulate);
         }
-        return stack; // Could not insert
+        return stack;
+    }
+
+    @Override
+    public Object createSlot(Object itemHandler, int index, int x, int y) {
+        if (itemHandler instanceof Container container) {
+            return new net.minecraft.world.inventory.Slot(container, index, x, y) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return container.canPlaceItem(index, stack);
+                }
+            };
+        }
+        return null;
     }
 
     @Override

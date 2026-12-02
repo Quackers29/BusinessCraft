@@ -108,7 +108,7 @@ public class TownInterfaceBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new TownInterfaceEntity(pos, state);
+        return PlatformAccess.getBlockEntities().getTownInterfaceEntityType().create(pos, state);
     }
 
     @Override

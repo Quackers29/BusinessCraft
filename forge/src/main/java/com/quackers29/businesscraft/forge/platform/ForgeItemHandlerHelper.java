@@ -127,6 +127,24 @@ public class ForgeItemHandlerHelper implements ItemHandlerHelper {
     }
 
     @Override
+    public Object createFilteredItemStackHandler(int size, java.util.function.Predicate<ItemStack> accepts,
+            Runnable onContentsChanged) {
+        return new ItemStackHandler(size) {
+            @Override
+            public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+                return accepts.test(stack);
+            }
+
+            @Override
+            protected void onContentsChanged(int slot) {
+                if (onContentsChanged != null) {
+                    onContentsChanged.run();
+                }
+            }
+        };
+    }
+
+    @Override
     public void invalidateLazyOptional(Object lazyOptional) {
         if (lazyOptional instanceof LazyOptional<?> lazy) {
             lazy.invalidate();
@@ -152,7 +170,7 @@ public class ForgeItemHandlerHelper implements ItemHandlerHelper {
 
     @Override
     public Object extractItem(Object itemHandler, int slot, int amount, boolean simulate) {
-        if (itemHandler instanceof net.minecraftforge.items.IItemHandler handler) {
+        if (amount > 0 && itemHandler instanceof net.minecraftforge.items.IItemHandler handler) {
             return handler.extractItem(slot, amount, simulate);
         }
         return net.minecraft.world.item.ItemStack.EMPTY;
