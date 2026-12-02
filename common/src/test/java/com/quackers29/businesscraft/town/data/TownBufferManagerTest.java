@@ -100,4 +100,18 @@ class TownBufferManagerTest {
         assertEquals("abc", pulled.getTag().getString("contractId"));
         assertEquals("abc", town.getPaymentBoard().getBufferStorageSlots().getSlot(1).getTag().getString("contractId"));
     }
+
+    @Test
+    void viewersAreOnlyNotifiedWhenTheHandlerActuallyChanged() {
+        java.util.List<Town> notified = new java.util.ArrayList<>();
+        TownBufferManager watched = new TownBufferManager(() -> town, () -> { }, notified::add);
+        watched.onTownBufferChanged();
+        SimpleContainer view = (SimpleContainer) watched.getBufferHandler();
+
+        view.setChanged();
+        assertEquals(0, notified.size(), "unchanged slots must not broadcast");
+
+        view.removeItem(0, 4);
+        assertEquals(1, notified.size());
+    }
 }

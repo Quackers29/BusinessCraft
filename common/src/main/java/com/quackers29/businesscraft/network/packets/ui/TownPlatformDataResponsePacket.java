@@ -8,6 +8,8 @@ import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
+import com.quackers29.businesscraft.platform.DestinationMode;
+import com.quackers29.businesscraft.platform.Platform;
 
 import java.util.UUID;
 import java.util.Set;
@@ -33,9 +35,9 @@ public class TownPlatformDataResponsePacket implements BCPacket {
 
     public void addPlatform(UUID platformId, String name, boolean enabled,
             BlockPos startPos, BlockPos endPos, Set<UUID> enabledDestinations,
-            int searchRadius, int spread, BlockPos interfacePos) {
+            int searchRadius, int spread, BlockPos interfacePos, DestinationMode destinationMode) {
         platforms.put(platformId, new PlatformInfo(platformId, name, enabled, startPos, endPos, enabledDestinations,
-                searchRadius, spread, interfacePos));
+                searchRadius, spread, interfacePos, destinationMode));
     }
 
     public void setTownInfo(String name, int population, int touristCount, int boundaryRadius) {
@@ -87,6 +89,7 @@ public class TownPlatformDataResponsePacket implements BCPacket {
                 buf.writeUUID(destId);
             }
 
+            buf.writeUtf(platform.destinationMode.toConfigValue());
             buf.writeInt(platform.searchRadius);
             buf.writeInt(platform.spread);
             buf.writeBoolean(platform.interfacePos != null);
@@ -127,13 +130,14 @@ public class TownPlatformDataResponsePacket implements BCPacket {
                 enabledDestinations.add(buf.readUUID());
             }
 
+            DestinationMode destinationMode = DestinationMode.fromConfig(buf.readUtf(), DestinationMode.AUTO);
             int searchRadius = buf.readInt();
             int spread = buf.readInt();
             boolean hasInterface = buf.readBoolean();
             BlockPos interfacePos = hasInterface ? buf.readBlockPos() : null;
 
             packet.addPlatform(platformId, name, enabled, startPos, endPos, enabledDestinations,
-                    searchRadius, spread, interfacePos);
+                    searchRadius, spread, interfacePos, destinationMode);
         }
 
         return packet;
@@ -153,9 +157,11 @@ public class TownPlatformDataResponsePacket implements BCPacket {
         public final int searchRadius;
         public final int spread;
         public final BlockPos interfacePos;
+        public final DestinationMode destinationMode;
 
         public PlatformInfo(UUID id, String name, boolean enabled, BlockPos startPos, BlockPos endPos,
-                Set<UUID> enabledDestinations, int searchRadius, int spread, BlockPos interfacePos) {
+                Set<UUID> enabledDestinations, int searchRadius, int spread, BlockPos interfacePos,
+                DestinationMode destinationMode) {
             this.id = id;
             this.name = name;
             this.enabled = enabled;
@@ -165,6 +171,24 @@ public class TownPlatformDataResponsePacket implements BCPacket {
             this.searchRadius = searchRadius;
             this.spread = spread;
             this.interfacePos = interfacePos;
+            this.destinationMode = destinationMode;
+        }
+
+        /** The client's copy of the platform. */
+        public Platform toPlatform() {
+            Platform platform = new Platform(id);
+            platform.setName(name);
+            platform.setEnabled(enabled);
+            platform.setStartPos(startPos);
+            platform.setEndPos(endPos);
+            platform.setSearchRadius(searchRadius);
+            platform.setSpread(spread);
+            platform.setInterfacePos(interfacePos);
+            for (UUID destinationId : enabledDestinations) {
+                platform.enableDestination(destinationId);
+            }
+            platform.setDestinationMode(destinationMode);
+            return platform;
         }
     }
 

@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -42,6 +43,9 @@ public class TownBufferManager {
     private final Supplier<Town> townSource;
     private final Runnable markChanged;
 
+    /** Tells the players watching this town's buffer that its slots changed. */
+    private final Consumer<Town> notifyViewers;
+
     // Payment Buffer ItemHandler - 18 slots (2x9) for hopper extraction
     private final Object bufferHandler;
 
@@ -49,13 +53,24 @@ public class TownBufferManager {
         this.level = level;
         this.townSource = this::townFromLevel;
         this.markChanged = blockEntity::setChanged;
+        this.notifyViewers = town -> {
+            if (this.level instanceof ServerLevel serverLevel) {
+                ClientSyncHelper.notifyBufferSlotStorageChange(serverLevel, blockEntity.getBlockPos(),
+                        town.getPaymentBoard().getBufferStorageSlots());
+            }
+        };
         this.bufferHandler = createBufferHandler();
     }
 
     /** Manager for a town that is not attached to a world (tests). */
     TownBufferManager(Supplier<Town> townSource, Runnable markChanged) {
+        this(townSource, markChanged, town -> { });
+    }
+
+    TownBufferManager(Supplier<Town> townSource, Runnable markChanged, Consumer<Town> notifyViewers) {
         this.townSource = townSource;
         this.markChanged = markChanged;
+        this.notifyViewers = notifyViewers;
         this.bufferHandler = createBufferHandler();
     }
 
@@ -207,24 +222,7 @@ public class TownBufferManager {
         }
         if (applyHandlerStacks(town, slotStorage, handlerStacks)) {
             lastKnownTownBuffer = new HashMap<>(town.getPaymentBoard().getBufferStorage());
-        }
-
-        // Always notify clients, even if no changes detected, in case of sync issues
-        notifyClientsOfSlotBasedBufferChange(town);
-    }
-
-    /**
-     * Notifies all clients with the Payment Board UI open of slot-based buffer
-     * storage changes
-     */
-    private void notifyClientsOfSlotBasedBufferChange(Town town) {
-        if (level instanceof ServerLevel sLevel) {
-            // Send slot-based buffer update packet to all players with Payment Board UI
-            // open
-            // This ensures real-time UI updates with exact slot preservation when hoppers
-            // extract items
-            ClientSyncHelper.notifyBufferSlotStorageChange(sLevel, townId,
-                    town.getPaymentBoard().getBufferStorageSlots());
+            notifyViewers.accept(town);
         }
     }
 }

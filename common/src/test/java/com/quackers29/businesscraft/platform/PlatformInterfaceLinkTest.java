@@ -348,7 +348,8 @@ class PlatformInterfaceLinkTest {
 
             TownPlatformDataResponsePacket packet = new TownPlatformDataResponsePacket(TOWN_A);
             packet.setTownInfo("Hillcrest", 12, 4, 50);
-            packet.addPlatform(platformId, "North Gate", false, start, end, Set.of(DEST), 25, 7, interfacePos);
+            packet.addPlatform(platformId, "North Gate", false, start, end, Set.of(DEST), 25, 7, interfacePos,
+                    DestinationMode.SPECIFIC);
 
             FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
             packet.encode(buf);
@@ -368,6 +369,7 @@ class PlatformInterfaceLinkTest {
             assertEquals(25, info.searchRadius);
             assertEquals(7, info.spread);
             assertEquals(interfacePos, info.interfacePos);
+            assertEquals(DestinationMode.SPECIFIC, info.destinationMode);
 
             BlockPos centre = new BlockPos(8, 65, 2);
             SetPlatformAreaPacket area = new SetPlatformAreaPacket(centre, platformId, 90, 55);
@@ -381,22 +383,13 @@ class PlatformInterfaceLinkTest {
 
             ConfigLoader.maxPlatformSearchRadius = 15;
             TownPlatformDataResponsePacket oversized = new TownPlatformDataResponsePacket(TOWN_A);
-            oversized.addPlatform(platformId, "North Gate", true, start, end, Set.of(DEST), 90, 55, interfacePos);
+            oversized.addPlatform(platformId, "North Gate", true, start, end, Set.of(DEST), 90, 55, interfacePos,
+                    DestinationMode.AUTO);
             FriendlyByteBuf raw = new FriendlyByteBuf(Unpooled.buffer());
             oversized.encode(raw);
             TownPlatformDataResponsePacket.PlatformInfo wide = TownPlatformDataResponsePacket.decode(raw)
                     .getPlatforms().get(platformId);
-            Platform restored = new Platform(wide.id);
-            restored.setName(wide.name);
-            restored.setEnabled(wide.enabled);
-            restored.setStartPos(wide.startPos);
-            restored.setEndPos(wide.endPos);
-            restored.setSearchRadius(wide.searchRadius);
-            restored.setSpread(wide.spread);
-            restored.setInterfacePos(wide.interfacePos);
-            for (UUID destination : wide.enabledDestinations) {
-                restored.enableDestination(destination);
-            }
+            Platform restored = wide.toPlatform();
             assertEquals(15, restored.getSearchRadius());
             assertEquals(15, restored.getSpread());
             Platform fromDisk = Platform.fromNBT(restored.toNBT());
