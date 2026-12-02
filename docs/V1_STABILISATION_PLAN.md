@@ -102,19 +102,19 @@ Every item in Groups A & B below causes silent item loss, item/emerald duplicati
    - **Fix:** Validate destination town UUID before consuming the stack; reject and leave item intact if wrong town.
 
 #### Group C — Tourism, Boundaries & Config Fixes
-1. **Overlapping platforms double-pay tourists & instant-arrive moving trains:**
+1. ✅ Done — **Overlapping platforms double-pay tourists & instant-arrive moving trains:**
    - **Where:** `VisitorProcessingHelper.java`.
    - **Fix:** Deduplicate detected tourists per tick (`Set<UUID>`), skip `villager.isRemoved()`, and enforce an already-arrived / dwell check before paying.
-2. **`touristExpiryMinutes = 0` insta-deletes tourists on tick 1:**
+2. ✅ Done — **`touristExpiryMinutes = 0` insta-deletes tourists on tick 1:**
    - **Fix:** Treat `<= 0` as "never expire" (or clamp to a safe minimum with clear config semantics).
-3. **`TouristVehicleManager` non-passenger minecarts & brittle Create commands:**
+3. ✅ Done — **`TouristVehicleManager` non-passenger minecarts & brittle Create commands:**
    - **Bug:** Mounts tourists into chest/hopper/TNT `AbstractMinecart` subclasses; drives Create train boarding via Brigadier `/data get entity` + `/create passenger` string commands.
    - **Fix:** Restrict minecart mounting to `Minecart.class` (rideable empty minecart only); isolate Create train integration behind a clean optional-compat adapter (no chat/command execution spam).
-4. **Dead/unwired domain rules:**
+4. ✅ Done — **Dead/unwired domain rules:**
    - Wire `TouristAllocationTracker.recordSpawn(...)` on spawn so population-proportional destination balancing actually works.
    - Wire `TownBoundaryService.checkBorderExpansion(...)` when border-expanding upgrades complete so towns cannot expand into neighbors.
    - Fix `ConfigurationService` single-thread hot-reload deadlock.
-   - Reconcile `biomes.csv` `border:10` vs `general.defaultBorderRadius = 50` so new towns have clear, consistent effective placement radii.
+   - Reconcile `biomes.csv` `border:10` vs `general.defaultBorderRadius`: the config value is the only starting radius, and its bundled default is 10 so new towns stay the size they already had in practice. Placement uses that same radius on both sides.
 
 **Acceptance criteria:**
 - Dedicated JUnit regression tests added for every Group A/B/C fix.
@@ -137,20 +137,20 @@ Every item in Groups A & B below causes silent item loss, item/emerald duplicati
 | ✅ **Fabric screen registration** | Standard `enqueueWork` | Deterministic `CommonClientSetup.registerScreens()` in `FabricClientSetup.onInitializeClient` | **Done:** Removed raw `Thread` retry loop and registered `MenuScreens` deterministically on client init. |
 | ✅ **Tourist vehicle sound suppression** | Implemented on Forge (`ForgeTouristSoundEvents`) | Implemented on Fabric (`SoundEngineMixin`) | **Done:** Mirrored on Fabric via client `SoundEngineMixin`. |
 
-#### Group B — Idle Performance & Memory/Cache Leaks
-1. **1,378-chunk/frame idle world scan:**
+#### Group B — Idle Performance & Memory/Cache Leaks (DONE)
+1. [x] **1,378-chunk/frame idle world scan:** — **DONE**
    - **Where:** `TownBoundaryVisualizationRenderer` & `PlatformVisualizationRenderer`.
    - **Fix:** Early-return immediately when no visualization is active; when active, render directly from synced town/platform coordinates instead of scanning loaded chunks every frame.
-2. **Singleton `Block` holding per-town/world state:**
+2. [x] **Singleton `Block` holding per-town/world state:** — **DONE**
    - **Where:** `TownInterfaceBlock` indicator maps.
    - **Fix:** Move per-level/per-pos visualization state into a client-side level/render cache cleared on world unload/disconnect.
-3. **Shared static `tickCounter` across all players:**
+3. [x] **Shared static `tickCounter` across all players:** — **DONE**
    - **Where:** `PlayerBoundaryTracker.java` (lines ~25, ~56).
    - **Fix:** Use `player.tickCount % TRACKING_INTERVAL_TICKS == 0` (or per-player tracking) instead of a global static counter.
-4. **Client static caches leaking across servers/worlds:**
+4. [x] **Client static caches leaking across servers/worlds:** — **DONE**
    - **Where:** `ClientGlobalMarket`, `ClientTownMapCache`, `TownDataCacheManager`, `VisitorHistoryManager.pendingOpen`.
    - **Fix:** Central `ClientStateReset.clearAll()` invoked on client disconnect / world unload on both Forge and Fabric.
-5. **Hot-path allocations in `Town.java`:**
+5. [x] **Hot-path allocations in `Town.java`:** — **DONE**
    - **Fix:** Cache/inject `TownService` + `TownValidationService` instead of allocating `new TownService(new TownValidationService())` repeatedly.
 
 ---

@@ -226,8 +226,13 @@ public final class ConfigValidator {
             }
         }
         for (String key : kit.startingValues.keySet()) {
+            if (key.equals("border")) {
+                ConfigWarnings.warn(BIOMES, id,
+                        "starting value 'border' is not used; set general.defaultBorderRadius in businesscraft.toml");
+                continue;
+            }
             boolean known = key.equals("pop") || key.equals("happiness") || key.equals("tourist")
-                    || key.equals("border") || key.endsWith("_cap") || key.endsWith("_modifier") || isItem(key);
+                    || key.endsWith("_cap") || key.endsWith("_modifier") || isItem(key);
             if (!known) {
                 ConfigWarnings.warn(BIOMES, id, "starting value '" + key + "' is not a resource or known stat");
             }

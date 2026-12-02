@@ -11,16 +11,16 @@ import java.util.List;
  * storage cap, so it follows {@code upgrades.csv}, {@code [production] minStockPercent} and
  * {@code excessStockPercent}. Node and recipe ids are checked against the loaded CSVs when the
  * world is built. The production run's own toml sets {@code defaultBorderRadius} to
- * {@link #BORDER_RADIUS}; the bundled default of 50 is left alone. Biome kits still grant
- * {@code border:10}, so a placed town's radius is 10 and two towns 20 apart meet without overlapping.
+ * {@link #BORDER_RADIUS}; the bundled default of 50 is left alone. A placed town's radius is
+ * therefore 10 and two towns 20 apart meet without overlapping.
  */
 public final class ShowcaseProductionLayout {
     /** Value of {@code businesscraft.multiplayerSmoke} that selects the production world. */
     public static final String MODE = "play-production";
     /**
      * Showcase-only border, written into this run's {@code general.defaultBorderRadius}.
-     * Placement requires that value plus the existing town's border. Kits set border 10, so the
-     * sum is 20, which is this layout's spacing.
+     * Placement requires that value plus the existing town's radius, so the sum is 20,
+     * which is this layout's spacing.
      */
     public static final int BORDER_RADIUS = 10;
     /** Centre-to-centre spacing. About a 20-block walk, and not inside another town's border. */

@@ -738,6 +738,13 @@ public class TownProductionComponent implements TownComponent {
                 continue;
             }
 
+            if (resId.equals("border")) {
+                if (!town.getUpgrades().canGrowBorderBy(amount)) {
+                    return "border_blocked";
+                }
+                continue;
+            }
+
             float current = 0f;
             float cap;
 
@@ -816,7 +823,8 @@ public class TownProductionComponent implements TownComponent {
     /**
      * Current population density divided by the town's starting density.
      * Above 1 the town is more crowded than the biome kit it started as
-     * (or the configured default pop and border, when no kit matches).
+     * (the configured default pop when no kit matches) at the configured base
+     * border radius.
      * The comparison threshold lives in the recipe, for example {@code crowding:>1}.
      */
     private float crowdingRatio() {
@@ -827,9 +835,6 @@ public class TownProductionComponent implements TownComponent {
         if (kit != null && kit.startingValues != null) {
             if (kit.startingValues.containsKey("pop")) {
                 startPop = kit.startingValues.get("pop");
-            }
-            if (kit.startingValues.containsKey("border")) {
-                startBorder = kit.startingValues.get("border");
             }
         }
         if (startPop < 1f) {

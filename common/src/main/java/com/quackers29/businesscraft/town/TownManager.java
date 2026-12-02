@@ -48,6 +48,7 @@ public class TownManager {
                 TownSavedData::create,
                 TownSavedData.NAME);
         this.boundaryService = new TownBoundaryService();
+        com.quackers29.businesscraft.config.ConfigLoader.setReloadExecutor(level.getServer());
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "TownManager initialized for level: {}",
                 level.dimension().location());
     }
@@ -123,6 +124,7 @@ public class TownManager {
     public static void clearInstances() {
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Clearing {} TownManager instances", INSTANCES.size());
         INSTANCES.clear();
+        com.quackers29.businesscraft.config.ConfigLoader.setReloadExecutor(null);
     }
 
     /**
@@ -190,8 +192,8 @@ public class TownManager {
      * <ul>
      * <li>Research off: unlock {@code basic_settlement} only (keeps Option C tourism /
      * tourist_cap); skip other starting nodes.</li>
-     * <li>Starting stats ({@code pop}/{@code happiness}/{@code tourist}/{@code *_cap}/
-     * {@code border}) always apply.</li>
+     * <li>Starting stats ({@code pop}/{@code happiness}/{@code tourist}/{@code *_cap})
+     * always apply.</li>
      * <li>Production off: skip ResourceRegistry stock grants (food/wood/money/…).</li>
      * </ul>
      * Package-visible for unit tests.
@@ -237,7 +239,7 @@ public class TownManager {
                     town.setHappiness(value);
                 } else if (key.equals("tourist")) {
                     town.addPendingTouristSpawns((int) value);
-                } else if (key.endsWith("_cap") || key.endsWith("_modifier") || key.equals("border")) {
+                } else if (key.endsWith("_cap") || key.endsWith("_modifier")) {
                     town.getUpgrades().addFlatModifier(key, value);
                 } else if (!ConfigLoader.productionEnabled) {
                     // Resource stock only feeds production/trading loops — skip when production off

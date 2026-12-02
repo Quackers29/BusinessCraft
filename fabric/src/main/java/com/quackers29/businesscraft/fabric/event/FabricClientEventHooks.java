@@ -57,6 +57,7 @@ public final class FabricClientEventHooks {
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            com.quackers29.businesscraft.client.ClientStateReset.clearAll();
             if (client.level != null) {
                 for (EventCallbacks.LevelUnloadCallback callback : FabricEventCallbackHandler.levelUnloadCallbacks) {
                     callback.onLevelUnload(client.level);

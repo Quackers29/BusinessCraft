@@ -10,6 +10,10 @@ public class ClientGlobalMarket {
     private static final ClientGlobalMarket INSTANCE = new ClientGlobalMarket();
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(ClientGlobalMarket.class);
 
+    static {
+        ClientStateReset.register("globalMarket", INSTANCE::reset);
+    }
+
     private final Map<String, Float> prices = new HashMap<>();
     private MarketViewModel marketViewModel;
 

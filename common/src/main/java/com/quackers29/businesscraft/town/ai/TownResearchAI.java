@@ -359,12 +359,9 @@ public class TownResearchAI {
             var kit = com.quackers29.businesscraft.world.BiomeRegistry.getSpecificKit(biomeId, variant);
 
             float startPop = com.quackers29.businesscraft.config.ConfigLoader.defaultStartingPopulation;
-            float startBorder = 10f;
-            if (kit != null && kit.startingValues != null) {
-                if (kit.startingValues.containsKey("pop")) {
-                    startPop = kit.startingValues.get("pop");
-                }
-                startBorder = kit.startingValues.getOrDefault("border", 10f);
+            float startBorder = com.quackers29.businesscraft.config.ConfigLoader.defaultBorderRadius;
+            if (kit != null && kit.startingValues != null && kit.startingValues.containsKey("pop")) {
+                startPop = kit.startingValues.get("pop");
             }
             // Avoid div by zero
             if (startBorder < 1)

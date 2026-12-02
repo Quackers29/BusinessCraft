@@ -67,7 +67,7 @@ class ConfigValidatorTest {
         List<String> w = loadAndValidate(
                 "farming,Farming,1,,food:4\ntaxes,Taxes,1,wood:1*pop,food:2\nrun,Run,1,happiness:>60;surplus:food;wood:>min,food:1\n",
                 "base,housing,Base,,,d,0,,pop_cap:10;farming;taxes;run\nnext,housing,Next,5:1.2,base,d,1,wood:5;tourism:2,storage_cap_food:5\n",
-                "minecraft:plains,a,A,\"Desc, with comma\",10,base;next:2,pop:5;food:100;happiness:70;border:10\n");
+                "minecraft:plains,a,A,\"Desc, with comma\",10,base;next:2,pop:5;food:100;happiness:70\n");
         assertEquals(List.of(), w);
     }
 
@@ -135,6 +135,15 @@ class ConfigValidatorTest {
         assertOneWarningContaining(w, "biomes.csv", "[k]", "starting node 'border_basic'");
         assertOneWarningContaining(w, "[k]", "starting value 'gold'");
         assertEquals(2, w.size());
+    }
+
+    @Test
+    void biomeBorderValue_isReportedAsUnused() throws Exception {
+        List<String> w = loadAndValidate("",
+                "base,housing,Base,,,d,0,,pop_cap:1\n",
+                "minecraft:plains,k,K,d,10,base,pop:5;border:10\n");
+        assertOneWarningContaining(w, "[k]", "'border' is not used", "general.defaultBorderRadius");
+        assertEquals(1, w.size());
     }
 
     @Test

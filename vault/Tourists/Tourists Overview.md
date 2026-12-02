@@ -11,7 +11,8 @@ tags:
 - **Capacity & Allocation** — A town starts sending tourists once it meets the minimum population threshold (default 5), capped by an upgradeable outbound limit and a global server safety limit. Destinations are chosen from the platform's allow-list, AUTO learned routes, or "any town".
 - **Spawning & AUTO Destination Learning** — Tourists spawn along an enabled platform path (`PlatformSpawn` with search radius and lateral spread). In **Auto** mode, platforms learn reachable towns from paid arrivals (including multi-stop "ride-on" trips) with trip-aware score decay.
 - **Looks, Names, Ranks & Conductor's Clipboard** — Tourists pick from 32 `tourist_looks` appearances, receive personal names, rank up by travel distance (Wanderer to Renowned), and never walk. Holding a crafted **Conductor's Clipboard** displays each nearby tourist's `Origin -> Destination` route line.
-- **Distance Tracking, Ride Extension & Expiry** — Tourists measure actual traveled distance for fares. Lifespan only counts down while stationary and extends when riding minecarts or Create trains.
+- **Distance Tracking, Ride Extension & Expiry** — Tourists measure actual traveled distance for fares. Lifespan only counts down while stationary and extends when riding minecarts or Create trains; `touristExpiryMinutes` of 0 or less means no limit.
+- **Boarding & Arrival** — Only the plain minecart and Create train seats carry tourists (Create is an optional adapter, no commands). A tourist is paid once, after standing still on a destination platform for the configured dwell time.
 - **Tourism Recipe Ownership** — Tourist generation uses the tourism recipe in `productions.csv`, ticked by the tourist system so enabling production never double-grants tourists. New towns always retain the basic settlement unlock so tourism works even when research is disabled.
 
 ## How it connects

@@ -42,22 +42,13 @@ import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import java.util.Random;
 import java.util.UUID;
-import java.util.List;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.particles.ParticleTypes;
-import java.util.Map;
-import java.util.HashMap;
-import java.util.Iterator;
 
 public class TownInterfaceBlock extends BaseEntityBlock {
     private static final Logger LOGGER = LoggerFactory.getLogger("BusinessCraft/TownInterfaceBlock");
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
-
-    private static final long INDICATOR_SPAWN_INTERVAL = 20;
-    private static final long EXTENDED_INDICATOR_DURATION = 600;
-    private final Map<UUID, Long> platformIndicatorSpawnTimes = new HashMap<>();
-    private final Map<UUID, Long> extendedIndicatorPlayers = new HashMap<>();
 
     private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 16, 15);
 
@@ -123,22 +114,11 @@ public class TownInterfaceBlock extends BaseEntityBlock {
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
             BlockEntityType<T> type) {
-        BlockEntityTicker<T> baseTicker = createTickerHelper(type,
+        return createTickerHelper(type,
                 (net.minecraft.world.level.block.entity.BlockEntityType<TownInterfaceEntity>) PlatformAccess
                         .getBlockEntities().getTownInterfaceEntityType(),
                 (lvl, pos, blockState, blockEntity) -> ((TownInterfaceEntity) blockEntity).tick(lvl, pos, blockState,
                         (TownInterfaceEntity) blockEntity));
-
-        return (lvl, pos, blockState, blockEntity) -> {
-            if (baseTicker != null) {
-                baseTicker.tick(lvl, pos, blockState, blockEntity);
-            }
-
-            if (!lvl.isClientSide() && lvl.getGameTime() % 20 == 0) {
-                cleanupPlatformIndicators(pos, lvl);
-                spawnPlatformIndicators(lvl, pos);
-            }
-        };
     }
 
     private String getRandomTownName() {
@@ -206,69 +186,6 @@ public class TownInterfaceBlock extends BaseEntityBlock {
             }
             super.onRemove(state, level, pos, newState, isMoving);
         }
-    }
-
-    private void spawnPlatformIndicators(Level level, BlockPos pos) {
-        if (level.isClientSide)
-            return;
-
-        BlockEntity be = level.getBlockEntity(pos);
-        if (!(be instanceof TownInterfaceEntity townInterface))
-            return;
-
-        List<Platform> platforms = townInterface.getPlatforms();
-        if (platforms.isEmpty())
-            return;
-
-        long gameTime = level.getGameTime();
-
-        boolean showIndicators = false;
-        Iterator<Map.Entry<UUID, Long>> iterator = extendedIndicatorPlayers.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<UUID, Long> entry = iterator.next();
-            if (gameTime - entry.getValue() > EXTENDED_INDICATOR_DURATION) {
-                iterator.remove();
-                LOGGER.debug("Removed expired indicator for player {}", entry.getKey());
-            } else {
-                showIndicators = true;
-            }
-        }
-
-        if (!showIndicators) {
-            return;
-        }
-
-        for (Platform platform : platforms) {
-            if (!platform.isEnabled() || !platform.isComplete())
-                continue;
-
-            UUID platformId = platform.getId();
-
-            boolean shouldSpawnIndicators = !platformIndicatorSpawnTimes.containsKey(platformId) ||
-                    gameTime - platformIndicatorSpawnTimes.get(platformId) >= INDICATOR_SPAWN_INTERVAL;
-
-            if (shouldSpawnIndicators) {
-                platformIndicatorSpawnTimes.put(platformId, gameTime);
-                spawnIndicator((ServerLevel) level, platform);
-            }
-        }
-    }
-
-    /** After a player closes the town UI, show platform path particles for a short time. */
-    public void registerPlayerExitUI(UUID playerId, Level level, BlockPos pos) {
-        extendedIndicatorPlayers.put(playerId, level.getGameTime());
-        spawnPlatformIndicators(level, pos);
-    }
-
-    private void cleanupPlatformIndicators(BlockPos blockPos, Level level) {
-        BlockEntity be = level.getBlockEntity(blockPos);
-        if (!(be instanceof TownInterfaceEntity townInterface))
-            return;
-
-        List<Platform> platforms = townInterface.getPlatforms();
-
-        platformIndicatorSpawnTimes.keySet()
-                .removeIf(platformId -> platforms.stream().noneMatch(p -> p.getId().equals(platformId)));
     }
 
     /** One burst of the path particles used when a player has just selected a platform or the town. */

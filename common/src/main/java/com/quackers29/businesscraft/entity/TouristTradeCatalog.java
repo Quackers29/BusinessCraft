@@ -395,8 +395,16 @@ public final class TouristTradeCatalog {
                 + " to " + JourneyProgress.tierName(level + 1);
     }
 
+    /** Time left label; {@link TouristExpiry#NEVER} reads as no limit. */
+    public static String formatRemaining(int seconds) {
+        return seconds == TouristExpiry.NEVER ? "No limit" : formatDuration(seconds);
+    }
+
     public static String waitingLine(int journeySeconds, int remainingSeconds, boolean stationary) {
         String out = "Out for " + formatDuration(journeySeconds);
+        if (remainingSeconds == TouristExpiry.NEVER) {
+            return out + " · no time limit";
+        }
         String left = formatDuration(remainingSeconds);
         if (stationary) {
             return out + " · " + left + " left while they wait";

@@ -7,7 +7,7 @@ tags:
 **TL;DR**: Town management + tourism economy mod (Forge & Fabric) — players place a Town Centre block to found a town, add up to ten Platform Interface blocks inside the boundary, and earn emeralds when tourists ride real distances between towns.
 
 ## The core loop
-1. **Found a town** by placing a **Town Centre** block (`town_interface`; no town owner). Placement must respect each town's border radius (`general.defaultBorderRadius`, default 50) and stay at least `newRadius + existingRadius` away from other towns.
+1. **Found a town** by placing a **Town Centre** block (`town_interface`; no town owner). A town starts with radius `general.defaultBorderRadius` (default 10) and must be at least `newRadius + existingRadius` away from other towns (20 blocks for two fresh towns).
 2. **Build platforms** by placing **Platform Interface** blocks inside the boundary (up to 10 per town) — each block is one platform with path, destinations, search radius, and spread edited on the block screen.
 3. **Tourists spawn** at enabled platforms (population-driven) and **wait for minecarts or Create trains** — they do not walk.
 4. **Arrivals pay**: the destination town earns emeralds based on the distance each tourist actually traveled. Long journeys also trigger milestone rewards.

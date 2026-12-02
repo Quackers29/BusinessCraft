@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
@@ -32,8 +33,8 @@ public class ConfigLoader {
     public static List<String> townNames = new ArrayList<>();
     public static int minPopForTourists = 5;
     public static int defaultStartingPopulation = 5;
-    /** Default town boundary radius (blocks) when no {@code border} modifier is set. */
-    public static int defaultBorderRadius = 50;
+    /** Starting boundary radius (blocks) of every town; {@code border} upgrades add to it. */
+    public static int defaultBorderRadius = 10;
     /**
      * Highest search radius one platform may use, in blocks. Each platform still starts at 10.
      * Spread cannot exceed that platform's own radius.
@@ -47,6 +48,10 @@ public class ConfigLoader {
     // Tourist-related config
     public static double touristExpiryMinutes = 120.0;
     public static boolean enableTouristExpiry = true;
+    /** Ticks a visitor must stand still in a platform area before the arrival is paid. */
+    public static int touristArrivalDwellTicks = 40;
+    /** Largest movement (blocks) between arrival checks that still counts as standing still. */
+    public static double touristArrivalStillThreshold = 0.001;
     public static boolean notifyOnTouristDeparture = true;
     /**
      * Distance (blocks) required to reach tourist ranks 2, 3, …. Rank 1 is everyone below the first entry.
@@ -158,6 +163,14 @@ public class ConfigLoader {
     /** Top learned towns shown on Platform Interface tooltips in AUTO mode. */
     public static int jadeMaxLearnedRoutesInTooltip = 3;
 
+    private static final Executor DIRECT = Runnable::run;
+    /** Where hot reloads run: the server thread while a world is loaded, as registries are not thread-safe. */
+    private static volatile Executor reloadExecutor = DIRECT;
+
+    public static void setReloadExecutor(Executor executor) {
+        reloadExecutor = executor == null ? DIRECT : executor;
+    }
+
     public static final ConfigLoader INSTANCE = new ConfigLoader();
 
     private ConfigLoader() {
@@ -172,7 +185,7 @@ public class ConfigLoader {
             ConfigurationService.getInstance().registerConfiguration(
                     "businesscraft-main",
                     configPath,
-                    filePath -> loadConfig());
+                    filePath -> reloadExecutor.execute(ConfigLoader::loadConfig));
         } catch (Exception e) {
             LOGGER.warn("Failed to register configuration for hot-reloading: {}", e.getMessage());
         }
@@ -203,7 +216,7 @@ public class ConfigLoader {
                 // General settings
                 // Town spacing uses boundary radii (TownBoundaryService), not a flat min-distance key
                 defaultStartingPopulation = config.getIntOrElse("general.defaultStartingPopulation", 5);
-                defaultBorderRadius = config.getIntOrElse("general.defaultBorderRadius", 50);
+                defaultBorderRadius = config.getIntOrElse("general.defaultBorderRadius", 10);
                 craftableTownInterface = config.getOrElse("general.craftableTownInterface", true);
                 int configuredMaxRadius = config.getIntOrElse("platforms.maxSearchRadius", 100);
                 maxPlatformSearchRadius = Math.max(1, configuredMaxRadius);
@@ -224,6 +237,8 @@ public class ConfigLoader {
                 maxPopBasedTourists = config.getIntOrElse("tourists.maxPopBasedTourists", 20);
                 touristExpiryMinutes = config.getOrElse("tourists.touristExpiryMinutes", 120.0);
                 enableTouristExpiry = config.getOrElse("tourists.enableTouristExpiry", true);
+                touristArrivalDwellTicks = readPositiveInt(config, "tourists.arrivalDwellTicks", 40);
+                touristArrivalStillThreshold = readPositiveDouble(config, "tourists.arrivalStillThreshold", 0.001);
                 notifyOnTouristDeparture = config.getOrElse("tourists.notifyOnTouristDeparture", true);
                 touristSystemEnabled = config.getOrElse("tourists.enabled", true);
                 defaultDestinationMode = readDestinationMode(config, "tourists.defaultDestinationMode",
@@ -408,7 +423,7 @@ public class ConfigLoader {
                 config.set("general.defaultStartingPopulation", defaultStartingPopulation);
                 config.setComment("general.defaultStartingPopulation", " Default starting population for new towns");
                 config.set("general.defaultBorderRadius", defaultBorderRadius);
-                config.setComment("general.defaultBorderRadius", " Default town boundary radius in blocks when no border modifier is set. Also used for new-town placement spacing.");
+                config.setComment("general.defaultBorderRadius", " Starting boundary radius in blocks of every town; border upgrades add to it. A new town must be at least this plus the existing town's radius away.");
                 config.set("general.craftableTownInterface", craftableTownInterface);
                 config.setComment("general.craftableTownInterface", " When false: Town Centre is nearly indestructible in survival. Creative players can still break it. When true (default): block is craftable and breakable.");
                 config.set("general.townNames", townNames);
@@ -449,6 +464,12 @@ public class ConfigLoader {
                 config.setComment("tourists.touristExpiryMinutes", " Tourist expiry time in minutes (0 = never expire)");
                 config.set("tourists.enableTouristExpiry", enableTouristExpiry);
                 config.setComment("tourists.enableTouristExpiry", " Enable tourist expiry system");
+                config.set("tourists.arrivalDwellTicks", touristArrivalDwellTicks);
+                config.setComment("tourists.arrivalDwellTicks",
+                        " Ticks a tourist must stand still on a platform before the arrival is paid (checked every 40 ticks)");
+                config.set("tourists.arrivalStillThreshold", touristArrivalStillThreshold);
+                config.setComment("tourists.arrivalStillThreshold",
+                        " Largest movement in blocks between arrival checks that still counts as standing still");
                 config.set("tourists.notifyOnTouristDeparture", notifyOnTouristDeparture);
                 config.setComment("tourists.notifyOnTouristDeparture", " Notify origin town when tourist departs");
                 config.set("tourists.enabled", touristSystemEnabled);

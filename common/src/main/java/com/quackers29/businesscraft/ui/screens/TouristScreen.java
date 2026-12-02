@@ -550,7 +550,7 @@ public class TouristScreen extends AbstractContainerScreen<TouristMenu> {
                 JourneyProgress.tierName(level),
                 this.menu.distanceMeters(),
                 TouristTradeCatalog.formatDuration(this.clock.shownJourney()),
-                TouristTradeCatalog.formatDuration(this.clock.shownRemaining()),
+                TouristTradeCatalog.formatRemaining(this.clock.shownRemaining()),
                 this.menu.stationary());
     }
 }

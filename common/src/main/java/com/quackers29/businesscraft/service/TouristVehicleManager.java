@@ -1,13 +1,13 @@
 package com.quackers29.businesscraft.service;
 
+import com.quackers29.businesscraft.compat.create.CreateTrainAdapter;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.vehicle.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.Minecart;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -26,6 +26,8 @@ public class TouristVehicleManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(TouristVehicleManager.class);
     // Note: Access config values through ConfigLoader static fields directly to support hot-reloading
     // and avoid class load order issues with static constants that cache values
+
+    private final CreateTrainAdapter createTrains = new CreateTrainAdapter();
 
     // Maps to track vehicle positions for movement detection
     private final Map<UUID, Vec3> lastVehiclePositions = new HashMap<>();
@@ -58,8 +60,8 @@ public class TouristVehicleManager {
         }
 
         // Handle mounting to Create mod trains if enabled
-        if (ConfigLoader.enableCreateTrains && level instanceof ServerLevel serverLevel) {
-            mountedCount += mountTouristsToCreateTrains(serverLevel, searchBounds, tourists);
+        if (ConfigLoader.enableCreateTrains) {
+            mountedCount += mountTouristsToCreateTrains(level, searchBounds, tourists);
         }
 
         // Handle mounting to vanilla minecarts if enabled
@@ -95,118 +97,38 @@ public class TouristVehicleManager {
     }
 
     /**
-     * Mounts tourists to Create mod carriages
+     * Seats tourists in stopped Create carriages
      */
-    private int mountTouristsToCreateTrains(ServerLevel level, AABB bounds, List<Villager> tourists) {
+    private int mountTouristsToCreateTrains(Level level, AABB bounds, List<Villager> tourists) {
         int mountedCount = 0;
-
-        // Find stopped carriages
-        List<Entity> carriages = level.getEntitiesOfClass(Entity.class, bounds,
-                entity -> isStoppedCreateCarriage(entity, level));
-
-        for (Entity carriage : carriages) {
-            try {
-                // Get total seats
-                String seatsCommand = String.format("data get entity %s Contraption.Seats",
-                        carriage.getStringUUID());
-                int seatCount = level.getServer().getCommands().getDispatcher()
-                        .execute(seatsCommand, level.getServer().createCommandSourceStack());
-
-                // Find free seats
-                List<Integer> freeSeats = findFreeSeats(level, carriage, seatCount);
-
-                // Shuffle seats for random assignment
-                Collections.shuffle(freeSeats);
-
-                // Mount tourists to free seats
-                for (Integer seatIndex : freeSeats) {
-                    if (mountTouristToCreateSeat(level, tourists, carriage, seatIndex)) {
-                        mountedCount++;
-                    }
-                }
-            } catch (Exception e) {
-                DebugConfig.debug(LOGGER, DebugConfig.ENTITY_SYSTEM, "Failed to mount tourists to Create train: {}",
-                        e.getMessage());
+        for (Entity carriage : level.getEntitiesOfClass(Entity.class, bounds, createTrains::isCarriage)) {
+            if (!isStopped(carriage)) {
+                continue;
             }
+            List<Villager> waiting = tourists.stream().filter(tourist -> !tourist.isPassenger()).toList();
+            if (waiting.isEmpty()) {
+                break;
+            }
+            mountedCount += createTrains.board(carriage, waiting);
         }
-
         return mountedCount;
     }
 
     /**
-     * Checks if an entity is a stopped Create carriage
+     * True when the vehicle has barely moved since it was last seen
      */
-    private boolean isStoppedCreateCarriage(Entity entity, ServerLevel level) {
-        String entityId = entity.getType().builtInRegistryHolder().key().toString();
-        boolean isCarriage = entityId.contains("create:carriage_contraption");
-
-        if (!isCarriage)
-            return false;
-
-        // Check if carriage is stopped using position change
-        Vec3 currentPos = entity.position();
-        Vec3 lastPos = lastVehiclePositions.get(entity.getUUID());
-
-        boolean isStopped = false;
-        if (lastPos != null) {
-            double positionChange = currentPos.distanceTo(lastPos);
-            isStopped = positionChange < ConfigLoader.minecartStopThreshold;
-        }
-
-        lastVehiclePositions.put(entity.getUUID(), currentPos);
-        return isStopped;
+    private boolean isStopped(Entity vehicle) {
+        Vec3 currentPos = vehicle.position();
+        Vec3 lastPos = lastVehiclePositions.put(vehicle.getUUID(), currentPos);
+        return lastPos != null && currentPos.distanceTo(lastPos) < ConfigLoader.minecartStopThreshold;
     }
 
     /**
-     * Finds which seats in a Create carriage are available
+     * Only the plain rideable minecart carries tourists; chest, hopper, TNT,
+     * furnace, spawner and command block carts do not.
      */
-    private List<Integer> findFreeSeats(ServerLevel level, Entity carriage, int seatCount) {
-        List<Integer> freeSeats = new ArrayList<>();
-        for (int i = 0; i < seatCount; i++) {
-            try {
-                String checkSeatCommand = String.format("data get entity %s Contraption.Passengers[{Seat:%d}]",
-                        carriage.getStringUUID(), i);
-                level.getServer().getCommands().getDispatcher()
-                        .execute(checkSeatCommand, level.getServer().createCommandSourceStack());
-            } catch (Exception e) {
-                // If command fails, seat is free
-                freeSeats.add(i);
-            }
-        }
-        return freeSeats;
-    }
-
-    /**
-     * Mounts a specific tourist to a Create carriage seat
-     */
-    private boolean mountTouristToCreateSeat(ServerLevel level, List<Villager> tourists,
-            Entity carriage, int seatIndex) {
-        Optional<Villager> touristOpt = tourists.stream()
-                .filter(tourist -> !tourist.isPassenger())
-                .findFirst();
-
-        if (touristOpt.isPresent()) {
-            Villager tourist = touristOpt.get();
-            try {
-                String command = String.format("create passenger %s %s %d",
-                        tourist.getStringUUID(),
-                        carriage.getStringUUID(),
-                        seatIndex);
-                level.getServer().getCommands().getDispatcher()
-                        .execute(command, level.getServer().createCommandSourceStack());
-                DebugConfig.debug(LOGGER, DebugConfig.ENTITY_SYSTEM,
-                        "Mounted tourist {} to create carriage {}, seat {}",
-                        tourist.getStringUUID().toString().substring(0, 8),
-                        carriage.getStringUUID().toString().substring(0, 8),
-                        seatIndex);
-                return true;
-            } catch (Exception e) {
-                DebugConfig.debug(LOGGER, DebugConfig.ENTITY_SYSTEM, "Failed to mount tourist to create seat: {}",
-                        e.getMessage());
-                return false;
-            }
-        }
-        return false;
+    static boolean isTouristMinecartType(Class<?> type) {
+        return type == Minecart.class;
     }
 
     /**
@@ -214,9 +136,10 @@ public class TouristVehicleManager {
      */
     private int mountTouristsToMinecarts(Level level, AABB bounds, List<Villager> tourists) {
         int mountedCount = 0;
-        List<AbstractMinecart> minecarts = level.getEntitiesOfClass(AbstractMinecart.class, bounds);
+        List<Minecart> minecarts = level.getEntitiesOfClass(Minecart.class, bounds,
+                cart -> isTouristMinecartType(cart.getClass()));
 
-        for (AbstractMinecart minecart : minecarts) {
+        for (Minecart minecart : minecarts) {
             // Skip if minecart already has a passenger
             if (minecart.hasPassenger(passenger -> true)) {
                 continue;
@@ -260,13 +183,6 @@ public class TouristVehicleManager {
         }
 
         return mountedCount;
-    }
-
-    /**
-     * Utility method to format Vec3 for logging
-     */
-    private String formatVec3(Vec3 vec) {
-        return String.format("[%.2f, %.2f, %.2f]", vec.x, vec.y, vec.z);
     }
 
     /**

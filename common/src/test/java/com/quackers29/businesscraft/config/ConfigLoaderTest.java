@@ -245,7 +245,7 @@ class ConfigLoaderTest {
 
         assertEquals(5, ConfigLoader.minPopForTourists);
         assertEquals(5, ConfigLoader.defaultStartingPopulation);
-        assertEquals(50, ConfigLoader.defaultBorderRadius);
+        assertEquals(10, ConfigLoader.defaultBorderRadius);
         assertEquals(100, ConfigLoader.maxPlatformSearchRadius);
         assertTrue(ConfigLoader.craftableTownInterface);
         assertEquals(1000, ConfigLoader.maxTouristsPerTown);
@@ -507,7 +507,7 @@ class ConfigLoaderTest {
 
         // After copy, the values must match the shipped defaults (identical to Java inits)
         assertEquals(5, ConfigLoader.defaultStartingPopulation);
-        assertEquals(50, ConfigLoader.defaultBorderRadius);
+        assertEquals(10, ConfigLoader.defaultBorderRadius);
         assertEquals(100, ConfigLoader.maxPlatformSearchRadius);
         assertEquals(1, ConfigLoader.platformRadiusStep);
         assertEquals(5, ConfigLoader.platformRadiusStepFast);

@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.town.service.TownService;
+import com.quackers29.businesscraft.town.service.TownValidationService;
 import net.minecraft.core.BlockPos;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -113,8 +115,14 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     private final TownProductionComponent production;
     private final TownUpgradeComponent upgrades;
     private final TownContractComponent contracts;
+    private final TownService townService;
 
     public Town(UUID id, BlockPos pos, String name) {
+        this(id, pos, name, new TownService(new TownValidationService()));
+    }
+
+    public Town(UUID id, BlockPos pos, String name, TownService townService) {
+        this.townService = townService;
         this.id = id;
         this.position = pos;
         this.name = name;
@@ -330,16 +338,12 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     // ================================
 
     /**
-     * Boundary radius in blocks from the {@code border} upgrade/kit modifier.
-     * Independent of population; falls back to {@link ConfigLoader#defaultBorderRadius}.
+     * Boundary radius in blocks: {@link ConfigLoader#defaultBorderRadius} plus the
+     * {@code border} bonus earned from upgrades and recipes. Independent of population.
      * Population-linked growth is optional via production recipes (e.g. crowded pop → border).
      */
     public int getBoundaryRadius() {
-        float borderMod = upgrades.getModifier("border");
-        if (borderMod <= 0) {
-            borderMod = ConfigLoader.defaultBorderRadius;
-        }
-        return (int) borderMod;
+        return ConfigLoader.defaultBorderRadius + Math.max(0, (int) upgrades.getModifier("border"));
     }
 
     @Override
@@ -428,10 +432,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     @Deprecated
     public boolean canSpawnTourists() {
         // Delegate to service layer for business logic
-        com.quackers29.businesscraft.town.service.TownService service = new com.quackers29.businesscraft.town.service.TownService(
-                new com.quackers29.businesscraft.town.service.TownValidationService());
-
-        return service.canSpawnTourists(this).getOrElse(false);
+        return townService.canSpawnTourists(this).getOrElse(false);
     }
 
     /**
@@ -462,10 +463,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     @Deprecated
     public int calculateMaxTouristsFromPopulation() {
         // Delegate to service layer
-        com.quackers29.businesscraft.town.service.TownService service = new com.quackers29.businesscraft.town.service.TownService(
-                new com.quackers29.businesscraft.town.service.TownValidationService());
-
-        return service.calculateMaxTourists(this).getOrElse(0);
+        return townService.calculateMaxTourists(this).getOrElse(0);
     }
 
     /**
@@ -482,10 +480,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     @Deprecated
     public void addTourist() {
         // Delegate to service layer for business logic
-        com.quackers29.businesscraft.town.service.TownService service = new com.quackers29.businesscraft.town.service.TownService(
-                new com.quackers29.businesscraft.town.service.TownValidationService());
-
-        com.quackers29.businesscraft.util.Result<Void, com.quackers29.businesscraft.util.BCError.TownError> result = service
+        com.quackers29.businesscraft.util.Result<Void, com.quackers29.businesscraft.util.BCError.TownError> result = townService
                 .addTourist(this);
 
         if (result.isFailure()) {
@@ -500,10 +495,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     @Deprecated
     public void removeTourist() {
         // Delegate to service layer for business logic
-        com.quackers29.businesscraft.town.service.TownService service = new com.quackers29.businesscraft.town.service.TownService(
-                new com.quackers29.businesscraft.town.service.TownValidationService());
-
-        com.quackers29.businesscraft.util.Result<Void, com.quackers29.businesscraft.util.BCError.TownError> result = service
+        com.quackers29.businesscraft.util.Result<Void, com.quackers29.businesscraft.util.BCError.TownError> result = townService
                 .removeTourist(this);
 
         if (result.isFailure()) {

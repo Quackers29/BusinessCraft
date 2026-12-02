@@ -37,7 +37,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - `Town.java` (major class with component architecture)
 - Components: Economy, Production, Trading, Contracts, Upgrades (several gated off in default config)
 - Multi-tier storage, population growth from tourism, milestone tracking
-- Boundary from modifier / `defaultBorderRadius` (not population growth)
+- Boundary = `defaultBorderRadius` + upgrade `border` bonus (not population growth)
 
 ### Tourist System (`com.quackers29.businesscraft.entity`)
 - `TouristEntity` — ride extension, expiry, origin/destination tracking

@@ -6,17 +6,12 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket;
 import com.quackers29.businesscraft.debug.DebugConfig;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /** Renders circular town boundaries from server-synced radius; integrates with {@link VisualizationManager}. */
 public class TownBoundaryVisualizationRenderer extends WorldVisualizationRenderer {
@@ -28,86 +23,32 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
     private static long lastGlobalSyncTime = 0;
     private static final long GLOBAL_SYNC_INTERVAL_MS = 2000;
 
-    // Registry to track active boundary data by position
-    private static final Map<BlockPos, TownBoundaryVisualizationData> activeBoundaryData = new ConcurrentHashMap<>();
-
-    public static class TownBoundaryVisualizationData {
-        private final BlockPos townPosition;
-        private volatile int serverBoundaryRadius;
-        private volatile boolean hasReceivedServerData;
-
-        public TownBoundaryVisualizationData(BlockPos townPosition) {
-            this.townPosition = townPosition;
-            this.serverBoundaryRadius = 0;
-            this.hasReceivedServerData = false;
-        }
-
-        public int getBoundaryRadius() {
-            return hasReceivedServerData ? Math.max(serverBoundaryRadius, 5) : 0;
-        }
-
-        public boolean shouldRender() {
-            return hasReceivedServerData && serverBoundaryRadius > 0;
-        }
-
-        public void updateBoundaryRadius(int radius) {
-            this.serverBoundaryRadius = radius;
-            this.hasReceivedServerData = true;
-        }
-
-        public BlockPos getTownPosition() {
-            return townPosition;
-        }
-    }
-
     public TownBoundaryVisualizationRenderer() {
         super(new RenderConfig()
                 .maxRenderDistance(256)
-                .chunkRadius(16)
                 .renderStage(RenderHelper.RenderStage.AFTER_TRANSLUCENT_BLOCKS));
     }
 
     @Override
-    protected List<VisualizationData> getVisualizations(Level level, BlockPos playerPos) {
-        List<VisualizationData> visualizations = new ArrayList<>();
+    protected String getVisualizationType() {
+        return VisualizationManager.TYPE_TOWN_BOUNDARY;
+    }
 
-        VisualizationManager manager = VisualizationManager.getInstance();
-
-        // Iterate through nearby chunks to find TownBlockEntities (same as platforms)
-        iterateNearbyChunks(level, playerPos, (chunk, chunkX, chunkZ) -> {
-            chunk.getBlockEntities().forEach((pos, blockEntity) -> {
-                if (!isWithinRenderDistance(pos, playerPos)) {
-                    return;
-                }
-
-                // Check if this is a TownInterfaceEntity with active boundary visualization
-                if (blockEntity instanceof TownInterfaceEntity townInterfaceEntity) {
-                    if (manager.shouldShowVisualization(VisualizationManager.TYPE_TOWN_BOUNDARY, pos)) {
-                        UUID townId = townInterfaceEntity.getTownId();
-                        if (townId != null) {
-                            // Get or create boundary data for this position
-                            TownBoundaryVisualizationData boundaryData = activeBoundaryData.computeIfAbsent(
-                                    pos, TownBoundaryVisualizationData::new);
-
-                            visualizations.add(new VisualizationData(
-                                    VisualizationManager.TYPE_TOWN_BOUNDARY, pos, boundaryData));
-                        }
-                    }
-                }
-            });
-        });
-
-        return visualizations;
+    @Override
+    protected VisualizationData createVisualization(Level level, VisualizationManager.VisualizationEntry entry) {
+        BlockPos pos = entry.getPosition();
+        if (!(level.getBlockEntity(pos) instanceof TownInterfaceEntity town) || town.getTownId() == null) {
+            return null;
+        }
+        ClientTownIndicatorCache.get().track(pos);
+        return new VisualizationData(VisualizationManager.TYPE_TOWN_BOUNDARY, pos, null);
     }
 
     @Override
     protected void renderVisualization(Object renderEvent, VisualizationData visualization) {
-        if (!(visualization.getData() instanceof TownBoundaryVisualizationData boundaryData)) {
-            return;
-        }
-
-        // Only render if we have received server data and boundary > 0
-        if (!boundaryData.shouldRender()) {
+        // Only render once the server has sent a boundary > 0
+        int radius = ClientTownIndicatorCache.get().getBoundaryRadius(visualization.getPosition());
+        if (radius <= 0) {
             return;
         }
 
@@ -134,7 +75,7 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
         BoundaryRenderer3D.renderCircularBoundaryFromCenter(
                 poseStack,
                 visualization.getPosition(),
-                boundaryData.getBoundaryRadius(),
+                radius,
                 boundaryColor,
                 config);
     }
@@ -142,13 +83,12 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
     @Override
     protected void onPreRender(Object renderEvent, Level level) {
         VisualizationManager manager = VisualizationManager.getInstance();
-        List<BlockPos> activePositions = manager.getActiveVisualizations(VisualizationManager.TYPE_TOWN_BOUNDARY)
-                .stream().map(entry -> entry.getPosition()).toList();
 
-        activeBoundaryData.entrySet().removeIf(entry -> !activePositions.contains(entry.getKey()));
-
-        // Clean up expired boundary visualizations
+        // Clean up expired boundary visualizations, then forget their indicator state
         manager.cleanupExpired(VisualizationManager.TYPE_TOWN_BOUNDARY);
+        ClientTownIndicatorCache.get().retainOnly(manager
+                .getActiveVisualizations(VisualizationManager.TYPE_TOWN_BOUNDARY)
+                .stream().map(VisualizationManager.VisualizationEntry::getPosition).toList());
 
         // Periodically request boundary sync for all active visualizations
         long currentTime = System.currentTimeMillis();
@@ -181,14 +121,7 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
     @Override
     public void cleanup() {
         VisualizationManager.getInstance().clearType(VisualizationManager.TYPE_TOWN_BOUNDARY);
-        activeBoundaryData.clear();
-    }
-
-    public static void updateBoundaryRadius(BlockPos pos, int radius) {
-        TownBoundaryVisualizationData data = activeBoundaryData.get(pos);
-        if (data != null) {
-            data.updateBoundaryRadius(radius);
-        }
+        ClientTownIndicatorCache.get().clear();
     }
 
     public static void showTownBoundaryVisualization(BlockPos townBlockPos, long gameTime) {
