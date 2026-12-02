@@ -66,8 +66,9 @@ public class TownUpgradeComponent implements TownComponent {
             // Research progress logic
             // Research progress logic
             float speedModifier = 1.0f + getModifier("research");
-            if (speedModifier < 0.1f)
-                speedModifier = 0.1f; // min speed 10%
+            float minSpeed = (float) ConfigLoader.researchMinSpeedModifier;
+            if (speedModifier < minSpeed)
+                speedModifier = minSpeed;
 
             researchProgress += speedModifier / 1200.0f; // 1200 ticks per minute
 
@@ -81,7 +82,7 @@ public class TownUpgradeComponent implements TownComponent {
             idleTicks++;
             town.markSaveNeeded();
             if (aiCheckCooldown-- <= 0) {
-                aiCheckCooldown = 200; // Check every ~10 seconds
+                aiCheckCooldown = ConfigLoader.researchAiCheckIntervalTicks;
 
                 // Update scores
                 Map<String, Float> scores = com.quackers29.businesscraft.town.ai.TownResearchAI

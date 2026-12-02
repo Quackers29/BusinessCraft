@@ -176,7 +176,7 @@ public final class ClientPacketHandler {
             return null;
         }
         BlockPos playerPos = player.blockPosition();
-        int searchRadius = 128;
+        int searchRadius = com.quackers29.businesscraft.config.ConfigLoader.clientTownSearchRadius;
         for (int x = -searchRadius; x <= searchRadius; x += 16) {
             for (int z = -searchRadius; z <= searchRadius; z += 16) {
                 BlockPos chunkPos = playerPos.offset(x, 0, z);

@@ -772,7 +772,7 @@ public class ContractBoard {
             return 0;
         }
         double distance = Math.sqrt(town1.getPosition().distSqr(town2.getPosition()));
-        return (int) Math.ceil(distance / 10.0);
+        return (int) Math.ceil(distance / com.quackers29.businesscraft.config.ConfigLoader.contractCourierBlocksPerEmerald);
     }
 
     /** Players for whom {@code isViewing} holds; only they receive board updates. */

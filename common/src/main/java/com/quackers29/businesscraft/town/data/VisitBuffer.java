@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
 import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
@@ -17,7 +18,6 @@ import java.util.stream.Collectors;
  */
 public class VisitBuffer {
     private static final Logger LOGGER = LoggerFactory.getLogger(VisitBuffer.class);
-    private static final long BUFFER_TIMEOUT_MS = 1000; // 1 second timeout
     
     // Single value object to store visitor count and origin position
     private static class VisitorInfo {
@@ -116,7 +116,7 @@ public class VisitBuffer {
      */
     public boolean shouldProcess() {
         return !visitors.isEmpty() && 
-               System.currentTimeMillis() - lastVisitTime > BUFFER_TIMEOUT_MS;
+               System.currentTimeMillis() - lastVisitTime > ConfigLoader.visitBufferTimeoutMillis;
     }
 
     /**

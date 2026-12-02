@@ -19,8 +19,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class PlayerBoundaryTracker {
     private static final Logger LOGGER = LoggerFactory.getLogger(PlayerBoundaryTracker.class);
-    private static final long MESSAGE_COOLDOWN_MS = 2000; // 2 seconds between messages
-    private static final int TRACKING_INTERVAL_TICKS = 10; // Check every 10 ticks (0.5 seconds)
     private static final Map<UUID, PlayerBoundaryState> playerStates = new ConcurrentHashMap<>();
 
     private static class PlayerBoundaryState {
@@ -33,7 +31,7 @@ public class PlayerBoundaryTracker {
         }
 
         public boolean canSendNotification() {
-            return System.currentTimeMillis() - lastNotificationTime >= MESSAGE_COOLDOWN_MS;
+            return System.currentTimeMillis() - lastNotificationTime >= ConfigLoader.boundaryMessageCooldownMillis;
         }
 
         public void markNotificationSent() {
@@ -52,7 +50,7 @@ public class PlayerBoundaryTracker {
             return;
         }
 
-        if (!TickIntervals.isDue(player.tickCount, TRACKING_INTERVAL_TICKS)) {
+        if (!TickIntervals.isDue(player.tickCount, ConfigLoader.boundaryTrackingIntervalTicks)) {
             return;
         }
 
@@ -62,7 +60,8 @@ public class PlayerBoundaryTracker {
         PlayerBoundaryState state = playerStates.computeIfAbsent(playerId, 
             k -> new PlayerBoundaryState(currentPos));
 
-        if (state.lastPosition != null && state.lastPosition.distSqr(currentPos) < 16) { // 4 block threshold
+        double minMove = ConfigLoader.boundaryMinMoveDistance;
+        if (state.lastPosition != null && state.lastPosition.distSqr(currentPos) < minMove * minMove) {
             return;
         }
 

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import net.minecraft.nbt.CompoundTag;
 import java.util.HashMap;
 import java.util.Map;
@@ -38,12 +39,21 @@ public class SellContract extends Contract {
         return SNAIL_MAIL_UUID.equals(courierId);
     }
 
+    private static long clampQuantity(long quantity) {
+        return Math.max(1L, Math.min(ConfigLoader.contractMaxQuantity, quantity));
+    }
+
+    private static float clampUnitPrice(float price) {
+        return Math.max((float) ConfigLoader.contractMinUnitPrice,
+                Math.min((float) ConfigLoader.contractMaxUnitPrice, price));
+    }
+
     public SellContract(UUID issuerTownId, String issuerTownName, long duration, String resourceId, long quantity,
             float pricePerUnit) {
         super(issuerTownId, issuerTownName, duration);
         this.resourceId = resourceId;
-        this.quantity = Math.max(1L, Math.min(10_000_000L, quantity));
-        this.pricePerUnit = Math.max(0.01f, Math.min(1_000_000f, pricePerUnit));
+        this.quantity = clampQuantity(quantity);
+        this.pricePerUnit = clampUnitPrice(pricePerUnit);
 
         this.buyerTownId = null;
         this.winningTownId = null;
@@ -236,9 +246,9 @@ public class SellContract extends Contract {
     protected void loadAdditional(CompoundTag tag) {
         resourceId = tag.getString("resourceId");
         long loadedQty = tag.getLong("quantity");
-        this.quantity = Math.max(1L, Math.min(10_000_000L, loadedQty)); // Sanitize loaded quantity
+        this.quantity = clampQuantity(loadedQty); // Sanitize loaded quantity
         float loadedPrice = tag.getFloat("pricePerUnit");
-        this.pricePerUnit = Math.max(0.01f, Math.min(1_000_000f, loadedPrice));
+        this.pricePerUnit = clampUnitPrice(loadedPrice);
         if (tag.hasUUID("buyerTownId")) {
             buyerTownId = tag.getUUID("buyerTownId");
         }

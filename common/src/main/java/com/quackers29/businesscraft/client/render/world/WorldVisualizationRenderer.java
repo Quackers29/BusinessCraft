@@ -1,18 +1,21 @@
 package com.quackers29.businesscraft.client.render.world;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RenderHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
+import java.util.function.IntSupplier;
 
 public abstract class WorldVisualizationRenderer {
 
     public static class RenderConfig {
-        private int maxRenderDistance = 128;
+        private IntSupplier maxRenderDistance = () -> ConfigLoader.platformRenderDistance;
         private String renderStage = RenderHelper.RenderStage.AFTER_TRANSLUCENT_BLOCKS;
         
-        public RenderConfig maxRenderDistance(int distance) {
+        /** Read on every frame, so a config reload applies without a restart. */
+        public RenderConfig maxRenderDistance(IntSupplier distance) {
             this.maxRenderDistance = distance;
             return this;
         }
@@ -22,7 +25,7 @@ public abstract class WorldVisualizationRenderer {
             return this;
         }
         
-        public int getMaxRenderDistance() { return maxRenderDistance; }
+        public int getMaxRenderDistance() { return maxRenderDistance.getAsInt(); }
         public String getRenderStage() { return renderStage; }
     }
     

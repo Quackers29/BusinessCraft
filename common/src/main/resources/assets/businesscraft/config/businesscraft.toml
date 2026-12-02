@@ -189,6 +189,10 @@
     wantedBidMultiplier = 5.0
     # Most units a town offers in one automatic sell contract. Default 10000.
     maxSellQuantity = 10000
+    # A new bid must beat the highest by at least this many emeralds. Default 1.0.
+    minBidIncrement = 1.0
+    # A new bid must beat the highest by at least this share of it (0-1). Default 0.1.
+    minBidIncrementShare = 0.1
     # Lowest unit price a town sets on an automatic sell contract. Default 0.1.
     minSellPrice = 0.1
     # Largest quantity any sell contract may hold. Default 10000000.
@@ -244,6 +248,20 @@
     trackingIntervalTicks = 10
     # Blocks a player must move before the boundary is re-checked. Default 4.0.
     minMoveDistance = 4.0
+
+[visualization]
+    # Ticks a platform path or town boundary outline stays on screen. Default 600.
+    durationTicks = 600
+    # Most outlines of one kind shown at once; the oldest are dropped beyond this. Default 50.
+    maxActive = 50
+    # Platform paths are drawn within this many blocks. Default 128.
+    platformRenderDistance = 128
+    # Town boundary outlines are drawn within this many blocks. Default 256.
+    boundaryRenderDistance = 256
+    # Milliseconds between client requests for fresh boundary radii. Default 2000.
+    boundarySyncIntervalMillis = 2000
+    # Blocks around the player the client searches for a Town Centre block. Default 128.
+    townSearchRadius = 128
 
 [research]
     # Let towns research upgrades from upgrades.csv automatically (research is chosen by the town

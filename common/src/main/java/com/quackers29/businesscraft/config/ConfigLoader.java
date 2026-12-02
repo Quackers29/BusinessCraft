@@ -228,6 +228,10 @@ public class ConfigLoader {
     public static volatile double contractWantedBidMultiplier = 5.0;
     /** Most units a town offers in one automatic sell contract. Default 10000. */
     public static volatile int contractMaxSellQuantity = 10000;
+    /** A new bid must beat the highest by at least this many emeralds. Default 1.0. */
+    public static volatile double contractMinBidIncrement = 1.0;
+    /** A new bid must beat the highest by at least this share of it (0-1). Default 0.1. */
+    public static volatile double contractMinBidIncrementShare = 0.1;
     /** Lowest unit price a town sets on an automatic sell contract. Default 0.1. */
     public static volatile double contractMinSellPrice = 0.1;
     /** Largest quantity any sell contract may hold. Default 10000000. */
@@ -276,6 +280,19 @@ public class ConfigLoader {
     public static volatile int boundaryTrackingIntervalTicks = 10;
     /** Blocks a player must move before the boundary is re-checked. Default 4.0. */
     public static volatile double boundaryMinMoveDistance = 4.0;
+
+    /** Ticks a platform path or town boundary outline stays on screen. Default 600. */
+    public static volatile int visualizationDurationTicks = 600;
+    /** Most outlines of one kind shown at once; the oldest are dropped beyond this. Default 50. */
+    public static volatile int visualizationMaxActive = 50;
+    /** Platform paths are drawn within this many blocks. Default 128. */
+    public static volatile int platformRenderDistance = 128;
+    /** Town boundary outlines are drawn within this many blocks. Default 256. */
+    public static volatile int boundaryRenderDistance = 256;
+    /** Milliseconds between client requests for fresh boundary radii. Default 2000. */
+    public static volatile int boundarySyncIntervalMillis = 2000;
+    /** Blocks around the player the client searches for a Town Centre block. Default 128. */
+    public static volatile int clientTownSearchRadius = 128;
 
     /** Quiet time after the last file event before a changed config is reloaded. */
     public static volatile int configReloadDebounceMillis = 250;
@@ -480,6 +497,8 @@ public class ConfigLoader {
                 contractMaxBidMultiplier = readPositiveDouble(config, "contracts.maxBidMultiplier", 3.0);
                 contractWantedBidMultiplier = readPositiveDouble(config, "contracts.wantedBidMultiplier", 5.0);
                 contractMaxSellQuantity = readPositiveInt(config, "contracts.maxSellQuantity", 10000);
+                contractMinBidIncrement = readPositiveDouble(config, "contracts.minBidIncrement", 1.0);
+                contractMinBidIncrementShare = readShare(config, "contracts.minBidIncrementShare", 0.1);
                 contractMinSellPrice = readPositiveDouble(config, "contracts.minSellPrice", 0.1);
                 contractMaxQuantity = readPositiveInt(config, "contracts.maxQuantity", 10000000);
                 contractMinUnitPrice = readPositiveDouble(config, "contracts.minUnitPrice", 0.01);
@@ -504,6 +523,12 @@ public class ConfigLoader {
                 boundaryMessageCooldownMillis = readPositiveInt(config, "player.boundaryMessageCooldownMillis", 2000);
                 boundaryTrackingIntervalTicks = readPositiveInt(config, "player.trackingIntervalTicks", 10);
                 boundaryMinMoveDistance = readPositiveDouble(config, "player.minMoveDistance", 4.0);
+                visualizationDurationTicks = readPositiveInt(config, "visualization.durationTicks", 600);
+                visualizationMaxActive = readPositiveInt(config, "visualization.maxActive", 50);
+                platformRenderDistance = readPositiveInt(config, "visualization.platformRenderDistance", 128);
+                boundaryRenderDistance = readPositiveInt(config, "visualization.boundaryRenderDistance", 256);
+                boundarySyncIntervalMillis = readPositiveInt(config, "visualization.boundarySyncIntervalMillis", 2000);
+                clientTownSearchRadius = readPositiveInt(config, "visualization.townSearchRadius", 128);
             }
 
             // Load registries after config
@@ -917,6 +942,12 @@ public class ConfigLoader {
                 config.set("contracts.maxSellQuantity", contractMaxSellQuantity);
                 config.setComment("contracts.maxSellQuantity",
                         " Most units a town offers in one automatic sell contract. Default 10000.");
+                config.set("contracts.minBidIncrement", contractMinBidIncrement);
+                config.setComment("contracts.minBidIncrement",
+                        " A new bid must beat the highest by at least this many emeralds. Default 1.0.");
+                config.set("contracts.minBidIncrementShare", contractMinBidIncrementShare);
+                config.setComment("contracts.minBidIncrementShare",
+                        " A new bid must beat the highest by at least this share of it (0-1). Default 0.1.");
                 config.set("contracts.minSellPrice", contractMinSellPrice);
                 config.setComment("contracts.minSellPrice",
                         " Lowest unit price a town sets on an automatic sell contract. Default 0.1.");
@@ -989,6 +1020,24 @@ public class ConfigLoader {
                 config.set("player.minMoveDistance", boundaryMinMoveDistance);
                 config.setComment("player.minMoveDistance",
                         " Blocks a player must move before the boundary is re-checked. Default 4.0.");
+                config.set("visualization.durationTicks", visualizationDurationTicks);
+                config.setComment("visualization.durationTicks",
+                        " Ticks a platform path or town boundary outline stays on screen. Default 600.");
+                config.set("visualization.maxActive", visualizationMaxActive);
+                config.setComment("visualization.maxActive",
+                        " Most outlines of one kind shown at once; the oldest are dropped beyond this. Default 50.");
+                config.set("visualization.platformRenderDistance", platformRenderDistance);
+                config.setComment("visualization.platformRenderDistance",
+                        " Platform paths are drawn within this many blocks. Default 128.");
+                config.set("visualization.boundaryRenderDistance", boundaryRenderDistance);
+                config.setComment("visualization.boundaryRenderDistance",
+                        " Town boundary outlines are drawn within this many blocks. Default 256.");
+                config.set("visualization.boundarySyncIntervalMillis", boundarySyncIntervalMillis);
+                config.setComment("visualization.boundarySyncIntervalMillis",
+                        " Milliseconds between client requests for fresh boundary radii. Default 2000.");
+                config.set("visualization.townSearchRadius", clientTownSearchRadius);
+                config.setComment("visualization.townSearchRadius",
+                        " Blocks around the player the client searches for a Town Centre block. Default 128.");
 
                 config.save();
             }
