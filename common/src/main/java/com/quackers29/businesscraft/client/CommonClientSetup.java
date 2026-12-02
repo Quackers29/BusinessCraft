@@ -7,6 +7,8 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.event.ClientRenderEvents;
 import com.quackers29.businesscraft.init.CommonModEntityTypes;
 import com.quackers29.businesscraft.init.CommonModMenuTypes;
+import com.quackers29.businesscraft.menu.TradeMenu;
+import com.quackers29.businesscraft.ui.modal.specialized.BCModalInventoryScreen;
 import com.quackers29.businesscraft.ui.screens.town.PaymentBoardScreen;
 import com.quackers29.businesscraft.ui.screens.platform.PlatformInterfaceScreen;
 import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
@@ -47,6 +49,8 @@ public class CommonClientSetup {
 
         MenuScreens.register(CommonModMenuTypes.TOWN_INTERFACE_MENU.get(), TownInterfaceScreen::new);
         MenuScreens.register(CommonModMenuTypes.PAYMENT_BOARD_MENU.get(), PaymentBoardScreen::new);
+        MenuScreens.<TradeMenu, BCModalInventoryScreen<TradeMenu>>register(CommonModMenuTypes.TRADE_MENU.get(),
+                BCModalInventoryScreen::createTradeScreen);
         MenuScreens.register(CommonModMenuTypes.CONTRACT_BOARD_MENU.get(), ContractBoardScreen::new);
         MenuScreens.register(CommonModMenuTypes.TOURIST_MENU.get(),
                 com.quackers29.businesscraft.ui.screens.TouristScreen::new);

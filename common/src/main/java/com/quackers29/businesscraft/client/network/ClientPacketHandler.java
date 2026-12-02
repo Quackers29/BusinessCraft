@@ -3,11 +3,9 @@ package com.quackers29.businesscraft.client.network;
 import com.quackers29.businesscraft.api.ClientHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.packets.BaseViewModelSyncPacket;
-import com.quackers29.businesscraft.network.packets.misc.PaymentResultPacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponsePacket;
@@ -18,7 +16,6 @@ import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket
 import com.quackers29.businesscraft.network.packets.ui.TownPlatformDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.ClientTownMapCache;
 import com.quackers29.businesscraft.town.viewmodel.IViewModel;
-import com.quackers29.businesscraft.ui.modal.specialized.BCModalInventoryScreen;
 import com.quackers29.businesscraft.ui.modal.specialized.TownMapModal;
 import com.quackers29.businesscraft.ui.screens.town.PaymentBoardScreen;
 import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
@@ -53,8 +50,6 @@ public final class ClientPacketHandler {
             VisitorHistoryManager.openFromServerResponse(visitHistory);
         } else if (packet instanceof BaseViewModelSyncPacket<?> viewModel) {
             applyViewModel(viewModel);
-        } else if (packet instanceof PaymentResultPacket payment) {
-            applyPayment(payment);
         } else if (packet instanceof BufferSlotStorageResponsePacket slots) {
             applyBufferSlots(slots);
         } else if (packet instanceof BufferStorageResponsePacket buffer) {
@@ -98,20 +93,6 @@ public final class ClientPacketHandler {
                 screen.getMenu().refreshDataSlots();
             }
         }
-    }
-
-    private static void applyPayment(PaymentResultPacket packet) {
-        ClientHelper clientHelper = PlatformAccess.getClient();
-        if (clientHelper == null) {
-            return;
-        }
-        clientHelper.executeOnClientThread(() -> {
-            Object currentScreen = clientHelper.getCurrentScreen();
-            if (currentScreen instanceof BCModalInventoryScreen<?> modalScreen
-                    && modalScreen.getMenu() instanceof TradeMenu tradeMenu) {
-                tradeMenu.setOutputItem(packet.getPaymentItem().copy());
-            }
-        });
     }
 
     private static void applyBufferSlots(BufferSlotStorageResponsePacket packet) {

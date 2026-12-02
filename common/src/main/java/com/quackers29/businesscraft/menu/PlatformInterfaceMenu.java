@@ -33,11 +33,7 @@ public class PlatformInterfaceMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        if (level.getBlockEntity(pos) instanceof PlatformInterfaceEntity) {
-            return com.quackers29.businesscraft.network.ServerPacketGuards.withinReach(
-                    player.getX(), player.getY(), player.getZ(), pos);
-        }
-        return false;
+        return MenuGuards.blockMenuValid(level, player, pos, PlatformInterfaceEntity.class);
     }
 
     @Override

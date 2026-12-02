@@ -540,8 +540,8 @@ public ViewModelCache getVmCache() {
      */
     @Override
     public boolean stillValid(Player player) {
-        return player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
-                worldPosition.getZ() + 0.5) < 64;
+        return com.quackers29.businesscraft.menu.MenuGuards.blockMenuValid(level, player, worldPosition,
+                TownInterfaceEntity.class);
     }
 
     /**

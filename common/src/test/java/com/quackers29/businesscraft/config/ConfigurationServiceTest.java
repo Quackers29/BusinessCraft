@@ -37,4 +37,30 @@ class ConfigurationServiceTest {
             service.shutdown();
         }
     }
+
+    @Test
+    void aBurstOfChangesReloadsOnceAfterTheLast() throws IOException, InterruptedException {
+        Path file = Files.writeString(dir.resolve("burst.toml"), "a = 1\n");
+        int saved = ConfigLoader.configReloadDebounceMillis;
+        ConfigurationService service = new ConfigurationService();
+        try {
+            ConfigLoader.configReloadDebounceMillis = 1000;
+            Semaphore reloads = new Semaphore(0);
+            assertTrue(service.registerConfiguration("burst", file, path -> reloads.release()).isSuccess());
+
+            long last = 0;
+            for (int i = 0; i < 4; i++) {
+                last = System.nanoTime();
+                service.scheduleReload("burst");
+                Thread.sleep(100);
+            }
+
+            assertTrue(reloads.tryAcquire(20, TimeUnit.SECONDS));
+            assertTrue(System.nanoTime() - last >= TimeUnit.MILLISECONDS.toNanos(900), "quiet period restarts");
+            assertFalse(reloads.tryAcquire(1500, TimeUnit.MILLISECONDS), "only one reload per burst");
+        } finally {
+            ConfigLoader.configReloadDebounceMillis = saved;
+            service.shutdown();
+        }
+    }
 }

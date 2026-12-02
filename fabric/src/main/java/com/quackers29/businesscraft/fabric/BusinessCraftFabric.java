@@ -72,8 +72,13 @@ public class BusinessCraftFabric implements ModInitializer {
         PlatformAccess.networkMessages = NETWORK_MESSAGES;
         PlatformAccess.touristHelper = TOURIST_HELPER;
 
-        // Load config
-        com.quackers29.businesscraft.config.ConfigLoader.loadConfig();
+        // Loads the config and CSV registries once, and starts watching the config file
+        com.quackers29.businesscraft.config.ConfigLoader.initialize();
+        net.fabricmc.fabric.api.resource.conditions.v1.ResourceConditions.register(
+                new net.minecraft.resources.ResourceLocation(
+                        com.quackers29.businesscraft.config.TownInterfaceRecipeCondition.NAMESPACE,
+                        com.quackers29.businesscraft.config.TownInterfaceRecipeCondition.PATH),
+                json -> com.quackers29.businesscraft.config.TownInterfaceRecipeCondition.test());
         // ClientHelper and RenderHelper will be initialized in clientSetup() - only
         // available on client side
 
@@ -120,10 +125,6 @@ public class BusinessCraftFabric implements ModInitializer {
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(
                 new com.quackers29.businesscraft.fabric.FabricTouristLookReloadListener());
 
-        // Load registries
-        com.quackers29.businesscraft.economy.ResourceRegistry.load();
-        com.quackers29.businesscraft.production.UpgradeRegistry.load();
-
         // Register events
         FabricModEvents.register();
 
@@ -154,6 +155,10 @@ public class BusinessCraftFabric implements ModInitializer {
             FabricModMessages.setServer(null);
             com.quackers29.businesscraft.contract.ContractBoard.clearInstances();
             com.quackers29.businesscraft.town.TownManager.clearInstances();
+            // An integrated server's client keeps watching until the game closes
+            if (server.isDedicatedServer()) {
+                com.quackers29.businesscraft.config.ConfigLoader.shutdownHotReload();
+            }
         });
 
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents

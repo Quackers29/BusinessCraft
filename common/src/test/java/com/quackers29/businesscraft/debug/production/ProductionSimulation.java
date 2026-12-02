@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.debug.production;
 
+import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.api.RegistryHelper;
@@ -30,7 +31,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -222,60 +222,28 @@ public final class ProductionSimulation {
         return Long.parseLong(raw.trim());
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, ?> copyMap(Class<?> owner, String fieldName) {
-        Map<String, ?> live = read(owner, fieldName);
-        return new LinkedHashMap<>(live);
+        return RegistryFields.get(owner, fieldName);
     }
 
-    @SuppressWarnings("unchecked")
     private static void restoreMap(Class<?> owner, String fieldName, Map<String, ?> saved) {
-        Map<String, Object> live = read(owner, fieldName);
-        live.clear();
-        live.putAll(saved);
+        RegistryFields.set(owner, fieldName, saved);
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, List<?>> copyKitMap() {
-        Map<String, List<?>> live = read(BiomeRegistry.class, "GEN_KITS");
-        Map<String, List<?>> copy = new LinkedHashMap<>();
-        for (Map.Entry<String, List<?>> entry : live.entrySet()) {
-            copy.put(entry.getKey(), new ArrayList<>(entry.getValue()));
-        }
-        return copy;
+        return RegistryFields.get(BiomeRegistry.class, "GEN_KITS");
     }
 
-    @SuppressWarnings("unchecked")
     private static void restoreKitMap(Map<String, List<?>> saved) {
-        Map<String, List<Object>> live = read(BiomeRegistry.class, "GEN_KITS");
-        live.clear();
-        for (Map.Entry<String, List<?>> entry : saved.entrySet()) {
-            live.put(entry.getKey(), new ArrayList<>(entry.getValue()));
-        }
+        RegistryFields.set(BiomeRegistry.class, "GEN_KITS", saved);
     }
 
-    @SuppressWarnings("unchecked")
     private static List<?> copyGlobalKits() {
-        List<?> live = read(BiomeRegistry.class, "GLOBAL_KITS");
-        return new ArrayList<>(live);
+        return RegistryFields.get(BiomeRegistry.class, "GLOBAL_KITS");
     }
 
-    @SuppressWarnings("unchecked")
     private static void restoreGlobalKits(List<?> saved) {
-        List<Object> live = read(BiomeRegistry.class, "GLOBAL_KITS");
-        live.clear();
-        live.addAll(saved);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T> T read(Class<?> owner, String name) {
-        try {
-            Field field = owner.getDeclaredField(name);
-            field.setAccessible(true);
-            return (T) field.get(null);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(owner.getSimpleName() + "." + name, e);
-        }
+        RegistryFields.set(BiomeRegistry.class, "GLOBAL_KITS", saved);
     }
 
     private static void deleteTree(Path root) {

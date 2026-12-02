@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.production;
 
+import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,43 +51,26 @@ class ProductionRegistryTest {
 
     // --- reflection helpers ---
 
-    @SuppressWarnings("unchecked")
-    private <K, V> Map<K, V> snapshotMap(String fieldName) throws Exception {
-        Field f = ProductionRegistry.class.getDeclaredField(fieldName);
-        f.setAccessible(true);
-        Map<K, V> cur = (Map<K, V>) f.get(null);
-        return new HashMap<>(cur); // shallow copy of entries is enough (we replace contents)
+    private <K, V> Map<K, V> snapshotMap(String fieldName) {
+        return RegistryFields.get(ProductionRegistry.class, fieldName);
     }
 
-    @SuppressWarnings("unchecked")
-    private <K, V> void restoreMap(String fieldName, Map<K, V> snapshot) throws Exception {
-        Field f = ProductionRegistry.class.getDeclaredField(fieldName);
-        f.setAccessible(true);
-        Map<K, V> cur = (Map<K, V>) f.get(null);
-        cur.clear();
-        cur.putAll(snapshot);
+    private <K, V> void restoreMap(String fieldName, Map<K, V> snapshot) {
+        RegistryFields.set(ProductionRegistry.class, fieldName, snapshot);
     }
 
-    private void putRecipe(ProductionRecipe r) throws Exception {
-        Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
-        f.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ProductionRecipe> recipes = (Map<String, ProductionRecipe>) f.get(null);
-        recipes.put(r.getId(), r);
+    private void putRecipe(ProductionRecipe r) {
+        RegistryFields.<String, ProductionRecipe>mutableMap(ProductionRegistry.class, "RECIPES").put(r.getId(), r);
     }
 
-    private void clearRecipes() throws Exception {
-        Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
-        f.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ProductionRecipe> recipes = (Map<String, ProductionRecipe>) f.get(null);
-        recipes.clear();
+    private void clearRecipes() {
+        RegistryFields.mutableMap(ProductionRegistry.class, "RECIPES").clear();
     }
 
     private void invokeCalculateEstimatedValues() throws Exception {
-        Method m = ProductionRegistry.class.getDeclaredMethod("calculateEstimatedValues");
+        Method m = ProductionRegistry.class.getDeclaredMethod("calculateEstimatedValues", Map.class);
         m.setAccessible(true);
-        m.invoke(null);
+        m.invoke(null, RegistryFields.<Object>get(ProductionRegistry.class, "RECIPES"));
     }
 
     private float invokeResolveQuantity(ResourceAmount ra) throws Exception {

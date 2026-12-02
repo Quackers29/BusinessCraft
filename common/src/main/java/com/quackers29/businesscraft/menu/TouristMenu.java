@@ -38,7 +38,6 @@ public class TouristMenu extends AbstractContainerMenu {
     public static final int DATA_COUNT = 7;
     private static final int FLAG_ANY_TOWN = 1;
     private static final int FLAG_STATIONARY = 2;
-    private static final double MAX_DISTANCE_SQR = 64.0 * 64.0;
 
     private final ContainerData data;
     private final TouristScreenData opened;
@@ -77,7 +76,8 @@ public class TouristMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (player.level().isClientSide || tourist == null || !(player instanceof ServerPlayer serverPlayer)) {
+        if (player.level().isClientSide || tourist == null || !(player instanceof ServerPlayer serverPlayer)
+                || !stillValid(player)) {
             return false;
         }
         List<TouristTradeCatalog.TradeDef> defs = defs();
@@ -123,7 +123,7 @@ public class TouristMenu extends AbstractContainerMenu {
         if (tourist == null) {
             return true;
         }
-        return tourist.isAlive() && !tourist.isRemoved() && player.distanceToSqr(tourist) <= MAX_DISTANCE_SQR;
+        return MenuGuards.entityMenuValid(player, tourist);
     }
 
     @Override

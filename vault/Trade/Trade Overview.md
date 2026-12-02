@@ -18,3 +18,6 @@ tags:
 
 ## How it connects
 Sell contracts are created autonomously by towns with surplus stock ([[Town/Town Overview|Town]]) or by players. Completed sales update [[Economy/Economy Overview|Economy]] global market prices, and contract items and payouts land on each town's Payment Board. Contract timings and feature toggles live in [[Config/Config Overview|Config]] (`businesscraft.toml`).
+
+## Manual player trading (`trading.enabled`, off by default)
+The server owns the trade screen's slots. A trade sells what is really in the input slot (plain items only: tagged or damaged stacks are refused), takes the payment from the town's currency stock, caps it at `trading.maxPaymentPerTrade`, and puts it in the output slot with any overflow going to the player's inventory. Closing the screen returns anything left in either slot.

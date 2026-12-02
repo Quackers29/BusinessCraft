@@ -19,6 +19,8 @@ public class FabricClientSetup implements ClientModInitializer {
     public void onInitializeClient() {
         try {
             com.quackers29.businesscraft.client.network.ClientPacketHandler.register();
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(
+                    client -> com.quackers29.businesscraft.config.ConfigLoader.shutdownHotReload());
             // CRITICAL: Register client-side packet handlers FIRST
             registerClientPackets();
 

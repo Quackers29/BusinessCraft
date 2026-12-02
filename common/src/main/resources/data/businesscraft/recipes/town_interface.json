@@ -1,4 +1,14 @@
 {
+  "conditions": [
+    {
+      "type": "businesscraft:craftable_town_interface"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "businesscraft:craftable_town_interface"
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "pattern": [
     "OOO",

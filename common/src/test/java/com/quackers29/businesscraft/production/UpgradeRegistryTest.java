@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.production;
 
+import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
@@ -58,38 +59,20 @@ class UpgradeRegistryTest {
 
     // --- reflection helpers (pattern from T-019 and T-025) ---
 
-    @SuppressWarnings("unchecked")
-    private Map<String, UpgradeNode> snapshotNodes() throws Exception {
-        Field f = UpgradeRegistry.class.getDeclaredField("NODES");
-        f.setAccessible(true);
-        Map<String, UpgradeNode> cur = (Map<String, UpgradeNode>) f.get(null);
-        return new HashMap<>(cur);
+    private Map<String, UpgradeNode> snapshotNodes() {
+        return RegistryFields.get(UpgradeRegistry.class, "NODES");
     }
 
-    @SuppressWarnings("unchecked")
-    private void restoreNodes(Map<String, UpgradeNode> snapshot) throws Exception {
-        Field f = UpgradeRegistry.class.getDeclaredField("NODES");
-        f.setAccessible(true);
-        Map<String, UpgradeNode> cur = (Map<String, UpgradeNode>) f.get(null);
-        cur.clear();
-        if (snapshot != null) {
-            cur.putAll(snapshot);
-        }
+    private void restoreNodes(Map<String, UpgradeNode> snapshot) {
+        RegistryFields.set(UpgradeRegistry.class, "NODES", snapshot);
     }
 
-    private void clearNodes() throws Exception {
-        Field f = UpgradeRegistry.class.getDeclaredField("NODES");
-        f.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, UpgradeNode> cur = (Map<String, UpgradeNode>) f.get(null);
-        cur.clear();
+    private void clearNodes() {
+        getNodesMap().clear();
     }
 
-    @SuppressWarnings("unchecked")
-    private Map<String, UpgradeNode> getNodesMap() throws Exception {
-        Field f = UpgradeRegistry.class.getDeclaredField("NODES");
-        f.setAccessible(true);
-        return (Map<String, UpgradeNode>) f.get(null);
+    private Map<String, UpgradeNode> getNodesMap() {
+        return RegistryFields.mutableMap(UpgradeRegistry.class, "NODES");
     }
 
     // --- test double ---

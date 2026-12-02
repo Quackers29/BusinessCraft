@@ -4,7 +4,6 @@ import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -13,8 +12,8 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.BlockPos;
 
-import java.util.function.Consumer;
 import java.util.function.BiFunction;
+import com.quackers29.businesscraft.ui.util.ScreenNavigationHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,10 +27,6 @@ import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
  */
 public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends AbstractContainerScreen<T> {
     private static final Logger LOGGER = LoggerFactory.getLogger(BCModalInventoryScreen.class);
-
-    // Screen properties
-    private final Screen parentScreen;
-    private final Consumer<BCModalInventoryScreen<T>> onCloseCallback;
 
     // Colors (with defaults)
     private int backgroundColor = com.quackers29.businesscraft.ui.theme.UiTheme.PANEL;
@@ -61,26 +56,15 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
 
     /**
      * Constructor for the modal inventory screen
-     * 
-     * @param title           The title to display at the top of the screen
-     * @param parentScreen    The parent screen to return to when closing
-     * @param menu            The container menu for this inventory
+     *
+     * @param menu            The server-opened container menu
      * @param playerInventory The player's inventory
+     * @param title           The title to display at the top of the screen
      * @param inventoryType   The type of inventory to display
-     * @param onCloseCallback Optional callback to execute when closing (can be
-     *                        null)
      */
-    public BCModalInventoryScreen(
-            Component title,
-            Screen parentScreen,
-            T menu,
-            Inventory playerInventory,
-            InventoryType inventoryType,
-            Consumer<BCModalInventoryScreen<T>> onCloseCallback) {
+    public BCModalInventoryScreen(T menu, Inventory playerInventory, Component title, InventoryType inventoryType) {
         super(menu, playerInventory, title);
-        this.parentScreen = parentScreen;
         this.inventoryType = inventoryType;
-        this.onCloseCallback = onCloseCallback;
         this.displayTitle = title; // Initialize display title with the original title
 
         // Move the title and inventory label off-screen to hide them (we'll draw our
@@ -121,11 +105,9 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
         // Render darkened background
-        if (parentScreen != null) {
-            this.renderBackground(guiGraphics);
-            // Additional dark overlay for better contrast
-            guiGraphics.fill(0, 0, this.width, this.height, 0xB0000000);
-        }
+        this.renderBackground(guiGraphics);
+        // Additional dark overlay for better contrast
+        guiGraphics.fill(0, 0, this.width, this.height, 0xB0000000);
 
         // First render the background container
         renderBg(guiGraphics, partialTicks, mouseX, mouseY);
@@ -709,27 +691,10 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
             return false;
         }
 
-        // Calculate trade value for feedback
-        int itemCount = inputStack.getCount();
-        int emeraldsEarned = Math.max(1, itemCount / 10);
-        String itemName = inputStack.getHoverName().getString();
-
+        // The server reports the outcome in chat.
         boolean success = tradeMenu.processTrade();
         if (success) {
             playClickSound();
-
-            // Show success message
-            if (this.minecraft != null && this.minecraft.player != null) {
-                String message = String.format("Trade Complete! Got %d emerald%s",
-                        emeraldsEarned, emeraldsEarned == 1 ? "" : "s");
-                this.minecraft.player.displayClientMessage(Component.literal(message), true);
-            }
-        } else {
-            // Show error message
-            if (this.minecraft != null && this.minecraft.player != null) {
-                this.minecraft.player.displayClientMessage(
-                        Component.literal("Trade failed! Town doesn't want this."), true);
-            }
         }
         return success;
     }
@@ -778,13 +743,16 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
      */
     @Override
     public void onClose() {
-        // Execute callback BEFORE switching screens to preserve state
-        if (this.onCloseCallback != null) {
-            this.onCloseCallback.accept(this);
+        BlockPos townPos = menu instanceof TradeMenu tradeMenu ? tradeMenu.getTownBlockPos() : null;
+        if (this.minecraft.player == null) {
+            super.onClose();
+            return;
         }
-
-        // Return to parent screen AFTER callback executes
-        this.minecraft.setScreen(this.parentScreen);
+        // Closes the server menu, which returns anything left in the trade slots.
+        this.minecraft.player.closeContainer();
+        if (townPos != null) {
+            ScreenNavigationHelper.returnToTownInterface(this.minecraft, this.minecraft.player, townPos);
+        }
     }
 
     /**
@@ -796,23 +764,10 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
         return false;
     }
 
-    /**
-     * Create a trade inventory screen
-     */
-    public static <T extends AbstractContainerMenu> BCModalInventoryScreen<T> createTradeScreen(
-            Component title,
-            Screen parentScreen,
-            T menu,
-            Inventory playerInventory,
-            Consumer<BCModalInventoryScreen<T>> onCloseCallback) {
-
-        return new BCModalInventoryScreen<>(
-                title,
-                parentScreen,
-                menu,
-                playerInventory,
-                InventoryType.TRADE,
-                onCloseCallback)
+    /** Screen factory for the server-opened trade menu. */
+    public static BCModalInventoryScreen<TradeMenu> createTradeScreen(TradeMenu menu, Inventory playerInventory,
+            Component title) {
+        return new BCModalInventoryScreen<>(menu, playerInventory, title, InventoryType.TRADE)
                 .withBackButtonText("Back")
                 .withTitleScale(1.0f);
     }

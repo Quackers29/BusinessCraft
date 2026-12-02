@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.debug.TownDataSnapshotBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -22,7 +23,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Op-only command: {@code /bc debug dump} — writes a full-picture SNBT snapshot
+ * Admin command ({@code network.adminPermissionLevel}): {@code /bc debug dump} — writes a full-picture SNBT snapshot
  * of all town / contract / market / platform data under
  * {@code <world>/businesscraft/dumps/}.
  */
@@ -39,7 +40,7 @@ public final class DumpTownDataCommand {
         dispatcher.register(Commands.literal("bc")
                 .then(Commands.literal("debug")
                         .then(Commands.literal("dump")
-                                .requires(source -> source.hasPermission(2))
+                                .requires(source -> source.hasPermission(ServerPacketGuards.adminPermissionLevel()))
                                 .executes(DumpTownDataCommand::execute))));
     }
 

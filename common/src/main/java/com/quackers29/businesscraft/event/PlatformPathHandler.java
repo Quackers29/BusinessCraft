@@ -34,7 +34,7 @@ public class PlatformPathHandler {
         }
 
         PlatformPathSessions.Session session = PlatformPathSessions.get(player.getUUID());
-        if (session == null) {
+        if (session == null || !session.canResolveTown(level.dimension(), level::hasChunkAt)) {
             return false;
         }
 

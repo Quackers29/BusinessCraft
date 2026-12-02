@@ -1,20 +1,25 @@
 package com.quackers29.businesscraft.menu;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.FriendlyByteBuf;
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import net.minecraft.core.BlockPos;
+
+import java.util.List;
+import java.util.function.Consumer;
 
 public class TradeMenu extends AbstractContainerMenu {
     // Constants for the number of slots
     private static final int INVENTORY_SIZE = 2; // 1 input slot, 1 output slot
-    private static final int SLOT_INPUT = 0;
+    public static final int SLOT_INPUT = 0;
     private static final int SLOT_OUTPUT = 1;
     
     // ItemHandlers for the trading inventory
@@ -22,6 +27,9 @@ public class TradeMenu extends AbstractContainerMenu {
     
     // Store the position of the town block
     private BlockPos townBlockPos;
+
+    /** Level the owning player was in when the menu opened. */
+    private final Level level;
     
     // Slot positions
     public static final int SLOT_INPUT_X = 44;
@@ -60,6 +68,8 @@ public class TradeMenu extends AbstractContainerMenu {
             this.tradeInventory = PlatformAccess.getItemHandlers().createItemStackHandler(INVENTORY_SIZE);
         }
 
+        this.level = playerInventory.player.level();
+
         // Add slots for the trade inventory
         this.addSlot((Slot) PlatformAccess.getItemHandlers().createSlot(this.tradeInventory, SLOT_INPUT, SLOT_INPUT_X, SLOT_INPUT_Y));
         this.addSlot((Slot) PlatformAccess.getItemHandlers().createWithdrawalOnlySlot(this.tradeInventory, SLOT_OUTPUT, SLOT_OUTPUT_X, SLOT_OUTPUT_Y));
@@ -81,7 +91,37 @@ public class TradeMenu extends AbstractContainerMenu {
     // Check if the player can interact with the menu
     @Override
     public boolean stillValid(Player player) {
-        return true; // Allow interaction regardless of position
+        return MenuGuards.blockMenuValid(level, player, townBlockPos, TownInterfaceEntity.class);
+    }
+
+    /** Anything left in the trade slots goes back to the player. */
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        if (player.level().isClientSide()) {
+            return;
+        }
+        boolean gone = !player.isAlive()
+                || (player instanceof ServerPlayer serverPlayer && serverPlayer.hasDisconnected());
+        drainSlots(this.slots.subList(0, INVENTORY_SIZE), stack -> {
+            if (gone) {
+                player.drop(stack, false);
+            } else {
+                player.getInventory().placeItemBackInInventory(stack);
+            }
+        });
+    }
+
+    /** Empties each slot, handing every non-empty stack to {@code sink}. */
+    static void drainSlots(List<Slot> slots, Consumer<ItemStack> sink) {
+        for (Slot slot : slots) {
+            ItemStack stack = slot.getItem();
+            if (!stack.isEmpty()) {
+                ItemStack copy = stack.copy();
+                slot.set(ItemStack.EMPTY);
+                sink.accept(copy);
+            }
+        }
     }
     
     // Handle shift-clicking items between slots
@@ -121,37 +161,28 @@ public class TradeMenu extends AbstractContainerMenu {
         return itemstack;
     }
     
-    // Process the trade when requested
-    public boolean processTrade() {
-        Object stackObj = PlatformAccess.getItemHandlers().getStackInSlot(this.tradeInventory, SLOT_INPUT);
-        if (stackObj instanceof net.minecraft.world.item.ItemStack stack) {
-            if (stack.isEmpty()) {
-                return false;
-            }
-
-            // Don't move the item directly - instead send it to the server for processing
-            // The server will decide if the town accepts the trade and sends back emeralds
-            PlatformAccess.getNetworkMessages().sendToServer(new TradeResourcePacket(townBlockPos, stack.copy(), SLOT_INPUT));
-
-            // Remove the input item now, payment will be handled by server response
-            PlatformAccess.getItemHandlers().extractItem(this.tradeInventory, SLOT_INPUT, stack.getCount(), false);
-
-            return true;
-        }
-        return false;
-    }
-    
     /**
-     * Sets an item in the output slot directly (used for server-side trade responses)
+     * Client side: asks the server to sell the input stack. The server moves the
+     * items and the payment; slot sync updates this menu.
      */
-    public void setOutputItem(ItemStack itemStack) {
-        Object outputStackObj = PlatformAccess.getItemHandlers().getStackInSlot(tradeInventory, SLOT_OUTPUT);
-        if (!itemStack.isEmpty() && outputStackObj instanceof net.minecraft.world.item.ItemStack outputStack && outputStack.isEmpty()) {
-            // Place the item in the output slot
-            PlatformAccess.getItemHandlers().insertItem(tradeInventory, SLOT_OUTPUT, itemStack, false);
+    public boolean processTrade() {
+        ItemStack stack = getInputSlot().getItem();
+        if (stack.isEmpty()) {
+            return false;
         }
+        PlatformAccess.getNetworkMessages().sendToServer(
+                new TradeResourcePacket(townBlockPos, stack.copy(), SLOT_INPUT));
+        return true;
     }
-    
+
+    public Slot getInputSlot() {
+        return this.slots.get(SLOT_INPUT);
+    }
+
+    public Slot getOutputSlot() {
+        return this.slots.get(SLOT_OUTPUT);
+    }
+
     /**
      * Get the position of the town block
      * @return The BlockPos of the town block

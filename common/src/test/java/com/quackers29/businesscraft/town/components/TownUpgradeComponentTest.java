@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.production.UpgradeNode;
@@ -103,17 +104,13 @@ class TownUpgradeComponentTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, UpgradeNode> snapshotNodes() throws Exception {
-        Field f = UpgradeRegistry.class.getDeclaredField("NODES");
-        f.setAccessible(true);
-        Map<String, UpgradeNode> cur = (Map<String, UpgradeNode>) f.get(null);
+        Map<String, UpgradeNode> cur = RegistryFields.mutableMap(UpgradeRegistry.class, "NODES");
         return new HashMap<>(cur);
     }
 
     @SuppressWarnings("unchecked")
     private void restoreNodes(Map<String, UpgradeNode> snapshot) throws Exception {
-        Field f = UpgradeRegistry.class.getDeclaredField("NODES");
-        f.setAccessible(true);
-        Map<String, UpgradeNode> cur = (Map<String, UpgradeNode>) f.get(null);
+        Map<String, UpgradeNode> cur = RegistryFields.mutableMap(UpgradeRegistry.class, "NODES");
         cur.clear();
         if (snapshot != null) cur.putAll(snapshot);
     }

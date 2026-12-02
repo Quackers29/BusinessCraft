@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.debug.production;
 
+import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.config.ConfigLoader;
@@ -22,7 +23,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -204,11 +204,8 @@ class ProductionEventLogTest {
         return null;
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, ProductionRecipe> recipes() throws Exception {
-        Field field = ProductionRegistry.class.getDeclaredField("RECIPES");
-        field.setAccessible(true);
-        return (Map<String, ProductionRecipe>) field.get(null);
+    private static Map<String, ProductionRecipe> recipes() {
+        return RegistryFields.mutableMap(ProductionRegistry.class, "RECIPES");
     }
 
     private static final class SimItems implements RegistryHelper {

@@ -160,6 +160,48 @@ public class ContractBoard {
         }
     }
 
+    /**
+     * Removes every contract from the world's board, unwinding what each still holds, and
+     * refreshes players viewing the board.
+     *
+     * @return how many contracts were removed
+     */
+    public static int clearAll(ServerLevel level) {
+        ContractBoard board = get(level);
+        int removed = board.clearAndRefund();
+        com.quackers29.businesscraft.town.TownManager.get(board.level).markDirty();
+        return removed;
+    }
+
+    /**
+     * Unsold cargo returns to the seller, bid and courier escrow to the bidders, and sold but
+     * undelivered cargo goes to the buyer who already paid for it.
+     */
+    int clearAndRefund() {
+        for (Contract contract : contracts) {
+            if (!(contract instanceof SellContract sc)) {
+                continue;
+            }
+            if (sc.getWinningTownId() == null) {
+                if (!sc.isCompleted()) {
+                    returnSellerCargo(sc);
+                }
+            } else if (!sc.isDelivered()) {
+                if (!sc.isCompleted()) {
+                    invalidatePickupReward(sc);
+                }
+                processContractDelivery(sc, level);
+            }
+            refundLosingBidders(sc);
+            refundCourierEscrow(sc);
+        }
+        int removed = contracts.size();
+        contracts.clear();
+        markDirty();
+        broadcastUpdate();
+        return removed;
+    }
+
     public void updateContract(Contract contract) {
         markDirty();
     }
@@ -317,6 +359,20 @@ public class ContractBoard {
         return true;
     }
 
+    /**
+     * A courier collects cargo only in the town's dimension, within its boundary plus
+     * {@code contracts.courierPickupMargin} blocks.
+     */
+    static <D> boolean canCollectCargo(D townDimension, D playerDimension, net.minecraft.core.BlockPos playerPos,
+            net.minecraft.core.BlockPos townPos, int boundaryRadius) {
+        if (!townDimension.equals(playerDimension)) {
+            return false;
+        }
+        double maxDist = (double) boundaryRadius
+                + Math.max(0, com.quackers29.businesscraft.config.ConfigLoader.contractCourierPickupMargin);
+        return playerPos.distSqr(townPos) <= maxDist * maxDist;
+    }
+
     private void handleCourierAcceptance(SellContract sc, UUID contractId, UUID courierId, ServerLevel level) {
         net.minecraft.server.level.ServerPlayer player = level.getServer().getPlayerList()
                 .getPlayer(courierId);
@@ -332,11 +388,11 @@ public class ContractBoard {
             return;
         }
 
-        double distSqr = player.blockPosition().distSqr(sellerTown.getPosition());
-        double maxDist = sellerTown.getBoundaryRadius() + 10;
-        if (distSqr > maxDist * maxDist) {
-            LOGGER.warn("Cannot accept courier job: player too far from seller town (dist={}, max={})",
-                    Math.sqrt(distSqr), maxDist);
+        // Towns resolve in the board's level, so the courier has to be standing in it.
+        if (!canCollectCargo(level.dimension(), player.level().dimension(), player.blockPosition(),
+                sellerTown.getPosition(), sellerTown.getBoundaryRadius())) {
+            LOGGER.warn("Cannot accept courier job: player {} is not at seller town {}",
+                    player.getName().getString(), sellerTown.getName());
             return;
         }
 
