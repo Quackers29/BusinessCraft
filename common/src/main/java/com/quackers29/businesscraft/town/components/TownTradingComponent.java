@@ -41,13 +41,18 @@ public class TownTradingComponent implements TownComponent {
     @Override
     public void tick() {
         // Restock logic
+        boolean restocked = false;
         for (Map.Entry<String, TradingStock> entry : stocks.entrySet()) {
             TradingStock stock = entry.getValue();
             if (stock.current < stock.learnedMin) {
                 stock.current += ConfigLoader.tradingRestockRate;
                 // Clamp to max? Or just let it grow?
                 // For now, just simple linear growth
+                restocked |= ConfigLoader.tradingRestockRate != 0f;
             }
+        }
+        if (restocked) {
+            town.markSaveNeeded();
         }
     }
 
@@ -58,6 +63,9 @@ public class TownTradingComponent implements TownComponent {
         }
         if ("happiness".equals(resourceId)) {
             return town.getHappiness();
+        }
+        if ("wu".equals(resourceId)) {
+            return town.getWorkUnits();
         }
 
         // "tourist" = Current Active Tourists (Active + Pending Spawns)
@@ -103,6 +111,11 @@ public class TownTradingComponent implements TownComponent {
             return;
         }
 
+        if ("wu".equals(resourceId)) {
+            town.addWorkUnits((long) amount);
+            return;
+        }
+
         // 1. Update Real Economy Storage
         ResourceType type = ResourceRegistry.get(resourceId);
         if (type != null && type.getMcItemId() != null) {
@@ -134,6 +147,7 @@ public class TownTradingComponent implements TownComponent {
             newAmount = 0;
 
         stock.current = newAmount;
+        town.markDirty();
     }
 
     public float getStorageCap(String resourceId) {
@@ -147,6 +161,10 @@ public class TownTradingComponent implements TownComponent {
         // Tourist Cap
         if ("tourist".equals(resourceId)) {
             return town.getUpgrades().getModifier("tourist_cap");
+        }
+
+        if ("wu".equals(resourceId)) {
+            return town.getWorkUnitCap();
         }
 
         // Historical stats have no cap

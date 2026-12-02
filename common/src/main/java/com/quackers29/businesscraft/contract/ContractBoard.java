@@ -66,6 +66,11 @@ public class ContractBoard {
         }
     }
 
+    /** Forgets the board of an unloaded level. */
+    public static void evict(ServerLevel level) {
+        INSTANCES.remove(level);
+    }
+
     public static void clearInstances() {
         INSTANCES.clear();
     }
@@ -347,6 +352,7 @@ public class ContractBoard {
                                     destTown.removeEscrowResource(net.minecraft.world.item.Items.EMERALD, escrowed);
                                     sc.setEscrowedCourierCost(sc.getEscrowedCourierCost() - escrowed);
                                 }
+                                destTown.markDirty();
                                 LOGGER.info(
                                         "Contract {} delivery completed! Reward {} emeralds added to {} for courier {}",
                                         contractId, rewardAmount, destTown.getName(), sc.getCourierId());
@@ -416,6 +422,16 @@ public class ContractBoard {
                 sc.getWinningTownId() == null ? courierId.toString() : sc.getWinningTownId().toString(),
                 destTown == null ? destTownName : destTown.getName());
 
+        grantCourierCargo(sellerTown, sc, courierId, destTownName);
+
+        markDirty();
+        broadcastUpdate();
+    }
+
+    /** Puts the contract cargo on the seller's payment board for the courier to collect. */
+    void grantCourierCargo(com.quackers29.businesscraft.town.Town sellerTown, SellContract sc, UUID courierId,
+            String destTownName) {
+        UUID contractId = sc.getId();
         // Cargo is split into stacks of at most the item's max stack size.
         java.util.List<net.minecraft.world.item.ItemStack> rewards = com.quackers29.businesscraft.util.ContractItemHelper
                 .createContractItems(
@@ -434,10 +450,8 @@ public class ContractBoard {
             sellerTown.getPaymentBoard().getRewardById(rewardId).ifPresent(entry -> {
                 entry.addMetadata("contractId", contractId.toString());
             });
+            sellerTown.markDirty();
         }
-
-        markDirty();
-        broadcastUpdate();
     }
 
     private void closeAuctions() {

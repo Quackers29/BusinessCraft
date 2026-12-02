@@ -2,6 +2,8 @@ package com.quackers29.businesscraft.block.entity;
 
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.util.HandlerSlots;
+import com.quackers29.businesscraft.util.TownInputSlot;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.service.TouristVehicleManager;
@@ -113,7 +115,8 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 
 public class TownInterfaceEntity extends BlockEntity
         implements MenuProvider, BlockEntityTicker<TownInterfaceEntity>, WorldlyContainer {
-    private final Object itemHandler = PlatformAccess.getItemHandlers().createItemStackHandler(1);
+    private final Object itemHandler = PlatformAccess.getItemHandlers()
+            .createFilteredItemStackHandler(1, TownInputSlot::accepts, this::setChanged);
     private Object lazyItemHandler = PlatformAccess.getItemHandlers().getEmptyLazyOptional();
 
     private TownBufferManager bufferManager;
@@ -412,15 +415,7 @@ public ViewModelCache getVmCache() {
             return false;
         }
 
-        if (bufferManager != null && bufferManager.getBufferHandler() instanceof Container bufferContainer) {
-            for (int i = 0; i < bufferContainer.getContainerSize(); i++) {
-                if (!bufferContainer.getItem(i).isEmpty()) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
+        return HandlerSlots.isEmpty(PlatformAccess.getItemHandlers(), getBufferHandler());
     }
 
     /**
@@ -431,12 +426,7 @@ public ViewModelCache getVmCache() {
             Object stack = PlatformAccess.getItemHandlers().getStackInSlot(itemHandler, 0);
             return stack instanceof ItemStack ? (ItemStack) stack : ItemStack.EMPTY;
         } else if (slot >= 1 && slot <= 18) {
-            if (bufferManager != null && bufferManager.getBufferHandler() instanceof Container bufferContainer) {
-                int bufferSlot = slot - 1;
-                if (bufferSlot < bufferContainer.getContainerSize()) {
-                    return bufferContainer.getItem(bufferSlot);
-                }
-            }
+            return HandlerSlots.get(PlatformAccess.getItemHandlers(), getBufferHandler(), slot - 1);
         }
         return ItemStack.EMPTY;
     }
@@ -447,13 +437,9 @@ public ViewModelCache getVmCache() {
     public void setItem(int slot, ItemStack stack) {
         if (slot == 0) {
             PlatformAccess.getItemHandlers().setStackInSlot(itemHandler, 0, stack);
+            setChanged();
         } else if (slot >= 1 && slot <= 18) {
-            if (bufferManager != null && bufferManager.getBufferHandler() instanceof Container bufferContainer) {
-                int bufferSlot = slot - 1;
-                if (bufferSlot < bufferContainer.getContainerSize()) {
-                    bufferContainer.setItem(bufferSlot, stack);
-                }
-            }
+            HandlerSlots.set(PlatformAccess.getItemHandlers(), getBufferHandler(), slot - 1, stack);
         }
     }
 
@@ -496,10 +482,7 @@ public ViewModelCache getVmCache() {
      * Checks if the specified item can be placed in the slot
      */
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        if (slot == 0) {
-            return true;
-        }
-        return false;
+        return slot == 0 && TownInputSlot.accepts(stack);
     }
 
     /**
@@ -528,10 +511,7 @@ public ViewModelCache getVmCache() {
      * face
      */
     public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction direction) {
-        if (direction != Direction.DOWN && slot == 0) {
-            return true;
-        }
-        return false;
+        return direction != Direction.DOWN && canPlaceItem(slot, stack);
     }
 
     /**
@@ -552,11 +532,8 @@ public ViewModelCache getVmCache() {
     public void clearContent() {
         PlatformAccess.getItemHandlers().setStackInSlot(itemHandler, 0, ItemStack.EMPTY);
 
-        if (bufferManager != null && bufferManager.getBufferHandler() instanceof Container bufferContainer) {
-            for (int i = 0; i < bufferContainer.getContainerSize(); i++) {
-                bufferContainer.setItem(i, ItemStack.EMPTY);
-            }
-        }
+        setChanged();
+        HandlerSlots.clear(PlatformAccess.getItemHandlers(), getBufferHandler());
     }
 
     /**
@@ -1048,11 +1025,17 @@ public ViewModelCache getVmCache() {
                         return;
                     }
 
+                    // Never consume what the slot should not have taken, such as enchanted gear
+                    if (!TownInputSlot.accepts(stack)) {
+                        return;
+                    }
+
                     Town town = TownManager.get(sLevel).getTown(townId);
                     if (town != null) {
                         Item item = stack.getItem();
                         stack.shrink(1);
                         town.addResource(item, 1);
+                        setChanged();
 
                         syncTownData();
                     }

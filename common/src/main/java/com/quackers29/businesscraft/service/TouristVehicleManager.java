@@ -30,7 +30,7 @@ public class TouristVehicleManager {
     private final CreateTrainAdapter createTrains = new CreateTrainAdapter();
 
     // Maps to track vehicle positions for movement detection
-    private final Map<UUID, Vec3> lastVehiclePositions = new HashMap<>();
+    private final VehiclePositionTracker lastVehiclePositions = new VehiclePositionTracker();
 
     /**
      * Attempts to mount available tourists to nearby vehicles
@@ -119,8 +119,13 @@ public class TouristVehicleManager {
      */
     private boolean isStopped(Entity vehicle) {
         Vec3 currentPos = vehicle.position();
-        Vec3 lastPos = lastVehiclePositions.put(vehicle.getUUID(), currentPos);
+        Vec3 lastPos = rememberPosition(vehicle, currentPos);
         return lastPos != null && currentPos.distanceTo(lastPos) < ConfigLoader.minecartStopThreshold;
+    }
+
+    private Vec3 rememberPosition(Entity vehicle, Vec3 position) {
+        return lastVehiclePositions.update(vehicle.getUUID(), position, vehicle.level().getGameTime(),
+                ConfigLoader.vehiclePositionRetentionSeconds * 20L, ConfigLoader.maxTrackedVehicles);
     }
 
     /**
@@ -146,10 +151,8 @@ public class TouristVehicleManager {
             }
 
             Vec3 currentPos = minecart.position();
-            Vec3 lastPos = lastVehiclePositions.get(minecart.getUUID());
-
-            // Store current position for next check
-            lastVehiclePositions.put(minecart.getUUID(), currentPos);
+            // Stores the current position for the next check
+            Vec3 lastPos = rememberPosition(minecart, currentPos);
 
             // Skip if this is the first time we've seen this minecart
             if (lastPos == null) {

@@ -72,6 +72,18 @@ public final class PlatformLearnedRoutes {
 
     private final Map<UUID, Entry> entries = new HashMap<>();
     private long lastDecayTick = -1L;
+    private Runnable changeListener;
+
+    /** Called after learning changes the routes, so the owner can flag itself for saving. */
+    public void setChangeListener(Runnable listener) {
+        this.changeListener = listener;
+    }
+
+    private void changed() {
+        if (changeListener != null) {
+            changeListener.run();
+        }
+    }
 
     public Map<UUID, Entry> snapshotEntries() {
         Map<UUID, Entry> copy = new HashMap<>();
@@ -86,13 +98,17 @@ public final class PlatformLearnedRoutes {
     }
 
     public void clear() {
+        boolean had = !entries.isEmpty();
         entries.clear();
         lastDecayTick = -1L;
+        if (had) {
+            changed();
+        }
     }
 
     public void removeDestination(UUID townId) {
-        if (townId != null) {
-            entries.remove(townId);
+        if (townId != null && entries.remove(townId) != null) {
+            changed();
         }
     }
 
@@ -102,6 +118,7 @@ public final class PlatformLearnedRoutes {
             lastDecayTick = currentTick;
             return;
         }
+        boolean had = !entries.isEmpty();
         List<UUID> toRemove = new ArrayList<>();
         for (Map.Entry<UUID, Entry> e : entries.entrySet()) {
             Entry entry = e.getValue();
@@ -119,6 +136,9 @@ public final class PlatformLearnedRoutes {
             entries.remove(id);
         }
         lastDecayTick = currentTick;
+        if (had) {
+            changed();
+        }
     }
 
     public void recordSuccess(UUID destinationTownId, long currentTick, double weight, long tripDurationTicks,
@@ -138,6 +158,7 @@ public final class PlatformLearnedRoutes {
         entry.score += weight;
         entry.lastUpdateTick = currentTick;
         trimAndPrune(maxEntries, pruneFloor);
+        changed();
     }
 
     public void recordFailure(UUID destinationTownId, long currentTick, double penalty,
@@ -156,6 +177,7 @@ public final class PlatformLearnedRoutes {
         } else {
             trimAndPrune(maxEntries, pruneFloor);
         }
+        changed();
     }
 
     private void trimAndPrune(int maxEntries, double pruneFloor) {

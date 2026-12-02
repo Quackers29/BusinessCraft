@@ -18,6 +18,15 @@ public class TouristAllocationTracker {
     // Map of origin town ID to target town allocation trackers
     private static final Map<UUID, DestinationTracker> originTrackers = new HashMap<>();
     
+    /** Forgets every allocation; the next world starts from nothing. */
+    public static void clear() {
+        originTrackers.clear();
+    }
+
+    static int trackedOrigins() {
+        return originTrackers.size();
+    }
+
     /**
      * Records a tourist spawn for tracking allocation fairness. Any-town tickets
      * have no allocated destination and are not counted.

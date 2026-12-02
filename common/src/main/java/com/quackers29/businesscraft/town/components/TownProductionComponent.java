@@ -27,6 +27,7 @@ public class TownProductionComponent implements TownComponent {
 
     private final Town town;
     private final Map<String, Float> recipeProgress = new HashMap<>(); // recipeId -> days accumulated
+    private final FractionalCarry carry = new FractionalCarry();
     /** Last stall reason per recipe. In memory only; a reload logs the stall once. */
     private final Map<String, String> stallState = new HashMap<>();
 
@@ -364,7 +365,7 @@ public class TownProductionComponent implements TownComponent {
                 // consuming pop?
                 continue;
             } else if (resourceId.equals("wu")) {
-                long taken = (long) amount;
+                long taken = carry.take(inputKey(recipe, resourceId), amount);
                 town.addWorkUnits(-taken);
                 consumed.merge(resourceId, taken, Long::sum);
                 continue;
@@ -376,7 +377,7 @@ public class TownProductionComponent implements TownComponent {
                 net.minecraft.world.item.Item item = com.quackers29.businesscraft.api.PlatformAccess.getRegistry()
                         .getItem(type.getMcItemId());
                 if (item != null) {
-                    long taken = (long) amount;
+                    long taken = carry.take(inputKey(recipe, resourceId), amount);
                     town.addResource(item, -taken);
                     consumed.merge(resourceId, taken, Long::sum);
                 }
@@ -389,10 +390,13 @@ public class TownProductionComponent implements TownComponent {
             ResolvedResource resolved = resolveDynamicAmount(output.resourceId, output.amountExpression);
             String resId = resolved.id();
             float amount = resolved.amount();
-            long applied = (long) amount;
+            boolean stat = !resId.equals("pop") && !resId.equals("tourist") && !resId.equals("wu")
+                    && com.quackers29.businesscraft.economy.ResourceRegistry.get(resId) == null;
+            // Stats keep their fraction as a modifier; everything else is counted in whole units
+            long applied = stat ? (long) amount : carry.take(outputKey(recipe, resId), amount);
 
             if (resId.equals("pop")) {
-                int add = populationRoom(amount);
+                int add = populationRoom(applied);
                 applied = add;
                 if (add > 0) {
                     town.setPopulation((int) town.getPopulation() + add);
@@ -565,11 +569,13 @@ public class TownProductionComponent implements TownComponent {
         CompoundTag progressTag = new CompoundTag();
         recipeProgress.forEach(progressTag::putFloat);
         tag.put("recipeProgress", progressTag);
+        tag.put("recipeCarry", carry.save());
     }
 
     @Override
     public void load(CompoundTag tag) {
         recipeProgress.clear();
+        carry.load(tag.getCompound("recipeCarry"));
         if (tag.contains("recipeProgress")) {
             CompoundTag progressTag = tag.getCompound("recipeProgress");
             progressTag.getAllKeys().forEach(key -> recipeProgress.put(key, progressTag.getFloat(key)));
@@ -695,6 +701,14 @@ public class TownProductionComponent implements TownComponent {
      * How many people this output may add without passing {@code pop_cap}.
      * A cap of 0 or less means the CSV did not set one, so the output is not clamped.
      */
+    private static String inputKey(ProductionRecipe recipe, String resourceId) {
+        return recipe.getId() + "|in|" + resourceId;
+    }
+
+    private static String outputKey(ProductionRecipe recipe, String resourceId) {
+        return recipe.getId() + "|out|" + resourceId;
+    }
+
     private int populationRoom(float amount) {
         int add = (int) amount;
         if (add <= 0) {
@@ -774,7 +788,8 @@ public class TownProductionComponent implements TownComponent {
                 cap = town.getTrading().getStorageCap(resId);
             }
 
-            if (current + amount > cap) {
+            // Items, tourists and work units arrive in whole units, remainder included
+            if (current + Math.max(amount, carry.peek(outputKey(recipe, resId), amount)) > cap) {
                 return "output_full:" + resId;
             }
         }

@@ -5,6 +5,9 @@ import com.quackers29.businesscraft.network.CommonPackets;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PacketDescriptor;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -69,7 +72,15 @@ public final class ForgeModMessages {
     }
 
     public static void sendToAllTrackingChunk(Object message, Level level, BlockPos pos) {
-        CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(pos)), message);
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        // Never load a chunk just to send: an unloaded chunk has nobody tracking it
+        LevelChunk chunk = serverLevel.getChunkSource()
+                .getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        if (chunk != null) {
+            CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> chunk), message);
+        }
     }
 
     private record ForgePacketContext(
