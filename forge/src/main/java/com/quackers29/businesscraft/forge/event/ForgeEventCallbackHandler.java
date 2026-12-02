@@ -2,9 +2,9 @@ package com.quackers29.businesscraft.forge.event;
 
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.EventCallbacks;
+import com.quackers29.businesscraft.event.RightClickDispatch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
@@ -81,20 +81,20 @@ public class ForgeEventCallbackHandler {
     }
 
     @SubscribeEvent
-    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().isClientSide()) {
-            return;
-        }
-
-        Player player = event.getEntity();
-        Level level = event.getLevel();
-        BlockPos clickedPos = event.getPos();
-
-        for (EventCallbacks.RightClickBlockCallback callback : rightClickBlockCallbacks) {
-            if (callback.onRightClickBlock(player, level, clickedPos)) {
-                event.setCanceled(true);
-                break; // If one callback cancels, cancel the event
+    public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        // Same as Fabric: a respawned player is set up again like a fresh login
+        if (event.getEntity() instanceof ServerPlayer serverPlayer) {
+            for (EventCallbacks.PlayerLoginCallback callback : playerLoginCallbacks) {
+                callback.onPlayerLogin(serverPlayer, serverPlayer.serverLevel(), serverPlayer.blockPosition());
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (RightClickDispatch.dispatch(rightClickBlockCallbacks, event.getLevel().isClientSide(), event.getHand(),
+                event.getEntity(), event.getLevel(), event.getPos())) {
+            event.setCanceled(true);
         }
     }
 

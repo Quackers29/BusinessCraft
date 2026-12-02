@@ -1,11 +1,7 @@
 package com.quackers29.businesscraft.fabric.event;
 
 import com.quackers29.businesscraft.api.EventCallbacks;
-import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.fabric.FabricModMessages;
-import com.quackers29.businesscraft.network.packets.ui.OpenTownInterfacePacket;
-import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.api.ITownDataProvider;
+import com.quackers29.businesscraft.event.RightClickDispatch;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -13,17 +9,13 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionHand;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
 
 /**
  * Fabric event handler wrapper that invokes platform-agnostic callbacks.
@@ -111,21 +103,10 @@ public class FabricEventCallbackHandler {
         });
 
         // Right Click Block
-        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (hand != InteractionHand.MAIN_HAND)
-                return InteractionResult.PASS;
-
-            BlockPos pos = hitResult.getBlockPos();
-
-            // Call registered callbacks
-            for (EventCallbacks.RightClickBlockCallback callback : rightClickBlockCallbacks) {
-                if (callback.onRightClickBlock(player, world, pos)) {
-                    return InteractionResult.FAIL;
-                }
-            }
-
-            return InteractionResult.PASS;
-        });
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> RightClickDispatch.dispatch(
+                rightClickBlockCallbacks, world.isClientSide(), hand, player, world, hitResult.getBlockPos())
+                        ? InteractionResult.FAIL
+                        : InteractionResult.PASS);
 
         // Register Commands
         net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT

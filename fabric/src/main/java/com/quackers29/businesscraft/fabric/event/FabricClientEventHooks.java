@@ -2,15 +2,10 @@ package com.quackers29.businesscraft.fabric.event;
 
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.EventCallbacks;
-import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.network.packets.ui.OpenTownInterfacePacket;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.Level;
 
 /**
  * Client-only Fabric event wiring. Kept out of {@link FabricEventCallbackHandler}
@@ -48,6 +43,16 @@ public final class FabricClientEventHooks {
         return false;
     }
 
+    /**
+     * Runs the level unload callbacks for a client level being left, on disconnect and (from
+     * {@code MinecraftMixin}) on a dimension change, as Forge's {@code LevelEvent.Unload} does.
+     */
+    public static void dispatchClientLevelUnload(Level level) {
+        for (EventCallbacks.LevelUnloadCallback callback : FabricEventCallbackHandler.levelUnloadCallbacks) {
+            callback.onLevelUnload(level);
+        }
+    }
+
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             DevShowcaseHooks.get().onClientTick();
@@ -59,21 +64,8 @@ public final class FabricClientEventHooks {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             com.quackers29.businesscraft.client.ClientStateReset.clearAll();
             if (client.level != null) {
-                for (EventCallbacks.LevelUnloadCallback callback : FabricEventCallbackHandler.levelUnloadCallbacks) {
-                    callback.onLevelUnload(client.level);
-                }
+                dispatchClientLevelUnload(client.level);
             }
-        });
-
-        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (hand != InteractionHand.MAIN_HAND) {
-                return InteractionResult.PASS;
-            }
-            BlockPos pos = hitResult.getBlockPos();
-            if (world.getBlockState(pos).getBlock() instanceof com.quackers29.businesscraft.block.TownInterfaceBlock) {
-                PlatformAccess.getNetworkMessages().sendToServer(new OpenTownInterfacePacket(pos));
-            }
-            return InteractionResult.PASS;
         });
 
         WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
