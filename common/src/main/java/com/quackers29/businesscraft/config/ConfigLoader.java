@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
@@ -161,6 +162,14 @@ public class ConfigLoader {
     /** Top learned towns shown on Platform Interface tooltips in AUTO mode. */
     public static int jadeMaxLearnedRoutesInTooltip = 3;
 
+    private static final Executor DIRECT = Runnable::run;
+    /** Where hot reloads run: the server thread while a world is loaded, as registries are not thread-safe. */
+    private static volatile Executor reloadExecutor = DIRECT;
+
+    public static void setReloadExecutor(Executor executor) {
+        reloadExecutor = executor == null ? DIRECT : executor;
+    }
+
     public static final ConfigLoader INSTANCE = new ConfigLoader();
 
     private ConfigLoader() {
@@ -175,7 +184,7 @@ public class ConfigLoader {
             ConfigurationService.getInstance().registerConfiguration(
                     "businesscraft-main",
                     configPath,
-                    filePath -> loadConfig());
+                    filePath -> reloadExecutor.execute(ConfigLoader::loadConfig));
         } catch (Exception e) {
             LOGGER.warn("Failed to register configuration for hot-reloading: {}", e.getMessage());
         }

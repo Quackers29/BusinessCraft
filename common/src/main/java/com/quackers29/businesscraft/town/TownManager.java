@@ -48,6 +48,7 @@ public class TownManager {
                 TownSavedData::create,
                 TownSavedData.NAME);
         this.boundaryService = new TownBoundaryService();
+        com.quackers29.businesscraft.config.ConfigLoader.setReloadExecutor(level.getServer());
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "TownManager initialized for level: {}",
                 level.dimension().location());
     }
@@ -123,6 +124,7 @@ public class TownManager {
     public static void clearInstances() {
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Clearing {} TownManager instances", INSTANCES.size());
         INSTANCES.clear();
+        com.quackers29.businesscraft.config.ConfigLoader.setReloadExecutor(null);
     }
 
     /**
