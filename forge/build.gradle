@@ -3,18 +3,20 @@
 
 plugins {
     id 'java'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
-    id 'org.parchmentmc.librarian.forgegradle' version '1.+'
+    id 'net.minecraftforge.gradle' version "${forge_gradle_version}"
+    id 'org.parchmentmc.librarian.forgegradle' version "${librarian_version}"
 }
 
-archivesBaseName = 'businesscraft-forge'
+base {
+    archivesName = 'businesscraft-forge'
+}
 
 // Dev-only showcase / smoke harness sourceSet (wired into runClient/runServer, excluded from jar).
 // Created via create('showcase') so -Pshowcase=<scenes> never shadows the sourceSet name.
 def showcaseSourceSet = sourceSets.create('showcase')
 
 minecraft {
-    mappings channel: 'parchment', version: '2023.06.26-1.20.1'
+    mappings channel: 'parchment', version: "${parchment_version}"
 
     runs {
         client {
@@ -48,7 +50,7 @@ minecraft {
 }
 
 dependencies {
-    minecraft 'net.minecraftforge:forge:1.20.1-47.1.0'
+    minecraft "net.minecraftforge:forge:${mc_version}-${forge_version}"
 
     // Include common module source directly
     compileOnly project(':common')
@@ -58,7 +60,31 @@ dependencies {
     runtimeOnly fg.deobf("curse.maven:jade-324717:${jade_forge_curse_file}")
 
     // JetBrains annotations for @NotNull/@Nullable
-    compileOnly 'org.jetbrains:annotations:23.0.0'
+    compileOnly "org.jetbrains:annotations:${jetbrains_annotations_version}"
+
+    // Unit tests of the loader adapters; no running game
+    testImplementation "org.junit.jupiter:junit-jupiter:${junit_version}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testCompileOnly "org.jetbrains:annotations:${jetbrains_annotations_version}"
+}
+
+test {
+    useJUnitPlatform()
+    // Loader libraries write logs/ into the working directory
+    def testRunDir = layout.buildDirectory.dir('test-run').get().asFile
+    workingDir testRunDir
+    doFirst { testRunDir.mkdirs() }
+    testLogging {
+        events "passed", "skipped", "failed"
+    }
+}
+
+processResources {
+    def tokens = [mcVersion: mc_version, forgeVersion: forge_version]
+    inputs.properties(tokens)
+    filesMatching('META-INF/mods.toml') {
+        filter(org.apache.tools.ant.filters.ReplaceTokens, tokens: tokens)
+    }
 }
 
 // Include common module source directly
@@ -87,6 +113,8 @@ jar {
 
     // Common resources are merged via sourceSets; keep first on path if any clash
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    from(rootProject.file('LICENSE'))
 }
 
 // Dev-only client flags. -PquickPlay=<save> jumps into that world.

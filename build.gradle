@@ -62,16 +62,16 @@ task buildAll {
     description = 'Builds all modules (common, forge, fabric)'
 }
 
-// Task to run client (delegate to common module)
+// Task to run client (delegate to forge module)
 task runClient {
-    dependsOn ':common:runClient'
-    description = 'Runs the development client'
+    dependsOn ':forge:runClient'
+    description = 'Runs the Forge development client'
 }
 
-// Task to run server (delegate to common module)
+// Task to run server (delegate to forge module)
 task runServer {
-    dependsOn ':common:runServer'
-    description = 'Runs the development server'
+    dependsOn ':forge:runServer'
+    description = 'Runs the Forge development server'
 }
 
 // Task to run Fabric client (delegate to fabric module)
