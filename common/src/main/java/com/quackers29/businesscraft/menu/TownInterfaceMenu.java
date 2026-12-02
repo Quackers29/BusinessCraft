@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.menu;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
@@ -12,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -41,23 +43,16 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
     private UUID townId;
     private final OverviewSyncSchedule overviewSync = new OverviewSyncSchedule();
 
-    // Add ContainerData field for syncing values between server and client
-    private static final int DATA_TOURIST_COUNT = 1;
-    private static final int DATA_MAX_TOURISTS = 2;
-    private static final int DATA_POPULATION = 3;
-    private static final int DATA_WORK_UNITS = 4;
-    private static final int DATA_WORK_UNIT_CAP = 5;
-    private SimpleContainerData data;
+    /** Values synced by vanilla container data. Everything else travels in view-models. */
+    private static final int DATA_MAX_TOURISTS = 0;
+    private static final int DATA_COUNT = 1;
+    private final ContainerData data;
 
     // Town properties for UI display (fallbacks)
     private String townName = "New Town";
     private int townLevel = 1;
     private int townPopulation = 5; // Default population to 5 like TownBlock
     private int townReputation = 50;
-
-    // Tourism data (fallbacks)
-    private int currentTourists = 0;
-    private int maxTourists = 5;
 
     // WU data (fallbacks)
     private int workUnits = 0;
@@ -81,9 +76,8 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
         this.level = inv.player.level();
         this.player = inv.player;
 
-        // Initialize container data with 6 slots and sensible defaults
-        // Initialize container data - NOW UNUSED/EMPTY as we use ViewModel syncing
-        this.data = new SimpleContainerData(0);
+        // The server reads the live town; the client holds what vanilla syncs into these slots
+        this.data = level.isClientSide() ? new SimpleContainerData(DATA_COUNT) : serverData();
         addDataSlots(this.data);
 
         // Client side: initialize with default values if needed, but ViewModel should
@@ -140,15 +134,9 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
                             entity.setChanged(); // Triggers sendBlockUpdated -> getUpdateTag -> ClientSyncHelper
                         }
 
-                        // --- REPLACED BY TownInterfaceViewModelSyncPacket (Phase 2.3) ---
-                        // Town stats are now synced via updateTownInterfaceViewModel in
-                        // TownInterfaceEntity
-                        // which is triggered by ticks or events, minimizing packet spam.
-                        // Force a sync of the view model to this player right now
+                        // Force a sync of the view models to this player right now
                         if (be instanceof TownInterfaceEntity entity
                                 && inv.player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                            entity.updateInterfaceVM();
-                            entity.syncAllDirtyTownVMsToPlayers();
                             entity.syncAllTownVMsTo(sp);
                         }
 
@@ -322,38 +310,41 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Gets the maximum number of tourists this town can support
+     * Gets the maximum number of tourists this town can support. Zero until the first container data
+     * sync reaches the client.
      */
     public int getMaxTourists() {
-        // First try to get from our ContainerData which is synced between server and
-        // client
-        if (hasDataSlot(DATA_MAX_TOURISTS)) {
-            int maxTouristsFromData = data.get(DATA_MAX_TOURISTS);
-            if (maxTouristsFromData > 0) {
-                return maxTouristsFromData;
-            }
-        }
+        return data.get(DATA_MAX_TOURISTS);
+    }
 
-        // If data isn't available yet or we're on server side
-        if (town != null) {
-            return (int) town.getMaxTourists();
-        }
-
-        // Try to get max tourists from town entity
-        if (level != null) {
-            if (level.getBlockEntity(pos) instanceof TownInterfaceEntity townEntity) {
-                // In TownBlockEntity, we need to get the Town and then get the max tourists
-                UUID entityTownId = townEntity.getTownId();
-                if (entityTownId != null && level instanceof ServerLevel serverLevel) {
-                    Town townFromEntity = TownManager.get(serverLevel).getTown(entityTownId);
-                    if (townFromEntity != null) {
-                        return (int) townFromEntity.getMaxTourists();
-                    }
+    private ContainerData serverData() {
+        return new ContainerData() {
+            @Override
+            public int get(int index) {
+                if (index != DATA_MAX_TOURISTS || town == null) {
+                    return 0;
                 }
+                return maxTouristsDataValue(town.getMaxTourists(), ConfigLoader.maxTouristsPerTown);
             }
-        }
 
-        return maxTourists; // Default fallback
+            @Override
+            public void set(int index, int value) {
+                // Read-only: the town is authoritative
+            }
+
+            @Override
+            public int getCount() {
+                return DATA_COUNT;
+            }
+        };
+    }
+
+    /**
+     * The town's tourist limit, held to {@code tourists.maxTouristsPerTown} and to the 16 bits vanilla
+     * container data carries.
+     */
+    static int maxTouristsDataValue(long townMaximum, int configuredCap) {
+        return (int) Math.max(0, Math.min(Math.min(townMaximum, configuredCap), Short.MAX_VALUE));
     }
 
     public int getTownLevel() {
@@ -383,10 +374,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
     public void setTaxesEnabled(boolean enabled) {
         this.taxesEnabled = enabled;
         // In a real implementation, this would trigger a server-side update
-    }
-
-    private boolean hasDataSlot(int index) {
-        return data != null && index >= 0 && index < data.getCount();
     }
 
     /**

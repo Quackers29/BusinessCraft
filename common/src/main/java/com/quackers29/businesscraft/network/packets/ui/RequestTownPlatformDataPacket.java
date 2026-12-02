@@ -89,7 +89,8 @@ public class RequestTownPlatformDataPacket implements BCPacket {
                                 platform.getEnabledDestinations(),
                                 platform.getSearchRadius(),
                                 platform.getSpread(),
-                                platform.getInterfacePos());
+                                platform.getInterfacePos(),
+                    platform.getDestinationMode());
                     }
 
                     PlatformAccess.getNetworkMessages().sendToPlayer(response, player);

@@ -87,25 +87,18 @@ class TownProductionComponentTest {
     private Map<String, ProductionRecipe> snapshotRecipes() throws Exception {
         Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
         f.setAccessible(true);
-        Map<String, ProductionRecipe> cur = (Map<String, ProductionRecipe>) f.get(null);
-        return new HashMap<>(cur);
+        return (Map<String, ProductionRecipe>) f.get(null);
     }
 
-    @SuppressWarnings("unchecked")
     private void restoreRecipes(Map<String, ProductionRecipe> snap) throws Exception {
         Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
         f.setAccessible(true);
-        Map<String, ProductionRecipe> cur = (Map<String, ProductionRecipe>) f.get(null);
-        cur.clear();
-        cur.putAll(snap);
+        f.set(null, snap);
     }
 
+    /** The registry publishes immutable maps, so the test swaps in its own. */
     private void clearRecipes() throws Exception {
-        Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
-        f.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ProductionRecipe> r = (Map<String, ProductionRecipe>) f.get(null);
-        r.clear();
+        restoreRecipes(new HashMap<>());
     }
 
     private void putRecipe(ProductionRecipe r) throws Exception {
@@ -125,15 +118,16 @@ class TownProductionComponentTest {
     }
 
     private float invokeEvaluate(String expr) throws Exception {
-        Method m = TownProductionComponent.class.getDeclaredMethod("evaluateExpression", String.class);
-        m.setAccessible(true);
-        return (float) m.invoke(comp, expr);
+        Field f = TownProductionComponent.class.getDeclaredField("variables");
+        f.setAccessible(true);
+        return com.quackers29.businesscraft.data.parsers.AmountExpression.parse("x", expr)
+                .evaluate((com.quackers29.businesscraft.data.parsers.AmountExpression.Variables) f.get(comp));
     }
 
     private Object invokeResolve(String rawId, String expr) throws Exception {
-        Method m = TownProductionComponent.class.getDeclaredMethod("resolveDynamicAmount", String.class, String.class);
+        Method m = TownProductionComponent.class.getDeclaredMethod("resolveDynamicAmount", ResourceAmount.class);
         m.setAccessible(true);
-        return m.invoke(comp, rawId, expr);
+        return m.invoke(comp, new ResourceAmount(rawId, expr));
     }
 
     private float invokeEffective(ProductionRecipe r) throws Exception {

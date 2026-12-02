@@ -160,19 +160,7 @@ public final class ClientPacketHandler {
         CompoundTag platformTag = new CompoundTag();
         ListTag platformsTag = new ListTag();
         for (TownPlatformDataResponsePacket.PlatformInfo platform : packet.getPlatforms().values()) {
-            com.quackers29.businesscraft.platform.Platform restored = new com.quackers29.businesscraft.platform.Platform(
-                    platform.id);
-            restored.setName(platform.name);
-            restored.setEnabled(platform.enabled);
-            restored.setStartPos(platform.startPos);
-            restored.setEndPos(platform.endPos);
-            restored.setSearchRadius(platform.searchRadius);
-            restored.setSpread(platform.spread);
-            restored.setInterfacePos(platform.interfacePos);
-            for (java.util.UUID destId : platform.enabledDestinations) {
-                restored.enableDestination(destId);
-            }
-            platformsTag.add(restored.toNBT());
+            platformsTag.add(platform.toPlatform().toNBT());
         }
         platformTag.put("platforms", platformsTag);
         return platformTag;

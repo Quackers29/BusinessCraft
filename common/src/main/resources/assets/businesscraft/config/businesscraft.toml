@@ -18,8 +18,6 @@
     townNames = ["Riverside", "Hillcrest", "Meadowbrook", "Oakville", "Stonebridge", "Willowglen", "Sunnyvale", "Cedarwood", "Maplehaven", "Brookside", "Fairview", "Pinehurst", "Elmwood", "Greystone"]
     # Visit history entries each town keeps. Default 50.
     maxVisitHistory = 50
-    # Ticks between a town recalculating the resources it wants. Default 20.
-    wantCalculationIntervalTicks = 20
     # Ticks between server refreshes of an open town overview menu. Default 20.
     overviewRefreshTicks = 20
 
@@ -81,6 +79,8 @@
     autoScoreHalfLifeMinutes = 10080.0
     # AUTO: learned scores below this are removed
     autoPruneFloor = 0.05
+    # AUTO: learned-route results kept per town while its Town Centre chunk is unloaded; the oldest are dropped
+    autoMaxPendingRouteEvents = 256
     # AUTO: maximum learned destination towns kept per platform
     autoMaxLearnedTowns = 12
     # AUTO: total learned score before learned routes affect spawns
@@ -249,6 +249,8 @@
     # Let towns research upgrades from upgrades.csv automatically (research is chosen by the town
     # AI, not by players)
     enabled = false
+    # Ticks between recalculations of what each town wants for its next upgrade
+    wantsIntervalTicks = 100
     # Slowest research speed multiplier a town can be pushed down to. Default 0.1.
     minSpeedModifier = 0.1
     # Ticks between an idle town picking its next research. Default 200.
@@ -287,6 +289,8 @@
     maxStorageSlotIndex = 64
     # Maximum item stack count accepted in a single C2S storage/trade packet
     maxItemTransferCount = 64
+    # Least ticks between client updates while items drain through a Town Centre's input slot
+    slotSyncIntervalTicks = 10
     # Maximum bid amount accepted in C2S contract bid packets
     maxBidAmount = 1000000.0
     # Largest amount of one item accepted as a new town's initial resources. Default 3456.

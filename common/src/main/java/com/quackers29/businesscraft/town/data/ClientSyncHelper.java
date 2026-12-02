@@ -1,5 +1,9 @@
 package com.quackers29.businesscraft.town.data;
 
+import net.minecraft.server.level.ServerPlayer;
+import com.quackers29.businesscraft.menu.PaymentBoardMenu;
+import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
+import java.util.function.Function;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.town.Town;
@@ -509,28 +513,40 @@ public class ClientSyncHelper {
     }
 
     /**
-     * Notifies all nearby players of slot-based buffer storage changes for
-     * real-time UI updates
-     * This is the new method that preserves exact slot positions
+     * Pushes a town's buffer slots to the players who have that town's Payment Board open. The packet
+     * names no town, so it must never reach anyone looking at another board.
      */
-    public static void notifyBufferSlotStorageChange(ServerLevel level, UUID townId, SlotBasedStorage slotStorage) {
-        if (level == null || townId == null || slotStorage == null)
+    public static void notifyBufferSlotStorageChange(ServerLevel level, BlockPos townPos,
+            SlotBasedStorage slotStorage) {
+        if (level == null || townPos == null || slotStorage == null) {
             return;
-
-        // Send new BufferSlotStorageResponsePacket to all players in the area
-        // This ensures Payment Board UI updates in real-time with exact slot
-        // preservation
-        com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket packet = new com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket(
-                slotStorage);
-
-        // Send to all players within a reasonable distance of any town blocks
-        level.players().forEach(player -> {
-            // Send to all players - the client will filter based on which UI is open
+        }
+        List<ServerPlayer> viewers = boardViewers(level.players(),
+                player -> player.containerMenu instanceof PaymentBoardMenu menu ? menu.getTownBlockPos() : null,
+                townPos);
+        if (viewers.isEmpty()) {
+            return;
+        }
+        BufferSlotStorageResponsePacket packet = new BufferSlotStorageResponsePacket(slotStorage);
+        for (ServerPlayer player : viewers) {
             PlatformAccess.getNetworkMessages().sendToPlayer(packet, player);
-        });
-
+        }
         DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,
-                "Sent slot-based buffer storage update for town {} to {} players", townId, level.players().size());
+                "Sent buffer storage update for town at {} to {} players", townPos, viewers.size());
+    }
+
+    /**
+     * @param viewedBoard the town position of the Payment Board a player has open, or null
+     * @return the players whose open Payment Board belongs to the town at {@code townPos}
+     */
+    static <P> List<P> boardViewers(List<P> players, Function<P, BlockPos> viewedBoard, BlockPos townPos) {
+        List<P> viewers = new ArrayList<>();
+        for (P player : players) {
+            if (townPos.equals(viewedBoard.apply(player))) {
+                viewers.add(player);
+            }
+        }
+        return viewers;
     }
 
     // ============================================================================

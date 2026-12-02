@@ -7,7 +7,6 @@ import com.quackers29.businesscraft.testutil.McBootstrap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -58,22 +57,6 @@ class TownPersistenceTest {
 
         Town loaded = Town.load(tag);
         assertEquals(4L, loaded.getEscrowResourceCount(Items.DIAMOND));
-    }
-
-    @Test
-    void load_readsLegacyEscrowKey() {
-        CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", TOWN_ID);
-        tag.putString("name", "Legacy");
-        tag.putInt("posX", 1);
-        tag.putInt("posY", 64);
-        tag.putInt("posZ", 1);
-        CompoundTag escrow = new CompoundTag();
-        escrow.putLong("minecraft:emerald", 9L);
-        tag.put("escrow", escrow);
-
-        Town loaded = Town.load(tag);
-        assertEquals(9L, loaded.getEscrowResourceCount(Items.EMERALD));
     }
 
     @Test

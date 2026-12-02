@@ -75,7 +75,7 @@ class PlatformInterfaceLinkTest {
     void atCap_isRejectedWithTheTownIdentified() {
         PlatformPlacement.Decision decision = PlatformPlacement.evaluate(
                 new BlockPos(8, 64, 0),
-                List.of(town(TOWN_A, CENTRE, 50, PlatformManager.MAX_PLATFORMS, List.of())));
+                List.of(town(TOWN_A, CENTRE, 50, com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown, List.of())));
         assertFalse(decision.accepted());
         assertEquals(PlatformPlacement.Reject.AT_CAP, decision.reject());
         assertEquals(TOWN_A, decision.townId());
@@ -131,12 +131,12 @@ class PlatformInterfaceLinkTest {
         assertNull(manager.addInterfacePlatform(new BlockPos(4, 64, 0)));
         assertNotNull(manager.addInterfacePlatform(new BlockPos(5, 64, 0)));
 
-        while (manager.getPlatformCount() < PlatformManager.MAX_PLATFORMS) {
+        while (manager.getPlatformCount() < com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown) {
             int i = manager.getPlatformCount();
             assertNotNull(manager.addInterfacePlatform(new BlockPos(i * 5, 70, 0)));
         }
         assertNull(manager.addInterfacePlatform(new BlockPos(200, 64, 0)));
-        assertEquals(PlatformManager.MAX_PLATFORMS, manager.getPlatformCount());
+        assertEquals(com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown, manager.getPlatformCount());
     }
 
     @Test
@@ -210,7 +210,7 @@ class PlatformInterfaceLinkTest {
 
         assertEquals(PlatformManager.RelinkResult.DUPLICATE, manager.relink(UUID.randomUUID(), pos));
 
-        while (manager.getPlatformCount() < PlatformManager.MAX_PLATFORMS) {
+        while (manager.getPlatformCount() < com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown) {
             assertNotNull(manager.addInterfacePlatform(new BlockPos(manager.getPlatformCount() * 6, 80, 0)));
         }
         assertEquals(PlatformManager.RelinkResult.AT_CAP,
@@ -348,7 +348,8 @@ class PlatformInterfaceLinkTest {
 
             TownPlatformDataResponsePacket packet = new TownPlatformDataResponsePacket(TOWN_A);
             packet.setTownInfo("Hillcrest", 12, 4, 50);
-            packet.addPlatform(platformId, "North Gate", false, start, end, Set.of(DEST), 25, 7, interfacePos);
+            packet.addPlatform(platformId, "North Gate", false, start, end, Set.of(DEST), 25, 7, interfacePos,
+                    DestinationMode.SPECIFIC);
 
             FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
             packet.encode(buf);
@@ -368,6 +369,7 @@ class PlatformInterfaceLinkTest {
             assertEquals(25, info.searchRadius);
             assertEquals(7, info.spread);
             assertEquals(interfacePos, info.interfacePos);
+            assertEquals(DestinationMode.SPECIFIC, info.destinationMode);
 
             BlockPos centre = new BlockPos(8, 65, 2);
             SetPlatformAreaPacket area = new SetPlatformAreaPacket(centre, platformId, 90, 55);
@@ -381,22 +383,13 @@ class PlatformInterfaceLinkTest {
 
             ConfigLoader.maxPlatformSearchRadius = 15;
             TownPlatformDataResponsePacket oversized = new TownPlatformDataResponsePacket(TOWN_A);
-            oversized.addPlatform(platformId, "North Gate", true, start, end, Set.of(DEST), 90, 55, interfacePos);
+            oversized.addPlatform(platformId, "North Gate", true, start, end, Set.of(DEST), 90, 55, interfacePos,
+                    DestinationMode.AUTO);
             FriendlyByteBuf raw = new FriendlyByteBuf(Unpooled.buffer());
             oversized.encode(raw);
             TownPlatformDataResponsePacket.PlatformInfo wide = TownPlatformDataResponsePacket.decode(raw)
                     .getPlatforms().get(platformId);
-            Platform restored = new Platform(wide.id);
-            restored.setName(wide.name);
-            restored.setEnabled(wide.enabled);
-            restored.setStartPos(wide.startPos);
-            restored.setEndPos(wide.endPos);
-            restored.setSearchRadius(wide.searchRadius);
-            restored.setSpread(wide.spread);
-            restored.setInterfacePos(wide.interfacePos);
-            for (UUID destination : wide.enabledDestinations) {
-                restored.enableDestination(destination);
-            }
+            Platform restored = wide.toPlatform();
             assertEquals(15, restored.getSearchRadius());
             assertEquals(15, restored.getSpread());
             Platform fromDisk = Platform.fromNBT(restored.toNBT());

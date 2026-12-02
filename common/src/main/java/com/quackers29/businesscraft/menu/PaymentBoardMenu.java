@@ -18,7 +18,8 @@ import net.minecraft.world.item.Item;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
-import com.quackers29.businesscraft.menu.TownInterfaceMenu;
+import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.util.LoadedBlockEntities;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -226,6 +227,15 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
     }
     
     /**
+     * Swaps a slot in place. {@code addSlot} is what normally numbers a slot, so a replacement has to
+     * take over the index or it reports itself as slot 0.
+     */
+    static void replaceSlot(List<Slot> slots, int index, Slot replacement) {
+        replacement.index = index;
+        slots.set(index, replacement);
+    }
+
+    /**
      * Reconnect buffer slots to use the real buffer handler
      */
     private void reconnectBufferSlots(Object realBufferHandler) {
@@ -233,7 +243,7 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
         for (int i = 0; i < BUFFER_SIZE; i++) {
             if (i < this.slots.size()) {
                 // Remove old slot and add new one connected to real handler
-                this.slots.set(i, (net.minecraft.world.inventory.Slot) PlatformAccess.getItemHandlers().createWithdrawalOnlySlot(realBufferHandler, i,
+                replaceSlot(this.slots, i, (Slot) PlatformAccess.getItemHandlers().createWithdrawalOnlySlot(realBufferHandler, i,
                     BUFFER_START_X + (i % BUFFER_COLS) * SLOT_SIZE,
                     BUFFER_START_Y + (i / BUFFER_COLS) * SLOT_SIZE));
             }
@@ -241,73 +251,16 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Gets a TownInterfaceMenu instance for accessing town data
-     * 
-     * @return A TownInterfaceMenu instance or null if unable to create one
-     */
-    public com.quackers29.businesscraft.menu.TownInterfaceMenu getTownInterfaceMenu() {
-        if (townBlockPos != null) {
-            // Get the current player's inventory and minecraft instance
-            com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
-            if (clientHelper != null) {
-                Object playerObj = clientHelper.getClientPlayer();
-                if (playerObj instanceof Player player) {
-                    Level level = player.level();
-                    if (level != null) {
-                        BlockEntity blockEntity = level.getBlockEntity(townBlockPos);
-                        if (blockEntity != null) {
-                            // Create a menu with containerId 0 (temporary menu just for data access)
-                            return new com.quackers29.businesscraft.menu.TownInterfaceMenu(0, player.getInventory(), townBlockPos);
-                        }
-                    }
-                }
-            }
-        }
-        return null;
-    }
-    
-    /**
-     * Get unclaimed rewards from the town payment board
+     * Unclaimed rewards: the packet-synced cache on the client, the town's payment board on the server.
      */
     public List<RewardEntry> getUnclaimedRewards() {
-        // Check if we're on the client side
-        com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
-        if (clientHelper != null) {
-            Object playerObj = clientHelper.getClientPlayer();
-            if (playerObj instanceof Player player && player.level().isClientSide()) {
-                // Client side: use cached rewards
-                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, 
-                    "PaymentBoardMenu.getUnclaimedRewards() - CLIENT SIDE: returning {} cached rewards", 
-                    cachedRewards.size());
-                return new ArrayList<>(cachedRewards);
-            }
+        if (level.isClientSide()) {
+            return new ArrayList<>(cachedRewards);
         }
-        
-        // Server side: access real town data
-        com.quackers29.businesscraft.menu.TownInterfaceMenu townMenu = getTownInterfaceMenu();
-        DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, 
-            "PaymentBoardMenu.getUnclaimedRewards() - SERVER SIDE: townMenu: {}", townMenu != null);
-            
-        if (townMenu != null) {
-            // Access the town through the town data provider
-            var townDataProvider = townMenu.getTownDataProvider();
-            if (townDataProvider instanceof com.quackers29.businesscraft.town.Town town) {
-                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, 
-                    "PaymentBoardMenu.getUnclaimedRewards() - SERVER SIDE: town: {}, townName: {}", 
-                    town != null, town != null ? town.getName() : "null");
-                    
-                List<RewardEntry> rewards = town.getPaymentBoard().getUnclaimedRewards();
-                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, 
-                    "PaymentBoardMenu.getUnclaimedRewards() - SERVER SIDE: found {} rewards in town {}", 
-                    rewards.size(), town.getName());
-                return rewards;
-            }
-        }
-        
-        DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, 
-            "PaymentBoardMenu.getUnclaimedRewards() - returning empty list (no town data)");
-        // Fallback: return empty list when no town data is available
-        return new ArrayList<>();
+        TownInterfaceEntity townInterface = townBlockPos == null ? null
+                : LoadedBlockEntities.get(level, townBlockPos, TownInterfaceEntity.class);
+        Town town = townInterface == null ? null : townInterface.getTown();
+        return town == null ? new ArrayList<>() : town.getPaymentBoard().getUnclaimedRewards();
     }
     
     /**

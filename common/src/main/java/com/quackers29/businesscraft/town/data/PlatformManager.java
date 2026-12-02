@@ -77,7 +77,7 @@ public class PlatformManager {
 
     /**
      * Adds a platform owned by a Platform Interface block. Fails at the cap, on a duplicate position,
-     * or when another interface is closer than {@link com.quackers29.businesscraft.platform.ConfigLoader#platformMinSeparation}.
+     * or when another interface is closer than {@code platforms.minSeparation}.
      *
      * @return the new platform id, or null when the add was rejected
      */

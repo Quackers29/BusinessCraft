@@ -129,6 +129,8 @@ public class ConfigLoader {
     public static volatile double touristAutoScoreHalfLifeMinutes = 10080.0;
     public static volatile double touristAutoScoreHalfLifeTicks = 10080.0 * 60.0 * 20.0;
     public static volatile double touristAutoPruneFloor = 0.05;
+    /** Learning results kept per town while its Town Centre chunk is unloaded. */
+    public static volatile int touristAutoMaxPendingRouteEvents = 256;
     public static volatile int touristAutoMaxLearnedTowns = 12;
     /** Total learned score required before AUTO prefers learned routes over pure exploration. */
     public static volatile double touristAutoMinScoreForLearning = 2.0;
@@ -157,6 +159,10 @@ public class ConfigLoader {
 
     public static volatile boolean contractsEnabled = false;
     public static volatile boolean researchEnabled = false;
+    /** Ticks between recalculations of what a town wants for its next upgrade. */
+    public static volatile int researchWantsIntervalTicks = 100;
+    /** Least ticks between client syncs while items drain through a Town Centre's input slot. */
+    public static volatile int slotSyncIntervalTicks = 10;
 
     // Jade tooltip integration (optional mod; these toggles apply when Jade is installed)
     public static volatile boolean jadePlatformInterfaceTooltip = true;
@@ -198,7 +204,6 @@ public class ConfigLoader {
     /** Visit history entries each town keeps. Default 50. */
     public static volatile int maxVisitHistory = 50;
     /** Ticks between a town recalculating the resources it wants. Default 20. */
-    public static volatile int wantCalculationIntervalTicks = 20;
     /** Ticks between server refreshes of an open town overview menu. Default 20. */
     public static volatile int overviewRefreshTicks = 20;
     /** Largest amount of one item accepted as a new town's initial resources. Default 3456. */
@@ -367,6 +372,7 @@ public class ConfigLoader {
                         10080.0);
                 touristAutoScoreHalfLifeTicks = TouristDestinationLearning.halfLifeMinutesToTicks(
                         touristAutoScoreHalfLifeMinutes);
+                touristAutoMaxPendingRouteEvents = readPositiveInt(config, "tourists.autoMaxPendingRouteEvents", 256);
                 touristAutoPruneFloor = readNonNegativeDouble(config, "tourists.autoPruneFloor", 0.05);
                 touristAutoMaxLearnedTowns = readPositiveInt(config, "tourists.autoMaxLearnedTowns", 12);
                 touristAutoMinScoreForLearning = readPositiveDouble(config, "tourists.autoMinScoreForLearning", 2.0);
@@ -417,6 +423,7 @@ public class ConfigLoader {
                 minStockPercent = config.getIntOrElse("production.minStockPercent", 60);
                 excessStockPercent = config.getIntOrElse("production.excessStockPercent", 80);
                 researchEnabled = config.getOrElse("research.enabled", false);
+                researchWantsIntervalTicks = readPositiveInt(config, "research.wantsIntervalTicks", 100);
                 productionEventLog = config.getOrElse("debug.productionEventLog", false);
                 productionEventLogDir = config.getOrElse("debug.productionEventLogDir", "");
 
@@ -453,6 +460,7 @@ public class ConfigLoader {
                 maxStorageSlotIndex = Math.max(0, config.getIntOrElse("network.maxStorageSlotIndex", 64));
                 maxItemTransferCount = readPositiveInt(config, "network.maxItemTransferCount", 64);
                 maxBidAmount = (float) readPositiveDouble(config, "network.maxBidAmount", 1_000_000.0);
+                slotSyncIntervalTicks = readPositiveInt(config, "network.slotSyncIntervalTicks", 10);
 
                 // Externalized limits and tunables
                 maxPlatformsPerTown = readPositiveInt(config, "platforms.maxPerTown", 10);
@@ -460,7 +468,6 @@ public class ConfigLoader {
                 platformNoticeRadius = readPositiveDouble(config, "platforms.inactiveNoticeRadius", 32.0);
                 platformLinkRefreshTicks = readPositiveInt(config, "platforms.linkRefreshTicks", 40);
                 maxVisitHistory = readPositiveInt(config, "general.maxVisitHistory", 50);
-                wantCalculationIntervalTicks = readPositiveInt(config, "general.wantCalculationIntervalTicks", 20);
                 overviewRefreshTicks = readPositiveInt(config, "general.overviewRefreshTicks", 20);
                 maxInitialResourceAmount = readPositiveInt(config, "network.maxInitialResourceAmount", 3456);
                 maxInitialResourceTypes = readPositiveInt(config, "network.maxInitialResourceTypes", 100);
@@ -662,6 +669,9 @@ public class ConfigLoader {
                 config.set("tourists.autoScoreHalfLifeMinutes", touristAutoScoreHalfLifeMinutes);
                 config.setComment("tourists.autoScoreHalfLifeMinutes",
                         " AUTO: half-life for learned route scores, in in-game minutes (decays on world time, not wall clock)");
+                config.set("tourists.autoMaxPendingRouteEvents", touristAutoMaxPendingRouteEvents);
+                config.setComment("tourists.autoMaxPendingRouteEvents",
+                        " AUTO: learned-route results kept per town while its Town Centre chunk is unloaded; the oldest are dropped");
                 config.set("tourists.autoPruneFloor", touristAutoPruneFloor);
                 config.setComment("tourists.autoPruneFloor", " AUTO: learned scores below this are removed");
                 config.set("tourists.autoMaxLearnedTowns", touristAutoMaxLearnedTowns);
@@ -796,6 +806,9 @@ public class ConfigLoader {
                 config.set("player.townBoundaryMessages", townBoundaryMessages);
                 config.setComment("player.townBoundaryMessages", " Show town boundary entry/exit messages");
 
+                config.set("research.wantsIntervalTicks", researchWantsIntervalTicks);
+                config.setComment("research.wantsIntervalTicks",
+                        " Ticks between recalculations of what each town wants for its next upgrade");
                 config.set("research.enabled", researchEnabled);
                 config.setComment("research.enabled", " Let towns research upgrades from upgrades.csv automatically (research is chosen by the town AI, not by players)");
 
@@ -827,6 +840,9 @@ public class ConfigLoader {
                 config.set("network.maxTownNameLength", maxTownNameLength);
                 config.setComment("network.maxTownNameLength",
                         " Maximum character length of a town name");
+                config.set("network.slotSyncIntervalTicks", slotSyncIntervalTicks);
+                config.setComment("network.slotSyncIntervalTicks",
+                        " Least ticks between client updates while items drain through a Town Centre's input slot");
                 config.set("network.maxPlatformNameLength", maxPlatformNameLength);
                 config.setComment("network.maxPlatformNameLength",
                         " Maximum character length of a platform name");
@@ -865,9 +881,6 @@ public class ConfigLoader {
                 config.set("general.maxVisitHistory", maxVisitHistory);
                 config.setComment("general.maxVisitHistory",
                         " Visit history entries each town keeps. Default 50.");
-                config.set("general.wantCalculationIntervalTicks", wantCalculationIntervalTicks);
-                config.setComment("general.wantCalculationIntervalTicks",
-                        " Ticks between a town recalculating the resources it wants. Default 20.");
                 config.set("general.overviewRefreshTicks", overviewRefreshTicks);
                 config.setComment("general.overviewRefreshTicks",
                         " Ticks between server refreshes of an open town overview menu. Default 20.");

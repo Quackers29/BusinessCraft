@@ -10,7 +10,8 @@ import java.util.*;
 
 public class ContractDetailViewModelBuilder {
 
-    private static final DecimalFormat PRICE_FORMAT = new DecimalFormat("#,##0.##");
+    private static final ThreadLocal<DecimalFormat> PRICE_FORMAT =
+            ThreadLocal.withInitial(() -> new DecimalFormat("#,##0.##"));
 
     public static ContractDetailViewModel build(Contract contract, ServerPlayer player, long serverTime) {
         if (contract == null) {
@@ -38,12 +39,12 @@ public class ContractDetailViewModelBuilder {
 
         float highestBid = sc.getHighestBid();
         String highestBidDisplay = highestBid > 0
-                ? PRICE_FORMAT.format(highestBid) + " emeralds"
+                ? PRICE_FORMAT.get().format(highestBid) + " emeralds"
                 : "No bids";
 
         String statusDisplay = calculateStatus(sc);
 
-        String priceDisplay = PRICE_FORMAT.format(sc.getPricePerUnit()) + " emeralds/unit";
+        String priceDisplay = PRICE_FORMAT.get().format(sc.getPricePerUnit()) + " emeralds/unit";
 
         String deliveryProgressDisplay = null;
         if (sc.isAuctionClosed() && !sc.isDelivered()) {
@@ -68,10 +69,10 @@ public class ContractDetailViewModelBuilder {
         
         String destinationTownName = sc.isAuctionClosed() ? winningBidderName : null;
         
-        String courierRewardDisplay = PRICE_FORMAT.format(sc.getCourierReward()) + " ◎";
+        String courierRewardDisplay = PRICE_FORMAT.get().format(sc.getCourierReward()) + " ◎";
         
         String acceptedBidDisplay = sc.getAcceptedBid() > 0 
-                ? PRICE_FORMAT.format(sc.getAcceptedBid()) + " ◎" 
+                ? PRICE_FORMAT.get().format(sc.getAcceptedBid()) + " ◎" 
                 : null;
 
         boolean canBid = calculateCanBid(sc, serverTime);
@@ -122,7 +123,7 @@ public class ContractDetailViewModelBuilder {
             UUID bidderId = entry.getKey();
             float amount = entry.getValue();
             String bidderName = sc.getBidderName(bidderId);
-            String amountDisplay = PRICE_FORMAT.format(amount) + " emeralds";
+            String amountDisplay = PRICE_FORMAT.get().format(amount) + " emeralds";
             boolean isHighest = Math.abs(amount - highestBid) < 0.001f;
 
             result.add(new ContractDetailViewModel.BidDisplayInfo(bidderName, amountDisplay, isHighest));
@@ -187,10 +188,10 @@ public class ContractDetailViewModelBuilder {
         StringBuilder sb = new StringBuilder();
         sb.append(sc.getIssuerTownName()).append(" selling ");
         sb.append(sc.getQuantity()).append(" ").append(sc.getResourceId());
-        sb.append("\nPrice per unit: ").append(PRICE_FORMAT.format(sc.getPricePerUnit())).append(" emeralds");
-        sb.append("\nTotal value: ").append(PRICE_FORMAT.format(sc.getPricePerUnit() * sc.getQuantity())).append(" emeralds");
+        sb.append("\nPrice per unit: ").append(PRICE_FORMAT.get().format(sc.getPricePerUnit())).append(" emeralds");
+        sb.append("\nTotal value: ").append(PRICE_FORMAT.get().format(sc.getPricePerUnit() * sc.getQuantity())).append(" emeralds");
         if (sc.getHighestBid() > 0) {
-            sb.append("\nHighest bid: ").append(PRICE_FORMAT.format(sc.getHighestBid())).append(" emeralds");
+            sb.append("\nHighest bid: ").append(PRICE_FORMAT.get().format(sc.getHighestBid())).append(" emeralds");
         }
         return sb.toString();
     }

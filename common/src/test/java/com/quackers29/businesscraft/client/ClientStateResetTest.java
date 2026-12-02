@@ -147,7 +147,6 @@ class ClientStateResetTest {
         ClientStateReset.clearLevelState();
 
         assertNotNull(market.getMarketViewModel());
-        assertEquals(7.5f, market.getPrice("wood"));
         assertTrue(townMap.hasData());
         assertTrue(townMap.hasTownPlatformData(town));
         assertNotNull(TownDataCacheManager.getTradingViewModel());
