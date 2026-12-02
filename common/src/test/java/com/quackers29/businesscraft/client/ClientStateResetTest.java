@@ -8,7 +8,6 @@ import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.viewmodel.MarketViewModel;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
-import com.quackers29.businesscraft.ui.managers.VisitorHistoryManager;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -139,7 +138,6 @@ class ClientStateResetTest {
 
         TownDataCacheManager.updateTradingViewModel(new TradingViewModel(Map.of(), "Emerald", "now"));
         TownDataCacheManager.updateContractList("auction", List.of(), 0, 10, 0, false, 1L);
-        VisitorHistoryManager.rememberPendingOpen(null, BlockPos.ZERO, "history", null);
 
         ClientTownIndicatorCache indicators = ClientTownIndicatorCache.get();
         BlockPos pos = new BlockPos(1, 64, 1);
@@ -157,7 +155,6 @@ class ClientStateResetTest {
         assertTrue(townMap.hasTownPlatformData(town));
         assertNotNull(TownDataCacheManager.getTradingViewModel());
         assertNotNull(TownDataCacheManager.getContractListCache("auction"));
-        assertTrue(VisitorHistoryManager.hasPendingOpen());
 
         assertEquals(0, indicators.size());
         assertEquals(0, indicators.getBoundaryRadius(pos));
@@ -166,6 +163,5 @@ class ClientStateResetTest {
         ClientStateReset.clearAll();
         assertNull(market.getMarketViewModel());
         assertFalse(townMap.hasData());
-        assertFalse(VisitorHistoryManager.hasPendingOpen());
     }
 }
