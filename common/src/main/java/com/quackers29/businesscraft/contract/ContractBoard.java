@@ -261,7 +261,13 @@ public class ContractBoard {
     }
 
     public void tick(ServerLevel level) {
-        closeAuctions();
+        if (contracts.isEmpty()) {
+            return;
+        }
+        // Closing works on a copy of the list, so only do it when something has actually expired
+        if (hasExpiredOpenContract(contracts)) {
+            closeAuctions();
+        }
 
         for (Contract contract : contracts) {
             if (contract instanceof SellContract sc) {
@@ -272,6 +278,15 @@ public class ContractBoard {
         }
 
         pruneHistory();
+    }
+
+    static boolean hasExpiredOpenContract(List<Contract> contracts) {
+        for (Contract contract : contracts) {
+            if (!contract.isCompleted() && contract.isExpired()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Drops the oldest delivered contracts beyond {@code contracts.maxStoredHistory}. */

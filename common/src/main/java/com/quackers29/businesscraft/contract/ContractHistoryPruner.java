@@ -16,6 +16,15 @@ public final class ContractHistoryPruner {
      * @return the contracts that were removed
      */
     public static List<Contract> prune(List<Contract> contracts, int maxDelivered) {
+        int deliveredCount = 0;
+        for (Contract contract : contracts) {
+            if (contract instanceof SellContract sc && sc.isDelivered()) {
+                deliveredCount++;
+            }
+        }
+        if (deliveredCount <= Math.max(0, maxDelivered)) {
+            return List.of(); // the usual case, run every tick, so nothing is allocated
+        }
         List<Contract> delivered = new ArrayList<>();
         for (Contract contract : contracts) {
             if (contract instanceof SellContract sc && sc.isDelivered()) {
@@ -23,9 +32,6 @@ public final class ContractHistoryPruner {
             }
         }
         int excess = delivered.size() - Math.max(0, maxDelivered);
-        if (excess <= 0) {
-            return List.of();
-        }
         delivered.sort(Comparator.comparingLong(Contract::getCreationTime));
         List<Contract> removed = new ArrayList<>(delivered.subList(0, excess));
         contracts.removeAll(removed);

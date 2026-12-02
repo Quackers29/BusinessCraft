@@ -111,23 +111,31 @@ public class DataParser {
     }
 
     public static class ResourceAmount {
-        public String resourceId;
-        public float amount;
-        public String amountExpression; // Stores dynamic expression
+        public final String resourceId;
+        public final float amount;
+        public final String amountExpression; // Stores dynamic expression
+        /** {@link #amountExpression} parsed once, for per-tick evaluation. */
+        public final AmountExpression parsed;
 
         public ResourceAmount(String r, float a) {
             this.resourceId = r;
             this.amount = a;
             this.amountExpression = String.valueOf(a);
+            this.parsed = AmountExpression.parse(r, this.amountExpression);
         }
 
         public ResourceAmount(String r, String expr) {
             this.resourceId = r;
             this.amountExpression = expr;
+            this.amount = constantOrZero(expr);
+            this.parsed = AmountExpression.parse(r, expr);
+        }
+
+        private static float constantOrZero(String expr) {
             try {
-                this.amount = Float.parseFloat(expr);
+                return Float.parseFloat(expr);
             } catch (NumberFormatException e) {
-                this.amount = 0f; // Dynamic
+                return 0f; // Dynamic
             }
         }
     }

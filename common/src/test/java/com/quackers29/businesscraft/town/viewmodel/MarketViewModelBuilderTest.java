@@ -1,0 +1,62 @@
+package com.quackers29.businesscraft.town.viewmodel;
+
+import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.api.RegistryHelper;
+import com.quackers29.businesscraft.economy.ResourceRegistry;
+import com.quackers29.businesscraft.economy.ResourceType;
+import com.quackers29.businesscraft.testutil.McBootstrap;
+import com.quackers29.businesscraft.testutil.RegistryFields;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Proxy;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class MarketViewModelBuilderTest {
+    private RegistryHelper savedRegistry;
+    private Map<String, ResourceType> savedResources;
+
+    @BeforeAll
+    static void boot() {
+        McBootstrap.init();
+    }
+
+    @BeforeEach
+    void setUp() {
+        savedRegistry = PlatformAccess.registry;
+        savedResources = RegistryFields.get(ResourceRegistry.class, "RESOURCES");
+        // Only id lookups are allowed: walking the whole item registry fails the test
+        PlatformAccess.registry = (RegistryHelper) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] { RegistryHelper.class }, (proxy, method, args) -> switch (method.getName()) {
+                    case "getItem" -> BuiltInRegistries.ITEM.getOptional((ResourceLocation) args[0]).orElse(null);
+                    case "getItemKey" -> BuiltInRegistries.ITEM.getKey((Item) args[0]);
+                    default -> throw new AssertionError("unexpected registry call " + method.getName());
+                });
+        ResourceType wood = new ResourceType("wood", new ResourceLocation("minecraft:oak_log"));
+        wood.getEquivalents().put(new ResourceLocation("minecraft:oak_log"), 1.0f);
+        wood.getEquivalents().put(new ResourceLocation("minecraft:birch_log"), 1.0f);
+        wood.getEquivalents().put(new ResourceLocation("missing:log"), 1.0f);
+        RegistryFields.set(ResourceRegistry.class, "RESOURCES", Map.of("wood", wood));
+    }
+
+    @AfterEach
+    void tearDown() {
+        PlatformAccess.registry = savedRegistry;
+        RegistryFields.set(ResourceRegistry.class, "RESOURCES", savedResources);
+    }
+
+    @Test
+    void containsOnlyResourceMappedItems() {
+        assertEquals(Set.of(Items.OAK_LOG, Items.BIRCH_LOG),
+                MarketViewModelBuilder.buildMarketViewModel().getItemPrices().keySet());
+    }
+}

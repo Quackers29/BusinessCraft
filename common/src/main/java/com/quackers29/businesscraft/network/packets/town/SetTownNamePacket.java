@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.network.packets.town;
 
 import com.quackers29.businesscraft.api.ITownDataProvider;
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
@@ -15,7 +14,6 @@ import org.slf4j.LoggerFactory;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import com.quackers29.businesscraft.debug.DebugConfig;
-import com.quackers29.businesscraft.network.packets.ui.ClientTownMapCache;
 
 public class SetTownNamePacket extends BaseBlockEntityPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(SetTownNamePacket.class);
@@ -93,25 +91,6 @@ public class SetTownNamePacket extends BaseBlockEntityPacket {
                     // Only keep one debug log for verification
                     DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "Town renamed successfully from {} to {}",
                             town.getName(), trimmedName);
-
-                    // Invalidate client-side caches to ensure UI shows updated name immediately
-                    // With the main sync fix, this is less critical but kept as a safety measure
-                    ClientTownMapCache.getInstance().clear();
-                    DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                            "Cleared ClientTownMapCache after town rename");
-
-                    // Invalidate TownDataCache in the current screen to refresh the overview tab
-                    try {
-                        com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
-                        if (clientHelper != null) {
-                            clientHelper.invalidateTownScreenCache();
-                            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                                    "Invalidated TownDataCache for immediate UI refresh");
-                        }
-                    } catch (Exception e) {
-                        DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "Could not invalidate screen cache: {}",
-                                e.getMessage());
-                    }
 
                     // Send confirmation message to player
                     player.sendSystemMessage(Component.literal("Town renamed to: ").withStyle(ChatFormatting.GREEN)

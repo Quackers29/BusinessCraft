@@ -7,10 +7,14 @@ import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,12 +35,23 @@ import java.util.Map;
 public class MarketViewModelBuilder {
     private static final Logger LOGGER = LoggerFactory.getLogger(MarketViewModelBuilder.class);
 
+    /** Every item some resource maps to, with those resources, in one pass over the registry data. */
+    static Map<ResourceLocation, List<ResourceType>> typesByItem(Collection<ResourceType> resources) {
+        Map<ResourceLocation, List<ResourceType>> byItem = new LinkedHashMap<>();
+        for (ResourceType type : resources) {
+            for (ResourceLocation itemId : type.getEquivalents().keySet()) {
+                byItem.computeIfAbsent(itemId, id -> new ArrayList<>()).add(type);
+            }
+        }
+        return byItem;
+    }
+
     /**
-     * Builds a complete market view-model with pre-calculated prices for all items.
+     * Builds the market view-model with pre-calculated prices for every resource-mapped item.
      *
      * This method replicates the exact logic from
      * ClientGlobalMarket.getPrice(Item):
-     * 1. Resolves items to resource types using ResourceRegistry.getAllFor()
+     * 1. Takes each resource-mapped item with all the resources mapping to it
      * 2. Gets prices from GlobalMarket.get().getPrice()
      * 3. Implements max-price logic for items with multiple resource types
      * 4. Returns 1.0f fallback for items with no known price
@@ -49,17 +64,13 @@ public class MarketViewModelBuilder {
         Map<Item, MarketViewModel.MarketPriceInfo> itemPrices = new HashMap<>();
         GlobalMarket market = GlobalMarket.get();
 
-        // Iterate through all registered items in the game
-        Iterable<Item> allItems = PlatformAccess.getRegistry().getItems();
-
+        // Only items a resource maps to can have a market price; the client defaults the rest to 1.0
         int pricedItems = 0;
-        for (Item item : allItems) {
-            if (item == null)
-                continue;
-
-            // Get item's resource location for debugging
-            ResourceLocation itemKey = PlatformAccess.getRegistry().getItemKey(item);
-            if (itemKey == null)
+        for (Map.Entry<ResourceLocation, List<ResourceType>> mapping : typesByItem(ResourceRegistry.getAll())
+                .entrySet()) {
+            ResourceLocation itemKey = mapping.getKey();
+            Item item = PlatformAccess.getRegistry().getItem(itemKey);
+            if (item == null || item == Items.AIR)
                 continue;
 
             String itemKeyStr = itemKey.toString();
@@ -71,8 +82,7 @@ public class MarketViewModelBuilder {
 
             // Try to resolve generic resource types (e.g. "wood" for "oak_log")
             // Check ALL mapping types in case of ambiguity (e.g. "food" vs "bread")
-            List<ResourceType> types = ResourceRegistry.getAllFor(item);
-            for (ResourceType type : types) {
+            for (ResourceType type : mapping.getValue()) {
                 String id = type.getId();
                 float price = market.getPrice(id);
 

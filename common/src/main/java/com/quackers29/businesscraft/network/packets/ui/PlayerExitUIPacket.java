@@ -103,7 +103,8 @@ public class PlayerExitUIPacket extends BaseBlockEntityPacket {
                     platform.getEnabledDestinations(),
                     platform.getSearchRadius(),
                     platform.getSpread(),
-                    platform.getInterfacePos());
+                    platform.getInterfacePos(),
+                    platform.getDestinationMode());
         }
         platformPacket.setTownInfo(town.getName(), (int) town.getPopulation(), (int) town.getTouristCount(),
                 town.getBoundaryRadius());

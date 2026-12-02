@@ -619,7 +619,8 @@ class PacketCodecRoundTripTest {
                 () -> {
                     TownPlatformDataResponsePacket pkt = new TownPlatformDataResponsePacket(UUID_A);
                     pkt.setTownInfo("Oakville", 18, 5, 24);
-                    pkt.addPlatform(UUID_B, "North Platform", true, POS_A, POS_B, Set.of(UUID_C), 12, 3, POS_C);
+                    pkt.addPlatform(UUID_B, "North Platform", true, POS_A, POS_B, Set.of(UUID_C), 12, 3, POS_C,
+                            com.quackers29.businesscraft.platform.DestinationMode.ANY);
                     return pkt;
                 },
                 (a, b) -> {
@@ -636,6 +637,7 @@ class PacketCodecRoundTripTest {
                     assertEquals(pa.startPos, pb.startPos);
                     assertEquals(pa.endPos, pb.endPos);
                     assertEquals(pa.enabledDestinations, pb.enabledDestinations);
+                    assertEquals(pa.destinationMode, pb.destinationMode);
                     assertEquals(pa.searchRadius, pb.searchRadius);
                     assertEquals(pa.spread, pb.spread);
                     assertEquals(pa.interfacePos, pb.interfacePos);
