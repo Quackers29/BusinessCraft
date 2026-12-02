@@ -32,7 +32,8 @@ public final class ForgeTouristSoundEvents {
                 instance.getY(),
                 instance.getZ(),
                 minecraft.level)) {
-            event.setCanceled(true);
+            // PlaySoundEvent is not cancelable; a null sound is how Forge drops it
+            event.setSound(null);
         }
     }
 }

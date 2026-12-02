@@ -128,8 +128,8 @@ public class ForgeEventCallbackHandler {
         @SubscribeEvent
         public static void onKeyInput(InputEvent.Key event) {
             for (EventCallbacks.KeyInputCallback callback : keyInputCallbacks) {
+                // InputEvent.Key is not cancelable; a handled key only stops the other callbacks
                 if (callback.onKeyInput(event.getKey(), event.getAction())) {
-                    event.setCanceled(true);
                     break;
                 }
             }
