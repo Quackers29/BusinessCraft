@@ -114,7 +114,7 @@ Every item in Groups A & B below causes silent item loss, item/emerald duplicati
    - Wire `TouristAllocationTracker.recordSpawn(...)` on spawn so population-proportional destination balancing actually works.
    - Wire `TownBoundaryService.checkBorderExpansion(...)` when border-expanding upgrades complete so towns cannot expand into neighbors.
    - Fix `ConfigurationService` single-thread hot-reload deadlock.
-   - Reconcile `biomes.csv` `border:10` vs `general.defaultBorderRadius = 50` so new towns have clear, consistent effective placement radii.
+   - Reconcile `biomes.csv` `border:10` vs `general.defaultBorderRadius`: the config value is the only starting radius, and its bundled default is 10 so new towns stay the size they already had in practice. Placement uses that same radius on both sides.
 
 **Acceptance criteria:**
 - Dedicated JUnit regression tests added for every Group A/B/C fix.

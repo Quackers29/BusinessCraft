@@ -15,7 +15,7 @@ Captures intentional design choices so overview docs and future work do not drif
 | Decision | Choice |
 |---|---|
 | Town identity | Exactly one **Town Centre** block per town (`TownInterfaceBlock`, lang **Town Centre**). Placing it registers the town. There is **no town owner** field. |
-| Boundaries | Radius = `general.defaultBorderRadius` (default **50**) + `border` bonus from upgrades/recipes. The config value is the **only** starting radius (`biomes.csv` does not set one). **Not** tied to population. New towns must be ≥ `defaultBorderRadius + existingRadius` apart; growth may not break that spacing. |
+| Boundaries | Radius = `general.defaultBorderRadius` (default **10**, the radius new towns already had from `biomes.csv`) + `border` bonus from upgrades/recipes. The config value is the **only** starting radius (`biomes.csv` does not set one). **Not** tied to population. New towns must be ≥ `defaultBorderRadius + existingRadius` apart (20 for two fresh towns); growth may not break that spacing. |
 | Platforms | **Platform Interface** blocks inside the boundary; max **10**. Town Centre platform UI is **read-only**. |
 | Save compatibility | **No** `createLegacyPlatform` / "Main Platform" one-shot migration. Platforms without `interfacePos` are **dropped on load**. Pre-alpha worlds are not specially back-ported. |
 | Tourist movement | **Never walk** — wait for minecarts / Create trains (`TouristEntity` near-zero speed). |

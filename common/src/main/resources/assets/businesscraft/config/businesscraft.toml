@@ -8,7 +8,7 @@
     defaultStartingPopulation = 5
     # Starting boundary radius (blocks) of every town; border upgrades add to it.
     # New-town placement requires defaultBorderRadius + existing town's radius.
-    defaultBorderRadius = 50
+    defaultBorderRadius = 10
     # When false: Town Interface block is nearly indestructible in survival.
     # Creative players can still place and break it.
     # When true (default): Block is craftable and can be mined with a diamond pickaxe or better (obsidian difficulty).

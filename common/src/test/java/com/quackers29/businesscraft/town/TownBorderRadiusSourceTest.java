@@ -17,8 +17,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Regression: biomes.csv gave new towns a radius of 10 while placement spacing
- * used general.defaultBorderRadius. The config value is the only starting radius.
+ * Regression: biomes.csv starting_values {@code border:10} used to set a new town's
+ * radius (via the border modifier), while placement used general.defaultBorderRadius (50).
+ * The config value is now the only starting radius, and its bundled default is 10 so
+ * new towns stay the same size they had in practice.
  */
 class TownBorderRadiusSourceTest {
 
@@ -32,6 +34,11 @@ class TownBorderRadiusSourceTest {
     @AfterEach
     void restore() {
         ConfigLoader.defaultBorderRadius = saved;
+    }
+
+    @Test
+    void bundledDefaultMatchesThePreviousEffectiveStartRadius() {
+        assertEquals(10, ConfigLoader.defaultBorderRadius);
     }
 
     @Test

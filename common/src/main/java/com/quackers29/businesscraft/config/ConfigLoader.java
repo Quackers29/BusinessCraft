@@ -34,7 +34,7 @@ public class ConfigLoader {
     public static int minPopForTourists = 5;
     public static int defaultStartingPopulation = 5;
     /** Starting boundary radius (blocks) of every town; {@code border} upgrades add to it. */
-    public static int defaultBorderRadius = 50;
+    public static int defaultBorderRadius = 10;
     /**
      * Highest search radius one platform may use, in blocks. Each platform still starts at 10.
      * Spread cannot exceed that platform's own radius.
@@ -215,7 +215,7 @@ public class ConfigLoader {
                 // General settings
                 // Town spacing uses boundary radii (TownBoundaryService), not a flat min-distance key
                 defaultStartingPopulation = config.getIntOrElse("general.defaultStartingPopulation", 5);
-                defaultBorderRadius = config.getIntOrElse("general.defaultBorderRadius", 50);
+                defaultBorderRadius = config.getIntOrElse("general.defaultBorderRadius", 10);
                 craftableTownInterface = config.getOrElse("general.craftableTownInterface", true);
                 int configuredMaxRadius = config.getIntOrElse("platforms.maxSearchRadius", 100);
                 maxPlatformSearchRadius = Math.max(1, configuredMaxRadius);
