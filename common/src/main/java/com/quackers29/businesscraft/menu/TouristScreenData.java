@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.menu;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.entity.TouristEntity;
+import com.quackers29.businesscraft.entity.TouristExpiry;
 import com.quackers29.businesscraft.entity.TouristTradeCatalog;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -46,7 +47,7 @@ public final class TouristScreenData {
         this.distanceMeters = Math.max(0, distanceMeters);
         this.usesMask = usesMask;
         this.journeySeconds = Math.max(0, journeySeconds);
-        this.remainingSeconds = Math.max(0, remainingSeconds);
+        this.remainingSeconds = Math.max(TouristExpiry.NEVER, remainingSeconds);
         this.stationary = stationary;
     }
 
@@ -70,7 +71,7 @@ public final class TouristScreenData {
                 meters,
                 TouristTradeCatalog.usesMask(tourist.getOffers(), TouristTradeCatalog.forLook(lookId)),
                 Math.max(0, tourist.getJourneyTicks() / 20),
-                Math.max(0, tourist.getExpiryTicks() / 20),
+                TouristExpiry.remainingSeconds(tourist.getExpiryTicks()),
                 tourist.isStationary());
     }
 
@@ -96,7 +97,7 @@ public final class TouristScreenData {
         buf.writeVarInt(distanceMeters);
         buf.writeVarInt(usesMask);
         buf.writeVarInt(Math.max(0, journeySeconds));
-        buf.writeVarInt(Math.max(0, remainingSeconds));
+        buf.writeVarInt(remainingSeconds);
         buf.writeBoolean(stationary);
     }
 
@@ -214,6 +215,9 @@ public final class TouristScreenData {
     }
 
     public static int clampSeconds(int ticks) {
+        if (ticks == TouristExpiry.NEVER) {
+            return TouristExpiry.NEVER;
+        }
         if (ticks <= 0) {
             return 0;
         }

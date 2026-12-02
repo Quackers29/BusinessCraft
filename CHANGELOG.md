@@ -6,6 +6,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- `general.defaultBorderRadius` is the only starting radius of a town. Its bundled default is 10, matching the radius new towns actually got from `biomes.csv` `border:10`. A town's radius is that value plus the `border` bonus from upgrades and recipes, and a new town must be at least that value plus the existing town's radius away (20 blocks for two fresh towns). Placement previously mixed the unused default of 50 with the actual radius of 10, so two fresh towns needed 60 blocks. `biomes.csv` no longer sets a starting border; a leftover `border` starting value is ignored and reported by the config validator. Remove it from an existing `biomes.csv`.
+- Tourists ride only the plain minecart, not chest, hopper, TNT, furnace, spawner or command block carts.
+- Create train boarding calls the carriage's own seating methods through an optional adapter and no longer runs server commands. Nothing refers to Create classes when it is not installed.
+
+### Added
+- `tourists.arrivalDwellTicks` (default 40) and `tourists.arrivalStillThreshold` (default 0.001): how long, and how still, a tourist must stand on a platform before the arrival is paid. Arrivals are checked every 40 ticks, so the dwell rounds up to that.
+
+### Fixed
+- Overlapping platforms no longer pay the same tourist more than once, or pay a tourist on a moving train the first time it is seen.
+- `tourists.touristExpiryMinutes` of 0 or less means tourists never expire (they were removed on their first tick). The tourist screen shows no time limit.
+- Destination allocations are released when a tourist expires, dies or is cleared, not only on arrival, so population-proportional destination choice stays balanced. Any-town arrivals no longer subtract from a town's allocation.
+- Border upgrades and the Expand Border recipe cannot grow a town into a neighbour. A blocked upgrade still completes with its other effects but adds no radius; a blocked recipe stalls.
+- Editing `businesscraft.toml` while the game runs now reloads it. The file watcher blocked the only thread that could run the reload.
+
 ### Fixed
 - Idle performance and client cache leaks (v1.0 stabilisation Phase 3, Group B). The platform and town boundary renderers return at once when nothing is being visualized, and otherwise draw from the positions the server sent instead of scanning up to 1,378 loaded chunks every frame. Cached market prices, town map data, contract lists, visit history requests and boundary indicators are cleared on disconnect and world unload, so they no longer carry into the next server or world. Town boundary messages are checked on each player's own tick count, so the check rate no longer depends on how many players are online. Each town reuses one `TownService` instead of allocating one per call. The unused particle ticker and per-player maps on the shared Town Interface block are removed.
 - Item loss and duplication (v1.0 stabilisation Phase 2, Group A). Rewards and contract cargo are split into stacks of at most the item's own max stack size, so a 320-food contract no longer comes back as 64 after a save. Rejecting a Town Interface placement returns the block once instead of duplicating it. A failed `removeFromBuffer` no longer destroys the items it had already taken. Hopper changes to the payment buffer mark the town dirty so a restart cannot restore items that were already taken. Buffer overflow on a claim keeps tags and enchantments, and the resource exchange no longer swaps damaged, enchanted or contract items for fresh plain ones.
@@ -37,7 +52,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - Isolated the dev-only showcase and smoke harness (`client/showcase`, including all `System.exit` calls) out of production JARs into a dedicated `showcase` Gradle sourceSet (`common/src/showcase/`). Production code (`common`, `forge`, `fabric`) now dispatches through a `ServiceLoader`-backed `DevShowcaseHooks` SPI that defaults to a pure no-op in release JARs, while dev `runClient`/`runServer` tasks and `:common:test` load `ShowcaseDevHooks` at runtime. Stable UI button IDs moved to `UiButtonIds`, and headless `ProductionSimulation` moved to `common/src/test`.
-- The production showcase places its four towns 20 blocks apart (Starterton at 0,0, Farmstead at 20,0, Highmark at 0,-20, Hungerford at 20,-20) and sets that run's `defaultBorderRadius` to 10. Signs stand 3 blocks east and 6 south of each centre, inside that border. The bundled default stays 50, and no gameplay spacing rule is hardcoded.
+- The production showcase places its four towns 20 blocks apart (Starterton at 0,0, Farmstead at 20,0, Highmark at 0,-20, Hungerford at 20,-20) and sets that run's `defaultBorderRadius` to 10. Signs stand 3 blocks east and 6 south of each centre, inside that border. The bundled default is 10, and no gameplay spacing rule is hardcoded.
 - Border Expansion research stops at 5 levels. The limit is the first field of the `repeat` column in `upgrades.csv` (`5:2:2`), which is the max level for every node. `infinite` still means no cap, and Pop Cap Upgrade is still infinite. At level 5 the `border:2` bonus is 32. The AI and `startResearch` both refuse another level. Cost multiplier, benefit multiplier, research time, and the wood cost are unchanged.
 - Right-clicking a tourist opens a tourist screen instead of the villager trade window. The title is the tourist's personal name and rank, and the screen shows the origin town, destination, distance, and progress to the next rank.
 - The old barrier "info" row is gone. Locked deals say which rank unlocks them. The Travel Ticket tooltip says it is a paper souvenir and what Any Town means.

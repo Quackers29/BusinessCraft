@@ -1,10 +1,13 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.data.parsers.Effect;
 import com.quackers29.businesscraft.production.UpgradeNode;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.TownManager;
+import com.quackers29.businesscraft.town.service.TownBoundaryService;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -13,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
+import java.util.function.Supplier;
 
 public class TownUpgradeComponent implements TownComponent {
     private static final Logger LOGGER = LoggerFactory.getLogger(TownUpgradeComponent.class);
@@ -22,6 +26,9 @@ public class TownUpgradeComponent implements TownComponent {
     private final Map<String, Integer> upgradeLevels = new HashMap<>(); // node -> level
     private final Map<String, Float> activeModifiers = new HashMap<>(); // target -> value
     private final Map<String, Float> aiScores = new HashMap<>();
+    private static final String BORDER = "border";
+    private final TownBoundaryService boundaryService = new TownBoundaryService();
+    private Supplier<Collection<Town>> neighbourTowns = this::townsInSameWorld;
 
     public Map<String, Float> getAiScores() {
         return Collections.unmodifiableMap(aiScores);
@@ -271,7 +278,49 @@ public class TownUpgradeComponent implements TownComponent {
         }
     }
 
+    /**
+     * Raises a node's level, with its chained unlocks. Border growth that would
+     * reach into a neighbouring town is withheld; the rest of the upgrade applies.
+     */
     public void unlockNode(String nodeId) {
+        raiseLevel(nodeId);
+        if (!town.isLoading()) {
+            withholdBlockedBorderGrowth();
+        }
+        recalculateModifiers();
+        town.markDirty();
+    }
+
+    private void withholdBlockedBorderGrowth() {
+        float growth = computeModifiers().getOrDefault(BORDER, 0f) - getModifier(BORDER);
+        if (growth > 0f && !canGrowBorderBy(growth)) {
+            flatModifiers.merge(BORDER, -growth, Float::sum);
+            LOGGER.info("Border growth of {} withheld for town '{}': it would reach into a neighbouring town",
+                    growth, town.getName());
+        }
+    }
+
+    /** True when adding {@code growth} to the border bonus keeps clear of every other town. */
+    public boolean canGrowBorderBy(float growth) {
+        int proposed = ConfigLoader.defaultBorderRadius + Math.max(0, (int) (getModifier(BORDER) + growth));
+        return boundaryService.checkBorderExpansion(town, proposed, neighbourTowns.get()).isSuccess();
+    }
+
+    /** Replaces where neighbouring towns come from, for towns that are not in a live world. */
+    void setNeighbourTowns(Supplier<Collection<Town>> towns) {
+        this.neighbourTowns = towns;
+    }
+
+    private Collection<Town> townsInSameWorld() {
+        for (TownManager manager : TownManager.getAllInstances()) {
+            if (manager.getTown(town.getId()) == town) {
+                return manager.getAllTowns().values();
+            }
+        }
+        return Collections.emptyList();
+    }
+
+    private void raiseLevel(String nodeId) {
         int lvl = upgradeLevels.getOrDefault(nodeId, 0);
 
         upgradeLevels.put(nodeId, lvl + 1);
@@ -293,13 +342,10 @@ public class TownUpgradeComponent implements TownComponent {
                     // Or typically just "unlock level 1".
                     // The 'unlockNode' function bumps the level.
                     // Let's assume chained unlocks bump level.
-                    unlockNode(target);
+                    raiseLevel(target);
                 }
             }
         }
-
-        recalculateModifiers();
-        town.markDirty();
     }
 
     private final Map<String, Float> flatModifiers = new HashMap<>(); // Permanent modifiers (e.g. from Biome)
@@ -311,6 +357,9 @@ public class TownUpgradeComponent implements TownComponent {
     }
 
     public void accumulateFlatModifier(String key, float delta) {
+        if (BORDER.equals(key) && delta > 0f && !town.isLoading() && !canGrowBorderBy(delta)) {
+            return;
+        }
         float current = flatModifiers.getOrDefault(key, 0f);
         flatModifiers.put(key, current + delta);
         recalculateModifiers();
@@ -319,10 +368,15 @@ public class TownUpgradeComponent implements TownComponent {
 
     // Recalculates all active modifiers based on unlocked nodes and flat modifiers
     private void recalculateModifiers() {
+        Map<String, Float> computed = computeModifiers();
         activeModifiers.clear();
+        activeModifiers.putAll(computed);
+        publishBorder();
+    }
 
+    private Map<String, Float> computeModifiers() {
         // Add flat modifiers first
-        activeModifiers.putAll(flatModifiers);
+        Map<String, Float> modifiers = new HashMap<>(flatModifiers);
 
         for (Map.Entry<String, Integer> entry : upgradeLevels.entrySet()) {
             String nodeId = entry.getKey();
@@ -334,10 +388,10 @@ public class TownUpgradeComponent implements TownComponent {
 
             for (Effect effect : node.getEffects()) {
                 float value = node.calculateEffectValue(effect, level);
-                activeModifiers.merge(effect.getTarget(), value, Float::sum);
+                modifiers.merge(effect.getTarget(), value, Float::sum);
             }
         }
-        publishBorder();
+        return modifiers;
     }
 
     private int publishedBorder = Integer.MIN_VALUE;
