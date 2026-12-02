@@ -106,6 +106,7 @@ public class BusinessCraftForge {
         ForgeModMenuTypes.register();
 
         modEventBus.addListener(this::commonSetup);
+        modEventBus.addListener(this::onCreativeModeTabBuildContents);
 
         // Initialize networking
         ForgeModMessages.register();
@@ -194,8 +195,7 @@ public class BusinessCraftForge {
                 ServerLifecycleHooks.getCurrentServer().getServerDirectory().toPath());
     }
 
-    @SubscribeEvent
-    public void onCreativeModeTabBuildContents(BuildCreativeModeTabContentsEvent event) {
+    private void onCreativeModeTabBuildContents(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == net.minecraft.world.item.CreativeModeTabs.BUILDING_BLOCKS) {
             // Add our Town Interface block item to the Building Blocks creative tab
             if (com.quackers29.businesscraft.init.CommonModBlocks.TOWN_INTERFACE_BLOCK != null) {
@@ -225,10 +225,8 @@ public class BusinessCraftForge {
         if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel serverLevel) {
             TownManager.get(serverLevel).tick();
             com.quackers29.businesscraft.api.DevShowcaseHooks.get().onServerLevelTick(serverLevel);
-            // Only tick ContractBoard once per server tick, not per level
-            if (event.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
-                com.quackers29.businesscraft.contract.ContractBoard.get(serverLevel).tick(serverLevel);
-            }
+            // Only tick ContractBoard once per server tick (overworld anchor)
+            com.quackers29.businesscraft.contract.ContractBoard.tickIfAnchor(serverLevel);
         }
     }
 }

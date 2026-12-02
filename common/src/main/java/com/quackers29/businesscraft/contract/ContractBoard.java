@@ -50,7 +50,18 @@ public class ContractBoard {
     }
 
     public static ContractBoard get(ServerLevel level) {
-        return INSTANCES.computeIfAbsent(level, ContractBoard::new);
+        ServerLevel anchor = ContractBoardAnchor.resolveAnchorLevel(level);
+        return INSTANCES.computeIfAbsent(anchor, ContractBoard::new);
+    }
+
+    /**
+     * Ticks the overworld-anchored {@link ContractBoard} once per server tick.
+     * Safe to invoke from per-dimension level tick hooks on both Forge and Fabric.
+     */
+    public static void tickIfAnchor(ServerLevel level) {
+        if (ContractBoardAnchor.isAnchorLevel(level)) {
+            get(level).tick(level);
+        }
     }
 
     public static void clearInstances() {

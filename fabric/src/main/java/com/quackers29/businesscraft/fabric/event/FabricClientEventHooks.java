@@ -11,23 +11,41 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import org.lwjgl.glfw.GLFW;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * Client-only Fabric event wiring. Kept out of {@link FabricEventCallbackHandler}
  * so a dedicated server never loads client classes.
  */
 public final class FabricClientEventHooks {
-    private static final Logger LOGGER = LoggerFactory.getLogger(FabricClientEventHooks.class);
-    private static final Map<Integer, Boolean> previousKeyStates = new HashMap<>();
-    private static boolean scrollCallbackRegistered;
-
     private FabricClientEventHooks() {
+    }
+
+    /**
+     * Dispatches a keyboard event from {@code KeyboardHandlerMixin} to registered key callbacks.
+     *
+     * @return {@code true} if a callback consumed the event and vanilla handling should be cancelled
+     */
+    public static boolean dispatchKeyInput(int keyCode, int action) {
+        for (EventCallbacks.KeyInputCallback callback : FabricEventCallbackHandler.keyInputCallbacks) {
+            if (callback.onKeyInput(keyCode, action)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Dispatches a mouse scroll event from {@code MouseHandlerMixin} to registered scroll callbacks.
+     *
+     * @return {@code true} if a callback consumed the scroll and vanilla handling should be cancelled
+     */
+    public static boolean dispatchMouseScroll(double scrollDelta) {
+        for (EventCallbacks.MouseScrollCallback callback : FabricEventCallbackHandler.mouseScrollCallbacks) {
+            if (callback.onMouseScroll(scrollDelta)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void register() {
@@ -35,36 +53,6 @@ public final class FabricClientEventHooks {
             DevShowcaseHooks.get().onClientTick();
             for (EventCallbacks.ClientTickCallback callback : FabricEventCallbackHandler.clientTickCallbacks) {
                 callback.onClientTick();
-            }
-
-            if (!FabricEventCallbackHandler.keyInputCallbacks.isEmpty() && client.getWindow() != null) {
-                long windowHandle = client.getWindow().getWindow();
-                int keyCode = GLFW.GLFW_KEY_F4;
-                int currentState = GLFW.glfwGetKey(windowHandle, keyCode);
-                boolean previousState = previousKeyStates.getOrDefault(keyCode, false);
-                if (currentState == GLFW.GLFW_PRESS && !previousState) {
-                    for (EventCallbacks.KeyInputCallback callback : FabricEventCallbackHandler.keyInputCallbacks) {
-                        if (callback.onKeyInput(keyCode, GLFW.GLFW_PRESS)) {
-                            break;
-                        }
-                    }
-                }
-                previousKeyStates.put(keyCode, currentState == GLFW.GLFW_PRESS);
-            }
-        });
-
-        ClientTickEvents.START_CLIENT_TICK.register(client -> {
-            if (!scrollCallbackRegistered && client.getWindow() != null) {
-                long windowHandle = client.getWindow().getWindow();
-                GLFW.glfwSetScrollCallback(windowHandle, (window, xOffset, yOffset) -> {
-                    for (EventCallbacks.MouseScrollCallback callback : FabricEventCallbackHandler.mouseScrollCallbacks) {
-                        if (callback.onMouseScroll(yOffset)) {
-                            break;
-                        }
-                    }
-                });
-                scrollCallbackRegistered = true;
-                LOGGER.debug("Registered GLFW scroll callback");
             }
         });
 

@@ -155,8 +155,8 @@ public class BusinessCraftFabric implements ModInitializer {
         ServerTickEvents.END_WORLD_TICK.register(level -> {
             TownManager.get(level).tick();
             com.quackers29.businesscraft.api.DevShowcaseHooks.get().onServerLevelTick(level);
-            // Tick ContractBoard for each level
-            com.quackers29.businesscraft.contract.ContractBoard.get(level).tick(level);
+            // Only tick ContractBoard once per server tick (overworld anchor)
+            com.quackers29.businesscraft.contract.ContractBoard.tickIfAnchor(level);
         });
 
         // Register server lifecycle events to capture server instance
@@ -171,6 +171,10 @@ public class BusinessCraftFabric implements ModInitializer {
 
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             com.quackers29.businesscraft.debug.production.ProductionEventLog.onServerStopping();
+            LOGGER.info("Server stopping, saving town data...");
+            server.getAllLevels().forEach(level -> {
+                TownManager.get(level).onServerStopping();
+            });
             FabricModMessages.setServer(null);
             com.quackers29.businesscraft.contract.ContractBoard.clearInstances();
             com.quackers29.businesscraft.town.TownManager.clearInstances();

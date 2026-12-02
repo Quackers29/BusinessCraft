@@ -87,7 +87,7 @@ public class FabricRegistryHelper implements RegistryHelper {
 
     @Override
     public Item getItem(ResourceLocation location) {
-        return BuiltInRegistries.ITEM.get(location);
+        return RegistryHelper.lookupBuiltInItem(location);
     }
 
     @Override
