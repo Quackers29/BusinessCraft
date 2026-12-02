@@ -23,17 +23,6 @@ public interface ClientHelper {
         return getClientPlayer();
     }
 
-    void openDestinationsScreen(
-            BlockPos pos,
-            java.util.UUID platformId,
-            String platformName,
-            java.util.Map<java.util.UUID, String> townNames,
-            java.util.Map<java.util.UUID, Boolean> enabledState,
-            java.util.Map<java.util.UUID, Integer> townDistances,
-            java.util.Map<java.util.UUID, String> townDirections,
-            com.quackers29.businesscraft.platform.DestinationMode destinationMode,
-            java.util.List<com.quackers29.businesscraft.network.packets.ui.RefreshDestinationsPacket.LearnedRouteEntry> learnedRoutes);
-
     void invalidateTownScreenCache();
 
     void refreshPlatformScreen(boolean force);

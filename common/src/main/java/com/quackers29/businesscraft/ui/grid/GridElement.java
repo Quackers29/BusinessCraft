@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.grid;
 
+import com.quackers29.businesscraft.ui.theme.UiTheme;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -24,7 +25,7 @@ final class GridElement {
         String text;
         int textColor = 0xFFFFFFFF;
         int backgroundColor = 0xA0335599;
-        int altBackgroundColor = 0x80555555; // For toggle buttons
+        int altBackgroundColor; // For toggle buttons: the colour of the other state
         boolean toggled = false;
         Consumer<Void> onClick;
         Consumer<Boolean> onToggle;
@@ -52,5 +53,9 @@ final class GridElement {
             this.column = column;
             this.rowSpan = rowSpan;
             this.colSpan = colSpan;
+            if (type == Type.TOGGLE) {
+                this.backgroundColor = UiTheme.OFF_BG;
+                this.altBackgroundColor = UiTheme.ON_BG;
+            }
         }
     }

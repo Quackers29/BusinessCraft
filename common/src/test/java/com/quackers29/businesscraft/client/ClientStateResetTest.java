@@ -8,6 +8,7 @@ import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.viewmodel.MarketViewModel;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
+import com.quackers29.businesscraft.ui.screens.TownTabMemory;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -104,6 +105,36 @@ class ClientStateResetTest {
 
         assertEquals(0, manager.getActiveCount(VisualizationManager.TYPE_PLATFORM));
     }
+    @Test
+    void clearAllForgetsTheLastTownTab() {
+        TownTabMemory.remember("settings");
+
+        ClientStateReset.clearAll();
+
+        assertEquals(TownTabMemory.DEFAULT_TAB, TownTabMemory.get());
+    }
+
+    @Test
+    void clearAllHidesAndEmptiesTownDebugOverlay() {
+        TownDebugOverlay.show();
+        TownDebugOverlay.setTownData(new java.util.ArrayList<>(List.of(new TownDebugOverlay.TownDebugData(
+                "id", "Old World", "0, 64, 0", 5, true, true, null, null, 0))));
+
+        ClientStateReset.clearAll();
+
+        assertFalse(TownDebugOverlay.isVisible());
+        assertEquals(0, TownDebugOverlay.townCount());
+    }
+
+    @Test
+    void clearLevelStateEndsPlatformPathEditing() {
+        PlatformPathKeyHandler.setActivePlatform(BlockPos.ZERO, UUID.randomUUID());
+
+        ClientStateReset.clearLevelState();
+
+        assertFalse(PlatformPathKeyHandler.isActive());
+    }
+
     @Test
     void clearLevelStateRunsOnlyLevelCallbacks() {
         AtomicInteger session = new AtomicInteger();

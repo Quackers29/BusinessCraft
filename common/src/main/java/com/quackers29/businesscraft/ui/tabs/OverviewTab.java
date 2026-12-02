@@ -42,7 +42,6 @@ public class OverviewTab extends BaseTownTab {
         contentComponent = createStandardContent(StandardTabContent.ContentType.LABEL_VALUE_GRID, "TOWN OVERVIEW");
 
         // Configure the data supplier for the overview information
-        // Configure the data supplier for the overview information
         contentComponent.withLabelValueData(() -> {
             Map<String, String> overviewData = new LinkedHashMap<>(); // Use LinkedHashMap to maintain order
             overviewData.put("Town Name:", parentScreen.getCachedTownName());
@@ -100,11 +99,10 @@ public class OverviewTab extends BaseTownTab {
 
     @Override
     public void update() {
-        // This causes a refresh of the overview data when called
-        // We don't want to refresh the grid here as it resets scroll state
-        // if (contentComponent != null) {
-        // contentComponent.refresh();
-        // }
+        // The label list keeps its own scroll position, so a refresh does not move the view.
+        if (contentComponent != null) {
+            contentComponent.refresh();
+        }
     }
 
     @Override

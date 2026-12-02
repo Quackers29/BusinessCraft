@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.platform.DestinationMode;
@@ -12,11 +13,10 @@ import com.quackers29.businesscraft.platform.PlatformLearnedRoutes;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,7 +28,6 @@ import java.util.UUID;
  * Packet sent from server to client to refresh the destinations UI
  */
 public class RefreshDestinationsPacket implements BCPacket {
-    private static final Logger LOGGER = LoggerFactory.getLogger(RefreshDestinationsPacket.class);
     private final BlockPos pos;
     private final UUID platformId;
     private final Map<UUID, String> townNames = new HashMap<>();
@@ -37,6 +36,9 @@ public class RefreshDestinationsPacket implements BCPacket {
     private final Map<UUID, String> townDirections = new HashMap<>();
     private DestinationMode destinationMode = DestinationMode.AUTO;
     private final List<LearnedRouteEntry> learnedRoutes = new ArrayList<>();
+    /** The platform as the server holds it, so the screen needs no client copy of the Town Centre. */
+    private CompoundTag platformTag;
+    private String townName = "";
 
     public record LearnedRouteEntry(UUID townId, String name, float strength) {
     }
@@ -50,6 +52,9 @@ public class RefreshDestinationsPacket implements BCPacket {
         this.pos = buf.readBlockPos();
         this.platformId = buf.readUUID();
         this.destinationMode = DestinationMode.fromConfig(buf.readUtf(), DestinationMode.AUTO);
+
+        this.platformTag = buf.readNbt();
+        this.townName = buf.readUtf();
 
         int size = ServerPacketGuards.readBoundedSize(buf);
         for (int i = 0; i < size; i++) {
@@ -75,6 +80,9 @@ public class RefreshDestinationsPacket implements BCPacket {
         buf.writeUUID(platformId);
         buf.writeUtf(destinationMode.toConfigValue());
 
+        buf.writeNbt(platformTag);
+        buf.writeUtf(townName);
+
         buf.writeInt(townNames.size());
         for (Map.Entry<UUID, String> entry : townNames.entrySet()) {
             UUID townId = entry.getKey();
@@ -95,6 +103,11 @@ public class RefreshDestinationsPacket implements BCPacket {
 
     public static RefreshDestinationsPacket decode(FriendlyByteBuf buf) {
         return new RefreshDestinationsPacket(buf);
+    }
+
+    public void setSnapshot(Platform platform, String townName) {
+        this.platformTag = platform == null ? null : platform.toNBT();
+        this.townName = townName == null ? "" : townName;
     }
 
     public void addTown(UUID townId, String name, boolean enabled, int distance, String direction) {
@@ -124,6 +137,7 @@ public class RefreshDestinationsPacket implements BCPacket {
         responsePacket.setDestinationMode(platform.getDestinationMode());
 
         Town originTown = townInterface.getTown();
+        responsePacket.setSnapshot(platform, originTown != null ? originTown.getName() : "");
         BlockPos originPos = originTown != null && originTown.getPosition() != null
                 ? originTown.getPosition()
                 : townCentrePos;
@@ -171,41 +185,7 @@ public class RefreshDestinationsPacket implements BCPacket {
     }
 
     public void handle(PacketContext context) {
-        context.enqueueWork(() -> {
-            com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
-            if (clientHelper == null) {
-                LOGGER.warn("ClientHelper not available (server side?)");
-                return;
-            }
-
-            Object levelObj = clientHelper.getClientLevel();
-            if (levelObj instanceof net.minecraft.world.level.Level level) {
-                net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
-
-                if (be instanceof TownInterfaceEntity townInterface) {
-                    Platform platform = null;
-                    for (Platform p : townInterface.getPlatforms()) {
-                        if (p.getId().equals(platformId)) {
-                            platform = p;
-                            break;
-                        }
-                    }
-
-                    if (platform != null) {
-                        clientHelper.openDestinationsScreen(
-                                pos,
-                                platformId,
-                                platform.getName(),
-                                townNames,
-                                enabledState,
-                                townDistances,
-                                townDirections,
-                                destinationMode,
-                                learnedRoutes);
-                    }
-                }
-            }
-        });
+        context.enqueueWork(() -> ClientPacketDispatcher.dispatch(this));
     }
 
     private static String calculateDirection(double dx, double dz) {
@@ -248,4 +228,6 @@ public class RefreshDestinationsPacket implements BCPacket {
     public Map<UUID, String> getTownDirections() { return townDirections; }
     public DestinationMode getDestinationMode() { return destinationMode; }
     public List<LearnedRouteEntry> getLearnedRoutes() { return learnedRoutes; }
+    public CompoundTag getPlatformTag() { return platformTag; }
+    public String getTownName() { return townName; }
 }

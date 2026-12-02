@@ -225,7 +225,7 @@ final class GridPainter {
             if (fontObj instanceof net.minecraft.client.gui.Font font) {
                 int textX = x + width / 2 - font.width(element.text) / 2;
                 int textY = y + (height - font.lineHeight) / 2; // Centered within the actual height
-                graphics.drawString(font, element.text, textX, textY, UiTheme.TEXT, false);
+                graphics.drawString(font, element.text, textX, textY, UiTheme.textOn(element.backgroundColor), false);
             }
         }
     }
@@ -374,7 +374,8 @@ final class GridPainter {
                 (x + 3); // Left side when off
 
         // Draw indicator with contrasting color
-        graphics.fill(indicatorX, indicatorY, indicatorX + indicatorSize, indicatorY + indicatorSize, 0xFFFFFFFF);
+        int labelColor = UiTheme.textOn(element.backgroundColor);
+        graphics.fill(indicatorX, indicatorY, indicatorX + indicatorSize, indicatorY + indicatorSize, labelColor);
 
         // Draw centered text
         com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
@@ -383,7 +384,7 @@ final class GridPainter {
             if (fontObj instanceof net.minecraft.client.gui.Font font) {
                 int textX = x + width / 2 - font.width(element.text) / 2;
                 int textY = y + (height - 8) / 2;
-                graphics.drawString(font, element.text, textX, textY, UiTheme.TEXT, false);
+                graphics.drawString(font, element.text, textX, textY, labelColor, false);
             }
         }
     }

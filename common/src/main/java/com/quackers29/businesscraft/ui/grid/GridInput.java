@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.grid;
 
+import com.quackers29.businesscraft.ui.util.UiRules;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.ui.theme.UiTheme;
@@ -167,6 +168,12 @@ final class GridInput {
             return -1;
         }
 
+        // A visible scrollbar belongs to scrolling, not to the row beside it
+        if (state.verticalScrollEnabled && state.totalRows > state.visibleRows
+                && mouseX >= UiRules.scrollbarLeft(state.x, state.width, state.scrollBarWidth)) {
+            return -1;
+        }
+
         // Calculate row height
         int cellsHeight = state.height - (state.verticalMargin * 2);
         int effectiveRows = state.verticalScrollEnabled ? Math.min(state.visibleRows, state.rows) : state.rows;
@@ -240,7 +247,7 @@ final class GridInput {
         // rendering
         if (state.verticalScrollEnabled && state.totalRows > state.visibleRows) {
             // Use the same scrollbar position as in renderVerticalScrollbar method
-            int scrollBarX = state.x + state.width - state.scrollBarWidth - 2; // Match rendering position - inside grid
+            int scrollBarX = UiRules.scrollbarLeft(state.x, state.width, state.scrollBarWidth);
             int scrollTrackY = state.y + state.verticalMargin + 2; // Match rendering position
             int scrollTrackHeight = state.height - (state.verticalMargin * 2) - 4; // Match rendering calculation
 

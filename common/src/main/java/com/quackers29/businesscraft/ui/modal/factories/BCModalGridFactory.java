@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.modal.factories;
 
+import com.quackers29.businesscraft.util.BCTimeUtils;
 import com.quackers29.businesscraft.town.data.TownLeaderboardData;
 import com.quackers29.businesscraft.ui.modal.specialized.BCModalGridScreen;
 import com.quackers29.businesscraft.ui.modal.specialized.BCModalInventoryScreen;
@@ -8,8 +9,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -247,9 +246,8 @@ public class BCModalGridFactory {
         return TownLeaderboardData.formatDistance(Math.sqrt(origin.distSqr(townPos)));
     }
 
-    private static String formatTime(long timestamp) {
-        SimpleDateFormat timeFormat = new SimpleDateFormat("MM/dd HH:mm");
-        return timeFormat.format(new Date(timestamp));
+    static String formatTime(long timestamp) {
+        return BCTimeUtils.formatDateTime(timestamp);
     }
     
     private static String formatOrigin(VisitHistoryRecord record, Function<UUID, String> townNameLookup) {

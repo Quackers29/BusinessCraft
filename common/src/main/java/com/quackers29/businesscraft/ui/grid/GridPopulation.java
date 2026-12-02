@@ -106,7 +106,7 @@ final class GridPopulation {
                         String toggleText = (String) toggleData[0];
                         boolean initialState = (Boolean) toggleData[1];
                         grid.addToggle(rowIndex, colIndex, toggleText, initialState, content.onToggle,
-                                content.bgColor, 0x80555555); // Use default disabled color
+                                content.bgColor, content.altBgColor);
                         if (content.tooltip != null) {
                             // Update last added element with tooltip
                             grid.state.elements.get(grid.state.elements.size() - 1).tooltip = content.tooltip;
@@ -222,7 +222,7 @@ final class GridPopulation {
                         String toggleText = (String) toggleData[0];
                         boolean initialState = (Boolean) toggleData[1];
                         grid.addToggle(rowIndex, colIndex, toggleText, initialState, content.onToggle,
-                                content.bgColor, 0x80555555);
+                                content.bgColor, content.altBgColor);
                         if (content.tooltip != null) {
                             grid.state.elements.get(grid.state.elements.size() - 1).tooltip = content.tooltip;
                         }

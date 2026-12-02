@@ -8,6 +8,7 @@ import com.quackers29.businesscraft.network.packets.ui.RequestContractListPacket
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;
+import com.quackers29.businesscraft.ui.util.Pagination;
 import com.quackers29.businesscraft.ui.util.ScreenNavigationHelper;
 import com.quackers29.businesscraft.ui.util.UiButtonIds;
 import net.minecraft.client.gui.GuiGraphics;
@@ -43,6 +44,9 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
     private static final int TAB_BUTTON_Y = 22; // Below header
     private static final int TAB_WIDTH = 80;
     private static final int TAB_HEIGHT = 20;
+    private static final int PAGE_BUTTON_Y = CONTRACT_GRID_Y + CONTRACT_GRID_HEIGHT + INNER_PADDING + 9;
+    private static final int PAGE_BUTTON_WIDTH = 60;
+    private static final int PAGE_BUTTON_HEIGHT = com.quackers29.businesscraft.ui.theme.UiTheme.BUTTON_HEIGHT;
 
     // Tab state: 0=Auction, 1=Active, 2=History
     private int selectedTab = 0;
@@ -54,6 +58,7 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
     private List<ContractSummaryViewModel> currentContracts = new ArrayList<>();
     private int currentPage = 0;
     private int totalCount = 0;
+    private int serverPageSize = 0;
     private boolean hasMore = false;
     private long lastCacheCheck = 0;
     private static final long CACHE_CHECK_INTERVAL = 500; // ms
@@ -114,13 +119,76 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
 
         String tabName = TAB_NAMES[selectedTab];
         TownDataCacheManager.ContractListCache cache = TownDataCacheManager.getContractListCache(tabName);
-        if (cache != null && !cache.contracts.equals(currentContracts)) {
-            currentContracts = new ArrayList<>(cache.contracts);
-            currentPage = cache.page;
-            totalCount = cache.totalCount;
-            hasMore = cache.hasMore;
-            updateContractGrid();
+        // A cached answer for another page is stale; wait for the one that was asked for.
+        if (cache == null || cache.page != currentPage) {
+            return;
         }
+        if (!cache.contracts.equals(currentContracts) || cache.totalCount != totalCount
+                || cache.pageSize != serverPageSize) {
+            currentContracts = new ArrayList<>(cache.contracts);
+            totalCount = cache.totalCount;
+            serverPageSize = cache.pageSize;
+            hasMore = cache.hasMore;
+            int clamped = Pagination.clampPage(currentPage, totalCount, serverPageSize);
+            if (clamped != currentPage) {
+                showPage(clamped);
+            } else {
+                updateContractGrid();
+            }
+        }
+    }
+
+    private void showPage(int page) {
+        currentPage = page;
+        currentContracts.clear();
+        lastCacheCheck = 0;
+        requestContractList();
+        if (contractGrid != null) {
+            contractGrid.setVerticalScrollOffset(0);
+        }
+        updateContractGrid();
+    }
+
+    /** Auction and Active are paged. History uses "Show All" instead. */
+    private int pageCount() {
+        return selectedTab == 2 ? 1 : Pagination.pageCount(totalCount, serverPageSize > 0 ? serverPageSize : pageSize());
+    }
+
+    private int pageButtonX(boolean next) {
+        int x = (width - imageWidth) / 2;
+        return next ? x + CONTRACT_GRID_X + CONTRACT_GRID_WIDTH - PAGE_BUTTON_WIDTH : x + CONTRACT_GRID_X;
+    }
+
+    private boolean isMouseOverPageButton(int mx, int my, boolean next) {
+        int top = (height - imageHeight) / 2 + PAGE_BUTTON_Y;
+        int left = pageButtonX(next);
+        return mx >= left && mx < left + PAGE_BUTTON_WIDTH && my >= top && my < top + PAGE_BUTTON_HEIGHT;
+    }
+
+    private void renderPageControls(GuiGraphics g, int x, int y, int mx, int my) {
+        int pages = pageCount();
+        if (pages <= 1) {
+            return;
+        }
+        renderPageButton(g, y, mx, my, false, "< Prev", currentPage > 0);
+        renderPageButton(g, y, mx, my, true, "Next >", currentPage < pages - 1);
+        String label = "Page " + (currentPage + 1) + " / " + pages;
+        g.drawString(font, label, x + CONTRACT_GRID_X + (CONTRACT_GRID_WIDTH - font.width(label)) / 2,
+                y + PAGE_BUTTON_Y + (PAGE_BUTTON_HEIGHT - 8) / 2, TEXT_COLOR, false);
+    }
+
+    private void renderPageButton(GuiGraphics g, int y, int mx, int my, boolean next, String label, boolean enabled) {
+        if (enabled) {
+            InventoryRenderer.drawButton(g, pageButtonX(next), y + PAGE_BUTTON_Y, PAGE_BUTTON_WIDTH,
+                    PAGE_BUTTON_HEIGHT, label, font, isMouseOverPageButton(mx, my, next));
+            return;
+        }
+        int left = pageButtonX(next);
+        g.fill(left, y + PAGE_BUTTON_Y, left + PAGE_BUTTON_WIDTH, y + PAGE_BUTTON_Y + PAGE_BUTTON_HEIGHT,
+                com.quackers29.businesscraft.ui.theme.UiTheme.BUTTON_DISABLED);
+        g.drawString(font, label, left + (PAGE_BUTTON_WIDTH - font.width(label)) / 2,
+                y + PAGE_BUTTON_Y + (PAGE_BUTTON_HEIGHT - 8) / 2,
+                com.quackers29.businesscraft.ui.theme.UiTheme.BUTTON_DISABLED_TEXT, false);
     }
 
     /**
@@ -394,6 +462,7 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
         renderHeaderSection(g, x, y, mx, my);
         renderContractSection(g, x, y);
         renderTabButtons(g, x, y, mx, my);
+        renderPageControls(g, x, y, mx, my);
     }
 
     private void renderHeaderSection(GuiGraphics g, int x, int y, int mx, int my) {
@@ -440,15 +509,22 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
                     int newTab = ((tx - 50) / (TAB_WIDTH + 4));
                     if (newTab != selectedTab) {
                         selectedTab = newTab;
-                        currentPage = 0; // Reset to first page on tab change
                         showAllHistory = false; // Reset show all state on tab change
-                        currentContracts.clear();
-                        requestContractList(); // Request data for new tab
-                        updateContractGrid();
+                        totalCount = 0;
+                        showPage(0); // First page of the new tab
                     }
                     playDownSound();
                     return true;
                 }
+            }
+        }
+        if (btn == 0 && pageCount() > 1) {
+            boolean prev = isMouseOverPageButton((int) mx, (int) my, false) && currentPage > 0;
+            boolean next = isMouseOverPageButton((int) mx, (int) my, true) && currentPage < pageCount() - 1;
+            if (prev || next) {
+                playDownSound();
+                showPage(currentPage + (next ? 1 : -1));
+                return true;
             }
         }
         if (contractGrid != null) {

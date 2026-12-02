@@ -192,19 +192,21 @@ public class VisualizationManager {
         
         long currentTime = getCurrentTime();
         
-        // Remove existing visualization at this position if not allowing multiples
-        if (!config.isMultiplePerPositionAllowed()) {
-            typeVisualizations.removeIf(entry -> entry.getPosition().equals(position));
+        synchronized (typeVisualizations) {
+            // Remove existing visualization at this position if not allowing multiples
+            if (!config.isMultiplePerPositionAllowed()) {
+                typeVisualizations.removeIf(entry -> entry.getPosition().equals(position));
+            }
+            
+            // Check max active limit
+            if (typeVisualizations.size() >= config.getMaxActiveVisualizations()) {
+                typeVisualizations.sort(Comparator.comparingLong(VisualizationEntry::getStartTime));
+                typeVisualizations.remove(0);
+            }
+            
+            VisualizationEntry entry = new VisualizationEntry(type, position, data, currentTime, duration);
+            typeVisualizations.add(entry);
         }
-        
-        // Check max active limit
-        if (typeVisualizations.size() >= config.getMaxActiveVisualizations()) {
-            typeVisualizations.sort(Comparator.comparingLong(VisualizationEntry::getStartTime));
-            typeVisualizations.remove(0);
-        }
-        
-        VisualizationEntry entry = new VisualizationEntry(type, position, data, currentTime, duration);
-        typeVisualizations.add(entry);
     }
     
     public void hideVisualization(String type) {
@@ -229,8 +231,10 @@ public class VisualizationManager {
         
         long currentTime = getCurrentTime();
         
-        return typeVisualizations.stream()
-            .anyMatch(entry -> entry.getPosition().equals(position) && !entry.isExpired(currentTime));
+        synchronized (typeVisualizations) {
+            return typeVisualizations.stream()
+                .anyMatch(entry -> entry.getPosition().equals(position) && !entry.isExpired(currentTime));
+        }
     }
     
     public List<VisualizationEntry> getActiveVisualizations(String type) {
@@ -239,7 +243,9 @@ public class VisualizationManager {
             return Collections.emptyList();
         }
         
-        return new ArrayList<>(typeVisualizations);
+        synchronized (typeVisualizations) {
+            return new ArrayList<>(typeVisualizations);
+        }
     }
     
     public List<VisualizationEntry> getVisualizationsAt(String type, BlockPos position) {
