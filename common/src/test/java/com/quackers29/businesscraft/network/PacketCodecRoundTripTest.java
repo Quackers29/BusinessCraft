@@ -125,7 +125,7 @@ class PacketCodecRoundTripTest {
 
     private static RegistryHelper savedRegistry;
 
-    private record PacketSample<T extends BCPacket>(
+    record PacketSample<T extends BCPacket>(
             Supplier<T> factory,
             BiConsumer<T, T> verifier
     ) {
@@ -346,7 +346,7 @@ class PacketCodecRoundTripTest {
         map.put(type, new PacketSample<>(factory, verifier));
     }
 
-    private static Map<Class<?>, PacketSample<?>> buildSamples() {
+    static Map<Class<?>, PacketSample<?>> buildSamples() {
         Map<Class<?>, PacketSample<?>> m = new LinkedHashMap<>();
 
         // --- C2S ---

@@ -61,12 +61,17 @@ public final class SimpleItemHandlers implements ItemHandlerHelper {
 
     @Override
     public Object createSlot(Object itemHandler, int index, int x, int y) {
-        throw new UnsupportedOperationException();
+        return new net.minecraft.world.inventory.Slot((SimpleContainer) itemHandler, index, x, y);
     }
 
     @Override
     public Object createWithdrawalOnlySlot(Object itemHandler, int index, int x, int y) {
-        throw new UnsupportedOperationException();
+        return new net.minecraft.world.inventory.Slot((SimpleContainer) itemHandler, index, x, y) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+        };
     }
 
     @Override
