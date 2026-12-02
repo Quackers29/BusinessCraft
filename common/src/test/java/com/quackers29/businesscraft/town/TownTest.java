@@ -38,6 +38,7 @@ class TownTest {
 
     private Town town;
     private int savedDefaultPop;
+    private int savedDefaultBorder;
 
     @BeforeAll
     static void boot() {
@@ -47,7 +48,10 @@ class TownTest {
     @BeforeEach
     void setUp() throws Exception {
         savedDefaultPop = ConfigLoader.defaultStartingPopulation;
+        savedDefaultBorder = ConfigLoader.defaultBorderRadius;
         ConfigLoader.defaultStartingPopulation = 5; // match other Town-using tests for ctor determinism
+        // Geometry tests below use a base of 50; that is a fixture, not the shipped default (10).
+        ConfigLoader.defaultBorderRadius = 50;
 
         town = new Town(TOWN_ID, TOWN_POS, "TestTown");
         // Fresh town starts at 0 WU (field init) and wu_cap modifier absent (0)
@@ -56,6 +60,7 @@ class TownTest {
     @AfterEach
     void tearDown() {
         ConfigLoader.defaultStartingPopulation = savedDefaultPop;
+        ConfigLoader.defaultBorderRadius = savedDefaultBorder;
     }
 
     // --- reflection helper to inject wu_cap without going through full upgrade research ---
