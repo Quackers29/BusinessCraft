@@ -67,12 +67,16 @@ if os.path.isfile(index):
         entries = json.load(open(index))
     except Exception:
         entries = []
+# Run folders are named <YYYY-MM-DD>_<HHMMSS>_<mode>_<loader>.
+date, _, rest = os.path.basename(run_dir).partition("_")
+clock = rest.split("_")[0]
+timestamp = f"{date}T{clock[:2]}:{clock[2:4]}:{clock[4:6]}Z"
 entries.insert(0, {
     "dir": run_dir,
     "mode": mode,
     "loader": loader,
     "status": status,
-    "timestampUtc": os.path.basename(run_dir).split("_")[0] + "T" + os.path.basename(run_dir).split("_")[1].replace("-", ":") if False else os.path.basename(run_dir),
+    "timestampUtc": timestamp,
 })
 entries = entries[:200]
 json.dump(entries, open(index, "w"), indent=2)
@@ -81,13 +85,16 @@ PY
         echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Showcase runs</title></head><body>'
         echo '<h1>Showcase output</h1><p>Latest: <a href="latest/">latest</a></p><ul>'
         python3 - "$index" <<'PY'
-import json, sys, os
+import html, json, sys, os
+from urllib.parse import quote
 path = sys.argv[1]
 if not os.path.isfile(path):
     sys.exit(0)
 for e in json.load(open(path))[:30]:
     name = os.path.basename(e["dir"])
-    print(f'<li><a href="{name}/">{name}</a> — {e.get("mode")} / {e.get("loader")} — {e.get("status")}</li>')
+    label = html.escape(name)
+    detail = html.escape(f'{e.get("mode")} / {e.get("loader")} — {e.get("status")}')
+    print(f'<li><a href="{html.escape(quote(name))}/">{label}</a> — {detail}</li>')
 PY
         echo '</ul></body></html>'
     } >"$root/index.html"

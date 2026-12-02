@@ -22,8 +22,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 # shellcheck source=tools/showcase-output-lib.sh
 source "$ROOT/tools/showcase-output-lib.sh"
-bc_ensure_display "$ROOT/tools/multiplayer-smoke.sh" "$@"
 
+# Neither of these opens a window, so they run before the display check.
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
+fi
 if [[ "${1:-}" == "--self-test" ]]; then
     python3 "$ROOT/tools/mp-smoke-compare.py" --self-test
     exit 0
@@ -37,6 +41,8 @@ case "$TARGET" in
         exit 2
         ;;
 esac
+
+bc_ensure_display "$ROOT/tools/multiplayer-smoke.sh" "$@"
 
 GAME_PIDS=()
 
@@ -250,11 +256,11 @@ run_loader() {
     local server_spec="$SHOWCASE_RUN_DIR/server-command.json"
     if ! dump_command "$loader" runClient "$client_spec" \
             -PmpSmoke=observe -PmpSmokePort="$port" -PshowcaseWidth=960 -PshowcaseHeight=540; then
-        showcase_append_index "$SHOWCASE_OUTPUT_ROOT" "$SHOWCASE_RUN_DIR" "mp-smoke" "$loader" "FAIL"
+        mp_fail_early "$loader" "Gradle did not produce the client command"
         return 1
     fi
     if ! dump_command "$loader" runServer "$server_spec" -PmpSmoke=setup; then
-        showcase_append_index "$SHOWCASE_OUTPUT_ROOT" "$SHOWCASE_RUN_DIR" "mp-smoke" "$loader" "FAIL"
+        mp_fail_early "$loader" "Gradle did not produce the server command"
         return 1
     fi
 

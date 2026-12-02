@@ -19,6 +19,8 @@ source "$ROOT/tools/common-lib.sh"
 
 FULL=0
 STAGES="test,boot,showcase,mp"
+# Kept for the xvfb-run re-exec: the loop below consumes "$@".
+ORIG_ARGS=("$@")
 while (( $# > 0 )); do
     case "$1" in
         --full) FULL=1 ;;
@@ -32,7 +34,7 @@ while (( $# > 0 )); do
     shift
 done
 
-bc_ensure_display "$ROOT/tools/ci.sh" "$@"
+bc_ensure_display "$ROOT/tools/ci.sh" ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}
 NAMES=()
 CODES=()
 SECS=()
@@ -49,7 +51,17 @@ run_stage() {
     SECS+=("$((SECONDS - started))")
 }
 
-run_stage test bc_gradle test --console=plain
+# Unit tests of every module, then the tool self-tests.
+test_stage() {
+    local code=0
+    bc_gradle test --console=plain || code=1
+    python3 "$ROOT/tools/showcase-select.py" --self-test || code=1
+    python3 "$ROOT/tools/mp-smoke-compare.py" --self-test || code=1
+    bash "$ROOT/tools/showcase-play-config-selftest.sh" || code=1
+    return "$code"
+}
+
+run_stage test test_stage
 run_stage boot bash "$ROOT/tools/server-boot-smoke.sh"
 if [[ "$FULL" -eq 1 ]]; then
     run_stage showcase bash "$ROOT/tools/showcase-run.sh" --regression --loader both
