@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.client.showcase;
 
 import com.quackers29.businesscraft.ui.modal.specialized.TownMapModal;
+import com.quackers29.businesscraft.ui.util.UiButtonIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
@@ -21,7 +22,7 @@ public final class ShowcaseMapSweep {
             "wait-for-screen:TownInterfaceScreen:160",
             "set-tab:overview",
             "wait-tab:overview",
-            "press-button:id:" + ShowcaseButtonIds.MAP_VIEW,
+            "press-button:id:" + UiButtonIds.MAP_VIEW,
             "wait-for-screen:TownMapModal:160");
 
     private enum Phase {

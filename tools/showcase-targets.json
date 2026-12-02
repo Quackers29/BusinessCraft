@@ -7,7 +7,7 @@
     "/lang/", "^fabric/\\.gradle/", "^common/src/main/resources/data/"
   ],
   "rules": [
-    {"match": "^tools/(showcase(?!-play)|mp-smoke|multiplayer-smoke|ci\\.sh|common-lib|known-noise)|/client/showcase/(?!ShowcasePlay)|^(forge|fabric)/build\\.gradle$|MultiplayerSmoke", "targets": ["full"]},
+    {"match": "^tools/(showcase(?!-play)|mp-smoke|multiplayer-smoke|ci\\.sh|common-lib|known-noise)|/src/showcase/(?!java/.*/ShowcasePlay)|/client/showcase/(?!ShowcasePlay)|DevShowcaseHooks\\.java$|^(common|forge|fabric)/build\\.gradle$|MultiplayerSmoke", "targets": ["full"]},
     {"match": "/ui/(theme|components|modal|grid|layout|builders|templates|state|interfaces)/|/ui/screens/BaseTownScreen|/assets/businesscraft/textures/gui", "targets": ["mode:all-views"]},
     {"match": "/ui/screens/town/TownInterfaceScreen|/ui/tabs/|/ui/managers/(Town|Button|Settings|Resource|Production)|block/TownInterfaceBlock|block/entity/TownInterfaceEntity|menu/TownInterfaceMenu|TownInterfaceViewModel|TownOverviewSync", "targets": ["route:town/overview", "route:town/resources", "route:town/production", "route:town/settings", "mode:block"]},
     {"match": "LoadedTownAccess|BaseBlockEntityPacket|network/packets/town/|network/packets/ui/Open(TownInterface|DestinationsUI)", "targets": ["route:town/overview", "route:town/edit-name", "route:platform/interface"]},

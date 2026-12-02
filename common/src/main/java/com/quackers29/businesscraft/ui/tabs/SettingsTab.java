@@ -1,9 +1,9 @@
 package com.quackers29.businesscraft.ui.tabs;
 
-import com.quackers29.businesscraft.client.showcase.ShowcaseButtonIds;
 import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
 import com.quackers29.businesscraft.ui.layout.BCFlowLayout;
 import com.quackers29.businesscraft.ui.components.containers.StandardTabContent;
+import com.quackers29.businesscraft.ui.util.UiButtonIds;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import java.util.LinkedHashMap;
@@ -49,7 +49,7 @@ public class SettingsTab extends BaseTownTab {
                 settingsData.put("Platforms:", new Object[] {
                     "Platforms",
                     (Consumer<Void>) button -> pressSetPlatforms(),
-                    ShowcaseButtonIds.SETTINGS_SET_PLATFORMS
+                    UiButtonIds.SETTINGS_SET_PLATFORMS
                 });
 
             return settingsData;
