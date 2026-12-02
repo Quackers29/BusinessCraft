@@ -63,8 +63,7 @@ public final class DumpTownDataCommand {
 
             source.sendSuccess(
                     () -> Component.literal(String.format(
-                            "Wrote BusinessCraft dump (%d towns, %d contracts, market=%s) to %s. "
-                                    + "Reflects save() output (escrow/happiness asymmetries included).",
+                            "Wrote BusinessCraft dump (%d towns, %d contracts, market=%s) to %s.",
                             towns, contracts, market, pathStr)),
                     true);
             LOGGER.info("Town data dump written to {} (towns={}, contracts={}, market={})",

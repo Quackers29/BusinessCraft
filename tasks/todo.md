@@ -28,8 +28,8 @@
 - [x] 3g Removed dead `minDistanceBetweenTowns`
 
 **Border cleanup**
-- [x] Border from modifier / `defaultBorderRadius=50` (not population)
-- [x] Placement ≥ `defaultBorder + existing border` (100 for two unmodified fresh towns)
+- [x] Border from modifier / `defaultBorderRadius` (default 10, not population)
+- [x] Placement ≥ `defaultBorder + existing border` (20 for two unmodified fresh towns)
 - [x] Production option: `border_expansion_production` (`pop:>80%pop_cap` → `border:1`) unlocked by `border_expansion`
 
 **Town setup (current design — closed)**
@@ -43,7 +43,7 @@
 - [x] Phase D anti-cheat + min-payout (via Step 1)
 - [x] Phase F unit coverage + T-012 (Test + Docs Loop parked; 39 ledger rows)
 - [x] Scope cuts verified: no in-game handbook / next-suggestions UI; arrival polish + journey stats → v1; multiplayer playtest → v1; localization → v1
-- [x] Town data snapshot dump: `/bc debug dump` (op) + standalone viewer in `tools/bc-dump-viewer/` (`tasks/town-data-snapshot-dump.md`)
+- [x] Town data snapshot dump: `/bc debug dump` (op) + standalone viewer in `tools/bc-dump-viewer/` (`tools/bc-dump-viewer/town-data-snapshot-dump.md`)
 
 ---
 
@@ -51,7 +51,7 @@
 
 - [x] **Commit** pending work (done by owner)
 - [x] **Oasis pop**: bumped oasis kit `pop:4` → `pop:5` (matches `minPopForTourists=5`; only kit that was below). Kept minPop at 5.
-- [x] **Tourist looks in game**: 16 `tourist_looks` presets, personal names, distance ranks, tourist screen (`docs/TOURIST_MODELS.md`) — **owner in-game visual/playtest sign-off still open**
+- [x] **Tourist looks in game**: 32 `tourist_looks` presets, personal names, distance ranks, tourist screen (`docs/TOURIST_MODELS.md`) — **owner in-game visual/playtest sign-off still open**
 - [x] **Phase C** (optional): fake-success UI audit — done for 0.9 (see Optional section)
 
 ---
@@ -61,11 +61,11 @@
 - [x] Tourism-only defaults: `craftableTownInterface=true`; tourists/milestones on; production/research/trading/contracts **off**; `metersPerEmerald=100` (shipped default); milestones 1000m→apple, 5000m→bread; `minPayoutDistance=100`; `minPopForTourists=5`; confirm free tourism CSV
 - [ ] Manual Option C in-game trace (tourism with production off; oasis pop=5 OK)
 - [x] Dedicated-server boot smoke — Forge + Fabric (**2026-10-26 pass**: `tools/server-boot-smoke.sh`, both reached Done)
-- [ ] Full SP pass both loaders + manual Create pass (Create Fabric = class-name sniff; verify or document Forge-only). Docs: tourists can't walk (speed 0) — need carts/trains
+- [ ] Full SP pass both loaders + manual Create pass (Create boarding goes through the optional `CreateTrainAdapter`; verify Create Fabric or document Forge-only). Docs: tourists can't walk (speed 0) — need carts/trains
 - [ ] Performance smoke: multiple towns / many tourists (thresholds TBD in playtest)
 - [ ] Listing (Modrinth + CurseForge) + README/wiki; beta save-compat caveat; publish
 
-**2026-10-26 automated checks (this pass)**: `./gradlew test` pass; Forge `tools/showcase.sh` all-views (19), platform, tourists (16 looks), tourist-screen, two-towns — all PASS. Fabric client showcase and full survival playtest **not** run this pass.
+**2026-10-26 automated checks (this pass)**: `./gradlew test` pass; Forge `tools/showcase.sh` all-views (19), platform, tourists (the 16 looks of that date), tourist-screen, two-towns — all PASS. Fabric client showcase and full survival playtest **not** run this pass.
 
 **Deferred (unchanged)**: Fabric class-split (unless smoke fails), localization, multiplayer playtest, GameTest for NEEDS-MC ledger rows (`toImprove.md`)
 

@@ -219,14 +219,21 @@ Ordered by priority: **P0** (data loss, duplication, crashes, security) → **P1
   - `tasks/`: `ROADMAP_v0.9.md:22,25,68-71` (`defaultBorderRadius=50`, `16 looks`, unchecked completed items), `ROADMAP_v1.md:48` (contradicts `Town Centre and Platform Decisions.md:22` on v1 subsystem defaults), `todo.md:26,31-32,46,54,64,68` (stale radius 50, `16 looks`, wrong dump-doc path, old Create sniff note), `toImprove.md:16,35,75,89,106-107,184` (stale `metersPerEmerald=1000`, `PopulationTab`, `CourierContract`, completed checkboxes).
 
 **Fix:**
-- [ ] Add unit tests for the 6 ViewModel builders, C2S packet handlers + `ClientPacketHandler`, `TouristDestinationLearning`, menus, commands, and configure JUnit 5 in `:forge` and `:fabric` to test loader helpers and message adapters.
-- [ ] Inject a clock into `VisitBufferTest` and `ContractTest`, migrate `ShowcaseProductionLayoutTest` and `ProductionSimulationTest` to `@TempDir` (no `bash` dependency, single sim pass).
-- [ ] Save original `"$@"` before option parsing in `tools/ci.sh` and `tools/showcase-run.sh`, fix `screenshots/` `<img>` paths in `tools/showcase-generate-index.sh`, fix `multiplayer-smoke.sh`, `showcase-targets.json`, `showcase-select.py`, and `showcase-output-lib.sh`.
-- [ ] Fix root `runClient`/`runServer` in `build.gradle`, bundle root `LICENSE` in Forge and Fabric JARs, remove duplicate `:common` compilation in `fabric/build.gradle`, replace deprecated `archivesBaseName`, wire `gradle.properties` versions consistently, and update `mods.toml`/`fabric.mod.json` descriptions.
-- [ ] Reconcile `README.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `vault/`, `tools/*.md`, and `tasks/*.md` against actual code and decisions.
+- [x] Add unit tests for the 6 ViewModel builders, C2S packet handlers + `ClientPacketHandler`, `TouristDestinationLearning`, menus, commands, and configure JUnit 5 in `:forge` and `:fabric` to test loader helpers and message adapters.
+- [x] Inject a clock into `VisitBufferTest` and `ContractTest`, migrate `ShowcaseProductionLayoutTest` and `ProductionSimulationTest` to `@TempDir` (no `bash` dependency, single sim pass).
+- [x] Save original `"$@"` before option parsing in `tools/ci.sh` and `tools/showcase-run.sh`, fix `screenshots/` `<img>` paths in `tools/showcase-generate-index.sh`, fix `multiplayer-smoke.sh`, `showcase-targets.json`, `showcase-select.py`, and `showcase-output-lib.sh`.
+- [x] Fix root `runClient`/`runServer` in `build.gradle`, bundle root `LICENSE` in Forge and Fabric JARs, remove duplicate `:common` compilation in `fabric/build.gradle`, replace deprecated `archivesBaseName`, wire `gradle.properties` versions consistently, and update `mods.toml`/`fabric.mod.json` descriptions.
+- [x] Reconcile `README.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `vault/`, `tools/*.md`, and `tasks/*.md` against actual code and decisions.
+
+**Notes (implementation, branch `fix/v1-followup-tests-tools-docs`):**
+- Packet handlers run against a player in a world with nothing loaded (`testutil/BareWorld`); success paths that need a live Town Centre block entity stay NEEDS-MC. The Forge `SimpleChannel` registration needs the mod loader, so `:forge:test` covers only the guard in front of it. There are four Fabric mixins, not three.
+- `TownBufferManager` already has a test and `ContractSavedData` too. `NBTDataHelper`, `MarketSavedData` and `ui/grid` (named under Problem, not under Fix) got no new tests here.
+- `ProductionSimulationTest` runs the full length once; repeatability is checked with two 100-tick runs. The bash-based config check moved to `tools/showcase-play-config-selftest.sh`, run by `tools/ci.sh`.
+- `vault/Core/Core Overview.md`: `maxPlatformNameLength` added. The packet count (56) and any Phase 5 config-limit docs are **still to do after Phase 5 merges**.
+- Production fix found by the new tests: the upgrade list showed the `tourism` requirement as a cost.
 
 **Acceptance criteria:**
-- [ ] `:common:test`, `:forge:test`, `:fabric:test`, `:forge:build`, `:fabric:build` all pass; `tools/ci.sh --only test` preserves flags under headless `xvfb-run`; generated showcase `index.html` renders all thumbnails; Forge and Fabric release JARs contain `LICENSE`.
+- [x] `:common:test`, `:forge:test`, `:fabric:test`, `:forge:build`, `:fabric:build` all pass; `tools/ci.sh --only test` preserves flags under headless `xvfb-run`; generated showcase `index.html` renders all thumbnails; Forge and Fabric release JARs contain `LICENSE`.
 
 ---
 

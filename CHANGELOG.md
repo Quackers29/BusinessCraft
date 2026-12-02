@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Tests, tools and docs (V1 follow-up Phase 7)
+- Fixed: the upgrade list showed a node's `tourism` requirement as a cost.
+- `:forge:test` and `:fabric:test` exist, and slow tests use injected clocks instead of sleeping.
+- `tools/ci.sh` and `tools/showcase-run.sh` keep their options when they re-run under `xvfb-run`, the showcase views index shows its thumbnails, and `multiplayer-smoke.sh` writes a result when Gradle fails early.
+- Both release jars contain `LICENSE`. Root `./gradlew runClient` and `runServer` run Forge. The mod descriptions say alpha.
+
 ### UI polish, toggle colours and client lifecycle (V1 follow-up Phase 6)
 - Toggles are light green when on and light red when off. Button and toggle labels are dark on light fills (gold Contracts button, hovered Trade button). The Platform Interface toggle reads `Enabled` or `Disabled`.
 - The Overview tab updates on a town rename. Leaving a town screen by any route releases it and notifies the server.
@@ -42,11 +48,27 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `general.defaultBorderRadius` is the only starting radius of a town. Its bundled default is 10, matching the radius new towns actually got from `biomes.csv` `border:10`. A town's radius is that value plus the `border` bonus from upgrades and recipes, and a new town must be at least that value plus the existing town's radius away (20 blocks for two fresh towns). Placement previously mixed the unused default of 50 with the actual radius of 10, so two fresh towns needed 60 blocks. `biomes.csv` no longer sets a starting border; a leftover `border` starting value is ignored and reported by the config validator. Remove it from an existing `biomes.csv`.
 - Tourists ride only the plain minecart, not chest, hopper, TNT, furnace, spawner or command block carts.
 - Create train boarding calls the carriage's own seating methods through an optional adapter and no longer runs server commands. Nothing refers to Create classes when it is not installed.
+- Isolated the dev-only showcase and smoke harness (`client/showcase`, including all `System.exit` calls) out of production JARs into a dedicated `showcase` Gradle sourceSet (`common/src/showcase/`). Production code (`common`, `forge`, `fabric`) now dispatches through a `ServiceLoader`-backed `DevShowcaseHooks` SPI that defaults to a pure no-op in release JARs, while dev `runClient`/`runServer` tasks and `:common:test` load `ShowcaseDevHooks` at runtime. Stable UI button IDs moved to `UiButtonIds`, and headless `ProductionSimulation` moved to `common/src/test`.
+- The production showcase places its four towns 20 blocks apart (Starterton at 0,0, Farmstead at 20,0, Highmark at 0,-20, Hungerford at 20,-20) and sets that run's `defaultBorderRadius` to 10. Signs stand 3 blocks east and 6 south of each centre, inside that border. The bundled default is 10, and no gameplay spacing rule is hardcoded.
+- Border Expansion research stops at 5 levels. The limit is the first field of the `repeat` column in `upgrades.csv` (`5:2:2`), which is the max level for every node. `infinite` still means no cap, and Pop Cap Upgrade is still infinite. At level 5 the `border:2` bonus is 32. The AI and `startResearch` both refuse another level. Cost multiplier, benefit multiplier, research time, and the wood cost are unchanged.
+- Right-clicking a tourist opens a tourist screen instead of the villager trade window. The title is the tourist's personal name and rank, and the screen shows the origin town, destination, distance, and progress to the next rank.
+- The old barrier "info" row is gone. Locked deals say which rank unlocks them. The Travel Ticket tooltip says it is a paper souvenir and what Any Town means.
+- Tourist deals are a wider, look-themed set (still records in code, not a config file). The distance fare is unchanged. Nothing a tourist sells is worth more than the goods they ask for.
+- A tourist shows their first name above their head, from a few blocks away, including through walls. The full name stays on the tourist screen. The name is chosen when they spawn and kept in the save.
+- The eight newer tourist looks use the same face layout as the original eight: the same brow, eye, and mouth placement, and the same blush, stubble, glasses, beard, and moustache masks.
+- The tourist screen times the visit in minutes. The trade list scrolls when the window is short.
+- Builds are numbered `0.9.0-alphaN`. `tools/bump-alpha.sh` adds one to N on every merge to main.
 
 ### Added
 - `[network]` section in `businesscraft.toml` for server-side packet guards and limits (`maxInteractionReach` default 8.0, `adminPermissionLevel` default 2, `maxTownNameLength` default 30, `maxPlatformNameLength` default 32, `maxPacketStringLength` default 128, `maxContractPageSize` default 100, `maxContractPageIndex` default 10000, `maxStorageSlotIndex` default 64, `maxItemTransferCount` default 64, `maxBidAmount` default 1000000.0), enforced through `ServerPacketGuards`.
 - Parameterized round-trip codec unit tests covering every packet in `CommonPackets.ALL` alongside guard tests for reach, permissions, string bounds, clamping, and collection size bounds.
 - `tourists.arrivalDwellTicks` (default 40) and `tourists.arrivalStillThreshold` (default 0.001): how long, and how still, a tourist must stand on a platform before the arrival is paid. Arrivals are checked every 40 ticks, so the dwell rounds up to that.
+- Production debug event log. One listener writes a CSV when a recipe completes or changes stall, research starts or finishes, an upgrade level is gained, population, border, or work units change, a contract changes stage, or a town is created. Per-tick progress is not logged. The file is `<run>/businesscraft-debug/production-events-<stamp>.csv` unless `[debug] productionEventLogDir` is set, and a per-town summary is written beside it when the server stops. `[debug] productionEventLog` defaults to false. `/bc debug production [town]` adds one snapshot row while the log is open. `bash tools/showcase-play.sh start --production` starts the production world (Starterton, Farmstead, Highmark, Hungerford) and writes the event CSV into `showcase-output/<run>/production/`. The same log runs headless on that layout: `./gradlew test --tests '*ProductionSimulation*'` (1000 ticks) or `./gradlew productionSim` (6000 ticks) into `common/build/production-sim/`.
+- Sixteen more tourist looks. The builtin catalog is the list in `data/businesscraft/tourist_looks` (32 files). Each new look has its own skin and outfit colours. New hat shapes are a visor, bucket hat, turban, cycling helmet, and fedora. New held or worn items are binoculars, a briefcase, a canteen, a newspaper, and a tote. The other new hats and items are recolours of meshes that were already there. Spawn gives every catalog entry an equal chance and syncs the same packed int. The umbrella index stays empty. See `docs/TOURIST_MODELS.md`.
+- `bash tools/showcase-play.sh start --production` starts the showcase server with `[production]` and `[research]` on (in that server's own config only) and four labelled towns to try them on: Starterton (biome kit only), Farmstead (full stores, recipes run), Highmark (mid-game, research AI active) and Hungerford (starving: low happiness, min-stock conditions fail). A plain `start` is unchanged.
+- A fresh install now gets the shipped `items.csv`, `productions.csv`, `upgrades.csv` and `biomes.csv`. Before, each file was replaced by a smaller built-in version with different ids (`basic_farming`, `basic_taxes`) and no `tourism` recipe. Files that already exist are never overwritten.
+- The four CSV files are checked after every load. The log gets one warning per problem with the file and line or entry: unknown resources in inputs, outputs or costs, unknown tokens in amount expressions (such as `1*popp`), effect targets that are not a recipe, upgrade or known stat, unknown prerequisites and biome starting upgrades, short rows, duplicate ids, and a cycle time of 0 or less. Nothing about how production or upgrades run changes.
+- Unit tests for production and upgrades: CSV parsing, validation, recipe processing over whole cycles, upgrade modifiers and research, research AI choices, and a test that loads the shipped CSVs and expects no warnings.
 
 ### Fixed
 - Chunk loading, client desync and performance (v1.0 follow-up Phase 4):
@@ -85,16 +107,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `town_created` records the biome at the town block. The row was written before that id was stored, so a live world logged `biome=Unknown`.
 - A `biomes.csv` that still uses the old column order (`weight` before `description`) is reported by the config validator and is not read as a second format. The only supported header is `biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values`. `bash tools/showcase-play.sh start --production` already replaces that server's CSV with the bundled file.
-
-### Added
-- Production debug event log. One listener writes a CSV when a recipe completes or changes stall, research starts or finishes, an upgrade level is gained, population, border, or work units change, a contract changes stage, or a town is created. Per-tick progress is not logged. The file is `<run>/businesscraft-debug/production-events-<stamp>.csv` unless `[debug] productionEventLogDir` is set, and a per-town summary is written beside it when the server stops. `[debug] productionEventLog` defaults to false. `/bc debug production [town]` adds one snapshot row while the log is open. `bash tools/showcase-play.sh start --production` starts the production world (Starterton, Farmstead, Highmark, Hungerford) and writes the event CSV into `showcase-output/<run>/production/`. The same log runs headless on that layout: `./gradlew test --tests '*ProductionSimulation*'` (1000 ticks) or `./gradlew productionSim` (6000 ticks) into `common/build/production-sim/`.
-- Sixteen more tourist looks. The builtin catalog is the list in `data/businesscraft/tourist_looks` (32 files). Each new look has its own skin and outfit colours. New hat shapes are a visor, bucket hat, turban, cycling helmet, and fedora. New held or worn items are binoculars, a briefcase, a canteen, a newspaper, and a tote. The other new hats and items are recolours of meshes that were already there. Spawn gives every catalog entry an equal chance and syncs the same packed int. The umbrella index stays empty. See `docs/TOURIST_MODELS.md`.
-- `bash tools/showcase-play.sh start --production` starts the showcase server with `[production]` and `[research]` on (in that server's own config only) and four labelled towns to try them on: Starterton (biome kit only), Farmstead (full stores, recipes run), Highmark (mid-game, research AI active) and Hungerford (starving: low happiness, min-stock conditions fail). A plain `start` is unchanged.
-- A fresh install now gets the shipped `items.csv`, `productions.csv`, `upgrades.csv` and `biomes.csv`. Before, each file was replaced by a smaller built-in version with different ids (`basic_farming`, `basic_taxes`) and no `tourism` recipe. Files that already exist are never overwritten.
-- The four CSV files are checked after every load. The log gets one warning per problem with the file and line or entry: unknown resources in inputs, outputs or costs, unknown tokens in amount expressions (such as `1*popp`), effect targets that are not a recipe, upgrade or known stat, unknown prerequisites and biome starting upgrades, short rows, duplicate ids, and a cycle time of 0 or less. Nothing about how production or upgrades run changes.
-- Unit tests for production and upgrades: CSV parsing, validation, recipe processing over whole cycles, upgrade modifiers and research, research AI choices, and a test that loads the shipped CSVs and expects no warnings.
-
-### Fixed
 - The production showcase now turns `contracts.enabled` on in that server's own config. Towns only create and bid on contracts while that flag is on, and the showcase previously left the bundled default (`false`) in place, so nothing was listed even when a town was over the excess stock level. The bundled default stays off. Trading stays off.
 - `bash tools/showcase-play.sh start --production` now replaces `items.csv`, `productions.csv`, `upgrades.csv` and `biomes.csv` in that server's own config with the bundled copies. A run directory created before the bundled install kept the old generated files, and those are never overwritten by the game. The old biomes column order turned starting stock into upgrade nodes (`population`, `food`, `wood`, `money`, `happiness`), and the old upgrades file has no `farming_advanced`, so seeding Farmstead failed.
 - Population growth stops at the town's `pop_cap`. A step that would pass the cap is cut back to the cap, and a town with no `pop_cap` is left uncapped. A food surplus no longer counts a recipe that is stalled because its output does not fit.
@@ -106,18 +118,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 - `production.tickInterval` is gone from `businesscraft.toml`. Nothing read it. An existing value in a config file is ignored.
-
-### Changed
-- Isolated the dev-only showcase and smoke harness (`client/showcase`, including all `System.exit` calls) out of production JARs into a dedicated `showcase` Gradle sourceSet (`common/src/showcase/`). Production code (`common`, `forge`, `fabric`) now dispatches through a `ServiceLoader`-backed `DevShowcaseHooks` SPI that defaults to a pure no-op in release JARs, while dev `runClient`/`runServer` tasks and `:common:test` load `ShowcaseDevHooks` at runtime. Stable UI button IDs moved to `UiButtonIds`, and headless `ProductionSimulation` moved to `common/src/test`.
-- The production showcase places its four towns 20 blocks apart (Starterton at 0,0, Farmstead at 20,0, Highmark at 0,-20, Hungerford at 20,-20) and sets that run's `defaultBorderRadius` to 10. Signs stand 3 blocks east and 6 south of each centre, inside that border. The bundled default is 10, and no gameplay spacing rule is hardcoded.
-- Border Expansion research stops at 5 levels. The limit is the first field of the `repeat` column in `upgrades.csv` (`5:2:2`), which is the max level for every node. `infinite` still means no cap, and Pop Cap Upgrade is still infinite. At level 5 the `border:2` bonus is 32. The AI and `startResearch` both refuse another level. Cost multiplier, benefit multiplier, research time, and the wood cost are unchanged.
-- Right-clicking a tourist opens a tourist screen instead of the villager trade window. The title is the tourist's personal name and rank, and the screen shows the origin town, destination, distance, and progress to the next rank.
-- The old barrier "info" row is gone. Locked deals say which rank unlocks them. The Travel Ticket tooltip says it is a paper souvenir and what Any Town means.
-- Tourist deals are a wider, look-themed set (still records in code, not a config file). The distance fare is unchanged. Nothing a tourist sells is worth more than the goods they ask for.
-- A tourist shows their first name above their head, from a few blocks away, including through walls. The full name stays on the tourist screen. The name is chosen when they spawn and kept in the save.
-- The eight newer tourist looks use the same face layout as the original eight: the same brow, eye, and mouth placement, and the same blush, stubble, glasses, beard, and moustache masks.
-- The tourist screen times the visit in minutes. The trade list scrolls when the window is short.
-- Builds are numbered `0.9.0-alphaN`. `tools/bump-alpha.sh` adds one to N on every merge to main.
 
 ## [0.9.0-beta] — 2026-07-16
 
@@ -145,4 +145,3 @@ First public beta. Focus: polished core tourism loop on Forge and Fabric 1.20.1.
 ### Removed
 - Orphaned Fabric stub packets / placeholder API interfaces
 - Unused UI demo screens from main sources
-]

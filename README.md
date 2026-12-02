@@ -32,7 +32,7 @@
 - **Town Centre** defines the town, its name (from `general.townNames`), and circular boundary (`general.defaultBorderRadius`, default 10, plus any `border` upgrade bonus). Placement must be at least **sum of both towns’ radii** from another Town Centre (20 blocks for two fresh towns). The boundary does **not** grow with population, and upgrades cannot grow it into a neighbouring town. In survival it **drops only when mined with a diamond-tier pickaxe** (vanilla `needs_diamond_tool` + `mineable/pickaxe` tags). **Platform Interface** blocks use a normal iron-tier pickaxe (any pickaxe).
 - **Platform Interface** blocks are crafted and placed **inside** the boundary; each block is one platform. Breaking the block removes that platform. Settings (path, search radius, spread, enable, destinations) live on the Platform Interface screen; the Town Centre only shows a read-only platform list.
 - **Town Centre block entity** (`TownInterfaceEntity.java`) — modular server-side town logic:
-  - **14 Specialized Helper Classes**: `ClientSyncHelper`, `PlatformManager`, `VisitorProcessingHelper`, `TouristSpawningHelper`, `NBTDataHelper`, `ContainerDataHelper`, `TownBufferManager`
+  - **Specialized helper classes** in `town/data/`, e.g. `ClientSyncHelper`, `PlatformManager`, `VisitorProcessingHelper`, `TouristSpawningHelper`, `NBTDataHelper`, `ContainerDataHelper`, `TownBufferManager`
   - **Real-Time World Integration**: particle visualization, buffer processing, platform-based spawning (up to 10/town), client caching
 
 ### **Tourist Entity System** (`TouristEntity.java`)
@@ -75,247 +75,67 @@
 
 ---
 
-## 🎨 Production-Grade UI Framework
+## 🎨 UI Framework
 
-### **Component-Based Architecture** (11 directories, 40+ components)
-**✅ Advanced UI System with Clean APIs**
+Shared client code under `common/.../ui/`:
 
-#### **Foundation Components** (`ui/components/basic/`)
-- `BCButton`: Advanced button with state management
-- `BCLabel`: Dynamic text rendering with data binding  
-- `BCPanel`: Container component with layout support
-- `BCComponent`: Base class with event handling
-
-#### **Advanced Containers** (`ui/components/containers/`)
-- `BCTabPanel`: Professional tabbed interface system
-- `SlotComponent`: Inventory slot integration
-- `StandardTabContent`: Template-based tab content with 4 content types
-
-#### **Display Components** (`ui/components/display/`)
-- `ResourceListComponent`: Virtualized resource display with scrolling
-- `VisitHistoryComponent`: Historical data viewer with pagination
-- `BCScrollableComponent`: High-performance list virtualization
-
-#### **Input Systems** (`ui/components/input/`)
-- `BCEditBox`: Advanced text input with validation
-- `BCToggleButton`: State-aware toggle controls
-- `TownNameEditor`: Real-time town name editing
+- `components/basic/` (`BCButton`, `BCLabel`, `BCPanel`, `BCComponent`) and `components/containers/` (`BCTabPanel`, `StandardTabContent`)
+- `grid/`: the scrolling grid (`UIGridBuilder`, `GridState`, `GridInput`, `GridPopulation`, `GridPainter`) used by lists and modals
+- `layout/` (`BCFlowLayout`, `TownScreenLayout`), `theme/` and `templates/` (colours and tooltips)
+- `modal/`: popups (`BCPopupScreen`), `BCModalGridScreen`, `BCModalInventoryScreen`, `TownMapModal`
+- `managers/`: town screen coordination (`TownScreenDependencies`, `TownTabController`, `BottomButtonManager`, `TownDataCacheManager`, `ModalCoordinator`, `TradeModalManager`, `StorageModalManager`, `VisitorHistoryManager`)
 
 ---
 
 ## 🏛️ Town Centre UI System
 
 ### **Main Town Centre Screen** (`TownInterfaceScreen.java`)
-**✅ Complete 4-Tab Management Interface**
+**✅ 4-Tab Management Interface**
 
-The **Town Centre** block provides a tabbed interface for town overview, resources, and settings. **Platform path, radius, spread, enable, and destinations are configured on each Platform Interface block**, not here (this screen only lists platform state). Built with clean architecture using dependency injection and specialized managers.
+**Platform path, radius, spread, enable, and destinations are configured on each Platform Interface block**, not here. The screen renders view models built on the server.
 
-#### **Core Architecture**
-- **15+ UI Managers**: `TownScreenDependencies`, `BottomButtonManager`, `TownTabController`, etc.
-- **Coordination System**: `TownScreenDependencies` manages all functionality
-- **Clean Event Handling**: Separation between UI events and game logic
-- **Smart Caching**: `TownDataCacheManager` with auto-refresh
+- **Overview** (`OverviewTab.java`): town summary, including population and tourists
+- **Resources** (`ResourcesTab.java`): town stock as an item list
+- **Production** (`ProductionTab.java`): recipes and upgrade research; inert while `production` / `research` are off, as they are by default
+- **Settings** (`SettingsTab.java`): the **Platforms** button, which opens a read-only platform list (`PlatformManagementScreenV2`)
 
-### **Tab System Overview**
+`StandardTabContent` provides the layouts the tabs share (label/value grid, item list, production list, button grid).
 
-#### **🔍 Overview Tab** (`OverviewTab.java`)
-**✅ Town Summary Dashboard**
+### **Other screens**
 
-- **Primary Information Display**:
-  - Town Name with real-time editing capabilities
-  - Current Population count with dynamic updates
-  - Active Tourist count with status indicators
-  
-- **Data Presentation**:
-  - `StandardTabContent` with `LABEL_VALUE_GRID` layout
-  - `LinkedHashMap` preserves display order
-  - Auto-refresh on town data changes
-  - Animated presentation with smooth transitions
-
-#### **👥 Population Tab** (`PopulationTab.java`)
-**🚧 Citizen Display (placeholder data)**
-
-- **Citizen Display**:
-  - **Custom List Layout**: Citizen information display (Name, Job, Level)
-  - **Scrollable Interface**: Handles large populations efficiently
-  - **Note**: currently shows placeholder citizen profiles — the job assignment system behind it is planned for a future release (see roadmaps)
-
-- **Technical Features**:
-  - `StandardTabContent` with `CUSTOM_LIST` content type
-  - Dynamic data supplier with real-time updates
-
-#### **📦 Resources Tab** (`ResourcesTab.java`)
-**✅ Advanced Resource Management**
-
-- **Comprehensive Resource Display**:
-  - **Item List Visualization**: All town resources with quantities
-  - **Auto-Refresh System**: Checks for changes every 20 ticks (1 second)
-  - **Change Detection**: Monitors resource additions, removals, and quantity changes
-  - **Force Refresh API**: External systems can trigger immediate updates
-
-- **Technical Implementation**:
-  - `StandardTabContent` with `ITEM_LIST` content type
-  - `Map<Item, Integer>` data structure for resource tracking
-  - Change detection with `hasResourcesChanged()` algorithm
-  - Cache synchronization with `TownDataCacheManager`
-  - Comprehensive debug logging with `DebugConfig.UI_RESOURCES_TAB`
-
-- **Performance Features**:
-  - Efficient diff algorithm for resource changes
-  - Minimal UI updates (only when data actually changes)
-  - Resource state tracking with `Map.copyOf()` for safety
-
-#### **⚙️ Settings Tab** (`SettingsTab.java`)
-**✅ Town-Level Settings (not platforms)**
-
-- Town name editing and ranking display (no add/delete platform controls on the Town Centre)
-- Tabs for production, research, trading, and contracts remain visible but are **locked off by default** in 0.9 (tourism + milestones on)
-
-- **Technical Architecture**:
-  - `StandardTabContent` with `BUTTON_GRID` layout
-  - `Consumer<Void>` button action handlers
-  - `LinkedHashMap` maintains button order
-
-### **Specialized Screen System**
-
-#### **💰 Payment Board Screen** (`PaymentBoardScreen.java`)
-**✅ Reward Management Interface**
-
-- **Professional Layout System**:
-  - **Header Section**: Back button, title, auto-claim toggle
-  - **Payment Board Section**: 3-row reward grid (300px width)
-  - **Inventory Section**: Player inventory integration
-  - **Optimized Margins**: Reduced padding prevents UI overlaps
-
-- **Reward System Integration**:
-  - `RewardEntry` and `ClaimStatus` data structures
-  - `RewardSource` tracking for different reward types
-  - Distance-based milestone rewards
-  - Player-specific claim history
-
-#### **🏪 Trade and storage** (`BCModalInventoryScreen`)
-**✅ Commerce and inventory windows**
-- Trade, communal storage, and personal storage open as `BCModalInventoryScreen`
-- `TradeMenu` and `StorageMenu` are the menus behind those windows
-
-### **Advanced UI Manager System**
-
-#### **Modal Management** (`ui/managers/`)
-**✅ 15+ UI Managers**
-
-- **`VisitorModalManager`**: Visitor list display with 2-column layout
-- **`TradeModalManager`**: Commerce modal interfaces
-- **`StorageModalManager`**: Storage access modals
-- **`UnifiedModalManager`**: Centralized modal state management
-- **`ModalCoordinator`**: Inter-modal communication
-
-#### **State Management Managers**
-- **`TownDataCacheManager`**: Client-side caching with auto-refresh
-- **`TownTabController`**: Tab switching and state preservation
-- **`ButtonActionCoordinator`**: Centralized button action handling
-- **`SearchRadiusManager`**: Radius control coordination
-
-#### **Event System Managers**
-- **`TownScreenEventHandler`**: UI event processing and delegation
-- **`TownScreenRenderManager`**: Rendering pipeline management
-- **`BottomButtonManager`**: Bottom button grid management
-
-### **Advanced UI Features**
-
-#### **Screen Builder System** (`BCScreenBuilder`)
-```java
-// Fluent API for rapid screen creation
-BCScreenBuilder.create()
-    .withTabs()
-    .addTab("Overview", overviewContent)
-    .addTab("Population", populationContent)
-    .withTheme(TownInterfaceTheme.DEFAULT)
-    .build();
-```
-
-#### **Layout Management System**
-- `BCFlexLayout`: Flexible box layout with alignment
-- `BCGridLayout`: Grid-based positioning system  
-- `BCFlowLayout`: Dynamic flow-based arrangements
-
-#### **Modal Dialog System**
-- `BCModalGridScreen`: Data table display with sorting
-- `BCModalInventoryScreen`: Inventory management modals
-- `UnifiedModalManager`: Centralized modal state management
-
-#### **State Management** (`ui/state/`)
-- `StateBindingManager`: Sophisticated data binding system
-- Real-time updates with automatic UI refresh
-- Component state synchronization across screens
-
-### **StandardTabContent System**
-**✅ 4 Unified Content Types**
-
-The `StandardTabContent` component provides consistent layouts across all tabs:
-
-1. **`LABEL_VALUE_GRID`**: Key-value pair display (Overview Tab)
-2. **`CUSTOM_LIST`**: Custom data list display (Population Tab)  
-3. **`ITEM_LIST`**: Minecraft item display with quantities (Resources Tab)
-4. **`BUTTON_GRID`**: Interactive button grid (Settings Tab)
-
-Each content type optimizes rendering and interaction patterns for specific data presentation needs while maintaining UI consistency.
+- **Payment Board** (`PaymentBoardScreen.java`): claimable fare, milestone and courier rewards with the 18-slot claim buffer and player inventory
+- **Trade** (`BCModalInventoryScreen` over `TradeMenu`); trading is off by default
+- **Contracts** (`ContractBoardScreen`, `ContractDetailScreen`); contracts are off by default
+- **Ranking** (`TownLeaderboardScreen`, `TownDetailScreen`), **Platform Interface** (`PlatformInterfaceScreen`) and **Tourist** (`TouristScreen`)
 
 ---
 
 ## 🌐 Network Communication System
 
-### **~57-Packet System** (6 organized packages + view-model sync)
-**✅ Complete Client-Server Communication**
+**56 packets** (32 client-to-server, 24 server-to-client), each declared once in `network/CommonPackets.ALL` and registered by both loaders from that table.
 
-#### **Platform Management** (`network/packets/platform/` - 9 packets)
-Path setting and reset, destination selection, enable/disable, path creation mode, search radius and spread, refresh — e.g. `SetPlatformPathPacket`, `SetPlatformDestinationPacket`, `SetPlatformEnabledPacket`, `SetPlatformAreaPacket`
+| Package | Contents |
+|---|---|
+| `network/packets/platform/` | path set/reset/creation mode, destinations and destination mode, area, enable, learned-route clear, refresh |
+| `network/packets/storage/` | communal, personal and buffer storage, payment board sync and claims, resource trading |
+| `network/packets/town/` | `SetTownNamePacket`, `ToggleTouristSpawningPacket` |
+| `network/packets/ui/` | screen opening, contract board, town map, leaderboard, visit history, boundary and platform visualization |
+| `network/packets/` | server-built view-model sync (`BaseViewModelSyncPacket` subclasses) |
+| `network/packets/debug/`, `misc/` | town debug data request/response; `BaseBlockEntityPacket` |
 
-#### **Storage & Payment Board** (`network/packets/storage/` - 12 packets)
-Communal/personal/buffer storage request+response pairs, payment board sync and claims, resource trading — e.g. `PaymentBoardClaimPacket`, `PersonalStoragePacket`, `BufferStorageResponsePacket`, `TradeResourcePacket`
-
-#### **Town Management** (`network/packets/town/` - 2 packets)
-`SetTownNamePacket`, `ToggleTouristSpawningPacket`
-
-#### **UI & Contracts** (`network/packets/ui/` - ~24 packets)
-Screen navigation, contract board (list/detail/bid/accept), town map data, leaderboard, boundary visualization, platform visualization — e.g. `OpenTownInterfacePacket`, `BidContractPacket`, `RequestTownMapDataPacket`, `LeaderboardDataResponsePacket`
-
-#### **View-Model Sync** (`network/packets/` root - 6 packets)
-Server-built UI view models pushed to the client: town interface, resources, production, trading, upgrades, market (`BaseViewModelSyncPacket` base class)
-
-#### **Base Infrastructure & Debug** (`misc/`, `debug/`)
-- `BaseBlockEntityPacket`: Foundation for block entity communication
-- `PaymentResultPacket`, town debug data request/response
+Server-side checks (reach, permissions, string and collection bounds) live in `ServerPacketGuards` and `LoadedTownAccess`, configured under `[network]`.
 
 ---
 
 ## 💾 Data Management & Persistence
 
-### **Advanced Data Layer** (`town/data/` - 14 helper classes)
-**✅ Well-Organized Data Management**
+### **Data layer** (`town/data/`)
 
-#### **Core Data Components**
-- **`TownPaymentBoard`**: Structured reward system with claim tracking
-  - 50+ configurable milestone rewards
-  - Player-specific claim history
-  - Distance-based reward scaling
-
-- **`SlotBasedStorage`**: High-performance inventory system
-  - 18-slot buffer storage per town
-  - Type-safe item stack management
-  - Automatic synchronization with clients
-
-#### **Advanced Helper System**
-- **`VisitorProcessingHelper`**: Complex visitor detection algorithms
-- **`PlatformManager`**: Complete platform lifecycle management
-- **`ClientSyncHelper`**: Advanced client-server synchronization
-- **`ContainerDataHelper`**: Modular ContainerData field system
-- **`TownDataCacheManager`**: Client-side caching with automatic refresh
-
-#### **Persistence Features**
-- **NBT Data Migration**: Handles legacy data format upgrades
-- **Atomic Operations**: Transaction-safe data updates
-- **Error Recovery**: Comprehensive error handling with `Result<T, E>` types
-- **Resource Cleanup**: Proper lifecycle management on server stop/restart
+- **`TownPaymentBoard`**: claimable rewards with claim tracking and distance milestones (configurable under `[milestones]`; the default two are an apple at 1000 m and bread at 5000 m)
+- **`SlotBasedStorage`**: the 18-slot claim buffer per town
+- **Helpers**: `VisitorProcessingHelper`, `PlatformManager`, `ClientSyncHelper`, `ContainerDataHelper`, `TownBufferManager`, `TouristDestinationLearning`
+- **Error handling**: `Result<T, E>` types
+- **Lifecycle**: server-side state is released when a server stops or a dimension unloads
 
 ---
 
@@ -363,12 +183,12 @@ Server-built UI view models pushed to the client: town interface, resources, pro
 
 #### **Global Debug Features**
 - `FORCE_ALL_DEBUG`: Enable comprehensive logging
-- Debug overlay: F4 toggles town debug visualization
+- Debug overlay: F4 toggles town debug visualization (town data needs `network.adminPermissionLevel`)
 - Clean production logs: Debug-controlled logging system
 - Performance metrics: Built-in performance monitoring
 
 ### **Development Tools**
-- **Admin Commands**: `/cleartowns` for development testing
+- **Admin Commands** (need `network.adminPermissionLevel`, default 2): `/cleartowns`, `/bc debug dump` (SNBT snapshot of all town data), `/bc debug clear_contracts`, `/bc debug production [town]` (snapshot row in the production event log)
 - **Hot Configuration**: Changes apply without server restart
 - **Comprehensive Logging**: Throughout all systems for debugging
 - **Error Reporting**: Structured error handling with context
@@ -386,7 +206,7 @@ Server-built UI view models pushed to the client: town interface, resources, pro
 
 ### **How a town is set up**
 
-1. **Craft and place a Town Centre** — recipe: 8 obsidian around 1 diamond (`OOO` / `O#O` / `OOO`). Place it at least **100 blocks** from another Town Centre if both use the default radius (50). The town name is chosen from config; there is no town owner. The Town Centre lists platforms; it does not add or remove them.
+1. **Craft and place a Town Centre** — recipe: 8 obsidian around 1 diamond (`OOO` / `O#O` / `OOO`). Place it at least **20 blocks** from another Town Centre if both are new and use the default radius (10). The town name is chosen from config; there is no town owner. The Town Centre lists platforms; it does not add or remove them.
 2. **Craft Platform Interface blocks** — recipe: rails and iron around redstone (`RIR` / `I#I` / `RIR`). Place them **inside** the town boundary (max 10 per town, at least **5 blocks** from another interface of the same town). Placement outside the boundary fails.
 3. **On each Platform Interface** — set the spawn path (two right-clicks), search radius and spread, enable the platform, and pick destination towns (or leave none for “any town”). The sign lamp is on only when the platform is linked and enabled.
 4. **Move tourists** — they **do not walk**; use minecarts or Create trains. Fare is linear: default **100 blocks per emerald** (`economy.metersPerEmerald`). Claim distance milestones from the Payment Board.

@@ -45,7 +45,7 @@ Configurable world generation so Town Interfaces appear naturally in the world �
 - **Existing worlds**: new chunks only — no retrofit of villages already generated. *Verified*
 
 ## Config defaults (v1.0)
-No change from 0.9 tourism-only subsystem defaults yet — production/trading/contracts/research stay **off**; revisit after beta feedback when heading to v1 ship. *Verified*
+Subsystems default off during 0.9. For v1.0, production, upgrades/research and contracts are targeted to ship **enabled**; player trading stays post-v1.0 (see `vault/Town/Decisions/Town Centre and Platform Decisions.md`). *Verified*
 
 ## Platform expansion
 Add **NeoForge** and **Quilt** loader support (alongside existing Forge + Fabric from 0.9). Same common module; new platform modules + parity testing. *Verified*

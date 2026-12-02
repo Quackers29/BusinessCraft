@@ -127,6 +127,16 @@ register("my-feature", MyFeatureCheck::new);
 
 Use `context.townAPos()`, `context.townBPos()`, `context.townAId()`, and `context.put(...)` to share data between ticks.
 
+## Other scripts
+
+| Script | What it does |
+|---|---|
+| `bash tools/server-boot-smoke.sh` | Boots the Forge and Fabric dedicated dev servers and fails unless each reaches `Done (` |
+| `bash tools/showcase-all-modes-smoke.sh [forge\|fabric]` | The regression set for one loader (same as `showcase-run.sh --regression --loader ...`) |
+| `bash tools/showcase-map-sweep.sh [forge\|fabric]` | Town map screenshots across resolutions and GUI scales |
+| `bash tools/showcase-play-config-selftest.sh` | Checks the server config `showcase-play.sh start --production` writes (no game; part of `ci.sh` tests) |
+| `bash tools/bump-alpha.sh` | Adds one to the `0.9.0-alphaN` in `gradle.properties`; run on a PR branch right before it merges to main |
+
 ## Play session: look around by hand
 
 `tools/showcase-play.sh` is the human entry point. The smoke screenshots and exits; this stays up until you stop it.
@@ -135,7 +145,7 @@ Use `context.townAPos()`, `context.townBPos()`, `context.townAId()`, and `contex
 bash tools/showcase-play.sh start            # server only, Forge (default); `start fabric` for Fabric
 bash tools/showcase-play.sh start --client   # also open one dev client (or run `client` later)
 bash tools/showcase-play.sh start --production   # production world (Starterton, Farmstead, Highmark, Hungerford) and the event log
-bash tools/showcase-play.sh client           # open a dev client on the running server (`./gradlew runClient` also works)
+bash tools/showcase-play.sh client           # open a dev client on the running server (or `./gradlew runClient`, then join the printed address)
 bash tools/showcase-play.sh status           # running? loader, port, join addresses, logs
 bash tools/showcase-play.sh stop             # save the world, stop the server and any dev client it opened
 ```
@@ -163,7 +173,7 @@ Code: `ShowcasePlayServer` (build and dispatcher), `ShowcasePlayLayout` (plan, u
 
 `bash tools/showcase-play.sh start --production [forge|fabric]` builds a different world for trying the production and research systems. It writes the bundled `businesscraft.toml` into `<loader>/run-play-server/config/` only (your normal config is not touched) with `[production]`, `[research]` and `[contracts]` enabled, and `general.defaultBorderRadius` set to 10, then boots with `-PmpSmoke=play-production`. Contracts only auto-list and auto-bid while `contracts.enabled` is on; the bundled file leaves it off, which is why a production world used to sit with an empty contract board even when a town was over 80% stock. The same start also copies the bundled `items.csv`, `productions.csv`, `upgrades.csv` and `biomes.csv` over whatever is already in that server's `config/businesscraft/` folder. The game itself never replaces an existing CSV, and a folder created by an older build still has the generated defaults: biomes columns in a different order (so `food:140` is read as an upgrade node) and an upgrades file with no `farming_advanced`. A plain `start` removes the production toml again, so the default tour world is unchanged. The copied CSVs stay. Everything else (server only by default, `--client`, ports, `status`, `stop`) works as above.
 
-Four towns on a 20-block square, each with a sign 3 east and 6 south of its Town Centre (inside the 10-block border). Placement still requires `defaultBorderRadius` plus the existing town's border. The kits grant `border:10`, and this run's default is 10, so the required gap is 20 and the circles meet without overlapping. The bundled default of 50 is not changed. Stock is set as a percentage of each town's storage cap and upgrades are unlocked through the normal APIs, so the numbers follow `upgrades.csv` and `[production]` `minStockPercent` / `excessStockPercent`. A town over the excess level lists a sell contract on its own; a town under the minimum bids if it has the emeralds. Open the Resources tab to see stock, rates and happiness, and the contract board for the auctions. The server logs `PRODUCTION_STATUS contracts=<n>` once a minute.
+Four towns on a 20-block square, each with a sign 3 east and 6 south of its Town Centre (inside the 10-block border). Placement requires `defaultBorderRadius` plus the existing town's border bonus. The bundled `defaultBorderRadius` is 10 and this run sets 10 too, so the required gap is 20 and the circles meet without overlapping. Stock is set as a percentage of each town's storage cap and upgrades are unlocked through the normal APIs, so the numbers follow `upgrades.csv` and `[production]` `minStockPercent` / `excessStockPercent`. A town over the excess level lists a sell contract on its own; a town under the minimum bids if it has the emeralds. Open the Resources tab to see stock, rates and happiness, and the contract board for the auctions. The server logs `PRODUCTION_STATUS contracts=<n>` once a minute.
 
 | Town | Position | State | What it shows |
 |---|---|---|---|
