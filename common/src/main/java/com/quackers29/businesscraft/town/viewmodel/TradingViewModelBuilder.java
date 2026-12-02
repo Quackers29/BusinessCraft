@@ -19,8 +19,10 @@ import java.util.Map;
  */
 public class TradingViewModelBuilder {
 
-    private static final DecimalFormat PRICE_FORMAT = new DecimalFormat("#,##0.##");
-    private static final DecimalFormat STOCK_FORMAT = new DecimalFormat("#,##0");
+    private static final ThreadLocal<DecimalFormat> PRICE_FORMAT =
+            ThreadLocal.withInitial(() -> new DecimalFormat("#,##0.##"));
+    private static final ThreadLocal<DecimalFormat> STOCK_FORMAT =
+            ThreadLocal.withInitial(() -> new DecimalFormat("#,##0"));
 
     public static TradingViewModel build(Town town) {
         if (town == null) {
@@ -126,8 +128,8 @@ public class TradingViewModelBuilder {
         else if (townCurrency < price)
             statusText = "Town Broke";
 
-        String stockDisplay = STOCK_FORMAT.format(stock) + " / " + STOCK_FORMAT.format(cap);
-        String priceDisplay = PRICE_FORMAT.format(price) + " " + currencyName;
+        String stockDisplay = STOCK_FORMAT.get().format(stock) + " / " + STOCK_FORMAT.get().format(cap);
+        String priceDisplay = PRICE_FORMAT.get().format(price) + " " + currencyName;
 
         String tooltip = String.format("Stock: %.0f\nCap: %.0f\nPrice: %.2f %s\nStatus: %s",
                 stock, cap, price, currencyName, statusText);

@@ -14,7 +14,8 @@ import java.util.UUID;
 
 public class ContractSummaryViewModelBuilder {
 
-    private static final DecimalFormat PRICE_FORMAT = new DecimalFormat("#,##0.##");
+    private static final ThreadLocal<DecimalFormat> PRICE_FORMAT =
+            ThreadLocal.withInitial(() -> new DecimalFormat("#,##0.##"));
 
     public enum Tab {
         AUCTION,
@@ -143,12 +144,12 @@ public class ContractSummaryViewModelBuilder {
 
         float highestBid = sc.getHighestBid();
         String highestBidDisplay = highestBid > 0
-                ? PRICE_FORMAT.format(highestBid) + " emeralds"
+                ? PRICE_FORMAT.get().format(highestBid) + " emeralds"
                 : "No bids";
 
         String statusDisplay = calculateStatus(sc);
 
-        String priceDisplay = PRICE_FORMAT.format(sc.getPricePerUnit()) + " emeralds/unit";
+        String priceDisplay = PRICE_FORMAT.get().format(sc.getPricePerUnit()) + " emeralds/unit";
 
         boolean canBid = calculateCanBid(sc, serverTime);
         boolean canAcceptCourier = calculateCanAcceptCourier(sc);
