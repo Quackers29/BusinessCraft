@@ -118,6 +118,7 @@ public class ConfigLoader {
     public static volatile int contractVisibleBids = 2;
     public static volatile int platformRadiusStep = 1;
     public static volatile int platformRadiusStepFast = 5;
+    public static volatile int platformScreenRefreshTicks = 40;
 
     // Display Config
     public static volatile String displayTimezone = "UTC";
@@ -267,6 +268,7 @@ public class ConfigLoader {
                 maxPlatformSearchRadius = Math.max(1, configuredMaxRadius);
                 platformRadiusStep = Math.max(1, config.getIntOrElse("platforms.radiusStep", 1));
                 platformRadiusStepFast = Math.max(platformRadiusStep, config.getIntOrElse("platforms.radiusStepFast", 5));
+                platformScreenRefreshTicks = readPositiveInt(config, "platforms.screenRefreshTicks", 40);
                 townNames = config.getOrElse("general.townNames", getDefaultTownNames());
 
                 // Vehicle settings
@@ -507,6 +509,9 @@ public class ConfigLoader {
                 config.set("platforms.radiusStepFast", platformRadiusStepFast);
                 config.setComment("platforms.radiusStepFast",
                         " Blocks added or removed per click while Shift is held. Default 5.");
+                config.set("platforms.screenRefreshTicks", platformScreenRefreshTicks);
+                config.setComment("platforms.screenRefreshTicks",
+                        " Client ticks between data requests while the Platform Interface screen is open. Default 40.");
 
                 // Vehicle settings
                 config.set("vehicles.enableCreateTrains", enableCreateTrains);

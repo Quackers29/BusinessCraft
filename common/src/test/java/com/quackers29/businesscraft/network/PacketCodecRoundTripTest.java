@@ -567,6 +567,10 @@ class PacketCodecRoundTripTest {
                     pkt.setDestinationMode(DestinationMode.AUTO);
                     pkt.addTown(UUID_B, "Hillcrest", true, 420, "NE");
                     pkt.addLearnedRoute(UUID_B, "Hillcrest", 0.75f);
+                    com.quackers29.businesscraft.platform.Platform platform =
+                            new com.quackers29.businesscraft.platform.Platform(UUID_A);
+                    platform.setEnabled(false);
+                    pkt.setSnapshot(platform, "Oakville");
                     return pkt;
                 },
                 (a, b) -> {
@@ -578,6 +582,8 @@ class PacketCodecRoundTripTest {
                     assertEquals(a.getTownDistances(), b.getTownDistances());
                     assertEquals(a.getTownDirections(), b.getTownDirections());
                     assertEquals(a.getLearnedRoutes(), b.getLearnedRoutes());
+                    assertEquals(a.getPlatformTag(), b.getPlatformTag());
+                    assertEquals(a.getTownName(), b.getTownName());
                 });
 
         addSample(m, PlatformVisualizationPacket.class,

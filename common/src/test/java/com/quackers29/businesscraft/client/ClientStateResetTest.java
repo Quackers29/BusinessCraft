@@ -8,6 +8,7 @@ import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.viewmodel.MarketViewModel;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
+import com.quackers29.businesscraft.ui.screens.TownTabMemory;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -104,6 +105,15 @@ class ClientStateResetTest {
 
         assertEquals(0, manager.getActiveCount(VisualizationManager.TYPE_PLATFORM));
     }
+    @Test
+    void clearAllForgetsTheLastTownTab() {
+        TownTabMemory.remember("settings");
+
+        ClientStateReset.clearAll();
+
+        assertEquals(TownTabMemory.DEFAULT_TAB, TownTabMemory.get());
+    }
+
     @Test
     void clearLevelStateRunsOnlyLevelCallbacks() {
         AtomicInteger session = new AtomicInteger();

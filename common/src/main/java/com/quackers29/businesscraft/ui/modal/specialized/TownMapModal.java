@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.modal.specialized;
 
+import com.quackers29.businesscraft.ui.util.UiRules;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.packets.ui.RequestTownMapDataPacket;
@@ -161,12 +162,13 @@ public class TownMapModal extends Screen {
     }
 
     /**
-     * Load town data - always request fresh data from server
+     * Request fresh town data from the server. Towns already handed to this map stay on screen until
+     * the answer arrives.
      */
     private void loadTownData() {
         try {
             // Always request fresh data from server to ensure map shows current state
-            this.allTowns = new java.util.HashMap<>();
+            this.allTowns = UiRules.retainOrEmpty(this.allTowns);
             PlatformAccess.getNetworkMessages().sendToServer(new RequestTownMapDataPacket());
 
             DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS,
@@ -175,7 +177,6 @@ public class TownMapModal extends Screen {
                     "Sending RequestTownMapDataPacket to server");
         } catch (Exception e) {
             LOGGER.error("Failed to load town data for map", e);
-            this.allTowns = new java.util.HashMap<>();
         }
     }
 

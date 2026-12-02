@@ -26,6 +26,8 @@
     # Each platform still starts at 10, with spread 0 (tourists stand on the path line).
     # Spread cannot exceed that platform's own search radius, so this is also the spread cap.
     maxSearchRadius = 100
+    # Client ticks between data requests while the Platform Interface screen is open
+    screenRefreshTicks = 40
 
 [vehicles]
     # Enable Create mod train integration

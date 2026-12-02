@@ -15,6 +15,8 @@ import com.quackers29.businesscraft.ui.managers.VisitorHistoryManager;
 import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.TownPlatformDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.ClientTownMapCache;
+import com.quackers29.businesscraft.network.packets.ui.RefreshDestinationsPacket;
+import com.quackers29.businesscraft.ui.screens.platform.PlatformInterfaceScreen;
 import com.quackers29.businesscraft.town.viewmodel.IViewModel;
 import com.quackers29.businesscraft.ui.modal.specialized.TownMapModal;
 import com.quackers29.businesscraft.ui.screens.town.PaymentBoardScreen;
@@ -60,6 +62,14 @@ public final class ClientPacketHandler {
             applyTownMap(map);
         } else if (packet instanceof TownPlatformDataResponsePacket platforms) {
             applyPlatforms(platforms);
+        } else if (packet instanceof RefreshDestinationsPacket destinations) {
+            applyDestinations(destinations);
+        }
+    }
+
+    private static void applyDestinations(RefreshDestinationsPacket packet) {
+        if (Minecraft.getInstance().screen instanceof PlatformInterfaceScreen screen) {
+            screen.receiveDestinations(packet);
         }
     }
 
@@ -129,8 +139,9 @@ public final class ClientPacketHandler {
         clientHelper.executeOnClientThread(() -> {
             Object currentScreen = clientHelper.getCurrentScreen();
             if (currentScreen instanceof PaymentBoardScreen paymentScreen) {
-                paymentScreen.updateRewardData(packet.getRewards());
+                // The screen reads its rewards from the menu, so the menu has to be current first.
                 paymentScreen.getMenu().updateCachedRewards(packet.getRewards());
+                paymentScreen.updateRewardData(packet.getRewards());
             }
         });
     }
