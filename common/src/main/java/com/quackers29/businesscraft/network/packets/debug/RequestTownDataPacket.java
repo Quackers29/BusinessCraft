@@ -7,6 +7,7 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.client.TownDebugOverlay;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import org.slf4j.Logger;
@@ -39,6 +40,11 @@ public class RequestTownDataPacket implements BCPacket {
             ServerPlayer player = context.sender();
             if (player == null) {
                 LOGGER.warn("RequestTownDataPacket received from null player");
+                return;
+            }
+            if (!ServerPacketGuards.hasAdminPermission(player)) {
+                LOGGER.debug("Rejected RequestTownDataPacket from unauthorized player {} (required level {})",
+                        player.getName().getString(), ServerPacketGuards.adminPermissionLevel());
                 return;
             }
 

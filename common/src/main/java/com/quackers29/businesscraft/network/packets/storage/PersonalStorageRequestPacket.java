@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import com.quackers29.businesscraft.network.LoadedTownAccess;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.network.packets.storage.PersonalStorageResponsePacket;
@@ -83,10 +84,9 @@ public class PersonalStorageRequestPacket extends BaseBlockEntityPacket {
                 return;
             }
             
-            // Get the town block entity at the position
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            if (!(blockEntity instanceof TownInterfaceEntity townInterfaceEntity)) {
-                LOGGER.warn("No town block entity found at position {} for player {}", pos, player.getName().getString());
+            // Resolve loaded TownInterfaceEntity within interaction reach (never force-loads chunks)
+            TownInterfaceEntity townInterfaceEntity = LoadedTownAccess.getIfLoadedInReach(player, pos);
+            if (townInterfaceEntity == null) {
                 return;
             }
             
@@ -113,4 +113,6 @@ public class PersonalStorageRequestPacket extends BaseBlockEntityPacket {
             PlatformAccess.getNetworkMessages().sendToPlayer(new PersonalStorageResponsePacket(town.getPersonalStorageItems(playerId)), player);
         });
     }
+
+    public UUID getPlayerId() { return playerId; }
 } 

@@ -34,7 +34,8 @@ public class PlatformInterfaceMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         if (level.getBlockEntity(pos) instanceof PlatformInterfaceEntity) {
-            return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+            return com.quackers29.businesscraft.network.ServerPacketGuards.withinReach(
+                    player.getX(), player.getY(), player.getZ(), pos);
         }
         return false;
     }

@@ -16,6 +16,7 @@ import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.network.packets.storage.CommunalStorageResponsePacket;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -107,6 +108,12 @@ public class CommunalStoragePacket extends BaseBlockEntityPacket {
                 return;
             }
             
+            if (!ServerPacketGuards.isValidStorageSlot(slotId, true)) {
+                LOGGER.debug("Rejected CommunalStoragePacket from {}: invalid slotId {}",
+                        player.getName().getString(), slotId);
+                return;
+            }
+
             // Special case: If slotId is -1, this is a request for all communal storage data
             if (slotId == -1) {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, 
@@ -128,7 +135,9 @@ public class CommunalStoragePacket extends BaseBlockEntityPacket {
             }
             
             int itemCount = itemStack.getCount();
-            if (itemCount <= 0) {
+            if (!ServerPacketGuards.isValidItemCount(itemCount)) {
+                LOGGER.debug("Rejected CommunalStoragePacket from {}: invalid item count {}",
+                        player.getName().getString(), itemCount);
                 return;
             }
             Item item = itemStack.getItem();
@@ -182,4 +191,8 @@ public class CommunalStoragePacket extends BaseBlockEntityPacket {
             }
         });
     }
+
+    public ItemStack getItemStack() { return itemStack; }
+    public int getSlotId() { return slotId; }
+    public boolean isAddOperation() { return isAddOperation; }
 } 

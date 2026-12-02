@@ -53,7 +53,14 @@ public class BoundarySyncRequestPacket extends BaseBlockEntityPacket {
             Level level = player.level();
             if (!(level instanceof ServerLevel serverLevel)) return;
 
-            BlockEntity be = level.getBlockEntity(pos);
+            // Never force-load chunks from a client-supplied BlockPos
+            if (pos == null || !serverLevel.hasChunkAt(pos)) {
+                LOGGER.debug("Rejected BoundarySyncRequestPacket from {}: unloaded chunk at {}",
+                        player.getName().getString(), pos);
+                return;
+            }
+
+            BlockEntity be = serverLevel.getBlockEntity(pos);
             if (be instanceof TownInterfaceEntity townInterface) {
                 UUID townId = townInterface.getTownId();
                 if (townId != null) {

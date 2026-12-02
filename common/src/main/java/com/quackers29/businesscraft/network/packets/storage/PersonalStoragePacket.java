@@ -16,6 +16,7 @@ import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.network.packets.storage.PersonalStorageResponsePacket;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -124,8 +125,16 @@ public class PersonalStoragePacket extends BaseBlockEntityPacket {
                 return;
             }
             
+            if (!ServerPacketGuards.isValidStorageSlot(slotId, false)) {
+                LOGGER.debug("Rejected PersonalStoragePacket from {}: invalid slotId {}",
+                        player.getName().getString(), slotId);
+                return;
+            }
+
             int itemCount = itemStack.getCount();
-            if (itemCount <= 0) {
+            if (!ServerPacketGuards.isValidItemCount(itemCount)) {
+                LOGGER.debug("Rejected PersonalStoragePacket from {}: invalid item count {}",
+                        player.getName().getString(), itemCount);
                 return;
             }
             Item item = itemStack.getItem();
@@ -179,4 +188,9 @@ public class PersonalStoragePacket extends BaseBlockEntityPacket {
             }
         });
     }
+
+    public ItemStack getItemStack() { return itemStack; }
+    public int getSlotId() { return slotId; }
+    public boolean isAddOperation() { return isAddOperation; }
+    public UUID getPlayerId() { return playerId; }
 } 

@@ -15,7 +15,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import com.quackers29.businesscraft.network.LoadedTownAccess;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.network.packets.misc.PaymentResultPacket;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -92,6 +94,18 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
                 return;
             }
 
+            if (!ServerPacketGuards.isValidStorageSlot(slotId, false)) {
+                LOGGER.debug("Rejected TradeResourcePacket from {}: invalid slotId {}",
+                        player.getName().getString(), slotId);
+                return;
+            }
+
+            if (!ServerPacketGuards.isValidItemCount(itemToTrade.getCount())) {
+                LOGGER.debug("Rejected TradeResourcePacket from {}: invalid item count {}",
+                        player.getName().getString(), itemToTrade.getCount());
+                return;
+            }
+
             // Get the level
             Level level = player.level();
             if (!(level instanceof ServerLevel serverLevel)) {
@@ -99,11 +113,9 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
                 return;
             }
 
-            // Get the town block entity at the position
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            if (!(blockEntity instanceof TownInterfaceEntity townInterfaceEntity)) {
-                LOGGER.warn("No town block entity found at position {} for player {}", pos,
-                        player.getName().getString());
+            // Resolve loaded TownInterfaceEntity within configured interaction reach
+            TownInterfaceEntity townInterfaceEntity = LoadedTownAccess.getIfLoadedInReach(player, pos);
+            if (townInterfaceEntity == null) {
                 return;
             }
 
@@ -270,4 +282,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
 
         return paymentCount;
     }
+
+    public ItemStack getItemToTrade() { return itemToTrade; }
+    public int getSlotId() { return slotId; }
 }

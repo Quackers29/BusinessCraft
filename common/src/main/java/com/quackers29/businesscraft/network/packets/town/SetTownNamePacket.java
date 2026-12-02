@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.network.packets.town;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.town.Town;
 import net.minecraft.core.BlockPos;
@@ -27,13 +28,17 @@ public class SetTownNamePacket extends BaseBlockEntityPacket {
 
     public SetTownNamePacket(FriendlyByteBuf buf) {
         super(buf);
-        this.newName = buf.readUtf();
+        this.newName = buf.readUtf(ServerPacketGuards.maxTownNameLength());
+    }
+
+    public String getNewName() {
+        return newName;
     }
 
     @Override
     public void toBytes(FriendlyByteBuf buf) {
         super.toBytes(buf);
-        buf.writeUtf(newName);
+        buf.writeUtf(newName != null ? newName : "", ServerPacketGuards.maxTownNameLength());
     }
 
     /**
@@ -59,16 +64,15 @@ public class SetTownNamePacket extends BaseBlockEntityPacket {
 
                 ITownDataProvider provider = townBlock.getTownDataProvider();
                 if (provider != null && provider instanceof Town town) {
-                    // Validate the new name
-                    String trimmedName = newName.trim();
-                    if (trimmedName.isEmpty()) {
-                        player.sendSystemMessage(
-                                Component.literal("Town name cannot be empty").withStyle(ChatFormatting.RED));
-                        return;
-                    }
-
-                    if (trimmedName.length() > 30) {
-                        player.sendSystemMessage(Component.literal("Town name cannot exceed 30 characters")
+                    // Validate the new name against configured max length and control-character rules
+                    int maxLen = ServerPacketGuards.maxTownNameLength();
+                    String trimmedName = ServerPacketGuards.sanitizeName(newName, maxLen);
+                    if (trimmedName == null) {
+                        DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
+                                "Rejected invalid town name from player {} (maxLen={})",
+                                player.getName().getString(), maxLen);
+                        player.sendSystemMessage(Component.literal(
+                                "Town name must be 1-" + maxLen + " printable characters")
                                 .withStyle(ChatFormatting.RED));
                         return;
                     }

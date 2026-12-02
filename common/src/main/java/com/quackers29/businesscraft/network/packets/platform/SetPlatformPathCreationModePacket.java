@@ -76,8 +76,12 @@ public class SetPlatformPathCreationModePacket implements BCPacket {
                     "Player {} is setting platform {} path creation mode to {} at {}", 
                     player.getName().getString(), platformId, mode, pos);
                 
-                PlatformPathSessions.begin(player.getUUID(), pos, platformId);
                 Platform platform = townInterface.getPlatform(platformId);
+                if (platform == null) {
+                    LOGGER.debug("Rejected SetPlatformPathCreationModePacket: unknown platform {} at {}", platformId, pos);
+                    return;
+                }
+                PlatformPathSessions.begin(player.getUUID(), pos, platformId);
                 PlatformPathSync.show(player, townInterface, platform);
                 
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, 
@@ -86,4 +90,8 @@ public class SetPlatformPathCreationModePacket implements BCPacket {
             }
         });
     }
+
+    public BlockPos getPos() { return pos; }
+    public UUID getPlatformId() { return platformId; }
+    public boolean getMode() { return mode; }
 } 

@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.network.packets.ui;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import com.quackers29.businesscraft.network.LoadedTownAccess;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.town.Town;
@@ -57,9 +58,8 @@ public class VisitHistoryRequestPacket extends BaseBlockEntityPacket {
                 return;
             }
 
-            BlockEntity be = serverLevel.getBlockEntity(packet.getPos());
-            if (!(be instanceof TownInterfaceEntity townInterface)) {
-                LOGGER.warn("Visit history request for missing town interface at {}", packet.getPos());
+            TownInterfaceEntity townInterface = LoadedTownAccess.getIfLoadedInReach(player, packet.getPos());
+            if (townInterface == null) {
                 return;
             }
 

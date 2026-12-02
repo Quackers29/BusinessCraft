@@ -8,6 +8,7 @@ import com.quackers29.businesscraft.town.data.TownLeaderboardData;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
@@ -27,11 +28,12 @@ public class LeaderboardDataRequestPacket implements BCPacket {
     }
 
     public LeaderboardDataRequestPacket(FriendlyByteBuf buf) {
-        this.currentTownName = buf.readUtf();
+        this.currentTownName = buf.readUtf(ServerPacketGuards.maxTownNameLength());
     }
 
     private void write(FriendlyByteBuf buf) {
-        buf.writeUtf(currentTownName);
+        buf.writeUtf(ServerPacketGuards.sanitizeBoundedText(currentTownName, ServerPacketGuards.maxTownNameLength()),
+                ServerPacketGuards.maxTownNameLength());
     }
 
     public static void encode(LeaderboardDataRequestPacket msg, FriendlyByteBuf buf) {
@@ -74,9 +76,11 @@ public class LeaderboardDataRequestPacket implements BCPacket {
             }
 
             // Send response back to client
+            String safeTownName = ServerPacketGuards.sanitizeBoundedText(
+                    packet.getCurrentTownName(), ServerPacketGuards.maxTownNameLength());
             LeaderboardDataResponsePacket responsePacket = new LeaderboardDataResponsePacket(
                 leaderboardData,
-                packet.getCurrentTownName()
+                safeTownName
             );
             PlatformAccess.getNetworkMessages().sendToPlayer(responsePacket, player);
         });

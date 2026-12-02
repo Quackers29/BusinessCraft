@@ -194,3 +194,27 @@
     productionEventLog = false
     # Directory for that CSV. Empty uses <server run dir>/businesscraft-debug
     productionEventLogDir = ""
+
+[network]
+    # Maximum interaction reach in blocks for C2S town/platform/block-entity packets
+    maxInteractionReach = 8.0
+    # Minimum permission level (0-4) required for admin/debug packets
+    adminPermissionLevel = 2
+    # Maximum character length of a town name
+    maxTownNameLength = 30
+    # Maximum character length of a platform name
+    maxPlatformNameLength = 32
+    # Maximum character length for general C2S packet strings
+    maxPacketStringLength = 128
+    # Maximum page size a client may request from the contract board
+    maxContractPageSize = 100
+    # Maximum page index a client may request from the contract board
+    maxContractPageIndex = 10000
+    # Maximum slot index accepted in C2S storage and trade packets
+    maxStorageSlotIndex = 64
+    # Maximum item stack count accepted in a single C2S storage/trade packet
+    maxItemTransferCount = 64
+    # Maximum bid amount accepted in C2S contract bid packets
+    maxBidAmount = 1000000.0
+    # Maximum list/map size accepted when decoding network packets
+    maxPacketCollectionSize = 4096

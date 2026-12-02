@@ -95,6 +95,15 @@ public class SetPlatformDestinationPacket implements BCPacket {
                 }
                 
                 if (platform != null) {
+                    if (enabled && level instanceof ServerLevel checkLevel) {
+                        Town originTown = townInterface.getTown();
+                        Town destTown = TownManager.get(checkLevel).getTown(townId);
+                        if (destTown == null || (originTown != null && townId.equals(originTown.getId()))) {
+                            LOGGER.debug("Rejected SetPlatformDestinationPacket from {}: invalid destination town {}",
+                                    player.getName().getString(), townId);
+                            return;
+                        }
+                    }
                     // Set the destination enabled state
                     platform.setDestinationEnabled(townId, enabled);
                     townInterface.setChanged();
@@ -196,4 +205,9 @@ public class SetPlatformDestinationPacket implements BCPacket {
         if (angle >= 247.5 && angle < 292.5) return "N";
         return "NE"; // 292.5-337.5
     }
+
+    public BlockPos getPos() { return pos; }
+    public UUID getPlatformId() { return platformId; }
+    public UUID getTownId() { return townId; }
+    public boolean isEnabled() { return enabled; }
 } 

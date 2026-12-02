@@ -8,6 +8,7 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.platform.Platform;
+import com.quackers29.businesscraft.platform.PlatformSpawn;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -70,8 +71,14 @@ public class SetPlatformAreaPacket implements BCPacket {
                         "SetPlatformAreaPacket: platform {} missing at {}", platformId, blockPos);
                 return;
             }
-            platform.setSearchRadius(searchRadius);
-            platform.setSpread(spread);
+            int clampedRadius = PlatformSpawn.clampRadius(searchRadius);
+            int clampedSpread = PlatformSpawn.clampSpread(spread, clampedRadius);
+            if (clampedRadius != searchRadius || clampedSpread != spread) {
+                LOGGER.debug("Clamped SetPlatformAreaPacket from {}: radius {}->{}, spread {}->{}",
+                        player.getName().getString(), searchRadius, clampedRadius, spread, clampedSpread);
+            }
+            platform.setSearchRadius(clampedRadius);
+            platform.setSpread(clampedSpread);
             townInterface.setChanged();
             if (level instanceof ServerLevel) {
                 player.connection.send(ClientboundBlockEntityDataPacket.create(townInterface));
@@ -81,4 +88,9 @@ public class SetPlatformAreaPacket implements BCPacket {
                     new RefreshPlatformsPacket(blockPos), level, blockPos);
         });
     }
+
+    public BlockPos getBlockPos() { return blockPos; }
+    public UUID getPlatformId() { return platformId; }
+    public int getSearchRadius() { return searchRadius; }
+    public int getSpread() { return spread; }
 }

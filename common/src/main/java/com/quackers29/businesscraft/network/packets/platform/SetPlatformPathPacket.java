@@ -3,6 +3,9 @@ package com.quackers29.businesscraft.network.packets.platform;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
+import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.TownManager;
 
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -84,6 +87,25 @@ public class SetPlatformPathPacket implements BCPacket {
                 // Find the platform
                 Platform platform = townInterface.getPlatform(platformId);
                 if (platform != null) {
+                    if (!(level instanceof ServerLevel serverLevel)
+                            || !level.isInWorldBounds(startPos)
+                            || !level.isInWorldBounds(endPos)) {
+                        LOGGER.debug("Rejected SetPlatformPathPacket from {}: out-of-bounds positions {} / {}",
+                                player.getName().getString(), startPos, endPos);
+                        return;
+                    }
+                    UUID townId = townInterface.getTownId();
+                    Town town = townId != null ? TownManager.get(serverLevel).getTown(townId) : null;
+                    if (town == null) {
+                        return;
+                    }
+                    int boundaryRadius = town.getBoundaryRadius();
+                    if (!ServerPacketGuards.withinTownBoundary(startPos, blockPos, boundaryRadius)
+                            || !ServerPacketGuards.withinTownBoundary(endPos, blockPos, boundaryRadius)) {
+                        LOGGER.debug("Rejected SetPlatformPathPacket from {}: path endpoints outside boundary radius {}",
+                                player.getName().getString(), boundaryRadius);
+                        return;
+                    }
                     // Update start and end positions
                     platform.setStartPos(startPos);
                     platform.setEndPos(endPos);
@@ -97,4 +119,9 @@ public class SetPlatformPathPacket implements BCPacket {
             }
         });
     }
+
+    public BlockPos getBlockPos() { return blockPos; }
+    public UUID getPlatformId() { return platformId; }
+    public BlockPos getStartPos() { return startPos; }
+    public BlockPos getEndPos() { return endPos; }
 } 

@@ -63,6 +63,13 @@ public class RequestTownPlatformDataPacket implements BCPacket {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                         "Processing platform data request for town: {} ({})", town.getName(), townId);
 
+                // Never force-load chunks from a client request
+                if (town.getPosition() == null || !level.hasChunkAt(town.getPosition())) {
+                    LOGGER.debug("Skipped RequestTownPlatformDataPacket from {}: town {} chunk not loaded",
+                            player.getName().getString(), townId);
+                    return;
+                }
+
                 if (level.getBlockEntity(town.getPosition()) instanceof TownInterfaceEntity townEntity) {
                     List<Platform> platforms = townEntity.getPlatforms();
 
@@ -101,4 +108,6 @@ public class RequestTownPlatformDataPacket implements BCPacket {
             }
         });
     }
+
+    public UUID getTownId() { return townId; }
 }

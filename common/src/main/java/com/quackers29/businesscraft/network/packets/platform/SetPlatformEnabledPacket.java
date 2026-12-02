@@ -83,8 +83,8 @@ public class SetPlatformEnabledPacket implements BCPacket {
                     platform.setEnabled(enabled);
                     if (level instanceof ServerLevel serverLevel && platform.getInterfacePos() != null) {
                         BlockPos interfacePos = platform.getInterfacePos();
-                        serverLevel.getChunkAt(interfacePos);
-                        if (serverLevel.getBlockEntity(interfacePos) instanceof PlatformInterfaceEntity platformInterface) {
+                        if (serverLevel.hasChunkAt(interfacePos)
+                                && serverLevel.getBlockEntity(interfacePos) instanceof PlatformInterfaceEntity platformInterface) {
                             platformInterface.syncLamp();
                         }
                     }
@@ -117,4 +117,8 @@ public class SetPlatformEnabledPacket implements BCPacket {
             }
         });
     }
+
+    public BlockPos getBlockPos() { return blockPos; }
+    public UUID getPlatformId() { return platformId; }
+    public boolean isEnabled() { return enabled; }
 } 

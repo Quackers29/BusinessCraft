@@ -6,6 +6,7 @@ import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
@@ -34,14 +35,14 @@ public class RequestContractListPacket implements BCPacket {
     }
 
     public RequestContractListPacket(FriendlyByteBuf buf) {
-        this.tab = buf.readUtf();
+        this.tab = buf.readUtf(ServerPacketGuards.maxPacketStringLength());
         this.page = buf.readInt();
         this.pageSize = buf.readInt();
         this.showAll = buf.readBoolean();
     }
 
     private void write(FriendlyByteBuf buf) {
-        buf.writeUtf(tab);
+        buf.writeUtf(tab != null ? tab : "", ServerPacketGuards.maxPacketStringLength());
         buf.writeInt(page);
         buf.writeInt(pageSize);
         buf.writeBoolean(showAll);
@@ -68,9 +69,17 @@ public class RequestContractListPacket implements BCPacket {
                     return;
                 }
 
-                // For history tab: default to last 50, or all if showAll=true
+                // Clamp client-supplied paging parameters against configured bounds
+                int clampedPage = ServerPacketGuards.clampPageIndex(page);
+                int clampedPageSize = ServerPacketGuards.clampContractPageSize(pageSize);
+                if (clampedPage != page || clampedPageSize != pageSize) {
+                    LOGGER.debug("Clamped RequestContractListPacket from {}: page {}->{}, pageSize {}->{}",
+                            player.getName().getString(), page, clampedPage, pageSize, clampedPageSize);
+                }
+
+                // For history tab: default to last N, or all if showAll=true
                 long serverTime = System.currentTimeMillis();
-                int effectivePageSize = pageSize;
+                int effectivePageSize = clampedPageSize;
                 if (tabType == ContractSummaryViewModelBuilder.Tab.HISTORY && !showAll) {
                     effectivePageSize = Math.max(1, ConfigLoader.contractHistoryLimit);
                 } else if (tabType == ContractSummaryViewModelBuilder.Tab.HISTORY && showAll) {
@@ -82,7 +91,7 @@ public class RequestContractListPacket implements BCPacket {
                         ContractSummaryViewModelBuilder.build(
                                 board.getContracts(),
                                 tabType,
-                                page,
+                                clampedPage,
                                 effectivePageSize,
                                 player,
                                 serverTime

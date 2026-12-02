@@ -17,7 +17,7 @@ class LoadedTownAccessTest {
 
     @Test
     void reachIsEightBlocksFromTheBlockCentre() {
-        assertEquals(64.0D, LoadedTownAccess.REACH_DISTANCE_SQR);
+        assertEquals(64.0D, LoadedTownAccess.reachDistanceSqr());
         assertTrue(LoadedTownAccess.withinReach(0.5, 64.5, 0.5, TOWN));
         assertTrue(LoadedTownAccess.withinReach(8.5, 64.5, 0.5, TOWN));
         assertFalse(LoadedTownAccess.withinReach(8.51, 64.5, 0.5, TOWN));

@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.LoadedTownAccess;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
@@ -71,9 +72,9 @@ public class PaymentBoardRequestPacket implements BCPacket {
             player.getName().getString(), townBlockPos);
         
         try {
-            // Get the town block entity
-            var blockEntity = serverLevel.getBlockEntity(townBlockPos);
-            if (blockEntity instanceof com.quackers29.businesscraft.block.entity.TownInterfaceEntity townInterfaceEntity) {
+            // Resolve loaded TownInterfaceEntity within configured interaction reach
+            var townInterfaceEntity = LoadedTownAccess.getIfLoadedInReach(player, townBlockPos);
+            if (townInterfaceEntity != null) {
                 // Get the town
                 var townId = townInterfaceEntity.getTownId();
                 if (townId != null) {
@@ -105,4 +106,6 @@ public class PaymentBoardRequestPacket implements BCPacket {
                 player.getName().getString(), e);
         }
     }
+
+    public BlockPos getTownBlockPos() { return townBlockPos; }
 }
