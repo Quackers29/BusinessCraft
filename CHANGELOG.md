@@ -12,6 +12,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Platform path clicks only apply in the dimension where path mode started and never load the town chunk. Contract bids need an open contract board in reach, and courier jobs can only be accepted in the board's dimension within the seller town's boundary plus `contracts.courierPickupMargin` (new, default 10). Contract history "Show All" is limited to `network.maxContractPageSize`. Opening the contract board sends the contract list once.
 - `/cleartowns`, `/bc debug clear_contracts`, `/bc debug dump` and `/bc debug production` require `network.adminPermissionLevel` instead of a fixed level 2.
+- Config hardening: whole numbers in `businesscraft.toml` no longer abort loading where a decimal is expected; `economy.metersPerEmerald` and `production.dailyTickInterval` of 0 or less fall back to their defaults (a zero fare divisor paid unlimited emeralds); hot reload publishes read-only snapshots of the CSV registries and milestone rewards, waits for writes to finish (`general.configReloadDebounceMillis`, new, default 250), and the watcher is shut down with the dedicated server or client. Each loader now loads the config once at startup.
+- `general.craftableTownInterface = false` now disables the Town Centre crafting recipe on Forge and Fabric (after `/reload` or a restart). It previously only changed block hardness and breaking.
 
 ### Changed
 - `/cleartowns` clears towns in every dimension. `/bc debug clear_contracts` now unwinds each contract (unsold goods back to the seller, bid and courier escrow refunded, paid-for cargo delivered) and refreshes open contract boards.
