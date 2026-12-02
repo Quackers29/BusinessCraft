@@ -306,12 +306,6 @@ public ViewModelCache getVmCache() {
 
     private final PlatformManager platformManager = new PlatformManager();
 
-    private Map<UUID, Long> platformIndicatorSpawnTimes = new HashMap<>();
-    private static final long INDICATOR_SPAWN_INTERVAL = 20; // 1 second in ticks
-
-    private Map<UUID, Long> extendedIndicatorPlayers = new HashMap<>();
-    private static final long EXTENDED_INDICATOR_DURATION = 600; // 30 seconds in ticks
-
     private final TouristSpawningHelper touristSpawningHelper = new TouristSpawningHelper();
 
     private final VisitorProcessingHelper visitorProcessingHelper = new VisitorProcessingHelper();
@@ -1065,9 +1059,8 @@ public ViewModelCache getVmCache() {
         touristVehicleManager.clearTrackedVehicles();
         visitorProcessingHelper.clearAll();
         clientSyncHelper.clearAll();
-        platformIndicatorSpawnTimes.clear();
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY,
-                "Cleared visitor position tracking, client caches, and platform indicators on block removal");
+                "Cleared visitor position tracking and client caches on block removal");
     }
 
     /**
@@ -1158,7 +1151,6 @@ public ViewModelCache getVmCache() {
     public boolean removePlatform(UUID platformId) {
         boolean removed = platformManager.removePlatform(platformId);
         if (removed) {
-            platformIndicatorSpawnTimes.remove(platformId);
             if (level instanceof ServerLevel serverLevel) {
                 PlatformTouristCleanup.dismissLoaded(serverLevel, platformId);
             }
@@ -1254,17 +1246,6 @@ public ViewModelCache getVmCache() {
      */
     public boolean canAddMorePlatforms() {
         return platformManager.canAddMorePlatforms();
-    }
-
-    /**
-     * Registers a player as having exited the town UI, enabling extended indicators
-     * 
-     * @param playerId The UUID of the player who exited the UI
-     */
-    public void registerPlayerExitUI(UUID playerId) {
-        if (level != null) {
-            extendedIndicatorPlayers.put(playerId, level.getGameTime());
-        }
     }
 
     /**

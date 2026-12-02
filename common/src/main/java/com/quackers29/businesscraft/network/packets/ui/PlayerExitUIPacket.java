@@ -57,7 +57,6 @@ public class PlayerExitUIPacket extends BaseBlockEntityPacket {
             if (be instanceof TownInterfaceEntity townInterface) {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                         "Player {} exited TownInterfaceEntity UI at {}", player.getUUID(), pos);
-                townInterface.registerPlayerExitUI(player.getUUID());
                 PlatformAccess.getNetworkMessages().sendToPlayer(new PlatformVisualizationPacket(pos), player);
                 sendPlatformData(player, level, townInterface);
             } else if (be instanceof PlatformInterfaceEntity platformInterface) {
