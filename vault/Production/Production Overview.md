@@ -13,5 +13,7 @@ tags:
 - **Estimated Effort & Baseline Pricing** — Production recipes are walked recursively to estimate effort in minutes per unit output (cycle time plus input efforts divided by yield, cheapest path wins). Baseline emerald prices come from effort and are overridden by live Global Market trading activity.
 - **Production Event Log** — Optional CSV log of completed production, research, and contract events, enabled via `[debug] productionEventLog`.
 
+- **Chained upgrades** — An upgrade whose effect names another upgrade raises that one too; a cycle in `upgrades.csv` stops when it returns to a node already being raised.
+
 ## How it connects
 Production recipes run on a town's progress clock, scaling outputs with population, happiness, and upgrades ([[Town/Town Overview|Town]]). Upgrade nodes unlock permanent or repeatable stat improvements. Feature toggles in [[Config/Config Overview|Config]] gate research shopping lists and biome-kit starting production stock when disabled.

@@ -613,7 +613,7 @@ public ViewModelCache getVmCache() {
     @Override
     public void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
-        if (!level.isClientSide()) {
+        if (level != null && !level.isClientSide()) {
             updateFromTownProvider();
         }
         nbtDataHelper.saveToNBT(tag, itemHandler, townId, name, platformManager);
@@ -753,7 +753,7 @@ public ViewModelCache getVmCache() {
 
     public String getTownName() {
         if (townId != null) {
-            if (level.isClientSide && name != null) {
+            if ((level == null || level.isClientSide) && name != null) {
                 return name;
             }
             if (level instanceof ServerLevel sLevel1) {
