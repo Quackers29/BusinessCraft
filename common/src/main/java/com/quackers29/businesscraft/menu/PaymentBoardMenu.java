@@ -419,54 +419,6 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
         }
     }
     
-    /**
-     * Update the buffer inventory with items from the server (legacy method)
-     * Converts Map<Item, Long> to slot-based display
-     */
-    public void updateBufferStorageItems(Map<Item, Long> items) {
-        DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, 
-            "Updating buffer storage inventory with {} items from server (legacy format)", items.size());
-        
-        // Clear current inventory
-        for (int i = 0; i < PlatformAccess.getItemHandlers().getSlots(bufferInventory); i++) {
-            PlatformAccess.getItemHandlers().setStackInSlot(bufferInventory, i, ItemStack.EMPTY);
-        }
-        
-        // Fill slots with items from the buffer storage
-        int slotIndex = 0;
-        for (Map.Entry<Item, Long> entry : items.entrySet()) {
-            Item item = entry.getKey();
-            int count = entry.getValue().intValue();
-            
-            // Skip empty items or zero counts
-            if (item == null || count <= 0) {
-                continue;
-            }
-            
-            // Calculate how many stacks we need
-            int maxStackSize = item.getMaxStackSize();
-            int fullStacks = count / maxStackSize;
-            int remainder = count % maxStackSize;
-            
-            // Add full stacks
-            for (int i = 0; i < fullStacks && slotIndex < BUFFER_SIZE; i++) {
-                ItemStack stack = new ItemStack(item, maxStackSize);
-                PlatformAccess.getItemHandlers().setStackInSlot(bufferInventory, slotIndex++, stack);
-            }
-
-            // Add the remainder as a partial stack (if any)
-            if (remainder > 0 && slotIndex < BUFFER_SIZE) {
-                ItemStack stack = new ItemStack(item, remainder);
-                PlatformAccess.getItemHandlers().setStackInSlot(bufferInventory, slotIndex++, stack);
-            }
-            
-            // Break if we've filled all slots
-            if (slotIndex >= BUFFER_SIZE) {
-                LOGGER.warn("Buffer inventory full, some items not displayed");
-                break;
-            }
-        }
-    }
     
     /**
      * Update the buffer inventory with slot-based data from server (new method)

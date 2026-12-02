@@ -24,21 +24,13 @@ import com.quackers29.businesscraft.network.packets.platform.SetPlatformDestinat
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformDestinationPacket;
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformEnabledPacket;
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformPathCreationModePacket;
-import com.quackers29.businesscraft.network.packets.platform.SetPlatformPathPacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferStoragePacket;
-import com.quackers29.businesscraft.network.packets.storage.BufferStorageResponsePacket;
-import com.quackers29.businesscraft.network.packets.storage.CommunalStoragePacket;
-import com.quackers29.businesscraft.network.packets.storage.CommunalStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardClaimPacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardRequestPacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponsePacket;
-import com.quackers29.businesscraft.network.packets.storage.PersonalStoragePacket;
-import com.quackers29.businesscraft.network.packets.storage.PersonalStorageRequestPacket;
-import com.quackers29.businesscraft.network.packets.storage.PersonalStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import com.quackers29.businesscraft.network.packets.town.SetTownNamePacket;
-import com.quackers29.businesscraft.network.packets.town.ToggleTouristSpawningPacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
 import com.quackers29.businesscraft.network.packets.ui.BidContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket;
@@ -265,45 +257,6 @@ class PacketCodecRoundTripTest {
     }
 
     @Test
-    void storageResponsePackets_skipNullItemKeyWithoutDesync() {
-        RegistryHelper original = PlatformAccess.registry;
-        PlatformAccess.registry = new BuiltInRegistryHelperStub() {
-            @Override
-            public ResourceLocation getItemKey(Item item) {
-                return item == Items.DIRT ? null : super.getItemKey(item);
-            }
-        };
-        try {
-            Map<Item, Long> items = new LinkedHashMap<>();
-            items.put(Items.DIRT, 5L);
-            items.put(Items.EMERALD, 25L);
-
-            FriendlyByteBuf buf1 = new FriendlyByteBuf(Unpooled.buffer());
-            BufferStorageResponsePacket.encode(new BufferStorageResponsePacket(items), buf1);
-            BufferStorageResponsePacket dec1 = BufferStorageResponsePacket.decode(buf1);
-            assertEquals(0, buf1.readableBytes());
-            assertEquals(Map.of(Items.EMERALD, 25L), dec1.getBufferItems());
-            buf1.release();
-
-            FriendlyByteBuf buf2 = new FriendlyByteBuf(Unpooled.buffer());
-            CommunalStorageResponsePacket.encode(new CommunalStorageResponsePacket(items), buf2);
-            CommunalStorageResponsePacket dec2 = CommunalStorageResponsePacket.decode(buf2);
-            assertEquals(0, buf2.readableBytes());
-            assertEquals(Map.of(Items.EMERALD, 25L), dec2.getStorageItems());
-            buf2.release();
-
-            FriendlyByteBuf buf3 = new FriendlyByteBuf(Unpooled.buffer());
-            PersonalStorageResponsePacket.encode(new PersonalStorageResponsePacket(items), buf3);
-            PersonalStorageResponsePacket dec3 = PersonalStorageResponsePacket.decode(buf3);
-            assertEquals(0, buf3.readableBytes());
-            assertEquals(Map.of(Items.EMERALD, 25L), dec3.getStorageItems());
-            buf3.release();
-        } finally {
-            PlatformAccess.registry = original;
-        }
-    }
-
-    @Test
     void decodeOversizedOrNegativeCollectionSizeThrowsIllegalArgumentException() {
         FriendlyByteBuf negativeBuf = new FriendlyByteBuf(Unpooled.buffer());
         negativeBuf.writeInt(-5);
@@ -350,10 +303,6 @@ class PacketCodecRoundTripTest {
         Map<Class<?>, PacketSample<?>> m = new LinkedHashMap<>();
 
         // --- C2S ---
-        addSample(m, ToggleTouristSpawningPacket.class,
-                () -> new ToggleTouristSpawningPacket(POS_A),
-                (a, b) -> assertEquals(a.getPos(), b.getPos()));
-
         addSample(m, SetTownNamePacket.class,
                 () -> new SetTownNamePacket(POS_A, "Oakville"),
                 (a, b) -> {
@@ -376,15 +325,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(a.getBlockPos(), b.getBlockPos());
                     assertEquals(a.getPlatformId(), b.getPlatformId());
                     assertEquals(a.isEnabled(), b.isEnabled());
-                });
-
-        addSample(m, SetPlatformPathPacket.class,
-                () -> new SetPlatformPathPacket(POS_A, UUID_A, POS_B, POS_C),
-                (a, b) -> {
-                    assertEquals(a.getBlockPos(), b.getBlockPos());
-                    assertEquals(a.getPlatformId(), b.getPlatformId());
-                    assertEquals(a.getStartPos(), b.getStartPos());
-                    assertEquals(a.getEndPos(), b.getEndPos());
                 });
 
         addSample(m, ResetPlatformPathPacket.class,
@@ -458,16 +398,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(a.getItemToTrade().getCount(), b.getItemToTrade().getCount());
                 });
 
-        addSample(m, CommunalStoragePacket.class,
-                () -> new CommunalStoragePacket(POS_A, new ItemStack(Items.OAK_PLANKS, 32), 2, true),
-                (a, b) -> {
-                    assertEquals(a.getPos(), b.getPos());
-                    assertEquals(a.getSlotId(), b.getSlotId());
-                    assertEquals(a.isAddOperation(), b.isAddOperation());
-                    assertTrue(ItemStack.isSameItemSameTags(a.getItemStack(), b.getItemStack()));
-                    assertEquals(a.getItemStack().getCount(), b.getItemStack().getCount());
-                });
-
         addSample(m, PaymentBoardRequestPacket.class,
                 () -> new PaymentBoardRequestPacket(POS_A),
                 (a, b) -> assertEquals(a.getTownBlockPos(), b.getTownBlockPos()));
@@ -488,24 +418,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(a.isAddOperation(), b.isAddOperation());
                     assertTrue(ItemStack.isSameItemSameTags(a.getItemStack(), b.getItemStack()));
                     assertEquals(a.getItemStack().getCount(), b.getItemStack().getCount());
-                });
-
-        addSample(m, PersonalStoragePacket.class,
-                () -> new PersonalStoragePacket(POS_A, new ItemStack(Items.BREAD, 8), 3, true, UUID_A),
-                (a, b) -> {
-                    assertEquals(a.getPos(), b.getPos());
-                    assertEquals(a.getSlotId(), b.getSlotId());
-                    assertEquals(a.isAddOperation(), b.isAddOperation());
-                    assertEquals(a.getPlayerId(), b.getPlayerId());
-                    assertTrue(ItemStack.isSameItemSameTags(a.getItemStack(), b.getItemStack()));
-                    assertEquals(a.getItemStack().getCount(), b.getItemStack().getCount());
-                });
-
-        addSample(m, PersonalStorageRequestPacket.class,
-                () -> new PersonalStorageRequestPacket(POS_A, UUID_A),
-                (a, b) -> {
-                    assertEquals(a.getPos(), b.getPos());
-                    assertEquals(a.getPlayerId(), b.getPlayerId());
                 });
 
         addSample(m, RequestTownDataPacket.class,
@@ -641,10 +553,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(pa.interfacePos, pb.interfacePos);
                 });
 
-        addSample(m, CommunalStorageResponsePacket.class,
-                () -> new CommunalStorageResponsePacket(Map.of(Items.WHEAT, 120L, Items.EMERALD, 45L)),
-                (a, b) -> assertEquals(a.getStorageItems(), b.getStorageItems()));
-
         addSample(m, PaymentBoardResponsePacket.class,
                 () -> {
                     RewardEntry entry = RewardEntry.fromNetworkWithMetadata(
@@ -672,10 +580,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(ra.getRewards().get(0).getCount(), rb.getRewards().get(0).getCount());
                 });
 
-        addSample(m, BufferStorageResponsePacket.class,
-                () -> new BufferStorageResponsePacket(Map.of(Items.APPLE, 3L, Items.EMERALD, 19L)),
-                (a, b) -> assertEquals(a.getBufferItems(), b.getBufferItems()));
-
         addSample(m, BufferSlotStorageResponsePacket.class,
                 () -> {
                     SlotBasedStorage slots = new SlotBasedStorage(18);
@@ -695,10 +599,6 @@ class PacketCodecRoundTripTest {
                         }
                     }
                 });
-
-        addSample(m, PersonalStorageResponsePacket.class,
-                () -> new PersonalStorageResponsePacket(Map.of(Items.BREAD, 14L)),
-                (a, b) -> assertEquals(a.getStorageItems(), b.getStorageItems()));
 
         addSample(m, TownDataResponsePacket.class,
                 () -> new TownDataResponsePacket(List.of(

@@ -783,13 +783,6 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
         }
     }
 
-    /**
-     * Update the buffer storage display with items from the server
-     */
-    public void updateBufferStorageItems(Map<Item, Long> items) {
-        this.menu.updateBufferStorageItems(items);
-    }
-
     private boolean isMouseOverBackButton(int mouseX, int mouseY) {
         int x = (this.width - this.imageWidth) / 2;
         int y = (this.height - this.imageHeight) / 2;

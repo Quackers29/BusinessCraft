@@ -7,7 +7,6 @@ import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.packets.BaseViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
-import com.quackers29.businesscraft.network.packets.storage.BufferStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryResponsePacket;
@@ -52,8 +51,6 @@ public final class ClientPacketHandler {
             applyViewModel(viewModel);
         } else if (packet instanceof BufferSlotStorageResponsePacket slots) {
             applyBufferSlots(slots);
-        } else if (packet instanceof BufferStorageResponsePacket buffer) {
-            applyBuffer(buffer);
         } else if (packet instanceof PaymentBoardResponsePacket board) {
             applyPaymentBoard(board);
         } else if (packet instanceof TownMapDataResponsePacket map) {
@@ -104,19 +101,6 @@ public final class ClientPacketHandler {
             Object currentScreen = clientHelper.getCurrentScreen();
             if (currentScreen instanceof PaymentBoardScreen paymentScreen) {
                 paymentScreen.getMenu().updateBufferStorageSlots(packet.getSlotStorage());
-            }
-        });
-    }
-
-    private static void applyBuffer(BufferStorageResponsePacket packet) {
-        ClientHelper clientHelper = PlatformAccess.getClient();
-        if (clientHelper == null) {
-            return;
-        }
-        clientHelper.executeOnClientThread(() -> {
-            Object currentScreen = clientHelper.getCurrentScreen();
-            if (currentScreen instanceof PaymentBoardScreen paymentScreen) {
-                paymentScreen.updateBufferStorageItems(packet.getBufferItems());
             }
         });
     }
