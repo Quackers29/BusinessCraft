@@ -8,19 +8,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.block.TownInterfaceBlock;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformPathSync;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import com.quackers29.businesscraft.debug.DebugConfig;
 
 /**
  * Packet sent when a player exits a Town UI
- * Used to trigger extended particle displays for platforms
- * Works with both TownBlockEntity and TownInterfaceBlock
+ * Used to show platform paths and boundaries after leaving a Town or Platform Interface
  */
 public class PlayerExitUIPacket extends BaseBlockEntityPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(PlayerExitUIPacket.class);
@@ -71,16 +68,6 @@ public class PlayerExitUIPacket extends BaseBlockEntityPacket {
                     sendPlatformData(player, level, townInterface);
                     Platform platform = townInterface.getPlatform(platformInterface.getPlatformId());
                     PlatformPathSync.show(player, townInterface, platform);
-                }
-            }
-            // Then check if it's a TownInterfaceBlock
-            else {
-                BlockState blockState = level.getBlockState(pos);
-                if (blockState.getBlock() instanceof TownInterfaceBlock townInterfaceBlock) {
-                    DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                            "Player {} exited TownInterfaceBlock UI at {}", player.getUUID(), pos);
-                    townInterfaceBlock.registerPlayerExitUI(player.getUUID(), level, pos);
-                    PlatformAccess.getNetworkMessages().sendToPlayer(new PlatformVisualizationPacket(pos), player);
                 }
             }
         });
