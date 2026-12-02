@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.render.world;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.api.RenderHelper;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -22,11 +23,10 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
 
     // Global sync tracking (shared across all boundary visualizations)
     private static long lastGlobalSyncTime = 0;
-    private static final long GLOBAL_SYNC_INTERVAL_MS = 2000;
 
     public TownBoundaryVisualizationRenderer() {
         super(new RenderConfig()
-                .maxRenderDistance(256)
+                .maxRenderDistance(() -> ConfigLoader.boundaryRenderDistance)
                 .renderStage(RenderHelper.RenderStage.AFTER_TRANSLUCENT_BLOCKS));
     }
 
@@ -93,7 +93,7 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
 
         // Periodically request boundary sync for all active visualizations
         long currentTime = System.currentTimeMillis();
-        if (currentTime - lastGlobalSyncTime >= GLOBAL_SYNC_INTERVAL_MS) {
+        if (currentTime - lastGlobalSyncTime >= ConfigLoader.boundarySyncIntervalMillis) {
             requestBoundaryUpdatesForActiveVisualizations(level);
             lastGlobalSyncTime = currentTime;
         }
@@ -137,9 +137,7 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
         VisualizationManager.getInstance().showVisualization(
                 VisualizationManager.TYPE_TOWN_BOUNDARY,
                 townBlockPos,
-                null,
-                600
-        );
+                null);
     }
 
     public static void hideTownBoundaryVisualization(BlockPos townBlockPos) {

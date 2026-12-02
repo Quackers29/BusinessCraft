@@ -68,7 +68,6 @@ public abstract class BaseModalManager {
             // on every modal close. The data will sync properly through normal mechanisms.
             // Only refresh if the cache manager exists and there might be stale data
             if (townScreen.getCacheManager() != null) {
-                // townScreen.getCacheManager().refreshCachedValues();  // Commented out - less aggressive refresh
                 DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Modal closed - relying on normal data sync instead of forced cache refresh");
             }
         }

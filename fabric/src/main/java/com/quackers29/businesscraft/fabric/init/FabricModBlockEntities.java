@@ -54,25 +54,10 @@ public class FabricModBlockEntities {
                     "Found town interface block in registry: {}", townInterfaceBlock);
         }
 
-        try {
-            registerBlockEntities();
-            registrationSuccessful = true;
-            DebugConfig.debug(LOGGER, DebugConfig.MOD_INITIALIZATION,
-                    "Block entity registration completed successfully");
-        } catch (Exception e) {
-            LOGGER.error("Block entity registration failed", e);
-            try {
-                Thread.sleep(1000);
-                registerBlockEntities();
-                registrationSuccessful = true;
-                LOGGER.info("Block entity registration succeeded on second attempt");
-            } catch (Exception e2) {
-                LOGGER.error("Block entity registration failed on second attempt", e2);
-                if (e2 instanceof InterruptedException) {
-                    Thread.currentThread().interrupt();
-                }
-            }
-        }
+        registerBlockEntities();
+        registrationSuccessful = true;
+        DebugConfig.debug(LOGGER, DebugConfig.MOD_INITIALIZATION,
+                "Block entity registration completed successfully");
     }
 
     /**

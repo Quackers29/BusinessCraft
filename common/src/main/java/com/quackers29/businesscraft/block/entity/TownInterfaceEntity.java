@@ -145,7 +145,6 @@ public class TownInterfaceEntity extends BlockEntity
     private List<LivingEntity> tourists = new ArrayList<>();
     private ITownDataProvider townDataProvider;
 
-    private static final double SYNC_RADIUS_SQR = 64.0D * 64.0D;
     private final ViewModelPushGate viewModelPushGate = new ViewModelPushGate();
     /** Holds back client syncs while items drain through slot 0. */
     private final SyncCoalescer slotSync = new SyncCoalescer();
@@ -998,7 +997,7 @@ public ViewModelCache getVmCache() {
         if (isViewingThisTown(player, pos)) {
             return true;
         }
-        return player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= SYNC_RADIUS_SQR;
+        return player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= ConfigLoader.townInterfaceSyncRadius * ConfigLoader.townInterfaceSyncRadius;
     }
 
     private boolean hasSyncRecipient(ServerLevel serverLevel) {

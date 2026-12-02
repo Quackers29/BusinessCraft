@@ -45,14 +45,6 @@ public interface ITownDataProvider {
 
     void setTouristSpawningEnabled(boolean enabled);
 
-    BlockPos getPathStart();
-
-    void setPathStart(BlockPos pos);
-
-    BlockPos getPathEnd();
-
-    void setPathEnd(BlockPos pos);
-
     boolean canSpawnTourists();
 
     void markDirty();

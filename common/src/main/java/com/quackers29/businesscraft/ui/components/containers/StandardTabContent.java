@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.ui.components.containers;
 
 import com.quackers29.businesscraft.ui.components.basic.BCComponent;
-import com.quackers29.businesscraft.ui.grid.GridContent;
 import com.quackers29.businesscraft.ui.grid.StatusSymbol;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
 import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
@@ -40,7 +39,6 @@ public class StandardTabContent extends BCComponent {
     public enum ContentType {
         LABEL_VALUE_GRID, // For Overview tab - animated label-value pairs
         ITEM_LIST, // For Resources tab - scrollable item list
-        CUSTOM_LIST, // For Population tab - custom rendered list
         BUTTON_GRID, // For Settings tab - label-button pairs
         PRODUCTION_LIST // For Production tab
     }
@@ -115,7 +113,7 @@ public class StandardTabContent extends BCComponent {
     }
 
     /**
-     * Configure for custom list (Population tab style) or Production list
+     * Configure data for the production list
      */
     public StandardTabContent withCustomData(Supplier<Object[]> dataSupplier) {
         this.customDataSupplier = dataSupplier;
@@ -147,9 +145,6 @@ public class StandardTabContent extends BCComponent {
                 break;
             case ITEM_LIST:
                 renderItemList(guiGraphics, mouseX, mouseY);
-                break;
-            case CUSTOM_LIST:
-                renderCustomList(guiGraphics, mouseX, mouseY);
                 break;
             case BUTTON_GRID:
                 renderButtonGrid(guiGraphics, mouseX, mouseY);
@@ -289,59 +284,6 @@ public class StandardTabContent extends BCComponent {
                 // Update existing grid with new data while preserving scroll state
                 Map<Item, Integer> intItems = UiRules.toIntQuantities(items);
                 grid.updateItemQuantityPairs(intItems, tooltips, names, TEXT_HIGHLIGHT);
-            }
-
-            // Render the grid (preserves scroll state)
-            grid.render(guiGraphics, mouseX, mouseY);
-        }
-    }
-
-    /**
-     * Render custom list (Population tab style) - now uses UIGridBuilder's modular
-     * approach
-     */
-    private void renderCustomList(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        if (customDataSupplier != null) {
-            Object[] data = customDataSupplier.get();
-
-            // Extract data arrays from supplier
-            String[] names = (String[]) data[0];
-            String[] jobs = (String[]) data[1];
-            int[] levels = (int[]) data[2];
-
-            // Create column data arrays for 3 columns using UIGridBuilder's modular
-            // approach
-            @SuppressWarnings("unchecked")
-            java.util.List<GridContent>[] columnData = new java.util.List[3];
-            columnData[0] = new java.util.ArrayList<>(); // Name column
-            columnData[1] = new java.util.ArrayList<>(); // Job column
-            columnData[2] = new java.util.ArrayList<>(); // Level column
-
-            // Populate column data
-            for (int i = 0; i < names.length; i++) {
-                columnData[0].add(GridContent.text(names[i], TEXT_HIGHLIGHT));
-                columnData[1].add(GridContent.text(jobs[i], TEXT_COLOR));
-                columnData[2].add(GridContent.text("Level " + levels[i], TEXT_COLOR));
-            }
-
-            // Create the grid only once to preserve scroll state
-            if (grid == null) {
-                DebugConfig.debug(LOGGER, DebugConfig.UI_STANDARD_TAB_CONTENT,
-                        "Creating new UIGridBuilder for population with {} citizens", names.length);
-                grid = UIGridBuilder.create(x, y, width, height, 3)
-                        .withRowHeight(16) // Match PopulationTab's itemHeight
-                        .withMargins(8, 5) // Match PopulationTab's padding and verticalPadding
-                        .withSpacing(10, 0) // Horizontal spacing between columns
-                        .withBackgroundColor(BACKGROUND_COLOR)
-                        .withBorderColor(BORDER_COLOR)
-                        .drawBorder(true)
-                        .withColumnData(columnData);
-
-                DebugConfig.debug(LOGGER, DebugConfig.UI_STANDARD_TAB_CONTENT,
-                        "Population grid created with scrolling enabled: {}", names.length > 4);
-            } else {
-                // Update existing grid with new data while preserving scroll state
-                grid.updateColumnData(columnData);
             }
 
             // Render the grid (preserves scroll state)

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
@@ -19,8 +20,6 @@ public class TownContractComponent implements TownComponent {
 
     private final Town town;
     private long lastContractCheckTime = 0;
-    private static final int CHECK_INTERVAL = 100; // Check every 100 ticks (5 seconds)
-    private static final int MAX_ACTIVE_CONTRACTS = 3;
 
     // Helper to check if we are currently selling a resource (Active Sell Contract)
     private boolean isSellingResource(String resourceId, ContractBoard board) {
@@ -68,8 +67,8 @@ public class TownContractComponent implements TownComponent {
         // Process pending bids every tick (or every few ticks)
         processPendingBids(currentTime);
 
-        // Check every CHECK_INTERVAL ticks
-        if (currentTime - lastContractCheckTime < CHECK_INTERVAL * 50) { // 50ms per tick approx
+        // Check every contracts.checkIntervalTicks
+        if (currentTime - lastContractCheckTime < ConfigLoader.contractCheckIntervalTicks * 50L) { // 50ms per tick approx
             return;
         }
 
@@ -78,8 +77,6 @@ public class TownContractComponent implements TownComponent {
         tryCreateContract();
         scanForBids(currentTime);
     }
-
-    private static final float MAX_BID_MULTIPLIER = 3.0f; // Don't pay more than 3x base price
 
     private void processPendingBids(long currentTime) {
         if (pendingBids.isEmpty())
@@ -136,7 +133,7 @@ public class TownContractComponent implements TownComponent {
                         if (itemObj instanceof Item item) {
                             long currentCount = town.getResourceCount(item);
                             float cap = town.getTrading().getStorageCap(resourceId);
-                            float needThreshold = cap * (com.quackers29.businesscraft.config.ConfigLoader.minStockPercent / 100.0f);
+                            float needThreshold = cap * (ConfigLoader.minStockPercent / 100.0f);
 
                             needRatio = needThreshold > 0 ? (needThreshold - currentCount) / needThreshold : 1.0f;
                             needRatio = Math.max(0f, Math.min(1f, needRatio));
@@ -158,8 +155,9 @@ public class TownContractComponent implements TownComponent {
                     // Calculate bid - if there's a current highest, we must beat it
                     float bid;
                     if (currentHighest > 0) {
-                        // Must beat current bid by at least 1 emerald (or 10%, whichever is higher)
-                        float minIncrement = Math.max(1.0f, currentHighest * 0.10f);
+                        // Must beat the current bid by the configured flat or share increment, whichever is higher
+                        float minIncrement = (float) Math.max(ConfigLoader.contractMinBidIncrement,
+                                currentHighest * (float) ConfigLoader.contractMinBidIncrementShare);
                         bid = (float) Math.ceil(currentHighest + minIncrement);
                     } else {
                         // First bid: use need-based modifier on base price
@@ -171,9 +169,10 @@ public class TownContractComponent implements TownComponent {
                         bid = 1.0f;
                     }
 
-                    // Check max bid limit (Total budget = 3x base price normally, 5x if wanted)
+                    // Check max bid limit (total budget = base price times the configured multiplier)
                     // For very cheap items, ensure budget is at least (1 emerald + courier cost)
-                    float multiplier = isWanted ? 5.0f : MAX_BID_MULTIPLIER;
+                    float multiplier = (float) (isWanted ? ConfigLoader.contractWantedBidMultiplier
+                            : ConfigLoader.contractMaxBidMultiplier);
                     float calculatedBudget = basePrice * multiplier;
                     float minBudget = 1.0f + courierCost;
                     float maxTotalBudget = Math.max(calculatedBudget, minBudget);
@@ -263,7 +262,7 @@ public class TownContractComponent implements TownComponent {
 
                 long currentCount = town.getResourceCount(item);
                 float cap = town.getTrading().getStorageCap(resourceId);
-                float needThreshold = cap * (com.quackers29.businesscraft.config.ConfigLoader.minStockPercent / 100.0f);
+                float needThreshold = cap * (ConfigLoader.minStockPercent / 100.0f);
 
                 boolean isWanted = town.getWantedResources().containsKey(item);
                 long wantedDeficit = town.getWantedResources().getOrDefault(item, 0L); // Negative value
@@ -306,8 +305,9 @@ public class TownContractComponent implements TownComponent {
                     // Calculate bid - if there's a current highest, we must beat it
                     float projectedBid;
                     if (currentHighest > 0) {
-                        // Must beat current bid by at least 1 emerald (or 10%, whichever is higher)
-                        float minIncrement = Math.max(1.0f, currentHighest * 0.10f);
+                        // Must beat the current bid by the configured flat or share increment, whichever is higher
+                        float minIncrement = (float) Math.max(ConfigLoader.contractMinBidIncrement,
+                                currentHighest * (float) ConfigLoader.contractMinBidIncrementShare);
                         projectedBid = (float) Math.ceil(currentHighest + minIncrement);
                     } else {
                         // First bid: use need-based modifier on base price
@@ -319,10 +319,11 @@ public class TownContractComponent implements TownComponent {
                         projectedBid = 1.0f;
                     }
 
-                    // Check max bid limit (Total budget = 3x base price normally, 5x if wanted)
+                    // Check max bid limit (total budget = base price times the configured multiplier)
                     // For very cheap items, ensure budget is at least (1 emerald + courier cost)
                     // so the town can still participate in auctions
-                    float multiplier = isWanted ? 5.0f : MAX_BID_MULTIPLIER;
+                    float multiplier = (float) (isWanted ? ConfigLoader.contractWantedBidMultiplier
+                            : ConfigLoader.contractMaxBidMultiplier);
                     float calculatedBudget = basePrice * multiplier;
                     float minBudget = 1.0f + courierCost; // At least 1 emerald bid + courier
                     float maxTotalBudget = Math.max(calculatedBudget, minBudget);
@@ -351,7 +352,7 @@ public class TownContractComponent implements TownComponent {
                         !sc.isExpired() && !sc.isCompleted())
                 .count();
 
-        if (activeCount >= MAX_ACTIVE_CONTRACTS) {
+        if (activeCount >= ConfigLoader.contractMaxActivePerTown) {
             return;
         }
 
@@ -386,7 +387,7 @@ public class TownContractComponent implements TownComponent {
                         !sc.isExpired() && !sc.isCompleted())
                 .count();
 
-        if (activeCount >= MAX_ACTIVE_CONTRACTS) {
+        if (activeCount >= ConfigLoader.contractMaxActivePerTown) {
             return;
         }
 
@@ -394,7 +395,7 @@ public class TownContractComponent implements TownComponent {
         long resourceCount = town.getTotalResourceCount(item);
 
         float cap = town.getTrading().getStorageCap(resourceId);
-        float excessThreshold = cap * (com.quackers29.businesscraft.config.ConfigLoader.excessStockPercent / 100.0f);
+        float excessThreshold = cap * (ConfigLoader.excessStockPercent / 100.0f);
 
         if (resourceCount > excessThreshold) {
             // Check if town already has an active contract for this resource
@@ -416,13 +417,13 @@ public class TownContractComponent implements TownComponent {
 
             // Create a sell contract for excess resource
             // Target stock is halfway between Minimum Required and Excess Threshold
-            float minThreshold = cap * (com.quackers29.businesscraft.config.ConfigLoader.minStockPercent / 100.0f);
+            float minThreshold = cap * (ConfigLoader.minStockPercent / 100.0f);
             float targetStock = minThreshold + ((excessThreshold - minThreshold) / 2);
 
             long sellQuantity = resourceCount - (long) targetStock;
             // Cap sell quantity to prevent massive dumps and potential overflow issues
-            if (sellQuantity > 10000) {
-                sellQuantity = 10000;
+            if (sellQuantity > ConfigLoader.contractMaxSellQuantity) {
+                sellQuantity = ConfigLoader.contractMaxSellQuantity;
             }
 
             // CRITICAL FIX: Ensure we actually have these items AVAILABLE (not just in
@@ -469,14 +470,13 @@ public class TownContractComponent implements TownComponent {
 
             float pricePerUnit = marketPrice * (1.0f + modifier + randomness);
 
-            // Ensure price is at least 0.1
-            if (pricePerUnit < 0.1f)
-                pricePerUnit = 0.1f;
+            if (pricePerUnit < (float) ConfigLoader.contractMinSellPrice)
+                pricePerUnit = (float) ConfigLoader.contractMinSellPrice;
 
             SellContract contract = new SellContract(
                     town.getId(),
                     town.getName(),
-                    (long) (com.quackers29.businesscraft.config.ConfigLoader.contractAuctionDurationMinutes * 60000L),
+                    (long) (ConfigLoader.contractAuctionDurationMinutes * 60000L),
                     resourceId,
                     sellQuantity,
                     pricePerUnit);

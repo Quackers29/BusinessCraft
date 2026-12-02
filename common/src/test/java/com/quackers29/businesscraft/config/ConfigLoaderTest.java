@@ -48,10 +48,10 @@ class ConfigLoaderTest {
     private boolean savedEnableTouristExpiry, savedNotifyOnTouristDeparture, savedTouristSystemEnabled;
     private boolean savedEnableMilestones, savedPlayerTracking, savedTownBoundaryMessages;
     private boolean savedTradingEnabled, savedProductionEnabled, savedResearchEnabled, savedContractsEnabled;
-    private int savedVehicleSearchRadius, savedDefaultStartingPopulation, savedDefaultBorderRadius;
+    private int savedDefaultStartingPopulation, savedDefaultBorderRadius;
     private int savedMaxPlatformSearchRadius;
-    private int savedMaxTouristsPerTown, savedPopulationPerTourist, savedMaxPopBasedTourists;
-    private int savedMinPopForTourists, savedMetersPerEmerald, savedTradingTickInterval;
+    private int savedMaxTouristsPerTown;
+    private int savedMinPopForTourists, savedMetersPerEmerald;
     private int savedDailyTickInterval, savedMinStockPercent, savedExcessStockPercent;
     private double savedTouristExpiryMinutes, savedMinecartStopThreshold;
     private double savedContractAuctionDurationMinutes, savedContractCourierAcceptanceMinutes;
@@ -78,7 +78,6 @@ class ConfigLoaderTest {
         // Snapshot every field that loadConfig mutates (order matches source)
         savedEnableCreateTrains = ConfigLoader.enableCreateTrains;
         savedEnableMinecarts = ConfigLoader.enableMinecarts;
-        savedVehicleSearchRadius = ConfigLoader.vehicleSearchRadius;
         savedMaxPlatformSearchRadius = ConfigLoader.maxPlatformSearchRadius;
         savedMinecartStopThreshold = ConfigLoader.minecartStopThreshold;
 
@@ -88,8 +87,6 @@ class ConfigLoaderTest {
         savedDefaultBorderRadius = ConfigLoader.defaultBorderRadius;
         savedCraftableTownInterface = ConfigLoader.craftableTownInterface;
         savedMaxTouristsPerTown = ConfigLoader.maxTouristsPerTown;
-        savedPopulationPerTourist = ConfigLoader.populationPerTourist;
-        savedMaxPopBasedTourists = ConfigLoader.maxPopBasedTourists;
 
         savedTouristExpiryMinutes = ConfigLoader.touristExpiryMinutes;
         savedEnableTouristExpiry = ConfigLoader.enableTouristExpiry;
@@ -108,7 +105,6 @@ class ConfigLoaderTest {
         savedTownBoundaryMessages = ConfigLoader.townBoundaryMessages;
 
         savedTradingEnabled = ConfigLoader.tradingEnabled;
-        savedTradingTickInterval = ConfigLoader.tradingTickInterval;
         savedTradingRestockRate = ConfigLoader.tradingRestockRate;
         savedTradingDefaultMaxStock = ConfigLoader.tradingDefaultMaxStock;
 
@@ -157,7 +153,6 @@ class ConfigLoaderTest {
         // Restore every field (reverse order not required)
         ConfigLoader.enableCreateTrains = savedEnableCreateTrains;
         ConfigLoader.enableMinecarts = savedEnableMinecarts;
-        ConfigLoader.vehicleSearchRadius = savedVehicleSearchRadius;
         ConfigLoader.maxPlatformSearchRadius = savedMaxPlatformSearchRadius;
         ConfigLoader.minecartStopThreshold = savedMinecartStopThreshold;
 
@@ -167,8 +162,6 @@ class ConfigLoaderTest {
         ConfigLoader.defaultBorderRadius = savedDefaultBorderRadius;
         ConfigLoader.craftableTownInterface = savedCraftableTownInterface;
         ConfigLoader.maxTouristsPerTown = savedMaxTouristsPerTown;
-        ConfigLoader.populationPerTourist = savedPopulationPerTourist;
-        ConfigLoader.maxPopBasedTourists = savedMaxPopBasedTourists;
 
         ConfigLoader.touristExpiryMinutes = savedTouristExpiryMinutes;
         ConfigLoader.enableTouristExpiry = savedEnableTouristExpiry;
@@ -184,7 +177,6 @@ class ConfigLoaderTest {
         ConfigLoader.townBoundaryMessages = savedTownBoundaryMessages;
 
         ConfigLoader.tradingEnabled = savedTradingEnabled;
-        ConfigLoader.tradingTickInterval = savedTradingTickInterval;
         ConfigLoader.tradingRestockRate = savedTradingRestockRate;
         ConfigLoader.tradingDefaultMaxStock = savedTradingDefaultMaxStock;
 
@@ -267,7 +259,6 @@ class ConfigLoaderTest {
         // and also the getOrElse fallbacks. Must match source + shipped toml.
         assertTrue(ConfigLoader.enableCreateTrains);
         assertTrue(ConfigLoader.enableMinecarts);
-        assertEquals(3, ConfigLoader.vehicleSearchRadius);
         assertEquals(0.001, ConfigLoader.minecartStopThreshold, 1e-9);
 
         assertEquals(5, ConfigLoader.minPopForTourists);
@@ -276,8 +267,6 @@ class ConfigLoaderTest {
         assertEquals(100, ConfigLoader.maxPlatformSearchRadius);
         assertTrue(ConfigLoader.craftableTownInterface);
         assertEquals(1000, ConfigLoader.maxTouristsPerTown);
-        assertEquals(5, ConfigLoader.populationPerTourist);
-        assertEquals(20, ConfigLoader.maxPopBasedTourists);
 
         assertEquals(120.0, ConfigLoader.touristExpiryMinutes, 1e-9);
         assertTrue(ConfigLoader.enableTouristExpiry);
@@ -299,7 +288,6 @@ class ConfigLoaderTest {
         assertTrue(ConfigLoader.townBoundaryMessages);
 
         assertFalse(ConfigLoader.tradingEnabled);
-        assertEquals(60, ConfigLoader.tradingTickInterval);
         assertEquals(0.5f, ConfigLoader.tradingRestockRate, 1e-6f);
         assertEquals(1000.0f, ConfigLoader.tradingDefaultMaxStock, 1e-6f);
 
@@ -357,7 +345,6 @@ class ConfigLoaderTest {
 
             [vehicles]
             enableCreateTrains = false
-            vehicleSearchRadius = 7
             minecartStopThreshold = 0.042
 
             [tourists]
@@ -397,7 +384,6 @@ class ConfigLoaderTest {
         assertEquals(List.of("Alpha", "Beta"), ConfigLoader.townNames);
 
         assertFalse(ConfigLoader.enableCreateTrains);
-        assertEquals(7, ConfigLoader.vehicleSearchRadius);
         assertEquals(0.042, ConfigLoader.minecartStopThreshold, 1e-9);
 
         assertFalse(ConfigLoader.touristSystemEnabled);
@@ -512,7 +498,6 @@ class ConfigLoaderTest {
         writeToml("""
             [trading]
             enabled = true
-            tickInterval = 90
             restockRate = 0.75
             defaultMaxStock = 2500.0
 
@@ -525,7 +510,6 @@ class ConfigLoaderTest {
 
         ConfigLoader.loadConfig();
 
-        assertEquals(90, ConfigLoader.tradingTickInterval);
         assertEquals(0.75f, ConfigLoader.tradingRestockRate, 1e-6f);
         assertEquals(2500.0f, ConfigLoader.tradingDefaultMaxStock, 1e-6f);
 

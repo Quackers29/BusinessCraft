@@ -24,9 +24,9 @@ Contract viewmodels and payment board entries format timestamps using server-cap
 - `WorldStateReset` releases server-side statics for both loaders: a dimension unload drops that level's town manager, contract board and path sessions; after the server has stopped (and saved) path sessions, boundary tracking, tourist allocations and the global market are cleared too.
 
 ## Networking & Packet Security
-All **56 concrete network packets** (32 C2S + 24 S2C, plus 2 abstract base classes `BaseBlockEntityPacket` and `BaseViewModelSyncPacket`) implement `BCPacket` and are declared once in `CommonPackets.ALL` as `PacketDescriptor<T>` records (`ResourceLocation id`, `Direction` `C2S`/`S2C`, `Class<T> type`, `encoder`, `decoder`, `handler`). Handlers receive a typed `PacketContext` (`sender()`, `direction()`, `enqueueWork(Runnable)`) supplied by the loader adapters (`ForgeModMessages` on Forge, `FabricModMessages` on Fabric), with no duplicated registration lists or reflection.
+All **48 concrete network packets** (27 C2S + 21 S2C, plus 2 abstract base classes `BaseBlockEntityPacket` and `BaseViewModelSyncPacket`) implement `BCPacket` and are declared once in `CommonPackets.ALL` as `PacketDescriptor<T>` records (`ResourceLocation id`, `Direction` `C2S`/`S2C`, `Class<T> type`, `encoder`, `decoder`, `handler`). Handlers receive a typed `PacketContext` (`sender()`, `direction()`, `enqueueWork(Runnable)`) supplied by the loader adapters (`ForgeModMessages` on Forge, `FabricModMessages` on Fabric), with no duplicated registration lists or reflection.
 
-Server-side validation is centralized in `ServerPacketGuards` and `LoadedTownAccess`, backed by `[network]` settings in `businesscraft.toml` (defaults: `maxInteractionReach = 8.0`, `adminPermissionLevel = 2`, `maxTownNameLength = 30`, `maxPlatformNameLength = 32`, `maxPacketStringLength = 128`, `maxContractPageSize = 100`, `maxContractPageIndex = 10000`, `maxStorageSlotIndex = 64`, `maxItemTransferCount = 64`, `maxBidAmount = 1000000.0`). Decoded collection sizes have no fixed cap: `ServerPacketGuards.readBoundedSize` rejects negative sizes and sizes larger than the packet's remaining readable bytes. Towns have no owner in BusinessCraft, so reach + loaded-chunk checks govern town/platform mutations while personal storage additionally enforces `player.getUUID().equals(playerId)`.
+Server-side validation is centralized in `ServerPacketGuards` and `LoadedTownAccess`, backed by `[network]` settings in `businesscraft.toml` (defaults: `maxInteractionReach = 8.0`, `adminPermissionLevel = 2`, `maxTownNameLength = 30`, `maxPlatformNameLength = 32`, `maxPacketStringLength = 128`, `maxContractPageSize = 100`, `maxContractPageIndex = 10000`, `maxStorageSlotIndex = 64`, `maxItemTransferCount = 64`, `maxBidAmount = 1000000.0`). Decoded collection sizes have no fixed cap: `ServerPacketGuards.readBoundedSize` rejects negative sizes and sizes larger than the packet's remaining readable bytes. Towns have no owner in BusinessCraft, so reach + loaded-chunk checks govern town/platform mutations.
 
 ### Menu validation
 Every menu's `stillValid` goes through `MenuGuards`: same dimension, within `network.maxInteractionReach`, chunk loaded (checked before the target is looked up, so nothing is force-loaded), and the block entity or tourist still alive. Payment Board buffer slots are withdrawal-only and refuse number-key swaps and drop-key throws on both sides.
@@ -34,15 +34,13 @@ Every menu's `stillValid` goes through `MenuGuards`: same dimension, within `net
 ### Server sync and chunk loading
 Code that runs on its own (platform ticks, tourist learning, town removal) looks block entities up through `LoadedBlockEntities`, which never loads a chunk. Town view-models are built only when a nearby or viewing player can receive them (`ViewModelPushGate`), items draining through the input slot sync at most every `network.slotSyncIntervalTicks` (`SyncCoalescer`), and buffer slot updates go only to players with that town's Payment Board open. The market view-model lists only resource-mapped items.
 
-### C2S Security Audit Table (32 packets)
+### C2S Security Audit Table (27 packets)
 
 | Packet | Wire ID (`businesscraft:*`) | Reach / Loaded Check | Input Validation / Auth Guards |
 |---|---|---|---|
-| `ToggleTouristSpawningPacket` | `toggle_tourist_spawning` | `LoadedTownAccess.getIfLoadedInReach` (`maxInteractionReach`) | Sender non-null; chunk loaded |
 | `SetTownNamePacket` | `set_town_name` | `LoadedTownAccess.getIfLoadedInReach` (`maxInteractionReach`) | Bounded `readUtf(maxTownNameLength)`; `sanitizeName` (non-empty, length, no ISO control chars) |
 | `SetPlatformAreaPacket` | `set_platform_area` | `LoadedTownAccess.getForPlatform` (Town Centre or platform kiosk) | `PlatformSpawn.clampRadius` (`1..maxPlatformSearchRadius`) & `clampSpread` (`0..radius`) |
 | `SetPlatformEnabledPacket` | `set_platform_enabled` | `LoadedTownAccess.getForPlatform` | `hasChunkAt(interfacePos)` before lamp sync (no force chunk load) |
-| `SetPlatformPathPacket` | `set_platform_path` | `LoadedTownAccess.getForPlatform` | World bounds check + `withinTownBoundary(startPos/endPos, townPos, boundaryRadius)` |
 | `ResetPlatformPathPacket` | `reset_platform_path` | `LoadedTownAccess.getForPlatform` | Platform existence check |
 | `SetPlatformPathCreationModePacket` | `set_platform_path_creation_mode` | `mode=true`: `LoadedTownAccess.getForPlatform`; `mode=false`: clears own session only | Verifies `platform != null` before starting session; the session records the dimension, and clicks elsewhere or with the town chunk unloaded are ignored |
 | `SetPlatformDestinationPacket` | `set_platform_destination` | `LoadedTownAccess.getForPlatform` | When enabling, verifies target town exists and is not origin town |
@@ -55,12 +53,9 @@ Code that runs on its own (platform ticks, tourist learning, town removal) looks
 | `RequestTownMapDataPacket` | `request_town_map_data` | None (read-only dimension town list) | Sender non-null |
 | `OpenTradeMenuPacket` | `open_trade_menu` | `LoadedTownAccess.getIfLoadedInReach` | Server opens the `TradeMenu` |
 | `TradeResourcePacket` | `trade_resource` | `LoadedTownAccess.getIfLoadedInReach` + open `TradeMenu` for that position passing `stillValid` | `ConfigLoader.tradingEnabled` gate; input slot index; `isValidItemCount`; sells only plain items actually in the server input slot; payment capped by town currency and `trading.maxPaymentPerTrade` |
-| `CommunalStoragePacket` | `communal_storage` | `LoadedTownAccess.getIfLoadedInReach` | `isValidStorageSlot(slotId, true)` (`-1` or `0..maxStorageSlotIndex`); `isValidItemCount`; server-side `PlayerItemExchange` |
 | `PaymentBoardRequestPacket` | `payment_board_request` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null; chunk loaded |
 | `PaymentBoardClaimPacket` | `payment_board_claim` | `LoadedTownAccess.getIfLoadedInReach` | Server-authoritative reward lookup & claim state |
 | `BufferStoragePacket` | `buffer_storage` | `LoadedTownAccess.getIfLoadedInReach` | `isValidStorageSlot(slotId, true)`; `isValidItemCount`; server-side `PlayerItemExchange` |
-| `PersonalStoragePacket` | `personal_storage` | `LoadedTownAccess.getIfLoadedInReach` | Player UUID ownership check (`player.getUUID().equals(playerId)`); `isValidStorageSlot(slotId, false)`; `isValidItemCount` |
-| `PersonalStorageRequestPacket` | `personal_storage_request` | `LoadedTownAccess.getIfLoadedInReach` | Player UUID ownership check (`player.getUUID().equals(playerId)`) |
 | `RequestTownDataPacket` | `request_town_data` | None (admin/debug overlay across dimensions) | `ServerPacketGuards.hasAdminPermission(player)` (`network.adminPermissionLevel`, default 2) |
 | `OpenPaymentBoardPacket` | `open_payment_board` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null |
 | `OpenContractBoardPacket` | `open_contract_board` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null |

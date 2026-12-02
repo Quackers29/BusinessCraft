@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
-import com.quackers29.businesscraft.platform.PlatformPlacement;
+import com.quackers29.businesscraft.config.ConfigLoader;
 import net.minecraft.core.BlockPos;
 
 /**
@@ -11,7 +11,7 @@ public final class PlatformManagerTestFixtures {
     }
 
     public static boolean addSyntheticPlatform(PlatformManager manager) {
-        BlockPos pos = new BlockPos(manager.getPlatformCount() * PlatformPlacement.MIN_SEPARATION, 0, 0);
+        BlockPos pos = new BlockPos(manager.getPlatformCount() * ConfigLoader.platformMinSeparation, 0, 0);
         return manager.addInterfacePlatform(pos) != null;
     }
 }

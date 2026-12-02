@@ -100,23 +100,18 @@ public class TouristEntity extends Villager {
     private double spawnPosY;
     private double spawnPosZ;
     private boolean hasMoved = false;
-    private static final double MOVEMENT_THRESHOLD = 2.0;
 
     private double recentPosX;
     private double recentPosY;
     private double recentPosZ;
     private int positionUpdateTicks = 0;
     private boolean isCurrentlyStationary = true;
-    private static final int POSITION_UPDATE_INTERVAL = 40; // 2 seconds
-    private static final double STATIONARY_THRESHOLD = 0.5;
 
     // Track total distance traveled
     private double totalDistanceTraveled = 0.0;
 
     // Speed reaction tracking
     private int lastSpeedReactionTick = 0;
-    private static final double SPEED_THRESHOLD = 0.5; // blocks per second
-    private static final int SPEED_REACTION_COOLDOWN = 100; // 10 seconds
 
     // Social interaction tracking
     @Nullable
@@ -236,7 +231,7 @@ public class TouristEntity extends Villager {
             double dz = this.getZ() - this.spawnPosZ;
             double distanceSquared = dx * dx + dy * dy + dz * dz;
 
-            if (distanceSquared > MOVEMENT_THRESHOLD * MOVEMENT_THRESHOLD) {
+            if (distanceSquared > ConfigLoader.touristMovementThreshold * ConfigLoader.touristMovementThreshold) {
                 hasMoved = true;
                 DebugConfig.debug(LOGGER, DebugConfig.TOURIST_ENTITY,
                         "Tourist has moved from spawn position, distance: {}", Math.sqrt(distanceSquared));
@@ -247,15 +242,15 @@ public class TouristEntity extends Villager {
         if (!this.level().isClientSide) {
             positionUpdateTicks++;
 
-            if (positionUpdateTicks >= POSITION_UPDATE_INTERVAL) {
+            if (positionUpdateTicks >= ConfigLoader.touristPositionUpdateTicks) {
                 double dx = this.getX() - this.recentPosX;
                 double dy = this.getY() - this.recentPosY;
                 double dz = this.getZ() - this.recentPosZ;
                 double recentMovementSquared = dx * dx + dy * dy + dz * dz;
                 double distanceMoved = Math.sqrt(recentMovementSquared);
-                double speed = distanceMoved / (POSITION_UPDATE_INTERVAL / 20.0); // blocks per second
+                double speed = distanceMoved / (ConfigLoader.touristPositionUpdateTicks / 20.0); // blocks per second
 
-                isCurrentlyStationary = recentMovementSquared < (STATIONARY_THRESHOLD * STATIONARY_THRESHOLD);
+                isCurrentlyStationary = recentMovementSquared < (ConfigLoader.touristStationaryThreshold * ConfigLoader.touristStationaryThreshold);
 
                 // Accumulate total distance traveled
                 totalDistanceTraveled += distanceMoved;
@@ -268,8 +263,8 @@ public class TouristEntity extends Villager {
 
                 // Speed-based reactions (celebrate when going fast)
                 int currentTick = this.tickCount;
-                if (speed > SPEED_THRESHOLD) {
-                    int cooldownRemaining = SPEED_REACTION_COOLDOWN - (currentTick - lastSpeedReactionTick);
+                if (speed > ConfigLoader.touristSpeedThreshold) {
+                    int cooldownRemaining = ConfigLoader.touristSpeedReactionCooldownTicks - (currentTick - lastSpeedReactionTick);
                     if (cooldownRemaining > 0) {
                         DebugConfig.debug(LOGGER, DebugConfig.TOURIST_ENTITY,
                                 "Tourist {} fast ({}b/s) but cooldown remains: {} ticks",

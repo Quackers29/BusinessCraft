@@ -24,11 +24,9 @@ public class ContractSyncPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(ContractSyncPacket.class);
 
     private final List<Contract> contracts;
-    private final java.util.Map<String, Float> marketPrices;
 
-    public ContractSyncPacket(List<Contract> contracts, java.util.Map<String, Float> marketPrices) {
+    public ContractSyncPacket(List<Contract> contracts) {
         this.contracts = contracts;
-        this.marketPrices = marketPrices;
     }
 
     public ContractSyncPacket(FriendlyByteBuf buf) {
@@ -47,12 +45,6 @@ public class ContractSyncPacket implements BCPacket {
                 this.contracts.add(contract);
             }
         }
-
-        int mapSize = ServerPacketGuards.readBoundedSize(buf);
-        this.marketPrices = new java.util.HashMap<>(mapSize);
-        for (int i = 0; i < mapSize; i++) {
-            this.marketPrices.put(buf.readUtf(), buf.readFloat());
-        }
     }
 
     private void write(FriendlyByteBuf buf) {
@@ -63,12 +55,6 @@ public class ContractSyncPacket implements BCPacket {
             c.save(tag);
             buf.writeNbt(tag);
         }
-
-        buf.writeInt(marketPrices.size());
-        marketPrices.forEach((k, v) -> {
-            buf.writeUtf(k);
-            buf.writeFloat(v);
-        });
     }
 
     // Static methods for Forge network registration
@@ -86,11 +72,9 @@ public class ContractSyncPacket implements BCPacket {
             if (player != null && player.containerMenu instanceof ContractBoardMenu menu) {
                 menu.setContracts(contracts);
             }
-            com.quackers29.businesscraft.client.ClientGlobalMarket.get().setPrices(marketPrices);
         });
     }
 
     public List<Contract> getContracts() { return contracts; }
-    public java.util.Map<String, Float> getMarketPrices() { return marketPrices; }
 }
 

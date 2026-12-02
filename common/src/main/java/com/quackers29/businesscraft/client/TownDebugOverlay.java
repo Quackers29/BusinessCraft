@@ -161,8 +161,6 @@ public class TownDebugOverlay {
                     "Population: " + town.population,
                     "Tourist Spawning: " + (town.touristSpawningEnabled ? "Enabled" : "Disabled") +
                             " | Can Spawn: " + (town.canSpawnTourists ? "Yes" : "No"),
-                    "Path: " + (town.pathStart != null ? town.pathStart : "None") + " → " +
-                            (town.pathEnd != null ? town.pathEnd : "None"),
                     "Total Visitors: " + town.totalVisitors
             };
 
@@ -226,13 +224,11 @@ public class TownDebugOverlay {
 
         public boolean touristSpawningEnabled;
         public boolean canSpawnTourists;
-        public String pathStart;
-        public String pathEnd;
         public int totalVisitors;
 
         public TownDebugData(String id, String name, String position, int population,
                 boolean touristSpawningEnabled, boolean canSpawnTourists,
-                String pathStart, String pathEnd, int totalVisitors) {
+                int totalVisitors) {
             this.id = id;
             this.name = name;
             this.position = position;
@@ -240,8 +236,6 @@ public class TownDebugOverlay {
 
             this.touristSpawningEnabled = touristSpawningEnabled;
             this.canSpawnTourists = canSpawnTourists;
-            this.pathStart = pathStart;
-            this.pathEnd = pathEnd;
             this.totalVisitors = totalVisitors;
         }
     }

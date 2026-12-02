@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.platform.Platform;
 import net.minecraft.core.BlockPos;
@@ -21,7 +22,6 @@ import java.util.*;
  */
 public class PlatformManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(PlatformManager.class);
-    public static final int MAX_PLATFORMS = 10;
 
     public enum RelinkResult {
         LINKED,
@@ -77,12 +77,12 @@ public class PlatformManager {
 
     /**
      * Adds a platform owned by a Platform Interface block. Fails at the cap, on a duplicate position,
-     * or when another interface is closer than {@link com.quackers29.businesscraft.platform.PlatformPlacement#MIN_SEPARATION}.
+     * or when another interface is closer than {@code platforms.minSeparation}.
      *
      * @return the new platform id, or null when the add was rejected
      */
     public UUID addInterfacePlatform(BlockPos interfacePos) {
-        if (interfacePos == null || platforms.size() >= MAX_PLATFORMS) {
+        if (interfacePos == null || platforms.size() >= ConfigLoader.maxPlatformsPerTown) {
             return null;
         }
         BlockPos pos = interfacePos.immutable();
@@ -117,7 +117,7 @@ public class PlatformManager {
         BlockPos pos = interfacePos.immutable();
         Platform existing = getPlatform(platformId);
         if (existing == null) {
-            if (platforms.size() >= MAX_PLATFORMS) {
+            if (platforms.size() >= ConfigLoader.maxPlatformsPerTown) {
                 return RelinkResult.AT_CAP;
             }
             for (Platform other : platforms) {
@@ -232,7 +232,7 @@ public class PlatformManager {
      * @return true if more platforms can be added
      */
     public boolean canAddMorePlatforms() {
-        return platforms.size() < MAX_PLATFORMS;
+        return platforms.size() < ConfigLoader.maxPlatformsPerTown;
     }
 
     /**
@@ -241,7 +241,7 @@ public class PlatformManager {
      * @return The maximum platform count
      */
     public int getMaxPlatforms() {
-        return MAX_PLATFORMS;
+        return ConfigLoader.maxPlatformsPerTown;
     }
 
     /**

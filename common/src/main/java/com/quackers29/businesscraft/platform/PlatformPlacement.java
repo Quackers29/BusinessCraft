@@ -1,7 +1,9 @@
 package com.quackers29.businesscraft.platform;
 
 import com.quackers29.businesscraft.town.data.PlatformManager;
+import com.quackers29.businesscraft.config.ConfigLoader;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 
 import java.util.List;
 import java.util.UUID;
@@ -9,10 +11,22 @@ import java.util.UUID;
 /**
  * Pure rules for placing a Platform Interface. The block asks this before it keeps the block in the world.
  * Boundary checks use the same 3D distance as town entry. Two interfaces of one town must be at least
- * {@link #MIN_SEPARATION} blocks apart (3D).
+ * {@code platforms.minSeparation} blocks apart (3D).
  */
 public final class PlatformPlacement {
-    public static final int MIN_SEPARATION = 5;
+    /**
+     * The message for a rejection or inactive-reason key. The at-cap and too-close texts take the
+     * configured platform cap and separation as arguments, so the lang file holds no numbers.
+     */
+    public static Component message(String translationKey) {
+        if (Reject.AT_CAP.translationKey().equals(translationKey)) {
+            return Component.translatable(translationKey, ConfigLoader.maxPlatformsPerTown);
+        }
+        if (Reject.TOO_CLOSE.translationKey().equals(translationKey)) {
+            return Component.translatable(translationKey, ConfigLoader.platformMinSeparation);
+        }
+        return Component.translatable(translationKey);
+    }
 
     public enum Reject {
         OUTSIDE("businesscraft.platform_interface.outside"),
@@ -51,7 +65,7 @@ public final class PlatformPlacement {
         double dx = (double) a.getX() - b.getX();
         double dy = (double) a.getY() - b.getY();
         double dz = (double) a.getZ() - b.getZ();
-        double min = MIN_SEPARATION;
+        double min = com.quackers29.businesscraft.config.ConfigLoader.platformMinSeparation;
         return dx * dx + dy * dy + dz * dz < min * min;
     }
 
@@ -77,7 +91,7 @@ public final class PlatformPlacement {
         if (best == null) {
             return new Decision(null, null, Reject.OUTSIDE);
         }
-        if (best.platformCount() >= PlatformManager.MAX_PLATFORMS) {
+        if (best.platformCount() >= com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown) {
             return new Decision(best.id(), best.centre(), Reject.AT_CAP);
         }
         if (best.interfacePositions() != null) {

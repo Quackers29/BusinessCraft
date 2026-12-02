@@ -19,7 +19,6 @@ public class TownValidationService {
     private static final Logger LOGGER = LoggerFactory.getLogger(TownValidationService.class);
     
     private static final int MIN_TOWN_NAME_LENGTH = 1;
-    private static final int MAX_TOWN_NAME_LENGTH = 50;
     
     /**
      * Validates town creation request.
@@ -101,9 +100,9 @@ public class TownValidationService {
                 String.format("Town name must be at least %d characters long", MIN_TOWN_NAME_LENGTH)));
         }
         
-        if (name.length() > MAX_TOWN_NAME_LENGTH) {
+        if (name.length() > ConfigLoader.maxTownNameLength) {
             return Result.failure(new BCError.ValidationError("NAME_TOO_LONG", 
-                String.format("Town name cannot exceed %d characters", MAX_TOWN_NAME_LENGTH)));
+                String.format("Town name cannot exceed %d characters", ConfigLoader.maxTownNameLength)));
         }
         
         // Check for invalid characters
@@ -185,7 +184,7 @@ public class TownValidationService {
                     amount, item.getDescription().getString())));
             }
             
-            if (amount > 64 * 9 * 6) { // Reasonable limit (6 rows of double chests)
+            if (amount > ConfigLoader.maxInitialResourceAmount) {
                 return Result.failure(new BCError.ValidationError("AMOUNT_TOO_LARGE", 
                     String.format("Initial resource amount %d is too large for item %s", 
                     amount, item.getDescription().getString())));
@@ -193,9 +192,10 @@ public class TownValidationService {
         }
         
         // Check total number of different items
-        if (request.getInitialResources().size() > 100) {
+        if (request.getInitialResources().size() > ConfigLoader.maxInitialResourceTypes) {
             return Result.failure(new BCError.ValidationError("TOO_MANY_ITEM_TYPES", 
-                "Too many different item types in initial resources (max 100)"));
+                String.format("Too many different item types in initial resources (max %d)",
+                        ConfigLoader.maxInitialResourceTypes)));
         }
         
         return Result.success(null);

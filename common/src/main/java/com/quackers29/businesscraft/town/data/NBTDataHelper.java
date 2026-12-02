@@ -41,10 +41,6 @@ public class NBTDataHelper {
             if (level instanceof ServerLevel sLevel) {
                 result.town = TownManager.get(sLevel).getTown(result.townId);
 
-                if (result.town != null && tag.contains("visitHistory")) {
-                    LegacyVisitHistoryMigration.apply(tag, result.town);
-                }
-
                 if (result.town != null) {
                     result.touristSpawningEnabled = result.town.isTouristSpawningEnabled();
                 }

@@ -224,7 +224,6 @@ public class ResourcesTab extends BaseTownTab {
 
             // Force a cache refresh from the parent screen
             if (parentScreen.getCacheManager() != null) {
-                parentScreen.getCacheManager().refreshCachedValues();
             }
 
             // Check if resources have changed
@@ -306,7 +305,6 @@ public class ResourcesTab extends BaseTownTab {
 
         // Force cache refresh
         if (parentScreen.getCacheManager() != null) {
-            parentScreen.getCacheManager().refreshCachedValues();
         }
 
         // Force content component refresh

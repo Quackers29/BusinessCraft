@@ -6,7 +6,6 @@ import com.quackers29.businesscraft.ui.layout.BCFlowLayout;
 import com.quackers29.businesscraft.ui.components.containers.StandardTabContent;
 import com.quackers29.businesscraft.ui.components.basic.BCLabel;
 // NOTE: UpgradeRegistry import removed - UI now uses UpgradeStatusViewModel (server-authoritative)
-import com.quackers29.businesscraft.production.UpgradeNode; // Legacy: Used in UpgradeDisplayEntry (TODO: refactor to view-model)
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
@@ -271,18 +270,6 @@ public class ProductionTab extends BaseTownTab {
         });
 
         panel.addChild(contentComponent);
-    }
-
-    private static class UpgradeDisplayEntry {
-        UpgradeNode node;
-        int level;
-        Object status; // Changed from String to Object
-
-        public UpgradeDisplayEntry(UpgradeNode node, int level, Object status) {
-            this.node = node;
-            this.level = level;
-            this.status = status;
-        }
     }
 
     // Client-side implementation of local town state for AI scoring - REMOVED

@@ -148,7 +148,7 @@ Ordered by priority: **P0** (data loss, duplication, crashes, security) → **P1
 ---
 
 ### Phase 5 — Externalize Hardcoded Limits & Remove Dead/Legacy Code — P2
-**Branch:** `refactor/v1-followup-config-limits-and-cleanup`
+**Branch:** `fix/v1-followup-config-and-dead-code`
 
 **Problem:**
 - **Hardcoded limits violating project config rule:**
@@ -160,13 +160,22 @@ Ordered by priority: **P0** (data loss, duplication, crashes, security) → **P1
 - **Pre-alpha legacy/migration & dead code:** `Town.java:41-42,145,175-192,563-577,717-735,757-761,783-802,863-864,963-977` (`legacyVisitHistoryMigrated`, `importLegacyVisit`, `communalStorage` migration, `escrow` fallback, legacy town `pathStart`/`pathEnd`), `NBTDataHelper.java:39-52` (unreachable migration branch), `ConfigValidator.java:51,68-106` (legacy biome column-order check leaking dev CLI text `"showcase-play --production"`), `ClientGlobalMarket.java:17,40-51` (`@Deprecated` unused map), `ContractBoardScreen.java:126-135` (`@Deprecated updateContracts`), `TownDataCacheManager.java:242-276,283-330,370-423,459-472,518-525,588-606` (dead/no-op getters & deprecated wrappers), `ButtonActionCoordinator.java:148-171,312-344` (`TODO` save/reset stubs), `StandardTabContent.java:42,150-152,309-356` (`CUSTOM_LIST` from removed `PopulationTab`), `ProductionTab.java:9,92,276-286` (`UpgradeDisplayEntry`), `BCModalGridFactory.java:139-238,265-270`, `VisualizationManager.java:121-124,134-152`, `TownManager.java:320-355` (`saveAllTowns`, `loadAllTowns`, `clearGhostTowns`), `BusinessCraftForge.java:94,175,216-221` (unused static `TOURIST_VEHICLE_MANAGER`), `FabricModBlockEntities.java:65` (unreachable `Thread.sleep(1000)`).
 
 **Fix:**
-- [ ] Move the gameplay, economy, platform, payment-board, contract, tourist, and visualization limits above into `businesscraft.toml` / `ConfigLoader` (with positive/range validation), unify `MAX_TOWN_NAME_LENGTH` and `BCPopupScreen` max length with `ConfigLoader.maxTownNameLength`, format `en_us.json:9-10` dynamically with config values, and remove the `Math.min(5, ...)` cap in `RefreshDestinationsPacket`/`SetPlatformDestinationPacket`.
-- [ ] Delete the 4 unused config keys from `ConfigLoader.java` and `businesscraft.toml`.
-- [ ] Remove the 7 unsent packets from `CommonPackets.ALL` and source, and retire the legacy `BufferStorageResponsePacket` send in `ClientSyncHelper` in favour of `BufferSlotStorageResponsePacket` (keeping only packets actively used or required by retained post-v1 `TradeMenu`), and move `TouristRouteDiscoverySimulator.java` to `common/src/test`.
-- [ ] Remove all pre-alpha legacy/migration paths and confirmed dead methods/fields listed above.
+- [x] Move the gameplay, economy, platform, payment-board, contract, tourist, and visualization limits above into `businesscraft.toml` / `ConfigLoader` (with positive/range validation), unify `MAX_TOWN_NAME_LENGTH` and `BCPopupScreen` max length with `ConfigLoader.maxTownNameLength`, format `en_us.json:9-10` dynamically with config values, and remove the `Math.min(5, ...)` cap in `RefreshDestinationsPacket`/`SetPlatformDestinationPacket`.
+- [x] Delete the 4 unused config keys from `ConfigLoader.java` and `businesscraft.toml`.
+- [x] Remove the 7 unsent packets from `CommonPackets.ALL` and source, and retire the legacy `BufferStorageResponsePacket` send in `ClientSyncHelper` in favour of `BufferSlotStorageResponsePacket` (keeping only packets actively used or required by retained post-v1 `TradeMenu`), and move `TouristRouteDiscoverySimulator.java` to `common/src/test`.
+- [x] Remove all pre-alpha legacy/migration paths and confirmed dead methods/fields listed above.
 
 **Acceptance criteria:**
-- [ ] Every key in `businesscraft.toml` has at least one production reader; `PacketCodecRoundTripTest` passes against the pruned `CommonPackets.ALL`; zero legacy migration branches remain in `Town`, `NBTDataHelper`, or `ConfigValidator`.
+- [x] Every key in `businesscraft.toml` has at least one production reader; `PacketCodecRoundTripTest` passes against the pruned `CommonPackets.ALL`; zero legacy migration branches remain in `Town`, `NBTDataHelper`, or `ConfigValidator`.
+
+**Notes (as implemented):**
+- `Town`'s `wantCalculationCooldown` was already replaced by `research.wantsIntervalTicks` (Phase 4), and the courier pickup margin was already `contracts.courierPickupMargin` (Phase 2), so neither got a new key.
+- The `SetPlatformDestinationPacket` learned-town cap went away with Phase 4's shared `sendForPlatform`; the remaining cap in `RefreshDestinationsPacket` is removed.
+- `TouristRouteDiscoverySimulator` was deleted with its test instead of moved: nothing else used it.
+- `BusinessCraftForge`'s static `TOURIST_VEHICLE_MANAGER` no longer existed.
+- `getCachedResearchSpeed` and `getResearchSpeedTooltip` are used by the Overview tab, so they stay (no longer marked deprecated). Display placeholders shown before a view-model arrives (happiness 50%, population cap 10) are not limits and stay.
+- Follow-up, not done here: `TownDataCacheManager.updateOverviewData` is empty, which makes the client side of `TownOverviewSyncPacket` a no-op. Retiring that packet, `ClientHelper.updateTownOverviewData` and `OverviewSyncSchedule` (`general.overviewRefreshTicks`) is a separate change.
+- Not in the list but removed as dead: unused tab helpers in `ButtonActionCoordinator`, the market price map in `ContractSyncPacket`/`ContractListSyncPacket`, and the market price send on opening a Town Centre.
 
 ---
 
@@ -229,7 +238,7 @@ Ordered by priority: **P0** (data loss, duplication, crashes, security) → **P1
 - Packet handlers run against a player in a world with nothing loaded (`testutil/BareWorld`); success paths that need a live Town Centre block entity stay NEEDS-MC. The Forge `SimpleChannel` registration needs the mod loader, so `:forge:test` covers only the guard in front of it. There are four Fabric mixins, not three.
 - `TownBufferManager` already has a test and `ContractSavedData` too. `NBTDataHelper`, `MarketSavedData` and `ui/grid` (named under Problem, not under Fix) got no new tests here.
 - `ProductionSimulationTest` runs the full length once; repeatability is checked with two 100-tick runs. The bash-based config check moved to `tools/showcase-play-config-selftest.sh`, run by `tools/ci.sh`.
-- `vault/Core/Core Overview.md`: `maxPlatformNameLength` added. The packet count (56) and any Phase 5 config-limit docs are **still to do after Phase 5 merges**.
+- `vault/Core/Core Overview.md`: `maxPlatformNameLength` added; packet count corrected to 48 (27 C2S + 21 S2C) after Phase 5 merged.
 - Production fix found by the new tests: the upgrade list showed the `tourism` requirement as a cost.
 
 **Acceptance criteria:**

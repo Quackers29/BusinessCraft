@@ -18,21 +18,13 @@ import com.quackers29.businesscraft.network.packets.platform.SetPlatformDestinat
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformDestinationPacket;
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformEnabledPacket;
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformPathCreationModePacket;
-import com.quackers29.businesscraft.network.packets.platform.SetPlatformPathPacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferStoragePacket;
-import com.quackers29.businesscraft.network.packets.storage.BufferStorageResponsePacket;
-import com.quackers29.businesscraft.network.packets.storage.CommunalStoragePacket;
-import com.quackers29.businesscraft.network.packets.storage.CommunalStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardClaimPacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardRequestPacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponsePacket;
-import com.quackers29.businesscraft.network.packets.storage.PersonalStoragePacket;
-import com.quackers29.businesscraft.network.packets.storage.PersonalStorageRequestPacket;
-import com.quackers29.businesscraft.network.packets.storage.PersonalStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import com.quackers29.businesscraft.network.packets.town.SetTownNamePacket;
-import com.quackers29.businesscraft.network.packets.town.ToggleTouristSpawningPacket;
 import com.quackers29.businesscraft.network.packets.ui.BidContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncResponsePacket;
@@ -75,9 +67,6 @@ public final class CommonPackets {
 
     public static final List<PacketDescriptor<?>> ALL = List.of(
             // --- Client -> Server (C2S) ---
-            c2s("toggle_tourist_spawning", ToggleTouristSpawningPacket.class,
-                    ToggleTouristSpawningPacket::toBytes, ToggleTouristSpawningPacket::new,
-                    ToggleTouristSpawningPacket::handle),
             c2s("set_town_name", SetTownNamePacket.class,
                     SetTownNamePacket::encode, SetTownNamePacket::decode,
                     SetTownNamePacket::handle),
@@ -88,9 +77,6 @@ public final class CommonPackets {
             c2s("set_platform_enabled", SetPlatformEnabledPacket.class,
                     SetPlatformEnabledPacket::encode, SetPlatformEnabledPacket::decode,
                     SetPlatformEnabledPacket::handle),
-            c2s("set_platform_path", SetPlatformPathPacket.class,
-                    SetPlatformPathPacket::encode, SetPlatformPathPacket::decode,
-                    SetPlatformPathPacket::handle),
             c2s("reset_platform_path", ResetPlatformPathPacket.class,
                     ResetPlatformPathPacket::encode, ResetPlatformPathPacket::decode,
                     ResetPlatformPathPacket::handle),
@@ -129,9 +115,6 @@ public final class CommonPackets {
             c2s("trade_resource", TradeResourcePacket.class,
                     TradeResourcePacket::encode, TradeResourcePacket::decode,
                     TradeResourcePacket::handle),
-            c2s("communal_storage", CommunalStoragePacket.class,
-                    CommunalStoragePacket::encode, CommunalStoragePacket::decode,
-                    CommunalStoragePacket::handle),
             c2s("payment_board_request", PaymentBoardRequestPacket.class,
                     PaymentBoardRequestPacket::encode, PaymentBoardRequestPacket::decode,
                     PaymentBoardRequestPacket::handle),
@@ -141,12 +124,6 @@ public final class CommonPackets {
             c2s("buffer_storage", BufferStoragePacket.class,
                     BufferStoragePacket::encode, BufferStoragePacket::decode,
                     BufferStoragePacket::handle),
-            c2s("personal_storage", PersonalStoragePacket.class,
-                    PersonalStoragePacket::encode, PersonalStoragePacket::decode,
-                    PersonalStoragePacket::handle),
-            c2s("personal_storage_request", PersonalStorageRequestPacket.class,
-                    PersonalStorageRequestPacket::encode, PersonalStorageRequestPacket::decode,
-                    PersonalStorageRequestPacket::handle),
 
             c2s("request_town_data", RequestTownDataPacket.class,
                     RequestTownDataPacket::encode, RequestTownDataPacket::decode,
@@ -197,21 +174,12 @@ public final class CommonPackets {
                     TownPlatformDataResponsePacket::encode, TownPlatformDataResponsePacket::decode,
                     TownPlatformDataResponsePacket::handle),
 
-            s2c("communal_storage_response", CommunalStorageResponsePacket.class,
-                    CommunalStorageResponsePacket::encode, CommunalStorageResponsePacket::decode,
-                    CommunalStorageResponsePacket::handle),
             s2c("payment_board_response", PaymentBoardResponsePacket.class,
                     PaymentBoardResponsePacket::encode, PaymentBoardResponsePacket::decode,
                     PaymentBoardResponsePacket::handle),
-            s2c("buffer_storage_response", BufferStorageResponsePacket.class,
-                    BufferStorageResponsePacket::encode, BufferStorageResponsePacket::decode,
-                    BufferStorageResponsePacket::handle),
             s2c("buffer_slot_storage_response", BufferSlotStorageResponsePacket.class,
                     BufferSlotStorageResponsePacket::encode, BufferSlotStorageResponsePacket::decode,
                     BufferSlotStorageResponsePacket::handle),
-            s2c("personal_storage_response", PersonalStorageResponsePacket.class,
-                    PersonalStorageResponsePacket::encode, PersonalStorageResponsePacket::decode,
-                    PersonalStorageResponsePacket::handle),
             s2c("town_data_response", TownDataResponsePacket.class,
                     TownDataResponsePacket::encode, TownDataResponsePacket::decode,
                     TownDataResponsePacket::handle),

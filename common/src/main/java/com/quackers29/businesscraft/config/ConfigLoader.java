@@ -27,7 +27,6 @@ public class ConfigLoader {
     // Vehicle-related config
     public static volatile boolean enableCreateTrains = true;
     public static volatile boolean enableMinecarts = true;
-    public static volatile int vehicleSearchRadius = 3;
     public static volatile double minecartStopThreshold = 0.001;
     public static volatile int vehiclePositionRetentionSeconds = 60;
     public static volatile int maxTrackedVehicles = 256;
@@ -45,8 +44,6 @@ public class ConfigLoader {
     public static volatile int maxPlatformSearchRadius = 100;
     public static volatile boolean craftableTownInterface = true;
     public static volatile int maxTouristsPerTown = 1000;
-    public static volatile int populationPerTourist = 5;
-    public static volatile int maxPopBasedTourists = 20;
 
     // Tourist-related config
     public static volatile double touristExpiryMinutes = 120.0;
@@ -91,7 +88,6 @@ public class ConfigLoader {
     // Trading config
     public static volatile boolean tradingEnabled = false;
     public static volatile int tradingMaxPaymentPerTrade = 2304;
-    public static volatile int tradingTickInterval = 60;
     public static volatile float tradingRestockRate = 0.5f;
     public static volatile float tradingDefaultMaxStock = 1000.0f;
     public static volatile String currencyItem = "minecraft:emerald";
@@ -200,6 +196,107 @@ public class ConfigLoader {
     /** Maximum bid amount accepted in C2S contract bid packets. */
     public static volatile float maxBidAmount = 1_000_000.0f;
 
+    /** Most platforms one town may have. Default 10. */
+    public static volatile int maxPlatformsPerTown = 10;
+    /** Closest two Platform Interfaces of one town may be, in blocks (3D). Default 5. */
+    public static volatile int platformMinSeparation = 5;
+    /** Players within this many blocks are told when a Platform Interface goes inactive. Default 32.0. */
+    public static volatile double platformNoticeRadius = 32.0;
+    /** Ticks between Platform Interface re-checks of its town link. Default 40. */
+    public static volatile int platformLinkRefreshTicks = 40;
+    /** Visit history entries each town keeps. Default 50. */
+    public static volatile int maxVisitHistory = 50;
+    /** Ticks between a town recalculating the resources it wants. Default 20. */
+    /** Ticks between server refreshes of an open town overview menu. Default 20. */
+    public static volatile int overviewRefreshTicks = 20;
+    /** Largest amount of one item accepted as a new town's initial resources. Default 3456. */
+    public static volatile int maxInitialResourceAmount = 3456;
+    /** Most different item types accepted as a new town's initial resources. Default 100. */
+    public static volatile int maxInitialResourceTypes = 100;
+    /** Players within this many blocks of a Town Centre receive its menu data pushes. Default 64.0. */
+    public static volatile double townInterfaceSyncRadius = 64.0;
+    /** Rewards a town payment board keeps; the oldest are dropped beyond this. Default 100. */
+    public static volatile int paymentBoardMaxRewards = 100;
+    /** Real days an unclaimed reward waits before it expires. Default 7. */
+    public static volatile int paymentRewardExpiryDays = 7;
+    /** Real days an expired reward is kept before it is deleted. Default 30. */
+    public static volatile int paymentExpiredPurgeDays = 30;
+    /** Ticks between a town scanning for contracts to create or bid on. Default 100. */
+    public static volatile int contractCheckIntervalTicks = 100;
+    /** Most contracts one town may have active at once. Default 3. */
+    public static volatile int contractMaxActivePerTown = 3;
+    /** A town's total bid budget is at most this times the base price. Default 3.0. */
+    public static volatile double contractMaxBidMultiplier = 3.0;
+    /** Same as maxBidMultiplier, but for items the town has marked as wanted. Default 5.0. */
+    public static volatile double contractWantedBidMultiplier = 5.0;
+    /** Most units a town offers in one automatic sell contract. Default 10000. */
+    public static volatile int contractMaxSellQuantity = 10000;
+    /** A new bid must beat the highest by at least this many emeralds. Default 1.0. */
+    public static volatile double contractMinBidIncrement = 1.0;
+    /** A new bid must beat the highest by at least this share of it (0-1). Default 0.1. */
+    public static volatile double contractMinBidIncrementShare = 0.1;
+    /** Lowest unit price a town sets on an automatic sell contract. Default 0.1. */
+    public static volatile double contractMinSellPrice = 0.1;
+    /** Largest quantity any sell contract may hold. Default 10000000. */
+    public static volatile int contractMaxQuantity = 10000000;
+    /** Lowest unit price any sell contract may hold. Default 0.01. */
+    public static volatile double contractMinUnitPrice = 0.01;
+    /** Highest unit price any sell contract may hold. Default 1000000.0. */
+    public static volatile double contractMaxUnitPrice = 1000000.0;
+    /** Blocks between two towns that cost one emerald of courier fee. Default 10.0. */
+    public static volatile double contractCourierBlocksPerEmerald = 10.0;
+    /** Lowest global market price an item can fall to. Default 0.0001. */
+    public static volatile double marketMinPrice = 0.0001;
+    /** Fraction the market price drops when an auction ends without bids (0-1). Default 0.05. */
+    public static volatile double marketFailedAuctionDropRate = 0.05;
+    /** Weight of a trade's price when the market price moves toward it (0-1). Default 0.1. */
+    public static volatile double marketPriceLearningRate = 0.1;
+    /** Estimated market price per unit of production effort. Default 20.0. */
+    public static volatile double estimatedPricePerEffort = 20.0;
+    /** Slowest research speed multiplier a town can be pushed down to. Default 0.1. */
+    public static volatile double researchMinSpeedModifier = 0.1;
+    /** Ticks between an idle town picking its next research. Default 200. */
+    public static volatile int researchAiCheckIntervalTicks = 200;
+    /** Base happiness a town gets from food once stock reaches minStockPercent. Default 50.0. */
+    public static volatile double baseHappinessAtMinStock = 50.0;
+    /** Paid distance is capped at this times the straight-line distance. Default 2.0. */
+    public static volatile double touristMaxTravelDistanceMultiplier = 2.0;
+    /** Milliseconds without a new arrival before a batch of visits is flushed. Default 1000. */
+    public static volatile int visitBufferTimeoutMillis = 1000;
+    /** Tries made to find a free standing spot for a new tourist. Default 3. */
+    public static volatile int touristSpawnAttempts = 3;
+    /** Blocks a tourist must move from its spawn to count as having moved. Default 2.0. */
+    public static volatile double touristMovementThreshold = 2.0;
+    /** Ticks between tourist speed and movement samples. Default 40. */
+    public static volatile int touristPositionUpdateTicks = 40;
+    /** Blocks per sample below which a tourist counts as stationary. Default 0.5. */
+    public static volatile double touristStationaryThreshold = 0.5;
+    /** Blocks per second above which a tourist reacts to its speed. Default 0.5. */
+    public static volatile double touristSpeedThreshold = 0.5;
+    /** Ticks between a tourist's speed reactions. Default 100. */
+    public static volatile int touristSpeedReactionCooldownTicks = 100;
+    /** Players within this many blocks receive town and platform notifications. Default 64. */
+    public static volatile int notificationRange = 64;
+    /** Milliseconds between town boundary messages to one player. Default 2000. */
+    public static volatile int boundaryMessageCooldownMillis = 2000;
+    /** Ticks between boundary checks for each player. Default 10. */
+    public static volatile int boundaryTrackingIntervalTicks = 10;
+    /** Blocks a player must move before the boundary is re-checked. Default 4.0. */
+    public static volatile double boundaryMinMoveDistance = 4.0;
+
+    /** Ticks a platform path or town boundary outline stays on screen. Default 600. */
+    public static volatile int visualizationDurationTicks = 600;
+    /** Most outlines of one kind shown at once; the oldest are dropped beyond this. Default 50. */
+    public static volatile int visualizationMaxActive = 50;
+    /** Platform paths are drawn within this many blocks. Default 128. */
+    public static volatile int platformRenderDistance = 128;
+    /** Town boundary outlines are drawn within this many blocks. Default 256. */
+    public static volatile int boundaryRenderDistance = 256;
+    /** Milliseconds between client requests for fresh boundary radii. Default 2000. */
+    public static volatile int boundarySyncIntervalMillis = 2000;
+    /** Blocks around the player the client searches for a Town Centre block. Default 128. */
+    public static volatile int clientTownSearchRadius = 128;
+
     /** Quiet time after the last file event before a changed config is reloaded. */
     public static volatile int configReloadDebounceMillis = 250;
 
@@ -276,7 +373,6 @@ public class ConfigLoader {
                 // Vehicle settings
                 enableCreateTrains = config.getOrElse("vehicles.enableCreateTrains", true);
                 enableMinecarts = config.getOrElse("vehicles.enableMinecarts", true);
-                vehicleSearchRadius = config.getIntOrElse("vehicles.vehicleSearchRadius", 3);
                 minecartStopThreshold = readDouble(config, "vehicles.minecartStopThreshold", 0.001);
                 vehiclePositionRetentionSeconds = readPositiveInt(config, "vehicles.positionRetentionSeconds", 60);
                 maxTrackedVehicles = readPositiveInt(config, "vehicles.maxTrackedVehicles", 256);
@@ -284,8 +380,6 @@ public class ConfigLoader {
                 // Tourist settings
                 minPopForTourists = config.getIntOrElse("tourists.minPopForTourists", 5);
                 maxTouristsPerTown = config.getIntOrElse("tourists.maxTouristsPerTown", 1000);
-                populationPerTourist = config.getIntOrElse("tourists.populationPerTourist", 5);
-                maxPopBasedTourists = config.getIntOrElse("tourists.maxPopBasedTourists", 20);
                 touristExpiryMinutes = readDouble(config, "tourists.touristExpiryMinutes", 120.0);
                 enableTouristExpiry = config.getOrElse("tourists.enableTouristExpiry", true);
                 touristArrivalDwellTicks = readPositiveInt(config, "tourists.arrivalDwellTicks", 40);
@@ -359,7 +453,6 @@ public class ConfigLoader {
                 // Trading settings
                 tradingEnabled = config.getOrElse("trading.enabled", false);
                 tradingMaxPaymentPerTrade = readPositiveInt(config, "trading.maxPaymentPerTrade", 2304);
-                tradingTickInterval = config.getIntOrElse("trading.tickInterval", 60);
                 tradingRestockRate = config.<Number>getOrElse("trading.restockRate", 0.5).floatValue();
                 tradingDefaultMaxStock = config.<Number>getOrElse("trading.defaultMaxStock", 1000.0).floatValue();
 
@@ -391,6 +484,57 @@ public class ConfigLoader {
                 maxItemTransferCount = readPositiveInt(config, "network.maxItemTransferCount", 64);
                 maxBidAmount = (float) readPositiveDouble(config, "network.maxBidAmount", 1_000_000.0);
                 slotSyncIntervalTicks = readPositiveInt(config, "network.slotSyncIntervalTicks", 10);
+
+                // Externalized limits and tunables
+                maxPlatformsPerTown = readPositiveInt(config, "platforms.maxPerTown", 10);
+                platformMinSeparation = readPositiveInt(config, "platforms.minSeparation", 5);
+                platformNoticeRadius = readPositiveDouble(config, "platforms.inactiveNoticeRadius", 32.0);
+                platformLinkRefreshTicks = readPositiveInt(config, "platforms.linkRefreshTicks", 40);
+                maxVisitHistory = readPositiveInt(config, "general.maxVisitHistory", 50);
+                overviewRefreshTicks = readPositiveInt(config, "general.overviewRefreshTicks", 20);
+                maxInitialResourceAmount = readPositiveInt(config, "network.maxInitialResourceAmount", 3456);
+                maxInitialResourceTypes = readPositiveInt(config, "network.maxInitialResourceTypes", 100);
+                townInterfaceSyncRadius = readPositiveDouble(config, "network.townInterfaceSyncRadius", 64.0);
+                paymentBoardMaxRewards = readPositiveInt(config, "payment.maxRewards", 100);
+                paymentRewardExpiryDays = readPositiveInt(config, "payment.rewardExpiryDays", 7);
+                paymentExpiredPurgeDays = readPositiveInt(config, "payment.expiredPurgeDays", 30);
+                contractCheckIntervalTicks = readPositiveInt(config, "contracts.checkIntervalTicks", 100);
+                contractMaxActivePerTown = readPositiveInt(config, "contracts.maxActivePerTown", 3);
+                contractMaxBidMultiplier = readPositiveDouble(config, "contracts.maxBidMultiplier", 3.0);
+                contractWantedBidMultiplier = readPositiveDouble(config, "contracts.wantedBidMultiplier", 5.0);
+                contractMaxSellQuantity = readPositiveInt(config, "contracts.maxSellQuantity", 10000);
+                contractMinBidIncrement = readPositiveDouble(config, "contracts.minBidIncrement", 1.0);
+                contractMinBidIncrementShare = readShare(config, "contracts.minBidIncrementShare", 0.1);
+                contractMinSellPrice = readPositiveDouble(config, "contracts.minSellPrice", 0.1);
+                contractMaxQuantity = readPositiveInt(config, "contracts.maxQuantity", 10000000);
+                contractMinUnitPrice = readPositiveDouble(config, "contracts.minUnitPrice", 0.01);
+                contractMaxUnitPrice = readPositiveDouble(config, "contracts.maxUnitPrice", 1000000.0);
+                contractCourierBlocksPerEmerald = readPositiveDouble(config, "contracts.courierBlocksPerEmerald", 10.0);
+                marketMinPrice = readPositiveDouble(config, "economy.marketMinPrice", 0.0001);
+                marketFailedAuctionDropRate = readShare(config, "economy.marketFailedAuctionDropRate", 0.05);
+                marketPriceLearningRate = readShare(config, "economy.marketPriceLearningRate", 0.1);
+                estimatedPricePerEffort = readPositiveDouble(config, "economy.estimatedPricePerEffort", 20.0);
+                researchMinSpeedModifier = readPositiveDouble(config, "research.minSpeedModifier", 0.1);
+                researchAiCheckIntervalTicks = readPositiveInt(config, "research.aiCheckIntervalTicks", 200);
+                baseHappinessAtMinStock = readPositiveDouble(config, "production.baseHappinessAtMinStock", 50.0);
+                touristMaxTravelDistanceMultiplier = readPositiveDouble(config, "tourists.maxTravelDistanceMultiplier", 2.0);
+                visitBufferTimeoutMillis = readPositiveInt(config, "tourists.visitBufferTimeoutMillis", 1000);
+                touristSpawnAttempts = readPositiveInt(config, "tourists.spawnAttempts", 3);
+                touristMovementThreshold = readPositiveDouble(config, "tourists.movementThreshold", 2.0);
+                touristPositionUpdateTicks = readPositiveInt(config, "tourists.positionUpdateTicks", 40);
+                touristStationaryThreshold = readPositiveDouble(config, "tourists.stationaryThreshold", 0.5);
+                touristSpeedThreshold = readPositiveDouble(config, "tourists.speedThreshold", 0.5);
+                touristSpeedReactionCooldownTicks = readPositiveInt(config, "tourists.speedReactionCooldownTicks", 100);
+                notificationRange = readPositiveInt(config, "player.notificationRange", 64);
+                boundaryMessageCooldownMillis = readPositiveInt(config, "player.boundaryMessageCooldownMillis", 2000);
+                boundaryTrackingIntervalTicks = readPositiveInt(config, "player.trackingIntervalTicks", 10);
+                boundaryMinMoveDistance = readPositiveDouble(config, "player.minMoveDistance", 4.0);
+                visualizationDurationTicks = readPositiveInt(config, "visualization.durationTicks", 600);
+                visualizationMaxActive = readPositiveInt(config, "visualization.maxActive", 50);
+                platformRenderDistance = readPositiveInt(config, "visualization.platformRenderDistance", 128);
+                boundaryRenderDistance = readPositiveInt(config, "visualization.boundaryRenderDistance", 256);
+                boundarySyncIntervalMillis = readPositiveInt(config, "visualization.boundarySyncIntervalMillis", 2000);
+                clientTownSearchRadius = readPositiveInt(config, "visualization.townSearchRadius", 128);
             }
 
             // Load registries after config
@@ -522,8 +666,6 @@ public class ConfigLoader {
                 config.setComment("vehicles.enableCreateTrains", " Enable Create mod train integration");
                 config.set("vehicles.enableMinecarts", enableMinecarts);
                 config.setComment("vehicles.enableMinecarts", " Enable minecart detection for tourists");
-                config.set("vehicles.vehicleSearchRadius", vehicleSearchRadius);
-                config.setComment("vehicles.vehicleSearchRadius", " Search radius for vehicle detection (blocks)");
                 config.set("vehicles.minecartStopThreshold", minecartStopThreshold);
                 config.setComment("vehicles.minecartStopThreshold", " Minecart stop velocity threshold");
                 config.set("vehicles.positionRetentionSeconds", vehiclePositionRetentionSeconds);
@@ -538,10 +680,6 @@ public class ConfigLoader {
                 config.setComment("tourists.minPopForTourists", " Minimum population required to spawn tourists");
                 config.set("tourists.maxTouristsPerTown", maxTouristsPerTown);
                 config.setComment("tourists.maxTouristsPerTown", " Maximum tourists per town");
-                config.set("tourists.populationPerTourist", populationPerTourist);
-                config.setComment("tourists.populationPerTourist", " Population required per tourist slot");
-                config.set("tourists.maxPopBasedTourists", maxPopBasedTourists);
-                config.setComment("tourists.maxPopBasedTourists", " Maximum population-based tourists");
                 config.set("tourists.touristExpiryMinutes", touristExpiryMinutes);
                 config.setComment("tourists.touristExpiryMinutes", " Tourist expiry time in minutes (0 = never expire)");
                 config.set("tourists.enableTouristExpiry", enableTouristExpiry);
@@ -687,8 +825,6 @@ public class ConfigLoader {
                 config.set("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade);
                 config.setComment("trading.maxPaymentPerTrade",
                         " Most currency items a town pays for a single manual trade. Overflow past the output slot goes to the player's inventory");
-                config.set("trading.tickInterval", tradingTickInterval);
-                config.setComment("trading.tickInterval", " Ticks between trading cycles");
                 config.set("trading.restockRate", (double) tradingRestockRate);
                 config.setComment("trading.restockRate", " Restock rate multiplier");
                 config.set("trading.defaultMaxStock", (double) tradingDefaultMaxStock);
@@ -768,6 +904,155 @@ public class ConfigLoader {
                 config.set("network.maxBidAmount", (double) maxBidAmount);
                 config.setComment("network.maxBidAmount",
                         " Maximum bid amount accepted in C2S contract bid packets");
+
+                // Externalized limits and tunables
+                config.set("platforms.maxPerTown", maxPlatformsPerTown);
+                config.setComment("platforms.maxPerTown",
+                        " Most platforms one town may have. Default 10.");
+                config.set("platforms.minSeparation", platformMinSeparation);
+                config.setComment("platforms.minSeparation",
+                        " Closest two Platform Interfaces of one town may be, in blocks (3D). Default 5.");
+                config.set("platforms.inactiveNoticeRadius", platformNoticeRadius);
+                config.setComment("platforms.inactiveNoticeRadius",
+                        " Players within this many blocks are told when a Platform Interface goes inactive. Default 32.0.");
+                config.set("platforms.linkRefreshTicks", platformLinkRefreshTicks);
+                config.setComment("platforms.linkRefreshTicks",
+                        " Ticks between Platform Interface re-checks of its town link. Default 40.");
+                config.set("general.maxVisitHistory", maxVisitHistory);
+                config.setComment("general.maxVisitHistory",
+                        " Visit history entries each town keeps. Default 50.");
+                config.set("general.overviewRefreshTicks", overviewRefreshTicks);
+                config.setComment("general.overviewRefreshTicks",
+                        " Ticks between server refreshes of an open town overview menu. Default 20.");
+                config.set("network.maxInitialResourceAmount", maxInitialResourceAmount);
+                config.setComment("network.maxInitialResourceAmount",
+                        " Largest amount of one item accepted as a new town's initial resources. Default 3456.");
+                config.set("network.maxInitialResourceTypes", maxInitialResourceTypes);
+                config.setComment("network.maxInitialResourceTypes",
+                        " Most different item types accepted as a new town's initial resources. Default 100.");
+                config.set("network.townInterfaceSyncRadius", townInterfaceSyncRadius);
+                config.setComment("network.townInterfaceSyncRadius",
+                        " Players within this many blocks of a Town Centre receive its menu data pushes. Default 64.0.");
+                config.set("payment.maxRewards", paymentBoardMaxRewards);
+                config.setComment("payment.maxRewards",
+                        " Rewards a town payment board keeps; the oldest are dropped beyond this. Default 100.");
+                config.set("payment.rewardExpiryDays", paymentRewardExpiryDays);
+                config.setComment("payment.rewardExpiryDays",
+                        " Real days an unclaimed reward waits before it expires. Default 7.");
+                config.set("payment.expiredPurgeDays", paymentExpiredPurgeDays);
+                config.setComment("payment.expiredPurgeDays",
+                        " Real days an expired reward is kept before it is deleted. Default 30.");
+                config.set("contracts.checkIntervalTicks", contractCheckIntervalTicks);
+                config.setComment("contracts.checkIntervalTicks",
+                        " Ticks between a town scanning for contracts to create or bid on. Default 100.");
+                config.set("contracts.maxActivePerTown", contractMaxActivePerTown);
+                config.setComment("contracts.maxActivePerTown",
+                        " Most contracts one town may have active at once. Default 3.");
+                config.set("contracts.maxBidMultiplier", contractMaxBidMultiplier);
+                config.setComment("contracts.maxBidMultiplier",
+                        " A town's total bid budget is at most this times the base price. Default 3.0.");
+                config.set("contracts.wantedBidMultiplier", contractWantedBidMultiplier);
+                config.setComment("contracts.wantedBidMultiplier",
+                        " Same as maxBidMultiplier, but for items the town has marked as wanted. Default 5.0.");
+                config.set("contracts.maxSellQuantity", contractMaxSellQuantity);
+                config.setComment("contracts.maxSellQuantity",
+                        " Most units a town offers in one automatic sell contract. Default 10000.");
+                config.set("contracts.minBidIncrement", contractMinBidIncrement);
+                config.setComment("contracts.minBidIncrement",
+                        " A new bid must beat the highest by at least this many emeralds. Default 1.0.");
+                config.set("contracts.minBidIncrementShare", contractMinBidIncrementShare);
+                config.setComment("contracts.minBidIncrementShare",
+                        " A new bid must beat the highest by at least this share of it (0-1). Default 0.1.");
+                config.set("contracts.minSellPrice", contractMinSellPrice);
+                config.setComment("contracts.minSellPrice",
+                        " Lowest unit price a town sets on an automatic sell contract. Default 0.1.");
+                config.set("contracts.maxQuantity", contractMaxQuantity);
+                config.setComment("contracts.maxQuantity",
+                        " Largest quantity any sell contract may hold. Default 10000000.");
+                config.set("contracts.minUnitPrice", contractMinUnitPrice);
+                config.setComment("contracts.minUnitPrice",
+                        " Lowest unit price any sell contract may hold. Default 0.01.");
+                config.set("contracts.maxUnitPrice", contractMaxUnitPrice);
+                config.setComment("contracts.maxUnitPrice",
+                        " Highest unit price any sell contract may hold. Default 1000000.0.");
+                config.set("contracts.courierBlocksPerEmerald", contractCourierBlocksPerEmerald);
+                config.setComment("contracts.courierBlocksPerEmerald",
+                        " Blocks between two towns that cost one emerald of courier fee. Default 10.0.");
+                config.set("economy.marketMinPrice", marketMinPrice);
+                config.setComment("economy.marketMinPrice",
+                        " Lowest global market price an item can fall to. Default 0.0001.");
+                config.set("economy.marketFailedAuctionDropRate", marketFailedAuctionDropRate);
+                config.setComment("economy.marketFailedAuctionDropRate",
+                        " Fraction the market price drops when an auction ends without bids (0-1). Default 0.05.");
+                config.set("economy.marketPriceLearningRate", marketPriceLearningRate);
+                config.setComment("economy.marketPriceLearningRate",
+                        " Weight of a trade's price when the market price moves toward it (0-1). Default 0.1.");
+                config.set("economy.estimatedPricePerEffort", estimatedPricePerEffort);
+                config.setComment("economy.estimatedPricePerEffort",
+                        " Estimated market price per unit of production effort. Default 20.0.");
+                config.set("research.minSpeedModifier", researchMinSpeedModifier);
+                config.setComment("research.minSpeedModifier",
+                        " Slowest research speed multiplier a town can be pushed down to. Default 0.1.");
+                config.set("research.aiCheckIntervalTicks", researchAiCheckIntervalTicks);
+                config.setComment("research.aiCheckIntervalTicks",
+                        " Ticks between an idle town picking its next research. Default 200.");
+                config.set("production.baseHappinessAtMinStock", baseHappinessAtMinStock);
+                config.setComment("production.baseHappinessAtMinStock",
+                        " Base happiness a town gets from food once stock reaches minStockPercent. Default 50.0.");
+                config.set("tourists.maxTravelDistanceMultiplier", touristMaxTravelDistanceMultiplier);
+                config.setComment("tourists.maxTravelDistanceMultiplier",
+                        " Paid distance is capped at this times the straight-line distance. Default 2.0.");
+                config.set("tourists.visitBufferTimeoutMillis", visitBufferTimeoutMillis);
+                config.setComment("tourists.visitBufferTimeoutMillis",
+                        " Milliseconds without a new arrival before a batch of visits is flushed. Default 1000.");
+                config.set("tourists.spawnAttempts", touristSpawnAttempts);
+                config.setComment("tourists.spawnAttempts",
+                        " Tries made to find a free standing spot for a new tourist. Default 3.");
+                config.set("tourists.movementThreshold", touristMovementThreshold);
+                config.setComment("tourists.movementThreshold",
+                        " Blocks a tourist must move from its spawn to count as having moved. Default 2.0.");
+                config.set("tourists.positionUpdateTicks", touristPositionUpdateTicks);
+                config.setComment("tourists.positionUpdateTicks",
+                        " Ticks between tourist speed and movement samples. Default 40.");
+                config.set("tourists.stationaryThreshold", touristStationaryThreshold);
+                config.setComment("tourists.stationaryThreshold",
+                        " Blocks per sample below which a tourist counts as stationary. Default 0.5.");
+                config.set("tourists.speedThreshold", touristSpeedThreshold);
+                config.setComment("tourists.speedThreshold",
+                        " Blocks per second above which a tourist reacts to its speed. Default 0.5.");
+                config.set("tourists.speedReactionCooldownTicks", touristSpeedReactionCooldownTicks);
+                config.setComment("tourists.speedReactionCooldownTicks",
+                        " Ticks between a tourist's speed reactions. Default 100.");
+                config.set("player.notificationRange", notificationRange);
+                config.setComment("player.notificationRange",
+                        " Players within this many blocks receive town and platform notifications. Default 64.");
+                config.set("player.boundaryMessageCooldownMillis", boundaryMessageCooldownMillis);
+                config.setComment("player.boundaryMessageCooldownMillis",
+                        " Milliseconds between town boundary messages to one player. Default 2000.");
+                config.set("player.trackingIntervalTicks", boundaryTrackingIntervalTicks);
+                config.setComment("player.trackingIntervalTicks",
+                        " Ticks between boundary checks for each player. Default 10.");
+                config.set("player.minMoveDistance", boundaryMinMoveDistance);
+                config.setComment("player.minMoveDistance",
+                        " Blocks a player must move before the boundary is re-checked. Default 4.0.");
+                config.set("visualization.durationTicks", visualizationDurationTicks);
+                config.setComment("visualization.durationTicks",
+                        " Ticks a platform path or town boundary outline stays on screen. Default 600.");
+                config.set("visualization.maxActive", visualizationMaxActive);
+                config.setComment("visualization.maxActive",
+                        " Most outlines of one kind shown at once; the oldest are dropped beyond this. Default 50.");
+                config.set("visualization.platformRenderDistance", platformRenderDistance);
+                config.setComment("visualization.platformRenderDistance",
+                        " Platform paths are drawn within this many blocks. Default 128.");
+                config.set("visualization.boundaryRenderDistance", boundaryRenderDistance);
+                config.setComment("visualization.boundaryRenderDistance",
+                        " Town boundary outlines are drawn within this many blocks. Default 256.");
+                config.set("visualization.boundarySyncIntervalMillis", boundarySyncIntervalMillis);
+                config.setComment("visualization.boundarySyncIntervalMillis",
+                        " Milliseconds between client requests for fresh boundary radii. Default 2000.");
+                config.set("visualization.townSearchRadius", clientTownSearchRadius);
+                config.setComment("visualization.townSearchRadius",
+                        " Blocks around the player the client searches for a Town Centre block. Default 128.");
 
                 config.save();
             }

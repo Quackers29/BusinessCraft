@@ -6,6 +6,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
 
@@ -23,8 +24,7 @@ public class TownPaymentBoard {
     private final SlotBasedStorage bufferStorage = new SlotBasedStorage(18); // 2x9 buffer storage (18 slots)
     
     // Configuration
-    private static final int MAX_REWARDS = 100; // Maximum number of rewards to keep
-    private static final long DEFAULT_EXPIRATION_TIME = 7 * 24 * 60 * 60 * 1000L; // 7 days
+    private static final long DAY_MILLIS = 24L * 60 * 60 * 1000L;
     
     /**
      * Add a new reward to the payment board
@@ -36,7 +36,7 @@ public class TownPaymentBoard {
         }
         
         RewardEntry entry = new RewardEntry(source, rewardItems, eligibility);
-        entry.setExpirationTime(System.currentTimeMillis() + DEFAULT_EXPIRATION_TIME);
+        entry.setExpirationTime(System.currentTimeMillis() + ConfigLoader.paymentRewardExpiryDays * DAY_MILLIS);
         
         rewards.add(entry);
         
@@ -45,9 +45,9 @@ public class TownPaymentBoard {
             entry.getId(), source.getDisplayName(), rewardItems.size());
         
         // Clean up old rewards if we have too many
-        if (rewards.size() > MAX_REWARDS) {
+        if (rewards.size() > ConfigLoader.paymentBoardMaxRewards) {
             cleanupExpiredRewards();
-            while (rewards.size() > MAX_REWARDS) {
+            while (rewards.size() > ConfigLoader.paymentBoardMaxRewards) {
                 // Oldest claimed or expired entry first; unclaimed rewards only when nothing else is left
                 RewardEntry removed = Collections.min(rewards, Comparator
                         .comparing((RewardEntry r) -> r.getStatus() == ClaimStatus.UNCLAIMED)
@@ -248,9 +248,9 @@ public class TownPaymentBoard {
                 entry.setStatus(ClaimStatus.EXPIRED);
             }
             
-            // Remove very old expired rewards (older than 30 days)
-            long thirtyDaysAgo = System.currentTimeMillis() - (30 * 24 * 60 * 60 * 1000L);
-            if (entry.getTimestamp() < thirtyDaysAgo && entry.getStatus() == ClaimStatus.EXPIRED) {
+            // Remove very old expired rewards (older than payment.expiredPurgeDays)
+            long purgeBefore = System.currentTimeMillis() - ConfigLoader.paymentExpiredPurgeDays * DAY_MILLIS;
+            if (entry.getTimestamp() < purgeBefore && entry.getStatus() == ClaimStatus.EXPIRED) {
                 iterator.remove();
                 removedCount++;
             }

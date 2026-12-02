@@ -48,12 +48,10 @@ class ClientStateResetTest {
     void clearAllEmptiesClientGlobalMarket() {
         ClientGlobalMarket market = ClientGlobalMarket.get();
         market.setMarketViewModel(new MarketViewModel(Map.of(), "stale", 0));
-        market.setPrices(Map.of("wood", 7.5f));
 
         ClientStateReset.clearAll();
 
         assertNull(market.getMarketViewModel());
-        assertEquals(1.0f, market.getPrice("wood"));
     }
 
     @Test
@@ -118,7 +116,7 @@ class ClientStateResetTest {
     void clearAllHidesAndEmptiesTownDebugOverlay() {
         TownDebugOverlay.show();
         TownDebugOverlay.setTownData(new java.util.ArrayList<>(List.of(new TownDebugOverlay.TownDebugData(
-                "id", "Old World", "0, 64, 0", 5, true, true, null, null, 0))));
+                "id", "Old World", "0, 64, 0", 5, true, true, 0))));
 
         ClientStateReset.clearAll();
 
@@ -159,7 +157,6 @@ class ClientStateResetTest {
     void clearLevelStateLeavesSessionCachesAndClearsRenderState() {
         ClientGlobalMarket market = ClientGlobalMarket.get();
         market.setMarketViewModel(new MarketViewModel(Map.of(), "stale", 0));
-        market.setPrices(Map.of("wood", 7.5f));
 
         ClientTownMapCache townMap = ClientTownMapCache.getInstance();
         UUID town = UUID.randomUUID();
@@ -181,7 +178,6 @@ class ClientStateResetTest {
         ClientStateReset.clearLevelState();
 
         assertNotNull(market.getMarketViewModel());
-        assertEquals(7.5f, market.getPrice("wood"));
         assertTrue(townMap.hasData());
         assertTrue(townMap.hasTownPlatformData(town));
         assertNotNull(TownDataCacheManager.getTradingViewModel());

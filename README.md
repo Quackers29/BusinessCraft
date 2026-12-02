@@ -10,7 +10,6 @@
 - **Multi-Tiered Storage Architecture**:
   - Town Resources: Bread, building materials, and consumables
   - Payment Board System: Structured reward claiming with configurable distance milestones
-  - Personal Storage: Per-player UUID-based inventory (18 slots each)
   
 - **Advanced Population Mechanics**:
   - Dynamic population growth from tourist visits
@@ -112,13 +111,13 @@ Shared client code under `common/.../ui/`:
 
 ## 🌐 Network Communication System
 
-**56 packets** (32 client-to-server, 24 server-to-client), each declared once in `network/CommonPackets.ALL` and registered by both loaders from that table.
+**48 packets** (27 client-to-server, 21 server-to-client), each declared once in `network/CommonPackets.ALL` and registered by both loaders from that table.
 
 | Package | Contents |
 |---|---|
-| `network/packets/platform/` | path set/reset/creation mode, destinations and destination mode, area, enable, learned-route clear, refresh |
-| `network/packets/storage/` | communal, personal and buffer storage, payment board sync and claims, resource trading |
-| `network/packets/town/` | `SetTownNamePacket`, `ToggleTouristSpawningPacket` |
+| `network/packets/platform/` | path reset/creation mode, destinations and destination mode, area, enable, learned-route clear, refresh |
+| `network/packets/storage/` | buffer storage, payment board sync and claims, resource trading |
+| `network/packets/town/` | `SetTownNamePacket` |
 | `network/packets/ui/` | screen opening, contract board, town map, leaderboard, visit history, boundary and platform visualization |
 | `network/packets/` | server-built view-model sync (`BaseViewModelSyncPacket` subclasses) |
 | `network/packets/debug/`, `misc/` | town debug data request/response; `BaseBlockEntityPacket` |
@@ -206,8 +205,8 @@ Server-side checks (reach, permissions, string and collection bounds) live in `S
 
 ### **How a town is set up**
 
-1. **Craft and place a Town Centre** — recipe: 8 obsidian around 1 diamond (`OOO` / `O#O` / `OOO`). Place it at least **20 blocks** from another Town Centre if both are new and use the default radius (10). The town name is chosen from config; there is no town owner. The Town Centre lists platforms; it does not add or remove them.
-2. **Craft Platform Interface blocks** — recipe: rails and iron around redstone (`RIR` / `I#I` / `RIR`). Place them **inside** the town boundary (max 10 per town, at least **5 blocks** from another interface of the same town). Placement outside the boundary fails.
+1. **Craft and place a Town Centre** — recipe: 8 obsidian around 1 diamond (`OOO` / `O#O` / `OOO`). Place it at least **20 blocks** from another Town Centre if both use the default radius (10; `general.defaultBorderRadius`, and a new town must be at least its radius plus the neighbour's away). The town name is chosen from config; there is no town owner. The Town Centre lists platforms; it does not add or remove them.
+2. **Craft Platform Interface blocks** — recipe: rails and iron around redstone (`RIR` / `I#I` / `RIR`). Place them **inside** the town boundary (max 10 per town, at least **5 blocks** from another interface of the same town; both numbers are `platforms.maxPerTown` and `platforms.minSeparation`). Placement outside the boundary fails.
 3. **On each Platform Interface** — set the spawn path (two right-clicks), search radius and spread, enable the platform, and pick destination towns (or leave none for “any town”). The sign lamp is on only when the platform is linked and enabled.
 4. **Move tourists** — they **do not walk**; use minecarts or Create trains. Fare is linear: default **100 blocks per emerald** (`economy.metersPerEmerald`). Claim distance milestones from the Payment Board.
 5. **Breaking blocks** — breaking a Platform Interface removes that platform; breaking the Town Centre deactivates loaded interfaces and dismisses tourists on those platforms.
