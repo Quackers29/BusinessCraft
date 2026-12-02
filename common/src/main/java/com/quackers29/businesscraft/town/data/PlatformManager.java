@@ -56,6 +56,12 @@ public class PlatformManager {
         }
     }
 
+    /** Adds a stored platform; its route learning then reports changes here. */
+    private void track(Platform platform) {
+        platform.getLearnedRoutes().setChangeListener(this::notifyChanged);
+        platforms.add(platform);
+    }
+
     /**
      * Gets the list of all platforms
      * 
@@ -94,7 +100,7 @@ public class PlatformManager {
         platform.setEnabled(true);
         platform.setDestinationMode(com.quackers29.businesscraft.config.ConfigLoader.defaultDestinationMode);
         platform.setInterfacePos(pos);
-        platforms.add(platform);
+        track(platform);
         notifyChanged();
         return platform.getId();
     }
@@ -123,7 +129,7 @@ public class PlatformManager {
             created.setName("Platform " + (platforms.size() + 1));
             created.setEnabled(true);
             created.setInterfacePos(pos);
-            platforms.add(created);
+            track(created);
             notifyChanged();
             return RelinkResult.RELINKED;
         }
@@ -275,7 +281,7 @@ public class PlatformManager {
                 CompoundTag platformTag = platformsTag.getCompound(i);
                 Platform platform = Platform.fromNBT(platformTag);
                 if (platform.getInterfacePos() != null) {
-                    platforms.add(platform);
+                    track(platform);
                 }
             }
         }

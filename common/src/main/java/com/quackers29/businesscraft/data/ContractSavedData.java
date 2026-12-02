@@ -17,17 +17,12 @@ public class ContractSavedData extends SavedData {
     public static final String NAME = "businesscraft_contracts";
 
     private final List<Contract> activeContracts = new ArrayList<>();
-    private final java.util.Map<String, Float> marketPrices = new java.util.HashMap<>();
 
     public ContractSavedData() {
     }
 
     public List<Contract> getContracts() {
         return activeContracts;
-    }
-
-    public java.util.Map<String, Float> getMarketPrices() {
-        return marketPrices;
     }
 
     public static ContractSavedData create() {
@@ -54,15 +49,6 @@ public class ContractSavedData extends SavedData {
                 }
             }
 
-        }
-
-        if (tag.contains("marketPrices")) {
-            CompoundTag pricesTag = tag.getCompound("marketPrices");
-            for (String key : pricesTag.getAllKeys()) {
-                float price = pricesTag.getFloat(key);
-                data.marketPrices.put(key, price);
-                com.quackers29.businesscraft.economy.GlobalMarket.get().setPrice(key, price);
-            }
         }
 
         return data;

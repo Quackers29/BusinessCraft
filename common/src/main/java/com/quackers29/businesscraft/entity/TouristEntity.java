@@ -764,9 +764,8 @@ public class TouristEntity extends Villager {
         if (tag.contains("IsCurrentlyStationary")) {
             isCurrentlyStationary = tag.getBoolean("IsCurrentlyStationary");
         }
-        if (tag.contains("TotalDistanceTraveled")) {
-            totalDistanceTraveled = tag.getDouble("TotalDistanceTraveled");
-        }
+        totalDistanceTraveled = TouristDistanceNbt.load(tag, totalDistanceTraveled,
+                distance -> this.entityData.set(DATA_DISTANCE_TRAVELED, distance));
         if (tag.contains("LastSpeedReactionTick")) {
             lastSpeedReactionTick = tag.getInt("LastSpeedReactionTick");
         }
