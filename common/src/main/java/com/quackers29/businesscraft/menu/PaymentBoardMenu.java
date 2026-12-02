@@ -6,6 +6,8 @@ import com.quackers29.businesscraft.town.data.TownPaymentBoard;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -40,6 +42,9 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
     // Store the position of the town block
     private BlockPos townBlockPos;
     
+    /** Level the owning player was in when the menu opened. */
+    private final Level level;
+
     // Track if buffer slots are connected to real buffer handler
     private boolean connectedToRealBufferHandler = false;
     
@@ -83,6 +88,8 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
     public PaymentBoardMenu(int containerId, Inventory playerInventory, Object bufferInventory) { // Using Object as abstraction
         super((net.minecraft.world.inventory.MenuType<PaymentBoardMenu>) PlatformAccess.getMenuTypes().getPaymentBoardMenuType(), containerId);
         
+        this.level = playerInventory.player.level();
+
         // Create the buffer inventory if it doesn't exist
         if (bufferInventory instanceof Object) { // Using Object as abstraction
             this.bufferInventory = (Object) bufferInventory; // Using Object as abstraction
@@ -117,7 +124,20 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
     // Check if the player can interact with the menu
     @Override
     public boolean stillValid(Player player) {
-        return true; // Allow interaction regardless of position
+        return MenuGuards.blockMenuValid(level, player, townBlockPos, TownInterfaceEntity.class);
+    }
+
+    /** Buffer slots are withdrawal-only: number-key swaps and drop-key throws are refused. */
+    public static boolean isRejectedBufferClick(int slotId, ClickType type) {
+        return slotId >= 0 && slotId < BUFFER_SIZE && (type == ClickType.SWAP || type == ClickType.THROW);
+    }
+
+    @Override
+    public void clicked(int slotId, int button, ClickType type, Player player) {
+        if (isRejectedBufferClick(slotId, type)) {
+            return;
+        }
+        super.clicked(slotId, button, type, player);
     }
     
     // Handle shift-clicking items between slots

@@ -12,6 +12,8 @@ import java.util.stream.Collectors;
 
 public class ContractBoardMenu extends AbstractContainerMenu {
     private BlockPos townBlockPos;
+    /** Level the owning player was in when the menu opened. */
+    private final net.minecraft.world.level.Level level;
 
     // Client-side constructor
     public ContractBoardMenu(int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
@@ -21,29 +23,17 @@ public class ContractBoardMenu extends AbstractContainerMenu {
         }
     }
 
-    // Server-side constructor
+    // Server-side constructor. OpenContractBoardPacket sends the contracts once the screen is open.
     public ContractBoardMenu(int containerId, Inventory playerInventory, BlockPos townBlockPos) {
         this(containerId, playerInventory);
         this.townBlockPos = townBlockPos;
-
-        // Sync contracts to client
-        if (playerInventory.player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) serverPlayer
-                    .level();
-            com.quackers29.businesscraft.contract.ContractBoard board = com.quackers29.businesscraft.contract.ContractBoard
-                    .get(level);
-            PlatformAccess.getNetworkMessages().sendToPlayer(
-                    new com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket(board.getContracts(),
-                            board.getAllMarketPrices()),
-                    serverPlayer);
-        }
     }
 
     // Common constructor
     public ContractBoardMenu(int containerId, Inventory playerInventory) {
         super((net.minecraft.world.inventory.MenuType<ContractBoardMenu>) PlatformAccess.getMenuTypes()
                 .getContractBoardMenuType(), containerId);
-
+        this.level = playerInventory.player.level();
     }
 
     private void layoutPlayerInventory(Inventory playerInventory, int leftCol, int topRow) {
@@ -63,7 +53,8 @@ public class ContractBoardMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return true;
+        return MenuGuards.blockMenuValid(level, player, townBlockPos,
+                com.quackers29.businesscraft.block.entity.TownInterfaceEntity.class);
     }
 
     @Override

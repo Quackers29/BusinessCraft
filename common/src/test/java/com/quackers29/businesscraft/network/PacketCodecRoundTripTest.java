@@ -16,7 +16,6 @@ import com.quackers29.businesscraft.network.packets.TradingViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.UpgradeViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.debug.RequestTownDataPacket;
 import com.quackers29.businesscraft.network.packets.debug.TownDataResponsePacket;
-import com.quackers29.businesscraft.network.packets.misc.PaymentResultPacket;
 import com.quackers29.businesscraft.network.packets.platform.ClearPlatformLearnedRoutesPacket;
 import com.quackers29.businesscraft.network.packets.platform.RefreshPlatformsPacket;
 import com.quackers29.businesscraft.network.packets.platform.ResetPlatformPathPacket;
@@ -40,6 +39,7 @@ import com.quackers29.businesscraft.network.packets.storage.PersonalStorageRespo
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import com.quackers29.businesscraft.network.packets.town.SetTownNamePacket;
 import com.quackers29.businesscraft.network.packets.town.ToggleTouristSpawningPacket;
+import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
 import com.quackers29.businesscraft.network.packets.ui.BidContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncResponsePacket;
@@ -516,6 +516,10 @@ class PacketCodecRoundTripTest {
                 () -> new OpenPaymentBoardPacket(POS_A),
                 (a, b) -> assertEquals(a.getPos(), b.getPos()));
 
+        addSample(m, OpenTradeMenuPacket.class,
+                () -> new OpenTradeMenuPacket(POS_A),
+                (a, b) -> assertEquals(a.getPos(), b.getPos()));
+
         addSample(m, OpenContractBoardPacket.class,
                 () -> new OpenContractBoardPacket(POS_A),
                 (a, b) -> assertEquals(a.getBlockPos(), b.getBlockPos()));
@@ -695,13 +699,6 @@ class PacketCodecRoundTripTest {
         addSample(m, PersonalStorageResponsePacket.class,
                 () -> new PersonalStorageResponsePacket(Map.of(Items.BREAD, 14L)),
                 (a, b) -> assertEquals(a.getStorageItems(), b.getStorageItems()));
-
-        addSample(m, PaymentResultPacket.class,
-                () -> new PaymentResultPacket(new ItemStack(Items.EMERALD, 5)),
-                (a, b) -> {
-                    assertTrue(ItemStack.isSameItemSameTags(a.getPaymentItem(), b.getPaymentItem()));
-                    assertEquals(a.getPaymentItem().getCount(), b.getPaymentItem().getCount());
-                });
 
         addSample(m, TownDataResponsePacket.class,
                 () -> new TownDataResponsePacket(List.of(

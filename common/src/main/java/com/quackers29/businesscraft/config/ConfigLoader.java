@@ -86,6 +86,7 @@ public class ConfigLoader {
 
     // Trading config
     public static boolean tradingEnabled = false;
+    public static int tradingMaxPaymentPerTrade = 2304;
     public static int tradingTickInterval = 60;
     public static float tradingRestockRate = 0.5f;
     public static float tradingDefaultMaxStock = 1000.0f;
@@ -325,6 +326,7 @@ public class ConfigLoader {
 
                 // Trading settings
                 tradingEnabled = config.getOrElse("trading.enabled", false);
+                tradingMaxPaymentPerTrade = readPositiveInt(config, "trading.maxPaymentPerTrade", 2304);
                 tradingTickInterval = config.getIntOrElse("trading.tickInterval", 60);
                 tradingRestockRate = config.<Number>getOrElse("trading.restockRate", 0.5).floatValue();
                 tradingDefaultMaxStock = config.<Number>getOrElse("trading.defaultMaxStock", 1000.0).floatValue();
@@ -631,6 +633,9 @@ public class ConfigLoader {
                 // Trading settings
                 config.set("trading.enabled", tradingEnabled);
                 config.setComment("trading.enabled", " Enable trading system");
+                config.set("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade);
+                config.setComment("trading.maxPaymentPerTrade",
+                        " Most currency items a town pays for a single manual trade. Overflow past the output slot goes to the player's inventory");
                 config.set("trading.tickInterval", tradingTickInterval);
                 config.setComment("trading.tickInterval", " Ticks between trading cycles");
                 config.set("trading.restockRate", (double) tradingRestockRate);

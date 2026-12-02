@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- Manual trading is server-authoritative. The server opens the trade menu, sells only plain items actually in its input slot, pays real currency into its output slot (overflow to the inventory), and returns leftover slot items when the screen closes. Before, a crafted packet could credit a town with items and drain its currency without giving anything, and real items could be voided. New `trading.maxPaymentPerTrade` (default 2304) caps one trade's payment.
+- Every menu now closes when the player changes dimension, moves beyond `network.maxInteractionReach` (tourist screen previously allowed 64 blocks), the chunk unloads, or the block or tourist is gone. Payment Board buffer slots refuse swap and throw clicks.
+
 ### Changed
 - Docs: added `docs/V1_FOLLOWUP_PLAN.md`, the post-stabilisation review plan (7 phases), and retired `docs/V1_STABILISATION_PLAN.md` now that all four phases are merged (#49-#54).
 - Unified all 56 concrete network packets (plus 2 abstract base classes) behind `BCPacket`, `PacketDescriptor<T>`, typed `PacketContext`, and a single immutable `CommonPackets.ALL` table consumed by both Forge (`ForgeModMessages`) and Fabric (`FabricModMessages`) adapters (Phase 4). Removed `PacketRegistry`, reflection-based Fabric encoding, CamelCase wire-ID guessing, duplicate client registration arrays, and untyped `NetworkHelper` context methods.

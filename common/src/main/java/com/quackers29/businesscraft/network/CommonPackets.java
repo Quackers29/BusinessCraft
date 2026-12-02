@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network;
 
+import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
 import com.quackers29.businesscraft.network.PacketDescriptor.Direction;
 import com.quackers29.businesscraft.network.packets.MarketViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.ProductionViewModelSyncPacket;
@@ -9,7 +10,6 @@ import com.quackers29.businesscraft.network.packets.TradingViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.UpgradeViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.debug.RequestTownDataPacket;
 import com.quackers29.businesscraft.network.packets.debug.TownDataResponsePacket;
-import com.quackers29.businesscraft.network.packets.misc.PaymentResultPacket;
 import com.quackers29.businesscraft.network.packets.platform.ClearPlatformLearnedRoutesPacket;
 import com.quackers29.businesscraft.network.packets.platform.RefreshPlatformsPacket;
 import com.quackers29.businesscraft.network.packets.platform.ResetPlatformPathPacket;
@@ -123,6 +123,9 @@ public final class CommonPackets {
                     RequestTownMapDataPacket::encode, RequestTownMapDataPacket::decode,
                     RequestTownMapDataPacket::handle),
 
+            c2s("open_trade_menu", OpenTradeMenuPacket.class,
+                    OpenTradeMenuPacket::encode, OpenTradeMenuPacket::decode,
+                    OpenTradeMenuPacket::handle),
             c2s("trade_resource", TradeResourcePacket.class,
                     TradeResourcePacket::encode, TradeResourcePacket::decode,
                     TradeResourcePacket::handle),
@@ -209,9 +212,6 @@ public final class CommonPackets {
             s2c("personal_storage_response", PersonalStorageResponsePacket.class,
                     PersonalStorageResponsePacket::encode, PersonalStorageResponsePacket::decode,
                     PersonalStorageResponsePacket::handle),
-            s2c("payment_result", PaymentResultPacket.class,
-                    PaymentResultPacket::encode, PaymentResultPacket::decode,
-                    PaymentResultPacket::handle),
             s2c("town_data_response", TownDataResponsePacket.class,
                     TownDataResponsePacket::encode, TownDataResponsePacket::decode,
                     TownDataResponsePacket::handle),
