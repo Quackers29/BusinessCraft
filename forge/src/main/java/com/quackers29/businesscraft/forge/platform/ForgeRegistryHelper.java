@@ -86,6 +86,9 @@ public class ForgeRegistryHelper implements RegistryHelper {
 
     @Override
     public Item getItem(ResourceLocation location) {
+        if (location == null) {
+            return null;
+        }
         return ForgeRegistries.ITEMS.getValue(location);
     }
 

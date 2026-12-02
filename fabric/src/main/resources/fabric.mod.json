@@ -26,6 +26,9 @@
       "com.quackers29.businesscraft.integration.jade.BusinessCraftJadePlugin"
     ]
   },
+  "mixins": [
+    "businesscraft.mixins.json"
+  ],
   "suggests": {
     "jade": "*"
   },

@@ -87,6 +87,8 @@ public class ContractSavedData extends SavedData {
     }
 
     public static ContractSavedData get(net.minecraft.server.level.ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(ContractSavedData::load, ContractSavedData::create, NAME);
+        net.minecraft.server.level.ServerLevel anchor = com.quackers29.businesscraft.contract.ContractBoardAnchor
+                .resolveAnchorLevel(level);
+        return anchor.getDataStorage().computeIfAbsent(ContractSavedData::load, ContractSavedData::create, NAME);
     }
 }

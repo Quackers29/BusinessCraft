@@ -7,6 +7,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- Forge/Fabric parity (Phase 3 Group A):
+  - Fabric block entity registry IDs now match Forge (`businesscraft:town_interface` and `businesscraft:platform_interface`), enabling world portability across loaders.
+  - Fabric mouse scroll and keyboard input now hook into `MouseHandler#onScroll` and `KeyboardHandler#keyPress` via client mixins instead of overwriting GLFW's scroll callback or polling only F4; vanilla scrolling and ESC path-cancellation work on Fabric.
+  - Forge `BuildCreativeModeTabContentsEvent` listener moved to `modEventBus` so BusinessCraft blocks and items appear in creative tabs.
+  - `ContractBoard` and `ContractSavedData` now anchor to `server.overworld()` via `ContractBoardAnchor` on both Forge and Fabric, preventing per-dimension contract boards and duplicate ticks.
+  - Fabric `SERVER_STOPPING` now calls `TownManager.get(level).onServerStopping()` for every level before clearing instances.
+  - Fabric `FabricItemHandlerHelper.createStorageWrapper` now implements `removeItem`, `removeItemNoUpdate`, and `clearContent`; `FabricTownInterfaceEntity` registers `ItemStorage.SIDED` via Fabric Transfer API; `RegistryHelper.getItem` now consistently returns `null` (never `Items.AIR`) for unknown or `null` item IDs on both loaders.
+  - Fabric `FabricClientSetup` now registers `MenuScreens` deterministically during `onInitializeClient` without spawning a raw retry thread.
+  - Fabric client now mirrors Forge's tourist vehicle loop sound suppression via `SoundEngineMixin`.
 - `town_created` records the biome at the town block. The row was written before that id was stored, so a live world logged `biome=Unknown`.
 - A `biomes.csv` that still uses the old column order (`weight` before `description`) is reported by the config validator and is not read as a second format. The only supported header is `biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values`. `bash tools/showcase-play.sh start --production` already replaces that server's CSV with the bundled file.
 

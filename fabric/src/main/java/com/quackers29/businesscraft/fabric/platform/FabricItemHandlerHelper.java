@@ -200,7 +200,9 @@ public class FabricItemHandlerHelper implements ItemHandlerHelper {
 
                         if (insert > 0) {
                             if (!simulate) {
-                                existing.grow(insert);
+                                ItemStack updated = existing.copy();
+                                updated.grow(insert);
+                                container.setItem(slot, updated);
                             }
 
                             if (insert < itemStack.getCount()) {
@@ -219,25 +221,78 @@ public class FabricItemHandlerHelper implements ItemHandlerHelper {
 
     @Override
     public Object createStorageWrapper(SlotBasedStorageAccess storage) {
-        // Create a SimpleContainer that delegates to the storage access
-        // This is a simplified wrapper
         return new SimpleContainer(storage.getSlotCount()) {
             @Override
+            public int getContainerSize() {
+                return storage.getSlotCount();
+            }
+
+            @Override
             public ItemStack getItem(int slot) {
-                Object stack = storage.getSlot(slot);
-                return stack instanceof ItemStack ? (ItemStack) stack : ItemStack.EMPTY;
+                if (slot < 0 || slot >= storage.getSlotCount()) {
+                    return ItemStack.EMPTY;
+                }
+                ItemStack stack = storage.getSlot(slot);
+                return stack != null ? stack : ItemStack.EMPTY;
             }
 
             @Override
             public void setItem(int slot, ItemStack stack) {
-                storage.setSlot(slot, stack);
+                if (slot < 0 || slot >= storage.getSlotCount()) {
+                    return;
+                }
+                storage.setSlot(slot, stack != null ? stack : ItemStack.EMPTY);
+                storage.onContentsChanged(slot);
+            }
+
+            @Override
+            public ItemStack removeItem(int slot, int amount) {
+                if (amount <= 0 || slot < 0 || slot >= storage.getSlotCount()) {
+                    return ItemStack.EMPTY;
+                }
+                ItemStack existing = getItem(slot);
+                if (existing.isEmpty()) {
+                    return ItemStack.EMPTY;
+                }
+                int toRemove = Math.min(amount, existing.getCount());
+                ItemStack extracted = existing.copy();
+                extracted.setCount(toRemove);
+
+                ItemStack remaining = existing.copy();
+                remaining.shrink(toRemove);
+                storage.setSlot(slot, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+                storage.onContentsChanged(slot);
+                return extracted;
+            }
+
+            @Override
+            public ItemStack removeItemNoUpdate(int slot) {
+                if (slot < 0 || slot >= storage.getSlotCount()) {
+                    return ItemStack.EMPTY;
+                }
+                ItemStack existing = getItem(slot);
+                if (existing.isEmpty()) {
+                    return ItemStack.EMPTY;
+                }
+                storage.setSlot(slot, ItemStack.EMPTY);
+                storage.onContentsChanged(slot);
+                return existing;
+            }
+
+            @Override
+            public void clearContent() {
+                for (int i = 0; i < storage.getSlotCount(); i++) {
+                    storage.setSlot(i, ItemStack.EMPTY);
+                    storage.onContentsChanged(i);
+                }
             }
 
             @Override
             public boolean isEmpty() {
                 for (int i = 0; i < getContainerSize(); i++) {
-                    if (!getItem(i).isEmpty())
+                    if (!getItem(i).isEmpty()) {
                         return false;
+                    }
                 }
                 return true;
             }
