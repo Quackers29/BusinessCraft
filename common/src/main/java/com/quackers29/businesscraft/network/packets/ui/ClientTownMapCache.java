@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.quackers29.businesscraft.client.ClientStateReset;
 import com.quackers29.businesscraft.debug.DebugConfig;
 
 /**
@@ -16,6 +17,10 @@ public class ClientTownMapCache {
     private static final int CACHE_EXPIRY_MS = 30000;
     private static final Logger LOGGER = LoggerFactory.getLogger(ClientTownMapCache.class);
     private static ClientTownMapCache instance;
+    
+    static {
+        ClientStateReset.register("townMap", () -> getInstance().clear());
+    }
     
     private final Map<UUID, TownMapDataResponsePacket.TownMapInfo> townData = new ConcurrentHashMap<>();
     private final Map<UUID, Map<UUID, TownPlatformDataResponsePacket.PlatformInfo>> platformData = new ConcurrentHashMap<>();

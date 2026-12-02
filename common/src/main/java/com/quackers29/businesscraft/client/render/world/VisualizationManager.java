@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.client.render.world;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.client.ClientStateReset;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
@@ -9,6 +10,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class VisualizationManager {
     private static final VisualizationManager INSTANCE = new VisualizationManager();
+
+    static {
+        ClientStateReset.register("visualizations", () -> INSTANCE.clearAll());
+    }
     
     public static class VisualizationEntry {
         private final String type;
