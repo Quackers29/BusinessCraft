@@ -124,13 +124,19 @@ Ordered by priority: **P0** (data loss, duplication, crashes, security) → **P1
   - `ContractBoard.java:164-186,335-336` allocates list copies every server tick even when idle. Shared static `DecimalFormat` instances (`TradingViewModelBuilder.java:22-23`, `ContractSummaryViewModelBuilder.java:17`, `ContractDetailViewModelBuilder.java:13`) are not thread-safe.
 
 **Fix:**
-- [ ] Guard `level.isLoaded(...)` in `PlatformInterfaceEntity.refreshLink()`/`syncLamp()`, `TouristDestinationLearning.townInterfaceAt()`, and `TownInterfaceEntity.releasePlatformsForRemovedTown()` (remove `getChunkAt`; lazily prune removed town IDs when platforms load).
-- [ ] Add `destinationMode` to `TownPlatformDataResponsePacket` and `ClientPacketHandler.platformTag()`; make `SetPlatformDestinationPacket` use `RefreshDestinationsPacket.sendForPlatform(...)`; include `townId` (or filter recipients to viewers of that town) in `BufferSlotStorageResponsePacket` and drop no-op broadcasts; remove server-thread client cache calls in `SetTownNamePacket`; fix `PaymentBoardMenu` slot indices and server-side reward access; populate `TownInterfaceMenu` `ContainerData` cleanly.
-- [ ] Pre-parse recipe expressions at load time and cache per-tick in-transit counts in `TownProductionComponent`; gate ViewModel builds behind player-in-radius check and coalesce slot-0 updates in `TownInterfaceEntity` (and drop the unused `Unpooled.buffer()`); build `MarketViewModel` only from `ResourceRegistry`-mapped items; short-circuit idle `ContractBoard.tick()`; replace static `DecimalFormat` with `ThreadLocal` or local instances.
+- [x] Guard `level.isLoaded(...)` in `PlatformInterfaceEntity.refreshLink()`/`syncLamp()`, `TouristDestinationLearning.townInterfaceAt()`, and `TownInterfaceEntity.releasePlatformsForRemovedTown()` (remove `getChunkAt`; lazily prune removed town IDs when platforms load).
+- [x] Add `destinationMode` to `TownPlatformDataResponsePacket` and `ClientPacketHandler.platformTag()`; make `SetPlatformDestinationPacket` use `RefreshDestinationsPacket.sendForPlatform(...)`; include `townId` (or filter recipients to viewers of that town) in `BufferSlotStorageResponsePacket` and drop no-op broadcasts; remove server-thread client cache calls in `SetTownNamePacket`; fix `PaymentBoardMenu` slot indices and server-side reward access; populate `TownInterfaceMenu` `ContainerData` cleanly.
+- [x] Pre-parse recipe expressions at load time and cache per-tick in-transit counts in `TownProductionComponent`; gate ViewModel builds behind player-in-radius check and coalesce slot-0 updates in `TownInterfaceEntity` (and drop the unused `Unpooled.buffer()`); build `MarketViewModel` only from `ResourceRegistry`-mapped items; short-circuit idle `ContractBoard.tick()`; replace static `DecimalFormat` with `ThreadLocal` or local instances.
 
 **Acceptance criteria:**
-- [ ] Unit tests cover `TownPlatformDataResponsePacket` `destinationMode` round-trip, scoped buffer broadcasts, and `isLoaded`-guarded platform/learning lookups.
-- [ ] No unloaded-chunk force-loading occurs on platform ticks, tourist arrivals/expiries, or town removal; slot-0 drain no longer double-sends block updates.
+- [x] Unit tests cover `TownPlatformDataResponsePacket` `destinationMode` round-trip, scoped buffer broadcasts, and `isLoaded`-guarded platform/learning lookups.
+- [x] No unloaded-chunk force-loading occurs on platform ticks, tourist arrivals/expiries, or town removal; slot-0 drain no longer double-sends block updates.
+
+**Notes (as implemented):**
+- Guarding the lookups alone would have lost AUTO learning whenever the origin town was unloaded, so those results are queued on the town (`PendingRouteEvents`) and applied when it ticks.
+- `PlatformInterfaceEntity.onBroken` and `PlatformInterfaceBlock` placement still load the Town Centre chunk on purpose: both are one-off player actions, and skipping the break would orphan the platform in the town.
+- `BufferSlotStorageResponsePacket` keeps its shape; recipients are filtered to viewers of that town's Payment Board instead of adding `townId`. The unused legacy `notifyBufferStorageChange` was removed.
+- `TownResearchAI` is unchanged. The want calculation that calls it is throttled (`research.wantsIntervalTicks`). PR #47 is a plan document only, so there is no code conflict.
 
 ---
 

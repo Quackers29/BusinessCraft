@@ -28,6 +28,9 @@ Server-side validation is centralized in `ServerPacketGuards` and `LoadedTownAcc
 ### Menu validation
 Every menu's `stillValid` goes through `MenuGuards`: same dimension, within `network.maxInteractionReach`, chunk loaded (checked before the target is looked up, so nothing is force-loaded), and the block entity or tourist still alive. Payment Board buffer slots are withdrawal-only and refuse number-key swaps and drop-key throws on both sides.
 
+### Server sync and chunk loading
+Code that runs on its own (platform ticks, tourist learning, town removal) looks block entities up through `LoadedBlockEntities`, which never loads a chunk. Town view-models are built only when a nearby or viewing player can receive them (`ViewModelPushGate`), items draining through the input slot sync at most every `network.slotSyncIntervalTicks` (`SyncCoalescer`), and buffer slot updates go only to players with that town's Payment Board open. The market view-model lists only resource-mapped items.
+
 ### C2S Security Audit Table (32 packets)
 
 | Packet | Wire ID (`businesscraft:*`) | Reach / Loaded Check | Input Validation / Auth Guards |
