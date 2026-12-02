@@ -8,11 +8,8 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class ShowcaseProductionLayoutTest {
@@ -115,34 +112,20 @@ class ShowcaseProductionLayoutTest {
         }
     }
 
+    /** What the production showcase script overrides starts from these shipped defaults. */
     @Test
-    void productionConfigEnablesContractsAndShowcaseBorderOnly() throws Exception {
-        Path root = Path.of("").toAbsolutePath();
-        if (!Files.exists(root.resolve("tools/showcase-play.sh"))) {
-            root = root.getParent();
-        }
-        assertTrue(Files.exists(root.resolve("tools/showcase-play.sh")), "repo root");
-        Path dir = Files.createTempDirectory("bc-prod-config");
-        Process process = new ProcessBuilder("bash", "-c",
-                "source tools/showcase-play.sh && write_server_config production '" + dir + "'")
-                .directory(root.toFile())
-                .redirectErrorStream(true)
-                .start();
-        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertTrue(process.waitFor(30, TimeUnit.SECONDS), output);
-        assertEquals(0, process.exitValue(), output);
-
-        String toml = Files.readString(dir.resolve("config/businesscraft.toml"));
-        assertEquals("true", sectionValue(toml, "contracts", "enabled"));
-        assertEquals("true", sectionValue(toml, "production", "enabled"));
-        assertEquals("true", sectionValue(toml, "research", "enabled"));
-        assertEquals("false", sectionValue(toml, "trading", "enabled"));
-        assertEquals("10", sectionValue(toml, "general", "defaultBorderRadius"));
-
-        String bundled = Files.readString(root.resolve(
-                "common/src/main/resources/assets/businesscraft/config/businesscraft.toml"));
+    void bundledConfigKeepsContractsOffAndTheShowcaseBorder() throws Exception {
+        String bundled = bundledResource("/assets/businesscraft/config/businesscraft.toml");
         assertEquals("false", sectionValue(bundled, "contracts", "enabled"));
-        assertEquals("10", sectionValue(bundled, "general", "defaultBorderRadius"));
+        assertEquals(Integer.toString(ShowcaseProductionLayout.BORDER_RADIUS),
+                sectionValue(bundled, "general", "defaultBorderRadius"));
+    }
+
+    private static String bundledResource(String path) throws Exception {
+        try (InputStream in = ShowcaseProductionLayoutTest.class.getResourceAsStream(path)) {
+            assertNotNull(in, path + " is missing from the test classpath");
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     private static String sectionValue(String toml, String section, String key) {

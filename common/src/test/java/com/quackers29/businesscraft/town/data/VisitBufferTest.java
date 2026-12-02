@@ -1,12 +1,15 @@
 package com.quackers29.businesscraft.town.data;
 
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
+import com.quackers29.businesscraft.util.GameClock;
 import net.minecraft.core.BlockPos;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -29,11 +32,18 @@ class VisitBufferTest {
     private static final BlockPos POS_A = new BlockPos(100, 64, 200);
     private static final BlockPos POS_B = new BlockPos(300, 64, 400);
 
+    private final AtomicLong now = new AtomicLong(1_000_000L);
     private VisitBuffer buffer;
 
     @BeforeEach
     void setUp() {
+        GameClock.set(now::get);
         buffer = new VisitBuffer();
+    }
+
+    @AfterEach
+    void restoreClock() {
+        GameClock.reset();
     }
 
     // --- helpers ---
@@ -112,7 +122,7 @@ class VisitBufferTest {
     }
 
     @Test
-    void getAverageDistance_fallsBackToDistanceMapAfterProcess() throws Exception {
+    void getAverageDistance_fallsBackToDistanceMapAfterProcess() {
         buffer.addVisitor(TOWN_A, POS_A);
         buffer.updateVisitorDistance(TOWN_A, 400.0);
 
@@ -139,20 +149,21 @@ class VisitBufferTest {
     }
 
     @Test
-    void shouldProcess_trueAfterTimeoutWithVisitors() throws Exception {
+    void shouldProcess_trueAfterTimeoutWithVisitors() {
         buffer.addVisitor(TOWN_A, POS_A);
         buffer.updateVisitorDistance(TOWN_A, 100.0);
-        // Wait for the real 1000 ms quiet window
-        Thread.sleep(1100);
+        now.addAndGet(1000);
+        assertFalse(buffer.shouldProcess(), "the quiet window must be exceeded, not just reached");
+        now.addAndGet(1);
         assertTrue(buffer.shouldProcess());
     }
 
     @Test
-    void shouldProcess_falseAfterProcessVisitsEvenIfTimePassed() throws Exception {
+    void shouldProcess_falseAfterProcessVisitsEvenIfTimePassed() {
         buffer.addVisitor(TOWN_A, POS_A);
         buffer.updateVisitorDistance(TOWN_A, 100.0);
         buffer.processVisits(); // clears visitors
-        Thread.sleep(1100);
+        now.addAndGet(1100);
         // visitors empty → shouldProcess false regardless of time
         assertFalse(buffer.shouldProcess());
     }
@@ -169,7 +180,6 @@ class VisitBufferTest {
 
     @Test
     void processVisits_emitsOneRecordPerOriginWithAggregatedCountAndFlushTimestamp() {
-        long before = System.currentTimeMillis();
 
         buffer.addVisitor(TOWN_A, POS_A);
         buffer.updateVisitorDistance(TOWN_A, 480.0);
@@ -179,7 +189,6 @@ class VisitBufferTest {
         buffer.updateVisitorDistance(TOWN_B, 310.0);
 
         List<VisitHistoryRecord> records = buffer.processVisits();
-        long after = System.currentTimeMillis();
 
         assertEquals(2, records.size());
 
@@ -188,7 +197,7 @@ class VisitBufferTest {
 
         assertEquals(2, recA.getCount());
         assertEquals(POS_A, recA.getOriginPos());
-        assertTrue(recA.getTimestamp() >= before && recA.getTimestamp() <= after);
+        assertEquals(now.get(), recA.getTimestamp());
 
         assertEquals(1, recB.getCount());
         assertEquals(POS_B, recB.getOriginPos());
@@ -246,22 +255,22 @@ class VisitBufferTest {
     // --- global timer quirk / coalescing behavior (pinned) ---
 
     @Test
-    void globalLastVisitTime_resetsOnAnyOrigin_arrivalsCoalesceAcrossTowns() throws Exception {
+    void globalLastVisitTime_resetsOnAnyOrigin_arrivalsCoalesceAcrossTowns() {
         // Add A, wait a little but <1s total
         buffer.addVisitor(TOWN_A, POS_A);
         buffer.updateVisitorDistance(TOWN_A, 100.0);
-        Thread.sleep(400);
+        now.addAndGet(400);
 
         // Add B — this resets the shared lastVisitTime
         buffer.addVisitor(TOWN_B, POS_B);
         buffer.updateVisitorDistance(TOWN_B, 200.0);
-        Thread.sleep(400); // still <1s since B's add
+        now.addAndGet(400); // still <1s since B's add
 
         // Not yet ready
         assertFalse(buffer.shouldProcess());
 
         // Now wait full quiet from the LAST add (B)
-        Thread.sleep(800); // total >1s since B
+        now.addAndGet(800); // total >1s since B
         assertTrue(buffer.shouldProcess());
 
         List<VisitHistoryRecord> records = buffer.processVisits();
