@@ -155,19 +155,19 @@ Every item in Groups A & B below causes silent item loss, item/emerald duplicati
 
 ---
 
-### Phase 4 — Packet Codec Unification & Network Security
+### Phase 4 — Packet Codec Unification & Network Security — **DONE**
 **Branch:** `refactor/packet-codec-and-security`
 
-**Why in stabilisation (and directly enabling 1.21.1):** There are **58 `*Packet.java` classes** registered through hand-duplicated boilerplate across `PacketRegistry`, `ForgeNetworkMessages`, and `FabricNetworkMessages`. Unifying them behind one declarative descriptor both fixes security/desync issues for v1.0 and makes the MC `1.21.1` `CustomPacketPayload` + `StreamCodec` migration a single adapter change.
+**Why in stabilisation (and directly enabling 1.21.1):** There are **58 `*Packet.java` classes** (56 concrete packets + 2 abstract bases) registered through hand-duplicated boilerplate across `PacketRegistry`, `ForgeNetworkMessages`, and `FabricNetworkMessages`. Unifying them behind one declarative descriptor both fixes security/desync issues for v1.0 and makes the MC `1.21.1` `CustomPacketPayload` + `StreamCodec` migration a single adapter change.
 
 **Plan:**
-1. Define a unified `BCPacket` / `PacketDescriptor<T>` (`id`, direction `C2S`/`S2C`, `encode(T, FriendlyByteBuf)`, `decode(FriendlyByteBuf)`, `handle(T, PacketContext)`).
-2. Replace duplicated Forge/Fabric packet registration lists with a single `CommonPackets.ALL` table consumed by both loaders.
-3. **Security & robustness audit across all C2S packets:**
-   - Enforce 8-block reach check on every town/platform-mutating C2S packet (no bypassable handlers).
-   - Clamp/validate all client-supplied ints, page indices, search radii, and string lengths (town/platform names).
-   - Enforce permission/OP checks on any admin/debug packets.
-   - Fix any ViewModel / Storage stream read-write order mismatches and add round-trip encode/decode unit tests for all 58 packets.
+- [x] 1. Define a unified `BCPacket` / `PacketDescriptor<T>` (`id`, direction `C2S`/`S2C`, `encode(T, FriendlyByteBuf)`, `decode(FriendlyByteBuf)`, `handle(T, PacketContext)`) and typed `PacketContext`. — **DONE**
+- [x] 2. Replace duplicated Forge/Fabric packet registration lists with a single `CommonPackets.ALL` table consumed by both loaders; remove `PacketRegistry` and untyped `NetworkHelper` context shims. — **DONE**
+- [x] 3. **Security & robustness audit across all C2S packets:** — **DONE**
+   - [x] Enforce configurable reach check (`network.maxInteractionReach`, default 8.0) via shared `ServerPacketGuards` / `LoadedTownAccess` on every town/platform/block-entity-mutating C2S packet (and prevent unloaded-chunk force-loading).
+   - [x] Clamp/validate all client-supplied ints, page indices, search radii, slot indices, item counts, bid amounts, enum values, and string lengths from `[network]` config values, using bounded `buf.readUtf(maxLen)` on C2S decode and `ServerPacketGuards.readBoundedSize` on collections.
+   - [x] Enforce configurable permission/OP check (`network.adminPermissionLevel`, default 2) on `RequestTownDataPacket`.
+   - [x] Fix ViewModel (`MarketViewModel`, `TownResourceViewModel`) and storage response (`BufferStorageResponsePacket`, `CommunalStorageResponsePacket`, `PersonalStorageResponsePacket`) stream alignment bugs and add parameterized round-trip encode/decode unit tests covering all 56 concrete packets in `CommonPackets.ALL`.
 
 ---
 
