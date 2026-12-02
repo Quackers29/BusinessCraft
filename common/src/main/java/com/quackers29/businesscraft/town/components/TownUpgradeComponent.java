@@ -59,6 +59,7 @@ public class TownUpgradeComponent implements TownComponent {
             UpgradeNode node = UpgradeRegistry.get(currentResearchNode);
             if (node == null) {
                 currentResearchNode = null;
+                town.markDirty();
                 return;
             }
 
@@ -72,10 +73,13 @@ public class TownUpgradeComponent implements TownComponent {
 
             if (researchProgress >= getScaledResearchMinutes(currentResearchNode)) {
                 completeResearch();
+            } else {
+                town.markSaveNeeded();
             }
         } else {
             // Idle - AI check
             idleTicks++;
+            town.markSaveNeeded();
             if (aiCheckCooldown-- <= 0) {
                 aiCheckCooldown = 200; // Check every ~10 seconds
 

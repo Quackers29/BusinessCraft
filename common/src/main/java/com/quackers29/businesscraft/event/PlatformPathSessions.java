@@ -53,6 +53,11 @@ public final class PlatformPathSessions {
         BY_PLAYER.remove(playerId);
     }
 
+    /** Drops sessions started in a dimension that is going away. */
+    public static void clearDimension(ResourceKey<Level> dimension) {
+        BY_PLAYER.values().removeIf(session -> session.dimension.equals(dimension));
+    }
+
     public static void clearAll() {
         BY_PLAYER.clear();
     }

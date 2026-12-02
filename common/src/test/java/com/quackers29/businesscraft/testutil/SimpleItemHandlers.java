@@ -23,6 +23,12 @@ public final class SimpleItemHandlers implements ItemHandlerHelper {
     }
 
     @Override
+    public Object createFilteredItemStackHandler(int size, java.util.function.Predicate<ItemStack> accepts,
+            Runnable onContentsChanged) {
+        return createCustomItemStackHandler(size, onContentsChanged);
+    }
+
+    @Override
     public int getSlots(Object itemHandler) {
         return ((SimpleContainer) itemHandler).getContainerSize();
     }

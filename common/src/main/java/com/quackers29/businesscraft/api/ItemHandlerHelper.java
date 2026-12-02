@@ -23,6 +23,10 @@ public interface ItemHandlerHelper {
 
     Object createCustomItemStackHandler(int size, Runnable onContentsChanged);
 
+    /** A handler that takes insertions only when {@code accepts} allows the stack. */
+    Object createFilteredItemStackHandler(int size,
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> accepts, Runnable onContentsChanged);
+
     void invalidateLazyOptional(Object lazyOptional);
 
     Object serializeNBT(Object itemHandler);

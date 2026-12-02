@@ -36,6 +36,10 @@
     vehicleSearchRadius = 3
     # Minecart stop velocity threshold
     minecartStopThreshold = 0.001
+    # Seconds a vehicle's last position is remembered after it was last seen
+    positionRetentionSeconds = 60
+    # Most vehicle positions each Town Centre remembers
+    maxTrackedVehicles = 256
 
 [tourists]
     enabled = true

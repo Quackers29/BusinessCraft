@@ -169,11 +169,15 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     }
 
     public void setHappiness(float happiness) {
+        if (Float.compare(this.happiness, happiness) == 0) {
+            return;
+        }
         this.happiness = happiness;
+        markChanged();
     }
 
     public void adjustHappiness(float delta) {
-        this.happiness = Math.max(0.0f, Math.min(100.0f, this.happiness + delta));
+        setHappiness(Math.max(0.0f, Math.min(100.0f, this.happiness + delta)));
     }
 
     public int getRevision() {
@@ -912,7 +916,11 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
      * @param newName The new name for the town
      */
     public void setName(String newName) {
+        if (java.util.Objects.equals(this.name, newName)) {
+            return;
+        }
         this.name = newName;
+        markChanged();
     }
 
     public long getPopulation() {
@@ -925,6 +933,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         long after = economy.getPopulation();
         if (!loading && before != after) {
             com.quackers29.businesscraft.debug.production.ProductionEvents.population(this, before, after);
+            markDirty();
         }
     }
 
@@ -937,11 +946,16 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     }
 
     public void setTouristSpawningEnabled(boolean enabled) {
+        if (this.touristSpawningEnabled == enabled) {
+            return;
+        }
         this.touristSpawningEnabled = enabled;
+        markChanged();
     }
 
     public void addVisitor(UUID fromTownId) {
         visitors.merge(fromTownId, 1L, Long::sum);
+        markChanged();
     }
 
     public int getPendingTouristSpawns() {
@@ -1011,6 +1025,24 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     @Override
     public UUID getTownId() {
         return id;
+    }
+
+    private void markChanged() {
+        if (!loading) {
+            markDirty();
+        }
+    }
+
+    /**
+     * Flags the saved data for writing without bumping {@link #getRevision()}, for values that
+     * creep every tick (research progress, restocking) and must not trigger a client sync each time.
+     */
+    public void markSaveNeeded() {
+        for (TownManager manager : TownManager.getAllInstances()) {
+            if (manager.getTown(id) == this) {
+                manager.markDirty();
+            }
+        }
     }
 
     @Override

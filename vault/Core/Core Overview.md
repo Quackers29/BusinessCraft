@@ -20,6 +20,9 @@ Contract viewmodels and payment board entries format timestamps using server-cap
 - World visualizations cost nothing while idle and draw only from positions the server sent; they never scan loaded chunks.
 - Blocks are singletons and hold no per-world or per-player state.
 
+## Server state
+- `WorldStateReset` releases server-side statics for both loaders: a dimension unload drops that level's town manager, contract board and path sessions; after the server has stopped (and saved) path sessions, boundary tracking, tourist allocations and the global market are cleared too.
+
 ## Networking & Packet Security
 All **56 concrete network packets** (32 C2S + 24 S2C, plus 2 abstract base classes `BaseBlockEntityPacket` and `BaseViewModelSyncPacket`) implement `BCPacket` and are declared once in `CommonPackets.ALL` as `PacketDescriptor<T>` records (`ResourceLocation id`, `Direction` `C2S`/`S2C`, `Class<T> type`, `encoder`, `decoder`, `handler`). Handlers receive a typed `PacketContext` (`sender()`, `direction()`, `enqueueWork(Runnable)`) supplied by the loader adapters (`ForgeModMessages` on Forge, `FabricModMessages` on Fabric), with no duplicated registration lists or reflection.
 

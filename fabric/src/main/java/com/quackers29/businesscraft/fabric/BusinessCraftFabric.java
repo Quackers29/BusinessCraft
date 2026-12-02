@@ -161,6 +161,11 @@ public class BusinessCraftFabric implements ModInitializer {
             }
         });
 
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents.UNLOAD.register(
+                (server, level) -> com.quackers29.businesscraft.event.WorldStateReset.onLevelUnload(level));
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(
+                server -> com.quackers29.businesscraft.event.WorldStateReset.onServerStopped());
+
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents
                 .modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.BUILDING_BLOCKS)
                 .register(entries -> {

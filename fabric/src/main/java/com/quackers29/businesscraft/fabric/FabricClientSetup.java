@@ -41,9 +41,8 @@ public class FabricClientSetup implements ClientModInitializer {
             // Initialize common client setup (key handlers, render events)
             CommonClientSetup.init();
 
-            EntityModelLayerRegistry.registerModelLayer(
-                    com.quackers29.businesscraft.client.model.TouristModel.LAYER,
-                    com.quackers29.businesscraft.client.model.TouristModel::createBodyLayer);
+            CommonClientSetup.registerLayerDefinitions(
+                    (location, definition) -> EntityModelLayerRegistry.registerModelLayer(location, definition::get));
 
             // Register entity renderers
             CommonClientSetup.registerRenderers((type, provider) -> {
@@ -63,7 +62,7 @@ public class FabricClientSetup implements ClientModInitializer {
      */
     private void registerClientPackets() {
         try {
-            FabricModMessages.registerClientPackets();
+            FabricClientModMessages.register();
             LOGGER.info("Client packet handlers registered");
         } catch (Exception e) {
             LOGGER.warn("Could not register client packet handlers", e);
