@@ -331,7 +331,7 @@ public class UpgradeStatusViewModelBuilder {
         List<String> costStrings = new ArrayList<>();
         for (ResourceAmount cost : costs) {
             // Skip requirements (tourism stats, pop, etc.)
-            if (cost.resourceId.startsWith("tourism_") || cost.resourceId.equals("pop")) {
+            if (isRequirement(cost.resourceId)) {
                 continue;
             }
             
@@ -356,7 +356,7 @@ public class UpgradeStatusViewModelBuilder {
         List<String> reqStrings = new ArrayList<>();
         for (ResourceAmount cost : costs) {
             // Only include requirements (tourism stats, pop, etc.)
-            if (cost.resourceId.startsWith("tourism_") || cost.resourceId.equals("pop")) {
+            if (isRequirement(cost.resourceId)) {
                 String resourceName = formatResourceName(cost.resourceId);
                 String amountStr = formatAmount(cost.amount);
                 reqStrings.add(resourceName + ": " + amountStr);
@@ -368,6 +368,12 @@ public class UpgradeStatusViewModelBuilder {
         }
         
         return String.join(", ", reqStrings);
+    }
+
+    /** Town statistics a node asks for but never spends. */
+    private static boolean isRequirement(String resourceId) {
+        return resourceId.equals("tourism") || resourceId.startsWith("tourism_")
+                || resourceId.equals("pop") || resourceId.equals("happiness");
     }
 
     /**
