@@ -259,6 +259,11 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         }
     }
 
+    /** Shows a popup over this screen, or clears it with null. */
+    public void setActivePopup(BCPopupScreen popup) {
+        this.activePopup = popup;
+    }
+
     // ModalStateProvider implementation
     @Override
     public BCPopupScreen getActivePopup() {

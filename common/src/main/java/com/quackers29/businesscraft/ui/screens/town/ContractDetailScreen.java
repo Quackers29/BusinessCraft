@@ -9,6 +9,7 @@ import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
 import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;
+import com.quackers29.businesscraft.ui.util.UiRules;
 import com.quackers29.businesscraft.ui.util.UiTextWrap;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -290,10 +291,9 @@ public class ContractDetailScreen extends Screen {
                     String bidText = truncate(bid.bidderName(), 15) + ": " + bid.amountDisplay();
                     if (bid.isHighest()) {
                         bidText += " ⭐";
-                        g.drawString(font, bidText, x + 20, textY, UiTheme.ON_BG);
-                    } else {
-                        g.drawString(font, bidText, x + 20, textY, valueColor);
                     }
+                    g.drawString(font, UiTextWrap.ellipsize(bidText, WINDOW_WIDTH - 40, this.font::width),
+                            x + 20, textY, bid.isHighest() ? UiTheme.ON_BG : valueColor);
 
                     textY += 12;
                     count++;
@@ -339,9 +339,9 @@ public class ContractDetailScreen extends Screen {
                 textY += 12;
             }
 
-            g.drawString(font, "Status:", x + 20, textY, labelColor);
+            g.drawString(font, "Courier:", x + 20, textY, labelColor);
             if (detailViewModel.getCourierName() != null) {
-                g.drawString(font, detailViewModel.getCourierName(), x + 90, textY, UiTheme.ON_BG);
+                g.drawString(font, truncate(detailViewModel.getCourierName(), 18), x + 90, textY, UiTheme.ON_BG);
                 textY += 12;
 
                 if (detailViewModel.getDeliveryProgressDisplay() != null) {
@@ -366,10 +366,7 @@ public class ContractDetailScreen extends Screen {
     }
 
     private String truncate(String text, int maxChars) {
-        if (text == null) {
-            return "";
-        }
-        return UiTextWrap.ellipsize(text, WINDOW_WIDTH - 100, this.font::width);
+        return UiTextWrap.ellipsize(UiRules.truncate(text, maxChars), WINDOW_WIDTH - 100, this.font::width);
     }
 
     @Override
