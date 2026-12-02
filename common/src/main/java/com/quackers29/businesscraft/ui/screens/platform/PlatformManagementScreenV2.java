@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens.platform;
 
+import com.quackers29.businesscraft.ui.util.UiRules;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -134,7 +135,7 @@ public class PlatformManagementScreenV2 extends Screen {
         // Enable auto-scrolling - let UIGrid calculate visible rows from available
         // height
         platformListGrid.withVerticalScrollAuto(true);
-        platformListGrid.updateTotalRows(platforms.size()); // Use actual platform count, not forced minimum
+        platformListGrid.updateTotalRows(UiRules.platformListRows(platforms.size()));
 
         // Populate with initial data
         populateGridWithPlatforms();
@@ -158,8 +159,7 @@ public class PlatformManagementScreenV2 extends Screen {
         platformListGrid.clearElements();
 
         // Always update total rows to handle dynamic changes
-        int header = platforms.isEmpty() ? 0 : 1;
-        platformListGrid.updateTotalRows(platforms.size() + header);
+        platformListGrid.updateTotalRows(UiRules.platformListRows(platforms.size()));
 
         populateGridWithPlatforms();
     }

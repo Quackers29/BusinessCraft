@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.menu.TownInterfaceMenu;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.ui.managers.*;
 import com.quackers29.businesscraft.ui.screens.BaseTownScreen;
+import com.quackers29.businesscraft.ui.util.ChangeWatcher;
 import com.quackers29.businesscraft.ui.tabs.ProductionTab;
 import com.quackers29.businesscraft.ui.tabs.ResourcesTab;
 import net.minecraft.network.chat.Component;
@@ -32,6 +33,8 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
 
     // Dependency container for coordinated functionality
     private TownScreenDependencies dependencies;
+
+    private final ChangeWatcher<String> townNameWatcher = new ChangeWatcher<>();
 
     public TownInterfaceScreen(TownInterfaceMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -70,6 +73,15 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
         }
     }
 
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        // A rename arrives as a block entity update; the cached values have to be dropped for it to show.
+        if (townNameWatcher.changed(menu.getTownName())) {
+            invalidateCache();
+        }
+    }
+
     private void syncBottomButtonLayout() {
         buttonManager.updateScreenPosition(this.leftPos, this.topPos, this.imageWidth, this.imageHeight,
                 getBottomButtonGap(), getBottomButtonRowHeight());
@@ -87,7 +99,8 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
 
             // Send a packet to register the player exit UI to show platform indicators
             BlockPos blockPos = this.menu.getBlockPos();
-            if (blockPos != null) {
+            // The screen is also removed while disconnecting, when nothing can be sent.
+            if (blockPos != null && this.minecraft != null && this.minecraft.getConnection() != null) {
                 // Send a packet to the server to register player exit UI
                 PlatformAccess.getNetworkMessages().sendToServer(new PlayerExitUIPacket(blockPos));
                 DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Player exit UI packet sent");

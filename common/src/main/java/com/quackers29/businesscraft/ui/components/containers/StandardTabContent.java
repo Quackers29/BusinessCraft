@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.ui.components.basic.BCComponent;
 import com.quackers29.businesscraft.ui.grid.StatusSymbol;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
 import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
+import com.quackers29.businesscraft.ui.util.UiRules;
 import com.quackers29.businesscraft.ui.util.UiTextWrap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -211,7 +212,8 @@ public class StandardTabContent extends BCComponent {
         String hovered = null;
         for (Row row : rows) {
             int rowBottom = cursor + row.height();
-            boolean over = mouseX >= x && mouseX < x + width && mouseY >= cursor && mouseY < rowBottom;
+            boolean over = mouseX >= x && mouseX < x + width && mouseY >= cursor && mouseY < rowBottom
+                    && UiRules.inViewport(mouseY, viewTop, viewH);
             if (over && row.tooltip() != null) {
                 hovered = row.tooltip();
             }
@@ -274,21 +276,13 @@ public class StandardTabContent extends BCComponent {
                         .drawBorder(true);
 
                 // This method automatically enables scrolling if needed
-                Map<Item, Integer> intItems = items.entrySet().stream()
-                        .collect(java.util.stream.Collectors.toMap(
-                                Map.Entry::getKey,
-                                e -> e.getValue().intValue()
-                        ));
+                Map<Item, Integer> intItems = UiRules.toIntQuantities(items);
                 grid.withItemQuantityPairs(intItems, tooltips, names, TEXT_HIGHLIGHT);
                 DebugConfig.debug(LOGGER, DebugConfig.UI_STANDARD_TAB_CONTENT,
                         "Grid created with scrolling enabled: {}", items.size() > 4);
             } else {
                 // Update existing grid with new data while preserving scroll state
-                Map<Item, Integer> intItems = items.entrySet().stream()
-                        .collect(java.util.stream.Collectors.toMap(
-                                Map.Entry::getKey,
-                                e -> e.getValue().intValue()
-                        ));
+                Map<Item, Integer> intItems = UiRules.toIntQuantities(items);
                 grid.updateItemQuantityPairs(intItems, tooltips, names, TEXT_HIGHLIGHT);
             }
 

@@ -5,7 +5,6 @@ import com.quackers29.businesscraft.network.packets.town.SetTownNamePacket;
 import com.quackers29.businesscraft.ui.builders.BCComponentFactory;
 import com.quackers29.businesscraft.ui.modal.core.BCPopupScreen;
 import com.quackers29.businesscraft.ui.screens.BaseTownScreen;
-import com.quackers29.businesscraft.menu.TownInterfaceMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.player.LocalPlayer;
@@ -56,28 +55,25 @@ public class TownNamePopupManager {
                 currentTownName, // Initial value
                 result -> {
                     // Handle the result
-                    if (result.isConfirmed() && !result.getStringValue().isEmpty()) {
-                        String newName = result.getStringValue().trim();
-                        
-                        // Send packet to update town name on the server
-                        PlatformAccess.getNetworkMessages().sendToServer(
-                            new SetTownNamePacket(blockPos, newName)
-                        );
-                        
-                        // Provide immediate client-side feedback
-                        TownNamePopupManager.sendChatMessage("Changing town name to: " + newName);
+                    if (result.isConfirmed()) {
+                        TownNameInput.normalize(result.getStringValue()).ifPresentOrElse(newName -> {
+                            // Send packet to update town name on the server
+                            PlatformAccess.getNetworkMessages().sendToServer(
+                                new SetTownNamePacket(blockPos, newName)
+                            );
+
+                            // Provide immediate client-side feedback
+                            TownNamePopupManager.sendChatMessage("Changing town name to: " + newName);
+                        }, () -> TownNamePopupManager.sendChatMessage("Town name cannot be blank"));
                     }
-                    
-                    // Close the popup by clearing it from the screen
-                    clearScreenActivePopup(screen);
-                    activePopup = null;
-                    DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Town name popup closed");
+
+                    closeActivePopup();
                 }
             );
             
             // Set the popup as active for rendering
             if (activePopup != null) {
-                setScreenActivePopup(screen, activePopup);
+                screen.setActivePopup(activePopup);
                 activePopup.focusInput(); // Focus the input field for immediate typing
                 DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Town name popup set as active with input focused");
             }
@@ -89,25 +85,13 @@ public class TownNamePopupManager {
     }
     
     /**
-     * Gets the current town name from the screen's cache.
+     * Gets the current town name from the screen's cache, or from the menu.
      */
     private String getCurrentTownName() {
-        try {
-            if (screen instanceof com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen) {
-                return ((com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen) screen).getCachedTownName();
-            }
-            
-            // Fallback: try to get from menu
-            if (screen.getMenu() instanceof TownInterfaceMenu) {
-                // TODO: Add method to get town name from menu if available
-                return "Unknown Town";
-            }
-            
-            return "Unknown Town";
-        } catch (Exception e) {
-            LOGGER.warn("Failed to get current town name", e);
-            return "Unknown Town";
+        if (screen instanceof com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen townScreen) {
+            return townScreen.getCachedTownName();
         }
+        return screen.getMenu().getTownName();
     }
     
     /**
@@ -125,6 +109,7 @@ public class TownNamePopupManager {
     public void closeActivePopup() {
         if (activePopup != null) {
             activePopup = null;
+            screen.setActivePopup(null);
             DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Active popup closed");
         }
     }
@@ -151,41 +136,4 @@ public class TownNamePopupManager {
             }
         }
     }
-    
-    /**
-     * Sets the active popup on the screen using reflection to access the protected field.
-     * 
-     * @param screen The screen to set the popup on
-     * @param popup The popup to set as active
-     */
-    private void setScreenActivePopup(BaseTownScreen<?> screen, BCPopupScreen popup) {
-        try {
-            // Use reflection to access the protected activePopup field
-            java.lang.reflect.Field activePopupField = BaseTownScreen.class.getDeclaredField("activePopup");
-            activePopupField.setAccessible(true);
-            activePopupField.set(screen, popup);
-            DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Successfully set activePopup on screen via reflection");
-        } catch (Exception e) {
-            LOGGER.error("Failed to set activePopup on screen", e);
-            throw new RuntimeException("Cannot set popup on screen", e);
-        }
-    }
-    
-    /**
-     * Clears the active popup from the screen using reflection to access the protected field.
-     * 
-     * @param screen The screen to clear the popup from
-     */
-    private void clearScreenActivePopup(BaseTownScreen<?> screen) {
-        try {
-            // Use reflection to access the protected activePopup field
-            java.lang.reflect.Field activePopupField = BaseTownScreen.class.getDeclaredField("activePopup");
-            activePopupField.setAccessible(true);
-            activePopupField.set(screen, null);
-            DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Successfully cleared activePopup on screen via reflection");
-        } catch (Exception e) {
-            LOGGER.error("Failed to clear activePopup on screen", e);
-            throw new RuntimeException("Cannot clear popup on screen", e);
-        }
-    }
-} 
+}

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens;
 
+import com.quackers29.businesscraft.ui.util.ScreenLifecycleGuard;
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
@@ -45,9 +46,6 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         return this.minecraft;
     }
 
-    // Static field to preserve active tab across screen switches
-    private static String lastActiveTab = "overview";
-
     // Theme access - use static constants directly from TownInterfaceTheme
     // No need for instance since it's a utility class
 
@@ -70,7 +68,7 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
     protected TownDataCacheManager cacheManager;
 
     // Resource cleanup management
-    private boolean isCleanedUp = false;
+    private final ScreenLifecycleGuard lifecycle = new ScreenLifecycleGuard();
 
     private TownScreenLayout.Chrome layoutChrome = new TownScreenLayout.Chrome(
             TownScreenLayout.DEFAULT_TITLE_MARGIN,
@@ -144,6 +142,11 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
 
     @Override
     protected void init() {
+        // Returning from a child screen reuses this instance after removed() released its managers.
+        lifecycle.init(() -> {
+            initializeManagers();
+            initializeSpecificManagers();
+        });
         super.init();
         applyTownLayout();
 
@@ -225,8 +228,8 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
      */
     public void saveActiveTab() {
         if (tabPanel != null && tabPanel.getActiveTabId() != null) {
-            lastActiveTab = tabPanel.getActiveTabId();
-            DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Saved active tab: {}", lastActiveTab);
+            TownTabMemory.remember(tabPanel.getActiveTabId());
+            DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Saved active tab: {}", TownTabMemory.get());
         }
     }
 
@@ -234,9 +237,9 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
      * Restores the previously saved active tab.
      */
     private void restoreActiveTab() {
-        if (tabPanel != null && lastActiveTab != null) {
-            tabPanel.setActiveTab(lastActiveTab);
-            DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Restored active tab: {}", lastActiveTab);
+        if (tabPanel != null) {
+            tabPanel.setActiveTab(TownTabMemory.get());
+            DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Restored active tab: {}", TownTabMemory.get());
         }
     }
 
@@ -254,6 +257,11 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
                                 net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
             }
         }
+    }
+
+    /** Shows a popup over this screen, or clears it with null. */
+    public void setActivePopup(BCPopupScreen popup) {
+        this.activePopup = popup;
     }
 
     // ModalStateProvider implementation
@@ -456,18 +464,18 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
 
     // ===== Lifecycle Management =====
 
+    /** Runs on every way out of the screen: closing it or switching with {@code setScreen}. */
     @Override
-    public void onClose() {
-        if (!isCleanedUp) {
+    public void removed() {
+        lifecycle.removed(() -> {
             try {
+                saveActiveTab();
                 performSafeCleanup();
             } catch (Exception e) {
                 LOGGER.error("Error during screen cleanup", e);
-            } finally {
-                isCleanedUp = true;
-                super.onClose();
             }
-        }
+        });
+        super.removed();
     }
 
     /**

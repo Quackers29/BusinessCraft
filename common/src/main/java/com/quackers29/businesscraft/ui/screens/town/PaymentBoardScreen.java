@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.menu.PaymentBoardMenu;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;
 import com.quackers29.businesscraft.ui.util.ScreenNavigationHelper;
+import com.quackers29.businesscraft.ui.util.UiRules;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
 import com.quackers29.businesscraft.town.data.RewardEntry;
 import com.quackers29.businesscraft.town.data.ClaimStatus;
@@ -47,6 +48,10 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
     private static final int PAYMENT_BOARD_Y = HEADER_HEIGHT + ELEMENT_SPACING;
     private static final int PAYMENT_BOARD_WIDTH = 300; // Restore full width for screen centering
     private static final int PAYMENT_BOARD_HEIGHT = 60; // Original height - fit 3 rows with reduced margins
+
+    // Reward rows that fit: grid height (PAYMENT_BOARD_HEIGHT - 6) over row height 16 plus spacing 2
+    private static final int REWARD_ROW_PITCH = 18;
+    private static final int VISIBLE_REWARD_ROWS = (PAYMENT_BOARD_HEIGHT - 6) / REWARD_ROW_PITCH;
 
     // Buffer storage section - centered in wider screen
     private static final int BUFFER_START_X = 90; // Centered for 340px screen width
@@ -342,11 +347,7 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
                 .drawBackground(false) // Don't draw background, we handle it ourselves
                 .drawBorder(false);
 
-        // Set up scrolling if we have more than 3 rewards
-        if (currentRewards.size() > 3) {
-            paymentBoardGrid.withVerticalScrollAuto(true); // Auto-calculate visible rows based on available height
-            paymentBoardGrid.updateTotalRows(currentRewards.size());
-        }
+        applyRewardScrolling();
 
         // Add initial data
         populateGridWithRewards();
@@ -359,13 +360,20 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
         // Clear existing elements but preserve grid structure and scroll state
         paymentBoardGrid.clearElements();
 
-        // Update total rows if needed
-        if (currentRewards.size() > 3) {
-            paymentBoardGrid.updateTotalRows(currentRewards.size());
-        }
+        applyRewardScrolling();
 
         // Repopulate with new data
         populateGridWithRewards();
+    }
+
+    /** Turns scrolling on or off as the reward count crosses what the section can show. */
+    private void applyRewardScrolling() {
+        boolean scroll = UiRules.needsScroll(currentRewards.size(), VISIBLE_REWARD_ROWS);
+        if (!scroll) {
+            paymentBoardGrid.setVerticalScrollOffset(0);
+        }
+        paymentBoardGrid.withVerticalScrollAuto(scroll);
+        paymentBoardGrid.updateTotalRows(Math.max(1, currentRewards.size()));
     }
 
     /**

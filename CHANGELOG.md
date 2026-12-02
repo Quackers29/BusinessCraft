@@ -74,6 +74,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pre-alpha migration paths: block-entity visit history, `communalStorage`, `escrow`, name-only visit records, town `PathStart`/`PathEnd`, and the old `biomes.csv` column-order warning.
 - `TouristRouteDiscoverySimulator`, the unused route, debug, territory and quest visualization types, and other dead UI, cache and town manager methods.
 
+### UI polish, toggle colours and client lifecycle (V1 follow-up Phase 6)
+- Toggles are light green when on and light red when off. Button and toggle labels are dark on light fills (gold Contracts button, hovered Trade button). The Platform Interface toggle reads `Enabled` or `Disabled`.
+- The Overview tab updates on a town rename. Leaving a town screen by any route releases it and notifies the server.
+- The Platform Interface screen is fed by the server, so it no longer says "This platform is inactive" when the Town Centre is beyond render distance. New `platforms.screenRefreshTicks` (default 40).
+- The Contracts Board has previous/next page buttons on the Auction and Active tabs.
+- Fixed: popup buttons clickable where drawn; blank town names refused; payment board scrolling past three rewards; last platform clipped in Manage Platforms; town map losing preloaded towns; overlong bidder names and a duplicate "Status:" on contract details; resource list order; tooltips from scrolled-off overview rows; leaderboard scrollbar clicks opening a town; visit times ignoring `display.timezone`.
+- The F4 town debug overlay resets on disconnect, asks for data at most once per `debug.overlayRefreshTicks` (default 20), stops scrolling at the end of its list (`debug.overlayScrollStep`, default 15), leaves the mouse wheel to open screens, and ignores F4 while a screen or chat is open.
+- Platform path mode and the remembered town tab no longer carry into another world. A town boundary reply that arrives at once is no longer dropped. A tourist with an outfit index that has no texture wears outfit 0.
+
 ### Forge/Fabric parity, persistence and cleanup (V1 follow-up Phase 3)
 - A freshly placed Town Centre now works with hoppers and pipes at once on both loaders (it previously needed a chunk reload on Forge).
 - The Town Centre input slot only takes plain town resources (`items.csv` entries and their equivalents) and contract cargo. Other, enchanted, damaged or renamed items are refused instead of being destroyed.

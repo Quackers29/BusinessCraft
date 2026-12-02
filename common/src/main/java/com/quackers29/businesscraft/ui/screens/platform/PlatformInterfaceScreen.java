@@ -2,7 +2,6 @@ package com.quackers29.businesscraft.ui.screens.platform;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
-import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.client.PlatformPathKeyHandler;
 import com.quackers29.businesscraft.menu.PlatformInterfaceMenu;
 import com.quackers29.businesscraft.network.packets.platform.ResetPlatformPathPacket;
@@ -59,6 +58,10 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
     private boolean smokeDataReceived;
     private String smokePlatformName = "";
     private final List<Hit> hits = new ArrayList<>();
+    /** The platform as last sent by the server. Edited optimistically until the next snapshot. */
+    private Platform snapshot;
+    private String snapshotTownName = "";
+    private int ticksSinceRequest;
     private int scroll;
     private int contentHeight;
     private int bodyTop;
@@ -74,12 +77,23 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
         this.imageHeight = 360;
     }
 
-    public void receiveDestinations(String platformName, Map<UUID, String> names, Map<UUID, Boolean> enabled,
-            Map<UUID, Integer> distances, Map<UUID, String> directions, DestinationMode mode,
-            List<RefreshDestinationsPacket.LearnedRouteEntry> learned) {
+    public void receiveDestinations(RefreshDestinationsPacket packet) {
+        PlatformInterfaceEntity entity = entity();
+        if (entity != null && entity.getPlatformId() != null
+                && !entity.getPlatformId().equals(packet.getPlatformId())) {
+            return;
+        }
+        this.snapshot = packet.getPlatformTag() == null ? null : Platform.fromNBT(packet.getPlatformTag());
+        this.snapshotTownName = packet.getTownName();
+        Map<UUID, String> names = packet.getTownNames();
+        Map<UUID, Boolean> enabled = packet.getEnabledState();
+        Map<UUID, Integer> distances = packet.getTownDistances();
+        Map<UUID, String> directions = packet.getTownDirections();
+        DestinationMode mode = packet.getDestinationMode();
+        List<RefreshDestinationsPacket.LearnedRouteEntry> learned = packet.getLearnedRoutes();
         destinations.clear();
         learnedRoutes.clear();
-        this.smokePlatformName = platformName == null ? "" : platformName;
+        this.smokePlatformName = snapshot == null || snapshot.getName() == null ? "" : snapshot.getName();
         this.smokeDataReceived = true;
         if (mode != null) {
             this.destinationMode = mode;
@@ -138,9 +152,25 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
         }
         PlatformAccess.getNetworkMessages().sendToServer(
                 new com.quackers29.businesscraft.network.packets.ui.RequestTownPlatformDataPacket(entity.getTownId()));
-        if (entity.getTownCentre() != null && entity.getPlatformId() != null) {
-            PlatformAccess.getNetworkMessages().sendToServer(
-                    new OpenDestinationsUIPacket(entity.getTownCentre(), entity.getPlatformId()));
+        requestSnapshot();
+    }
+
+    private void requestSnapshot() {
+        ticksSinceRequest = 0;
+        PlatformInterfaceEntity entity = entity();
+        if (entity == null || !entity.isActive() || entity.getTownCentre() == null || entity.getPlatformId() == null
+                || PlatformAccess.getNetworkMessages() == null) {
+            return;
+        }
+        PlatformAccess.getNetworkMessages().sendToServer(
+                new OpenDestinationsUIPacket(entity.getTownCentre(), entity.getPlatformId()));
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (++ticksSinceRequest >= com.quackers29.businesscraft.config.ConfigLoader.platformScreenRefreshTicks) {
+            requestSnapshot();
         }
     }
 
@@ -159,13 +189,19 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
 
         PlatformInterfaceEntity entity = entity();
         Platform platform = currentPlatform();
-        drawHeader(graphics, entity, platform);
+        drawHeader(graphics, platform);
 
         int headerBottom = panelY + headerHeight();
         this.bodyTop = headerBottom;
         this.bodyHeight = panelH - headerHeight() - (compact() ? 4 : 6);
-        if (entity == null || !entity.isActive() || platform == null) {
-            String reason = entity == null || entity.getInactiveReason() == null
+        PlatformScreenState state = PlatformScreenState.of(entity != null, entity != null && entity.isActive(),
+                platform != null);
+        if (state == PlatformScreenState.LOADING) {
+            graphics.drawString(this.font, "Loading platform data…", panelX + 16, headerBottom + 12, MUTED, false);
+            return;
+        }
+        if (state == PlatformScreenState.INACTIVE) {
+            String reason = entity.getInactiveReason() == null
                     ? "it is not linked to a town"
                     : Component.translatable(entity.getInactiveReason()).getString();
             graphics.drawString(this.font, "This platform is inactive.", panelX + 16, headerBottom + 12, RED, false);
@@ -212,13 +248,13 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
         graphics.drawString(this.font, mark, x + (back - textW) / 2, y + (back - 8) / 2, WHITE, false);
     }
 
-    private void drawHeader(GuiGraphics graphics, PlatformInterfaceEntity entity, Platform platform) {
+    private void drawHeader(GuiGraphics graphics, Platform platform) {
         boolean tight = compact();
         int nameY = panelY + (tight ? 7 : 10);
         String name = platform != null && platform.getName() != null ? platform.getName() : "Platform";
         graphics.drawString(this.font, name, panelX + 28, nameY, WHITE, false);
-        String town = townName(entity);
-        if (town != null) {
+        String town = snapshotTownName;
+        if (!town.isEmpty()) {
             int width = this.font.width(town);
             graphics.drawString(this.font, town, panelX + panelW - 14 - width, nameY, AQUA, false);
         }
@@ -230,7 +266,7 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
         String dest = destinationChipLabel(platform);
         int chipY = panelY + (tight ? 22 : 32);
         int chipX = panelX + 4 + backSize() + 6;
-        String state = enabled ? "Enabled" : "Disabled";
+        String state = toggleLabel(enabled);
         if (panelW < 360) {
             chip(graphics, chipX, chipY, state, enabled ? ON_FG : OFF_FG, enabled ? ON_BG : OFF_BG);
             String rest = (path ? "Path set" : "No path") + "  ·  " + dest;
@@ -238,11 +274,16 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
             graphics.drawString(this.font, fit(rest, panelW - (chipX - panelX) - stateW - 8),
                     chipX + stateW, chipY + 4, MUTED, false);
         } else {
-            chip(graphics, chipX, chipY, enabled ? "Enabled" : "Disabled",
+            chip(graphics, chipX, chipY, state,
                     enabled ? ON_FG : OFF_FG, enabled ? ON_BG : OFF_BG);
             chip(graphics, panelX + 110, chipY, path ? "Path set" : "No path", path ? GREEN : GOLD, SECTION);
             chip(graphics, panelX + 200, chipY, dest, GOLD, SECTION);
         }
+    }
+
+    /** Toggles name the current state, matching their colour. */
+    private static String toggleLabel(boolean enabled) {
+        return enabled ? "Enabled" : "Disabled";
     }
 
     private int countAllowed() {
@@ -287,7 +328,7 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
         int gap = tight ? 4 : 14;
         y = sectionTitle(graphics, x, y, "Platform");
         boolean on = platform.isEnabled();
-        control(graphics, "toggle", on ? "Disable platform" : "Enable platform",
+        control(graphics, "toggle", toggleLabel(on),
                 x, y, Math.min(180, inner), buttonH, mouseX, mouseY, true,
                 on ? ON_BG : OFF_BG, on ? ON_FG : OFF_FG);
         y += buttonH + gap;
@@ -578,13 +619,19 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
     }
 
     private void toggleDestination(PlatformInterfaceEntity entity, Platform platform, UUID townId) {
-        boolean next = !platform.isDestinationEnabled(townId);
-        platform.setDestinationEnabled(townId, next);
+        // Flip what the row shows; the platform copy can be older than the destination list.
+        Destination row = null;
         for (Destination destination : destinations) {
             if (destination.id.equals(townId)) {
-                destination.enabled = next;
+                row = destination;
             }
         }
+        if (row == null) {
+            return;
+        }
+        boolean next = !row.enabled;
+        row.enabled = next;
+        platform.setDestinationEnabled(townId, next);
         if (PlatformAccess.getNetworkMessages() == null) {
             return;
         }
@@ -632,17 +679,6 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
                 + "   →   " + end.getX() + ", " + end.getY() + ", " + end.getZ();
     }
 
-    private String townName(PlatformInterfaceEntity entity) {
-        if (entity == null || entity.getTownCentre() == null || this.minecraft == null || this.minecraft.level == null) {
-            return null;
-        }
-        BlockEntity be = this.minecraft.level.getBlockEntity(entity.getTownCentre());
-        if (be instanceof TownInterfaceEntity town && town.getTownName() != null && !town.getTownName().isEmpty()) {
-            return town.getTownName();
-        }
-        return null;
-    }
-
     private PlatformInterfaceEntity entity() {
         if (this.minecraft == null || this.minecraft.level == null) {
             return null;
@@ -652,21 +688,7 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
     }
 
     private Platform currentPlatform() {
-        PlatformInterfaceEntity entity = entity();
-        if (entity == null || entity.getPlatformId() == null || entity.getTownCentre() == null
-                || this.minecraft == null || this.minecraft.level == null) {
-            return null;
-        }
-        BlockEntity be = this.minecraft.level.getBlockEntity(entity.getTownCentre());
-        if (!(be instanceof TownInterfaceEntity town)) {
-            return null;
-        }
-        for (Platform platform : town.getPlatforms()) {
-            if (entity.getPlatformId().equals(platform.getId())) {
-                return platform;
-            }
-        }
-        return null;
+        return snapshot;
     }
 
     @Override
@@ -699,7 +721,7 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
         return List.copyOf(learnedRoutes);
     }
 
-    /** Platform power toggle from the synced block entity, or null when that list has not arrived. */
+    /** Platform power toggle from the server snapshot, or null when it has not arrived. */
     public Boolean smokePlatformEnabled() {
         Platform platform = currentPlatform();
         return platform == null ? null : platform.isEnabled();

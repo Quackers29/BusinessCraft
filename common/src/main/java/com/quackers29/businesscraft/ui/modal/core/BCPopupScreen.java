@@ -350,15 +350,13 @@ public class BCPopupScreen extends BCPanel {
         guiGraphics.vLine(popupX + this.width - 1, popupY, popupY + this.height - 1, frame);
         
         // Define layout constants
-        final int padding = com.quackers29.businesscraft.ui.theme.UiTheme.SPACE_4;
+        final int padding = PopupButtonLayout.PADDING;
         final int titleHeight = 30;
         
         // Render buttons
-        int buttonY = popupY + this.height - padding - 20;
-        int buttonSpacing = 10;
-        int buttonWidth = 100;
-        int totalButtonWidth = (buttonWidth * 2) + buttonSpacing;
-        int buttonStartX = popupX + (this.width - totalButtonWidth) / 2;
+        PopupButtonLayout buttons = PopupButtonLayout.of(popupX, popupY, this.width, this.height);
+        int buttonY = buttons.y();
+        int buttonWidth = PopupButtonLayout.BUTTON_WIDTH;
         
         // Draw title - centered at top
         Object fontObj = clientHelper.getFont();
@@ -380,28 +378,28 @@ public class BCPopupScreen extends BCPanel {
             }
             
             guiGraphics.fill(
-                buttonStartX, 
+                buttons.cancelX(), 
                 buttonY, 
-                buttonStartX + buttonWidth, 
+                buttons.cancelX() + buttonWidth, 
                 buttonY + 20, 
                 com.quackers29.businesscraft.ui.theme.UiTheme.OFF_BG
             );
             String cancel = "Cancel";
             guiGraphics.drawString(font, cancel,
-                    buttonStartX + (buttonWidth - font.width(cancel)) / 2,
+                    buttons.cancelX() + (buttonWidth - font.width(cancel)) / 2,
                     buttonY + 6,
                     com.quackers29.businesscraft.ui.theme.UiTheme.OFF_FG,
                     false);
             
             guiGraphics.fill(
-                buttonStartX + buttonWidth + buttonSpacing, 
+                buttons.okX(), 
                 buttonY, 
-                buttonStartX + buttonWidth * 2 + buttonSpacing, 
+                buttons.okX() + buttonWidth, 
                 buttonY + 20, 
                 com.quackers29.businesscraft.ui.theme.UiTheme.ON_BG
             );
             String ok = "OK";
-            int okX = buttonStartX + buttonWidth + buttonSpacing;
+            int okX = buttons.okX();
             guiGraphics.drawString(font, ok,
                     okX + (buttonWidth - font.width(ok)) / 2,
                     buttonY + 6,
@@ -473,14 +471,7 @@ public class BCPopupScreen extends BCPanel {
         int popupX = (screenWidth - this.width) / 2;
         int popupY = (screenHeight - this.height) / 2;
         
-        // Button dimensions and positions
-        int padding = 20;
-        int buttonY = popupY + this.height - padding - 20;
-        int buttonSpacing = 10;
-        int buttonWidth = 100;
-        int buttonHeight = 20;
-        int totalButtonWidth = (buttonWidth * 2) + buttonSpacing;
-        int buttonStartX = popupX + (this.width - totalButtonWidth) / 2;
+        PopupButtonLayout buttons = PopupButtonLayout.of(popupX, popupY, this.width, this.height);
         
         // Check EditBox click first
         if (vanillaEditBox != null && vanillaEditBox.mouseClicked(mouseX, mouseY, button)) {
@@ -488,19 +479,13 @@ public class BCPopupScreen extends BCPanel {
         }
         
         // Check Cancel button click
-        if (isPointInRegion(
-                buttonStartX, buttonY, 
-                buttonWidth, buttonHeight, 
-                mouseX, mouseY)) {
+        if (buttons.overCancel(mouseX, mouseY)) {
             handleBackButton();
             return true;
         }
         
         // Check OK button click
-        if (isPointInRegion(
-                buttonStartX + buttonWidth + buttonSpacing, buttonY, 
-                buttonWidth, buttonHeight, 
-                mouseX, mouseY)) {
+        if (buttons.overOk(mouseX, mouseY)) {
             handleOkButton();
             return true;
         }

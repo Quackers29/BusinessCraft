@@ -189,13 +189,20 @@ Ordered by priority: **P0** (data loss, duplication, crashes, security) → **P1
 - **World visualization, debug overlay & `ClientStateReset` gaps:** `TownBoundaryVisualizationRenderer.java:43,88-98` sends `BoundarySyncRequestPacket` before `ClientTownIndicatorCache.track(pos)`, dropping fast first-frame replies. `VisualizationManager.java:196-207,242` iterates synchronized lists without locking. `TownDebugOverlay.java:15-26,158-183` is missing from `ClientStateReset` (leaking state across worlds), spams `RequestTownDataPacket` 20/sec for non-ops, and hijacks all mouse scroll without an upper clamp; `TownDebugKeyHandler.java:17` fires `F4` even while typing in chat/screens. `PlatformPathKeyHandler.java:18-20,66` and `BaseTownScreen.lastActiveTab` (`49`) are not registered with `ClientStateReset`. `TouristOutfitLayer.java:25` lacks outfit index bounds validation (minor: `basket`/`tote` handles at `TouristModel.java:317-319,365-367` sit at upper fist edge `y = 7.0–8.0`).
 
 **Fix:**
-- [ ] Restore `OverviewTab.update()`, move `BaseTownScreen` exit cleanup to `removed()`, sync platform snapshot to `PlatformInterfaceScreen` instead of relying on client-loaded Town Centre BE, fix `PaymentBoardScreen` scroll/update order, `PlatformManagementScreenV2` `+ 1` row count, and `TownMapModal.init()` cache preservation.
-- [ ] Align `BCPopupScreen` render/click padding, trim & wire `TownNamePopupManager`, add pagination controls to `ContractBoardScreen`, fix `ContractDetailScreen` truncation & duplicate status, preserve `LinkedHashMap` + clip tooltips in `StandardTabContent`, exclude scrollbar hits in `TownLeaderboardScreen`/`GridInput`, and switch `BCModalGridFactory.formatTime()` to `BCTimeUtils`.
-- [ ] Update `GridElement`/`GridPainter` default toggle colours to `UiTheme.ON_BG`/`OFF_BG`, fix `Contracts` and hovered Trade button text contrast, clarify `PlatformInterfaceScreen` toggle label (`Enabled`/`Disabled`), and add bounds guard in `TouristOutfitLayer`.
-- [ ] Track before requesting in `TownBoundaryVisualizationRenderer`, lock `VisualizationManager` iterations, register `TownDebugOverlay`/`PlatformPathKeyHandler`/`BaseTownScreen.lastActiveTab` with `ClientStateReset`, rate-limit & clamp `TownDebugOverlay`, and ignore `F4` when a screen/chat is open.
+- [x] Restore `OverviewTab.update()`, move `BaseTownScreen` exit cleanup to `removed()`, sync platform snapshot to `PlatformInterfaceScreen` instead of relying on client-loaded Town Centre BE, fix `PaymentBoardScreen` scroll/update order, `PlatformManagementScreenV2` `+ 1` row count, and `TownMapModal.init()` cache preservation.
+- [x] Align `BCPopupScreen` render/click padding, trim & wire `TownNamePopupManager`, add pagination controls to `ContractBoardScreen`, fix `ContractDetailScreen` truncation & duplicate status, preserve `LinkedHashMap` + clip tooltips in `StandardTabContent`, exclude scrollbar hits in `TownLeaderboardScreen`/`GridInput`, and switch `BCModalGridFactory.formatTime()` to `BCTimeUtils`.
+- [x] Update `GridElement`/`GridPainter` default toggle colours to `UiTheme.ON_BG`/`OFF_BG`, fix `Contracts` and hovered Trade button text contrast, clarify `PlatformInterfaceScreen` toggle label (`Enabled`/`Disabled`), and add bounds guard in `TouristOutfitLayer`.
+- [x] Track before requesting in `TownBoundaryVisualizationRenderer`, lock `VisualizationManager` iterations, register `TownDebugOverlay`/`PlatformPathKeyHandler`/`BaseTownScreen.lastActiveTab` with `ClientStateReset`, rate-limit & clamp `TownDebugOverlay`, and ignore `F4` when a screen/chat is open.
+
+**Notes (implementation):**
+- Overview already read its values each frame; the missing piece was that nothing dropped cached values on a rename. The town screen now watches the name and invalidates, and `OverviewTab.update()` is restored.
+- `removed()` also runs when a child screen opens, and several return to the same instance, so `init()` rebuilds the released managers.
+- The outfit guard checks that `outfit_N.png` exists instead of a fixed maximum, because outfits can be added by texture alone (`docs/TOURIST_MODELS.md`).
+- The minor `basket`/`tote` handle remark was not changed: it is not part of the Fix list and the handles are inside the fist region.
+- `BCPopupScreen.setMaxLength(100)` and the other limits and dead code listed under Phase 5 were left to Phase 5.
 
 **Acceptance criteria:**
-- [ ] All toggles render light green = On, light red = Off with legible contrast; Overview refreshes on rename; Contract Board pages beyond 20 items; popup buttons align with visuals; `ClientStateResetTest` covers debug overlay and path key handler.
+- [x] All toggles render light green = On, light red = Off with legible contrast; Overview refreshes on rename; Contract Board pages beyond 20 items; popup buttons align with visuals; `ClientStateResetTest` covers debug overlay and path key handler.
 
 ---
 

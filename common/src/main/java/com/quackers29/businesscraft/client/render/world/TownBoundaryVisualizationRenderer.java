@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Renders circular town boundaries from server-synced radius; integrates with {@link VisualizationManager}. */
 public class TownBoundaryVisualizationRenderer extends WorldVisualizationRenderer {
@@ -105,16 +106,24 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
         List<VisualizationManager.VisualizationEntry> activeEntries = manager
                 .getActiveVisualizations(VisualizationManager.TYPE_TOWN_BOUNDARY);
 
-        for (VisualizationManager.VisualizationEntry entry : activeEntries) {
-            BlockPos pos = entry.getPosition();
-            PlatformAccess.getNetworkMessages().sendToServer(new BoundarySyncRequestPacket(pos));
-            DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS,
-                    "Requested boundary sync for active town at {}", pos);
-        }
+        requestBoundaries(activeEntries.stream().map(VisualizationManager.VisualizationEntry::getPosition).toList(),
+                pos -> {
+                    PlatformAccess.getNetworkMessages().sendToServer(new BoundarySyncRequestPacket(pos));
+                    DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS,
+                            "Requested boundary sync for active town at {}", pos);
+                });
 
         if (!activeEntries.isEmpty()) {
             DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS,
                     "Sent {} boundary sync requests to server", activeEntries.size());
+        }
+    }
+
+    /** Tracks each town before asking for it: a reply for an untracked town is dropped. */
+    static void requestBoundaries(List<BlockPos> positions, Consumer<BlockPos> send) {
+        for (BlockPos pos : positions) {
+            ClientTownIndicatorCache.get().track(pos);
+            send.accept(pos);
         }
     }
 

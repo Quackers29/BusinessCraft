@@ -101,6 +101,8 @@ public class ConfigLoader {
     public static volatile boolean productionEventLog = false;
     /** Empty uses {@code <server run dir>/businesscraft-debug}. */
     public static volatile String productionEventLogDir = "";
+    public static volatile int debugOverlayRefreshTicks = 20;
+    public static volatile int debugOverlayScrollStep = 15;
 
     // Contract Timing Config
     public static volatile double contractAuctionDurationMinutes = 1.0;
@@ -114,6 +116,7 @@ public class ConfigLoader {
     public static volatile int contractVisibleBids = 2;
     public static volatile int platformRadiusStep = 1;
     public static volatile int platformRadiusStepFast = 5;
+    public static volatile int platformScreenRefreshTicks = 40;
 
     // Display Config
     public static volatile String displayTimezone = "UTC";
@@ -364,6 +367,7 @@ public class ConfigLoader {
                 maxPlatformSearchRadius = Math.max(1, configuredMaxRadius);
                 platformRadiusStep = Math.max(1, config.getIntOrElse("platforms.radiusStep", 1));
                 platformRadiusStepFast = Math.max(platformRadiusStep, config.getIntOrElse("platforms.radiusStepFast", 5));
+                platformScreenRefreshTicks = readPositiveInt(config, "platforms.screenRefreshTicks", 40);
                 townNames = config.getOrElse("general.townNames", getDefaultTownNames());
 
                 // Vehicle settings
@@ -443,6 +447,8 @@ public class ConfigLoader {
                 researchWantsIntervalTicks = readPositiveInt(config, "research.wantsIntervalTicks", 100);
                 productionEventLog = config.getOrElse("debug.productionEventLog", false);
                 productionEventLogDir = config.getOrElse("debug.productionEventLogDir", "");
+                debugOverlayRefreshTicks = readPositiveInt(config, "debug.overlayRefreshTicks", 20);
+                debugOverlayScrollStep = readPositiveInt(config, "debug.overlayScrollStep", 15);
 
                 // Trading settings
                 tradingEnabled = config.getOrElse("trading.enabled", false);
@@ -651,6 +657,9 @@ public class ConfigLoader {
                 config.set("platforms.radiusStepFast", platformRadiusStepFast);
                 config.setComment("platforms.radiusStepFast",
                         " Blocks added or removed per click while Shift is held. Default 5.");
+                config.set("platforms.screenRefreshTicks", platformScreenRefreshTicks);
+                config.setComment("platforms.screenRefreshTicks",
+                        " Client ticks between data requests while the Platform Interface screen is open. Default 40.");
 
                 // Vehicle settings
                 config.set("vehicles.enableCreateTrains", enableCreateTrains);
@@ -843,6 +852,12 @@ public class ConfigLoader {
                 config.set("debug.productionEventLogDir", productionEventLogDir);
                 config.setComment("debug.productionEventLogDir",
                         " Directory for the event CSV. Empty uses <run dir>/businesscraft-debug");
+                config.set("debug.overlayRefreshTicks", debugOverlayRefreshTicks);
+                config.setComment("debug.overlayRefreshTicks",
+                        " Client ticks between data requests while the F4 town debug overlay is open. Default 20.");
+                config.set("debug.overlayScrollStep", debugOverlayScrollStep);
+                config.setComment("debug.overlayScrollStep",
+                        " Pixels the F4 town debug overlay moves per mouse wheel notch. Default 15.");
 
                 config.set("jade.platformInterface", jadePlatformInterfaceTooltip);
                 config.setComment("jade.platformInterface",

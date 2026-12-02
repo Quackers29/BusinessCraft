@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.client;
 import com.quackers29.businesscraft.api.EventCallbacks;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RenderHelper;
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.Font;
@@ -17,40 +18,64 @@ public class TownDebugOverlay {
     private static final int HEADER_COLOR = 0xFFFFAA00;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
     private static final int WARNING_COLOR = 0xFFFF5555;
-    private static final int REFRESH_INTERVAL_TICKS = 20;
-    private static final int SCROLL_AMOUNT = 15;
+    private static final int LINES_PER_TOWN = 5;
 
     private static List<TownDebugData> townData = new ArrayList<>();
-    private static long lastRefreshTime = 0;
-    private static long lastUpdateTick = 0;
+    private static int ticksSinceRequest = 0;
     private static int scrollOffset = 0;
+    /** Furthest scroll for the last drawn frame; 0 while everything fits. */
+    private static int maxScroll = 0;
+
+    static {
+        ClientStateReset.register("townDebugOverlay", TownDebugOverlay::reset);
+    }
 
     public static void toggleVisibility() {
-        visible = !visible;
         if (visible) {
+            visible = false;
+        } else {
+            show();
             refreshData();
-            scrollOffset = 0;
         }
     }
 
+    static void show() {
+        visible = true;
+        scrollOffset = 0;
+    }
+
+    /** Hides the overlay and forgets everything received from the server. */
+    static void reset() {
+        visible = false;
+        townData = new ArrayList<>();
+        ticksSinceRequest = 0;
+        scrollOffset = 0;
+        maxScroll = 0;
+    }
+
     public static void refreshData() {
+        ticksSinceRequest = 0;
         TownDebugNetwork.requestTownData();
-        lastRefreshTime = System.currentTimeMillis();
+    }
+
+    /**
+     * Counts one tick and says whether to ask again. Timed from the last request, not the last
+     * answer: the server never answers a player without permission.
+     */
+    static boolean refreshDue(int intervalTicks) {
+        if (++ticksSinceRequest < intervalTicks) {
+            return false;
+        }
+        ticksSinceRequest = 0;
+        return true;
     }
 
     public static void setTownData(List<TownDebugData> data) {
         townData = data;
-        com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
-        if (clientHelper != null) {
-            Object levelObj = clientHelper.getClientLevel();
-            if (levelObj instanceof net.minecraft.world.level.Level level) {
-                lastUpdateTick = level.getGameTime();
-            } else {
-                lastUpdateTick = 0;
-            }
-        } else {
-            lastUpdateTick = 0;
-        }
+    }
+
+    static int townCount() {
+        return townData.size();
     }
 
     public static boolean isVisible() {
@@ -89,6 +114,8 @@ public class TownDebugOverlay {
             return;
 
         int lineHeight = font.lineHeight + 1;
+        maxScroll = Math.max(0, contentHeight(townData.size(), lineHeight) - screenHeight);
+        scrollOffset = Math.min(scrollOffset, maxScroll);
         int y = 5 - scrollOffset; // Apply scroll offset to starting position
         int leftMargin = 5;
 
@@ -114,7 +141,7 @@ public class TownDebugOverlay {
         for (TownDebugData town : townData) {
             if (y + lineHeight < 0) {
                 y += lineHeight + 2;
-                y += (lineHeight * 5);
+                y += (lineHeight * LINES_PER_TOWN);
                 y += 5;
                 continue;
             }
@@ -154,29 +181,38 @@ public class TownDebugOverlay {
     }
 
     private static boolean onMouseScroll(double scrollDelta) {
-        if (visible) {
-            scrollOffset -= (int) (scrollDelta * SCROLL_AMOUNT);
-            if (scrollOffset < 0) {
-                scrollOffset = 0;
-            }
-            return true;
+        // Leave the wheel to an open screen, and to the hotbar when there is nothing to scroll.
+        if (!visible || maxScroll <= 0 || isScreenOpen()) {
+            return false;
         }
-        return false;
+        scrollOffset = scrolled(scrollOffset, scrollDelta, ConfigLoader.debugOverlayScrollStep, maxScroll);
+        return true;
+    }
+
+    static int scrolled(int offset, double delta, int step, int max) {
+        return Math.max(0, Math.min(max, offset - (int) (delta * step)));
+    }
+
+    /** Height of the drawn list, from the top of the screen. */
+    static int contentHeight(int towns, int lineHeight) {
+        int header = 5 + lineHeight + 8;
+        int perTown = lineHeight + 2 + lineHeight * LINES_PER_TOWN + 5;
+        return header + towns * perTown;
+    }
+
+    static boolean isScreenOpen() {
+        com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
+        return clientHelper != null && clientHelper.getCurrentScreen() != null;
     }
 
     private static void onClientTick() {
-        if (visible) {
-            com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
-            if (clientHelper != null) {
-                Object levelObj = clientHelper.getClientLevel();
-                Object playerObj = clientHelper.getClientPlayer();
-                if (levelObj instanceof net.minecraft.world.level.Level level && playerObj != null) {
-                    long currentTick = level.getGameTime();
-                    if (currentTick - lastUpdateTick > REFRESH_INTERVAL_TICKS) {
-                        refreshData();
-                    }
-                }
-            }
+        if (!visible) {
+            return;
+        }
+        com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
+        if (clientHelper != null && clientHelper.getClientLevel() != null && clientHelper.getClientPlayer() != null
+                && refreshDue(ConfigLoader.debugOverlayRefreshTicks)) {
+            refreshData();
         }
     }
 
