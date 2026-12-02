@@ -8,7 +8,6 @@ import com.quackers29.businesscraft.network.CommonPackets;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PacketDescriptor;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
-import com.quackers29.businesscraft.network.packets.storage.BufferStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.ClientTownMapCache;
 import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket;
@@ -25,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -66,12 +64,11 @@ class ClientPacketHandlerTest {
 
     @Test
     void storageRepliesAreAppliedOnTheClientThreadAndIgnoredWithoutTheirScreen() {
-        ClientPacketHandler.handle(new BufferStorageResponsePacket(Map.of()));
         ClientPacketHandler.handle(new BufferSlotStorageResponsePacket(new SlotBasedStorage(1)));
         ClientPacketHandler.handle(new PaymentBoardResponsePacket(List.of()));
 
-        assertEquals(3, calls.stream().filter("executeOnClientThread"::equals).count());
-        assertEquals(3, calls.stream().filter("getCurrentScreen"::equals).count());
+        assertEquals(2, calls.stream().filter("executeOnClientThread"::equals).count());
+        assertEquals(2, calls.stream().filter("getCurrentScreen"::equals).count());
     }
 
     @Test
@@ -102,8 +99,7 @@ class ClientPacketHandlerTest {
     void screenBoundRepliesGoThroughTheDispatcher() {
         List<BCPacket> seen = new ArrayList<>();
         ClientPacketDispatcher.setHandler(seen::add);
-        List<BCPacket> packets = List.of(new BufferStorageResponsePacket(Map.of()),
-                new BufferSlotStorageResponsePacket(new SlotBasedStorage(1)),
+        List<BCPacket> packets = List.of(new BufferSlotStorageResponsePacket(new SlotBasedStorage(1)),
                 new PaymentBoardResponsePacket(List.of()),
                 new TownMapDataResponsePacket(),
                 new TownPlatformDataResponsePacket(TOWN));

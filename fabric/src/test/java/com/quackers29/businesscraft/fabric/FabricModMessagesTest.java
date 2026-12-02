@@ -2,7 +2,7 @@ package com.quackers29.businesscraft.fabric;
 
 import com.quackers29.businesscraft.network.CommonPackets;
 import com.quackers29.businesscraft.network.PacketDescriptor;
-import com.quackers29.businesscraft.network.packets.town.ToggleTouristSpawningPacket;
+import com.quackers29.businesscraft.network.packets.ui.OpenPaymentBoardPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -37,17 +37,17 @@ class FabricModMessagesTest {
             ids.add(id);
             buffers.add(buf);
         });
-        ToggleTouristSpawningPacket packet = new ToggleTouristSpawningPacket(new BlockPos(4, 70, -9));
+        OpenPaymentBoardPacket packet = new OpenPaymentBoardPacket(new BlockPos(4, 70, -9));
 
         FabricModMessages.sendToServer(packet);
 
-        assertEquals(List.of(CommonPackets.byType(ToggleTouristSpawningPacket.class).id()), ids);
-        assertEquals(new BlockPos(4, 70, -9), new ToggleTouristSpawningPacket(buffers.get(0)).getPos());
+        assertEquals(List.of(CommonPackets.byType(OpenPaymentBoardPacket.class).id()), ids);
+        assertEquals(new BlockPos(4, 70, -9), new OpenPaymentBoardPacket(buffers.get(0)).getPos());
     }
 
     @Test
     void nonPacketsAndSendsWithoutAClientAreDroppedQuietly() {
-        assertDoesNotThrow(() -> FabricModMessages.sendToServer(new ToggleTouristSpawningPacket(BlockPos.ZERO)));
+        assertDoesNotThrow(() -> FabricModMessages.sendToServer(new OpenPaymentBoardPacket(BlockPos.ZERO)));
 
         List<ResourceLocation> ids = new ArrayList<>();
         FabricModMessages.setClientSender((id, buf) -> ids.add(id));
