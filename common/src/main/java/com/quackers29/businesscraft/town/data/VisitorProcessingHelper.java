@@ -206,11 +206,9 @@ public class VisitorProcessingHelper {
                             serverLevel.getRandom())) {
                         touristBeforeAlight.setRideThroughTownId(townId);
                         touristBeforeAlight.incrementRideOnSkips();
-                        Platform originPlatformForPass = TouristDestinationLearning.resolveOriginPlatform(
-                                serverLevel,
-                                UUID.fromString(touristInfo.originTownId),
-                                touristInfo.platformId);
-                        TouristDestinationLearning.onPassedStop(serverLevel, originPlatformForPass, townId);
+                        TouristDestinationLearning.report(serverLevel,
+                                UUID.fromString(touristInfo.originTownId), touristInfo.platformId,
+                                PendingRouteEvents.Type.PASS, townId, 0, 0);
                         return false;
                     }
                 }
@@ -260,14 +258,11 @@ public class VisitorProcessingHelper {
 
                 UUID arrivalTownId = townId;
                 if (villager instanceof TouristEntity touristForLearning) {
-                    Platform originPlatform = TouristDestinationLearning.resolveOriginPlatform(
-                            serverLevel,
-                            UUID.fromString(touristInfo.originTownId),
-                            touristInfo.platformId);
                     long tripDurationTicks = Math.max(0L,
                             serverLevel.getGameTime() - touristForLearning.getSpawnTime());
-                    TouristDestinationLearning.onArrival(
-                            serverLevel, originPlatform, arrivalTownId, distance, tripDurationTicks);
+                    TouristDestinationLearning.report(serverLevel,
+                            UUID.fromString(touristInfo.originTownId), touristInfo.platformId,
+                            PendingRouteEvents.Type.ARRIVAL, arrivalTownId, distance, tripDurationTicks);
                 }
 
                 // Verify the distance was stored

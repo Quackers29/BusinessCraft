@@ -69,6 +69,8 @@
     autoScoreHalfLifeMinutes = 10080.0
     # AUTO: learned scores below this are removed
     autoPruneFloor = 0.05
+    # AUTO: learned-route results kept per town while its Town Centre chunk is unloaded; the oldest are dropped
+    autoMaxPendingRouteEvents = 256
     # AUTO: maximum learned destination towns kept per platform
     autoMaxLearnedTowns = 12
     # AUTO: total learned score before learned routes affect spawns

@@ -144,6 +144,14 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     private float happinessModifier = 0f; // Calculated from upgrades
     private boolean legacyVisitHistoryMigrated;
     private boolean loading;
+    private final com.quackers29.businesscraft.town.data.PendingRouteEvents pendingRouteEvents =
+            new com.quackers29.businesscraft.town.data.PendingRouteEvents();
+
+    /** Destination-learning results waiting for this town's Town Centre to load. */
+    public com.quackers29.businesscraft.town.data.PendingRouteEvents getPendingRouteEvents() {
+        return pendingRouteEvents;
+    }
+
     /** Bumps on every {@link #markDirty()} so block entities can sync only after a real change. */
     private int revision;
 
@@ -556,6 +564,10 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         upgrades.save(upgradesTag);
         tag.put("upgrades", upgradesTag);
 
+        if (!pendingRouteEvents.isEmpty()) {
+            tag.put("pendingRouteEvents", pendingRouteEvents.toNBT());
+        }
+
         CompoundTag contractsTag = new CompoundTag();
         contracts.save(contractsTag);
         tag.put("contracts", contractsTag);
@@ -691,6 +703,8 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             long val = tag.getLong("workUnits");
             town.workUnits = Math.max(0, val); // Sanitize negative values
         }
+
+        town.pendingRouteEvents.load(tag, "pendingRouteEvents");
 
         if (tag.contains("visitors")) {
             CompoundTag visitorsTag = tag.getCompound("visitors");

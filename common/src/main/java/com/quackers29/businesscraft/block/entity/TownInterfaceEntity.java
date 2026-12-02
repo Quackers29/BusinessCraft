@@ -14,6 +14,8 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import io.netty.buffer.Unpooled;
+import com.quackers29.businesscraft.util.LoadedBlockEntities;
+import com.quackers29.businesscraft.town.data.TouristDestinationLearning;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -142,6 +144,7 @@ public class TownInterfaceEntity extends BlockEntity
 
     private static final double SYNC_RADIUS_SQR = 64.0D * 64.0D;
     private int lastPushedRevision = -1;
+    private boolean removedTownsPruned;
 
     private final TouristVehicleManager touristVehicleManager = new TouristVehicleManager();
 
@@ -665,6 +668,7 @@ public ViewModelCache getVmCache() {
     @Override
     public void tick(Level level, BlockPos pos, BlockState state, TownInterfaceEntity blockEntity) {
         processResourcesInSlot();
+        catchUpRouteLearning(level);
 
         if (level.getGameTime() % 10 == 0) {
             boolean fieldsChanged = updateFromTownProvider();
@@ -749,6 +753,31 @@ public ViewModelCache getVmCache() {
 
         }
 
+    }
+
+    /**
+     * Brings platforms up to date with what happened while this chunk was unloaded: removed towns are
+     * forgotten once after loading, and queued destination-learning results are applied.
+     */
+    private void catchUpRouteLearning(Level level) {
+        if (!(level instanceof ServerLevel serverLevel) || townId == null) {
+            return;
+        }
+        TownManager manager = TownManager.get(serverLevel);
+        Town town = manager.getTown(townId);
+        if (town == null) {
+            return;
+        }
+        boolean changed = false;
+        if (!removedTownsPruned) {
+            removedTownsPruned = true;
+            changed = TouristDestinationLearning.pruneRemovedTowns(platformManager.getPlatforms(false),
+                    manager.getAllTowns().keySet());
+        }
+        changed |= TouristDestinationLearning.drainPending(town, platformManager::getPlatform);
+        if (changed) {
+            setChanged();
+        }
     }
 
     public String getTownName() {
@@ -1230,8 +1259,9 @@ public ViewModelCache getVmCache() {
             platformIds.add(platform.getId());
         }
         for (BlockPos interfacePos : platformManager.getInterfacePositions()) {
-            serverLevel.getChunkAt(interfacePos);
-            if (serverLevel.getBlockEntity(interfacePos) instanceof PlatformInterfaceEntity entity) {
+            PlatformInterfaceEntity entity = LoadedBlockEntities.get(serverLevel, interfacePos,
+                    PlatformInterfaceEntity.class);
+            if (entity != null) {
                 entity.markInactive(PlatformInterfaceEntity.REASON_TOWN_GONE);
             }
         }

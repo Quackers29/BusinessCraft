@@ -8,6 +8,7 @@ import com.quackers29.businesscraft.platform.PlatformTouristCleanup;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.data.PlatformManager;
+import com.quackers29.businesscraft.util.LoadedBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -111,13 +113,14 @@ public class PlatformInterfaceEntity extends BlockEntity {
         if (!(level instanceof ServerLevel server)) {
             return;
         }
-        boolean enabled = false;
-        if (active && platformId != null && townCentre != null
-                && server.getBlockEntity(townCentre) instanceof TownInterfaceEntity town) {
-            Platform platform = town.getPlatform(platformId);
-            enabled = platform != null && platform.isEnabled();
+        Optional<Boolean> known = PlatformLamp.resolve(active && platformId != null, townCentre, server::isLoaded,
+                centre -> server.getBlockEntity(centre) instanceof TownInterfaceEntity town
+                        && town.getPlatform(platformId) != null
+                        && town.getPlatform(platformId).isEnabled());
+        if (known.isEmpty()) {
+            return;
         }
-        boolean lit = PlatformLamp.isLit(active, enabled);
+        boolean lit = known.get();
         BlockState state = getBlockState();
         if (state.hasProperty(PlatformInterfaceBlock.LIT) && state.getValue(PlatformInterfaceBlock.LIT) != lit) {
             server.setBlock(worldPosition, state.setValue(PlatformInterfaceBlock.LIT, lit), Block.UPDATE_ALL);
@@ -171,7 +174,8 @@ public class PlatformInterfaceEntity extends BlockEntity {
         if (townCentre == null) {
             townCentre = town.getPosition().immutable();
         }
-        if (!(level.getBlockEntity(townCentre) instanceof TownInterfaceEntity townEntity)) {
+        TownInterfaceEntity townEntity = LoadedBlockEntities.get(level, townCentre, TownInterfaceEntity.class);
+        if (townEntity == null) {
             if (!active) {
                 syncLamp();
             }

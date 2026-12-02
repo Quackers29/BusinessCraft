@@ -332,10 +332,10 @@ public class TouristEntity extends Villager {
     private void notifyOriginTownOfQuitting() {
         if (this.level() instanceof ServerLevel serverLevel && originTownId != null) {
             if (destinationTownId != null && !destinationTownId.equals(ANY_TOWN_DESTINATION) && spawnPlatformId != null) {
-                Platform originPlatform = com.quackers29.businesscraft.town.data.TouristDestinationLearning
-                        .resolveOriginPlatform(serverLevel, originTownId, spawnPlatformId.toString());
-                com.quackers29.businesscraft.town.data.TouristDestinationLearning.onExpiredWithoutArrival(
-                        serverLevel, originPlatform, destinationTownId);
+                com.quackers29.businesscraft.town.data.TouristDestinationLearning.report(serverLevel,
+                        originTownId, spawnPlatformId.toString(),
+                        com.quackers29.businesscraft.town.data.PendingRouteEvents.Type.EXPIRY,
+                        destinationTownId, 0, 0);
             }
 
             Town originTown = TownNotificationUtils.removeTouristFromOrigin(serverLevel, originTownId);
