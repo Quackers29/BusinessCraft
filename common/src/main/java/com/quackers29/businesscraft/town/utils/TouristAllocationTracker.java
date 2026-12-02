@@ -4,6 +4,7 @@ import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import net.minecraft.world.entity.Entity;
 
 /**
  * Utility class for tracking tourist allocations between towns
@@ -12,17 +13,20 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 public class TouristAllocationTracker {
     private static final Logger LOGGER = LoggerFactory.getLogger(TouristAllocationTracker.class);
     
+    private static final UUID ANY_TOWN_DESTINATION = new UUID(0, 0);
+
     // Map of origin town ID to target town allocation trackers
     private static final Map<UUID, DestinationTracker> originTrackers = new HashMap<>();
     
     /**
-     * Records a tourist spawn for tracking allocation fairness
+     * Records a tourist spawn for tracking allocation fairness. Any-town tickets
+     * have no allocated destination and are not counted.
      * 
      * @param originTownId The origin town ID
      * @param destinationTownId The destination town ID 
      */
     public static void recordTouristSpawn(UUID originTownId, UUID destinationTownId) {
-        if (originTownId == null || destinationTownId == null) return;
+        if (originTownId == null || !isAllocated(destinationTownId)) return;
         
         DestinationTracker tracker = originTrackers.computeIfAbsent(originTownId, 
             id -> new DestinationTracker());
@@ -39,7 +43,7 @@ public class TouristAllocationTracker {
      * @param destinationTownId The destination town ID
      */
     public static void recordTouristRemoval(UUID originTownId, UUID destinationTownId) {
-        if (originTownId == null || destinationTownId == null) return;
+        if (originTownId == null || !isAllocated(destinationTownId)) return;
         
         DestinationTracker tracker = originTrackers.get(originTownId);
         if (tracker != null) {
@@ -47,6 +51,21 @@ public class TouristAllocationTracker {
             DebugConfig.debug(LOGGER, DebugConfig.TOURIST_ENTITY, "Recorded tourist removal from {} to {}, current allocation: {}", 
                 originTownId, destinationTownId, tracker.getAllocationStats());
         }
+    }
+    
+    /**
+     * Releases a tourist's allocation when the entity leaves the world for good
+     * (arrived, expired, killed or cleared). Chunk unloads keep it.
+     */
+    public static void releaseRemovedTourist(UUID originTownId, UUID destinationTownId,
+            Entity.RemovalReason reason) {
+        if (reason != null && reason.shouldDestroy()) {
+            recordTouristRemoval(originTownId, destinationTownId);
+        }
+    }
+
+    private static boolean isAllocated(UUID destinationTownId) {
+        return destinationTownId != null && !ANY_TOWN_DESTINATION.equals(destinationTownId);
     }
     
     /**

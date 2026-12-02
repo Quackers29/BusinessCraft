@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
+import com.quackers29.businesscraft.town.utils.TouristAllocationTracker;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import net.minecraft.nbt.CompoundTag;
@@ -357,6 +358,14 @@ public class TouristEntity extends Villager {
                         "Tourist quit without moving from spawn position, skipping visual notification");
             }
         }
+    }
+
+    @Override
+    public void remove(Entity.RemovalReason reason) {
+        if (!this.level().isClientSide && !this.isRemoved()) {
+            TouristAllocationTracker.releaseRemovedTourist(originTownId, destinationTownId, reason);
+        }
+        super.remove(reason);
     }
 
     @Override

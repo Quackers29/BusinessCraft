@@ -10,7 +10,6 @@ import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
-import com.quackers29.businesscraft.town.utils.TouristAllocationTracker;
 import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -266,15 +265,6 @@ public class VisitorProcessingHelper {
                 Town originTown = TownManager.get(serverLevel).getTown(UUID.fromString(touristInfo.originTownId));
                 if (originTown != null) {
                     originTown.removeTourist();
-
-                    // Record tourist removal in the allocation tracker
-                    UUID destId = touristInfo.destinationTownId.equals(ANY_TOWN_DESTINATION.toString())
-                            ? townId // Use actual town ID for stats when ANY_TOWN
-                            : UUID.fromString(touristInfo.destinationTownId);
-
-                    TouristAllocationTracker.recordTouristRemoval(
-                            UUID.fromString(touristInfo.originTownId),
-                            destId);
 
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                             "Removed tourist from town {}, count now {}/{}",
