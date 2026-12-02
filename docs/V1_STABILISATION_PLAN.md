@@ -56,48 +56,48 @@ These four PRs harden the mod for v1.0 before extracting `:core` and adding MC `
 
 Every item in Groups A & B below causes silent item loss, item/emerald duplication, or server crashes/DoS with production + contracts enabled in v1.0.
 
-#### Group A — Item Loss & Duplication Fixes
-1. **Overstacked `ItemStack` (>127) signed-byte wrap/wipe:**
+#### Group A — Item Loss & Duplication Fixes (DONE)
+1. [x] **Overstacked `ItemStack` (>127) signed-byte wrap/wipe:** — **DONE**
    - **Where:** `RewardEntry.java`, `VisitorProcessingHelper.java`, `DistanceMilestoneHelper.java`, `ContractBoard.java`, `ContractItemHelper.java`.
    - **Bug:** Vanilla `ItemStack.save(CompoundTag)` stores `Count` as a signed `byte`. Counts `128–255` serialize negative and vanish on load; `256+` wrap mod 256 (e.g., a 320-food contract wraps to 64).
    - **Fix:** Split large rewards/cargo into valid `<= maxStackSize` stacks at creation time (and/or persist `int` count separately alongside the item template in `RewardEntry`).
-2. **`TownInterfaceBlock.setPlacedBy` block duplication:**
+2. [x] **`TownInterfaceBlock.setPlacedBy` block duplication:** — **DONE**
    - **Where:** `common/src/main/java/com/quackers29/businesscraft/block/TownInterfaceBlock.java` (`setPlacedBy`, line ~153).
    - **Bug:** Rejected placement calls `player.getInventory().add(stack.copy())`, duplicating `N -> 2N-1` blocks.
    - **Fix:** Mirror `PlatformInterfaceBlock.java` (`stack.grow(1)` in non-creative mode).
-3. **`TownPaymentBoard.removeFromBuffer` voids items on failure:**
+3. [x] **`TownPaymentBoard.removeFromBuffer` voids items on failure:** — **DONE**
    - **Where:** `common/src/main/java/com/quackers29/businesscraft/town/data/TownPaymentBoard.java` (`removeFromBuffer`, line ~200).
    - **Bug:** Mutates slots in-place while iterating and returns `false` if remaining count > 0, silently destroying already-removed items.
    - **Fix:** Pre-check total available count before mutating (atomic remove).
-4. **`TownBufferManager.syncBufferToTownData` skips `town.markDirty()`:**
+4. [x] **`TownBufferManager.syncBufferToTownData` skips `town.markDirty()`:** — **DONE**
    - **Where:** `common/src/main/java/com/quackers29/businesscraft/town/data/TownBufferManager.java` (`syncBufferToTownData`, line ~201).
    - **Bug:** Buffer changes can be lost on restart, duplicating claimed items.
    - **Fix:** Call `town.markDirty()` on every buffer mutation/sync.
-5. **NBT/durability stripped on overflow & exchange:**
+5. [x] **NBT/durability stripped on overflow & exchange:** — **DONE**
    - **Where:** `PaymentBoardClaimPacket.java` and `PlayerItemExchange.java`.
    - **Bug:** Buffer overflow reconstructs `new ItemStack(item, count)` (stripping contract/enchant NBT); `PlayerItemExchange` strips NBT and repairs damaged tools.
    - **Fix:** Preserve full `ItemStack` NBT on overflow/return; reject damaged/enchanted items when matching plain resources or preserve tags consistently.
 
-#### Group B — Contract Board v1 Blockers
-1. **Permanent `courierCost` emerald escrow leak:**
+#### Group B — Contract Board v1 Blockers (DONE)
+1. [x] **Permanent `courierCost` emerald escrow leak:** — **DONE**
    - **Where:** `common/src/main/java/com/quackers29/businesscraft/contract/ContractBoard.java` (lines ~327 and ~435–470).
    - **Bug:** Bidder escrows `bid + courierCost`, but auction settlement / outbid / snail-mail fallback leaks escrowed `courierCost`.
    - **Fix:** Track exact escrowed `(bid, courierCost)` per bidder on `SellContract`; refund full escrowed total on outbid/cancel, release `courierCost` to courier on delivery or refund/settle deterministically on snail-mail/expiry.
-2. **Insolvent bidder emerald minting:**
+2. [x] **Insolvent bidder emerald minting:** — **DONE**
    - **Where:** `ContractBoard.addBid(...)` (lines ~435–470).
    - **Bug:** Deducts emeralds with a floor at 0 (does not reject insufficient funds), then refunds the full bid amount when outbid — minting infinite emeralds.
    - **Fix:** Validate `availableEmeralds >= deltaRequired` before accepting/raising a bid; abort if insufficient.
-3. **Bricked expired player-courier contracts:**
+3. [x] **Bricked expired player-courier contracts:** — **DONE**
    - **Bug:** If a player accepts a courier job and never delivers before expiry, the contract stays stuck with cargo/escrow unresolved.
    - **Fix:** On courier delivery expiry, fall back to snail mail or cancel/return cargo + escrow cleanly.
-4. **Unbounded history & full-board sync broadcasts:**
+4. [x] **Unbounded history & full-board sync broadcasts:** — **DONE**
    - **Bug:** Completed contracts accumulate forever in `ContractSavedData` and `ContractSyncPacket` broadcasts the entire board to all players on every update.
    - **Fix:** Prune/cap historical contracts (configurable retention/max count) and send scoped updates only to players viewing the board (or paged responses).
-5. **`RequestContractListPacket` int-overflow DoS:**
+5. [x] **`RequestContractListPacket` int-overflow DoS:** — **DONE**
    - **Where:** `RequestContractListPacket.java` (lines ~69–76) & `ContractSummaryViewModelBuilder.java` (lines ~49–50).
    - **Bug:** `showAll = true` sets `effectivePageSize = Integer.MAX_VALUE`; with `page >= 1`, `page * pageSize` overflows negative -> `IndexOutOfBoundsException` on the server thread.
    - **Fix:** Clamp `page >= 0`, cap `effectivePageSize` to actual list size (never `Integer.MAX_VALUE`), and guard `startIndex >= totalCount`.
-6. **Wrong-town slot 0 cargo consumption:**
+6. [x] **Wrong-town slot 0 cargo consumption:** — **DONE**
    - **Bug:** Dropping a contract item into slot 0 of the wrong town can consume/misroute cargo.
    - **Fix:** Validate destination town UUID before consuming the stack; reject and leave item intact if wrong town.
 

@@ -77,6 +77,11 @@ public class ContractBoard {
         if (!removed) {
             return;
         }
+        if (existing instanceof SellContract cancelled) {
+            // Cancelling must never strand locked emeralds.
+            refundLosingBidders(cancelled);
+            refundCourierEscrow(cancelled);
+        }
         markDirty();
         broadcastUpdate();
         if (existing instanceof SellContract sc && !sc.isCompleted()) {
@@ -155,12 +160,42 @@ public class ContractBoard {
                 }
             }
         }
+
+        pruneHistory();
     }
 
-    public void processCourierDelivery(UUID contractId, long amount) {
+    /** Drops the oldest delivered contracts beyond {@code contracts.maxStoredHistory}. */
+    private void pruneHistory() {
+        List<Contract> removed = ContractHistoryPruner.prune(contracts,
+                com.quackers29.businesscraft.config.ConfigLoader.contractMaxStoredHistory);
+        if (!removed.isEmpty()) {
+            markDirty();
+            broadcastUpdate();
+        }
+    }
+
+    /**
+     * Applies one courier delivery step.
+     *
+     * @return true if the delivery was accepted (the caller may consume the cargo item);
+     *         false if it was rejected (unknown, finished, snail-mail or non-courier contract)
+     */
+    public boolean processCourierDelivery(UUID contractId, long amount) {
         Contract contract = getContract(contractId);
 
-        if (contract instanceof SellContract sc) {
+        if (!(contract instanceof SellContract sc) || amount <= 0) {
+            return false;
+        }
+        if (!sc.isAuctionClosed() || sc.isCompleted() || sc.isDelivered() || sc.isSnailMail()
+                || sc.getCourierId() == null) {
+            return false;
+        }
+        amount = Math.min(amount, sc.getQuantity() - sc.getDeliveredAmount());
+        if (amount <= 0) {
+            return false;
+        }
+
+        {
             sc.addDeliveredAmount(amount);
             markDirty();
             broadcastUpdate();
@@ -201,6 +236,12 @@ public class ContractBoard {
                                 destTown.getPaymentBoard().getRewardById(rewardId).ifPresent(entry -> {
                                     entry.addMetadata("contractId", contractId.toString());
                                 });
+                                // The courier fee leaves the winner's escrow exactly as it was locked.
+                                int escrowed = Math.min(rewardAmount, sc.getEscrowedCourierCost());
+                                if (escrowed > 0) {
+                                    destTown.removeEscrowResource(net.minecraft.world.item.Items.EMERALD, escrowed);
+                                    sc.setEscrowedCourierCost(sc.getEscrowedCourierCost() - escrowed);
+                                }
                                 LOGGER.info(
                                         "Contract {} delivery completed! Reward {} emeralds added to {} for courier {}",
                                         contractId, rewardAmount, destTown.getName(), sc.getCourierId());
@@ -210,6 +251,7 @@ public class ContractBoard {
                 }
             }
         }
+        return true;
     }
 
     private void handleCourierAcceptance(SellContract sc, UUID contractId, UUID courierId, ServerLevel level) {
@@ -255,17 +297,15 @@ public class ContractBoard {
                 sc.getWinningTownId() == null ? courierId.toString() : sc.getWinningTownId().toString(),
                 destTown == null ? destTownName : destTown.getName());
 
-        net.minecraft.world.item.ItemStack contractItem = com.quackers29.businesscraft.util.ContractItemHelper
-                .createContractItem(
+        // Cargo is split into stacks of at most the item's max stack size.
+        java.util.List<net.minecraft.world.item.ItemStack> rewards = com.quackers29.businesscraft.util.ContractItemHelper
+                .createContractItems(
                         sc.getResourceId(),
-                        (int) sc.getQuantity(),
+                        sc.getQuantity(),
                         contractId,
                         sc.getWinningTownId(),
                         destTownName,
                         sellerTown.getName());
-
-        java.util.List<net.minecraft.world.item.ItemStack> rewards = new java.util.ArrayList<>();
-        rewards.add(contractItem);
 
         com.quackers29.businesscraft.town.data.RewardSource source = com.quackers29.businesscraft.town.data.RewardSource.COURIER_PICKUP;
         UUID rewardId = sellerTown.getPaymentBoard().addReward(source, rewards,
@@ -308,24 +348,35 @@ public class ContractBoard {
 
                             com.quackers29.businesscraft.town.Town sellerTown = town(sc.getIssuerTownId());
 
-                            if (winnerTown != null && sellerTown != null) {
-                                int cost = (int) highestBid;
-                                if (cost > 0) {
-                                    sellerTown.addResource(net.minecraft.world.item.Items.EMERALD, cost);
-                                    winnerTown.removeEscrowResource(net.minecraft.world.item.Items.EMERALD, cost);
+                            // The winner's escrow was recorded exactly when the bid was placed.
+                            SellContract.BidEscrow winnerEscrow = sc.removeBidEscrow(highestBidder);
+                            int bidEscrowed = winnerEscrow == null ? 0 : winnerEscrow.bid();
+                            int courierCost = winnerEscrow == null ? 0 : winnerEscrow.courierCost();
 
-                                }
+                            if (winnerTown != null) {
+                                if (sellerTown != null) {
+                                    if (bidEscrowed > 0) {
+                                        sellerTown.addResource(net.minecraft.world.item.Items.EMERALD, bidEscrowed);
+                                        winnerTown.removeEscrowResource(net.minecraft.world.item.Items.EMERALD,
+                                                bidEscrowed);
+                                    }
 
-                                net.minecraft.world.item.Item item = com.quackers29.businesscraft.util.ContractItemHelper
-                                        .getBaseItemForResource(sc.getResourceId());
-                                if (item != null && item != net.minecraft.world.item.Items.PAPER) {
-                                    sellerTown.removeEscrowResource(item, sc.getQuantity());
+                                    net.minecraft.world.item.Item item = com.quackers29.businesscraft.util.ContractItemHelper
+                                            .getBaseItemForResource(sc.getResourceId());
+                                    if (item != null && item != net.minecraft.world.item.Items.PAPER) {
+                                        sellerTown.removeEscrowResource(item, sc.getQuantity());
+                                    }
+                                } else if (winnerEscrow != null) {
+                                    // No seller left to pay: give the winner everything back.
+                                    releaseEscrow(winnerTown, winnerEscrow.total());
+                                    courierCost = 0;
                                 }
                             }
 
-                            // Set courier reward (Distance based)
-                            int courierCost = calculateCourierCost(winnerTown, sellerTown);
+                            // Courier reward (distance based) stays escrowed until delivery resolves it.
+                            sc.setEscrowedCourierCost(winnerTown == null ? 0 : courierCost);
                             sc.setCourierReward(courierCost);
+                            refundLosingBidders(sc);
 
                             sc.extendExpiry(
                                     (long) (com.quackers29.businesscraft.config.ConfigLoader.contractCourierAcceptanceMinutes
@@ -363,7 +414,14 @@ public class ContractBoard {
                         markDirty();
                     }
                 }
-                else if (sc.isAuctionClosed() && !sc.isCourierAssigned() && sc.isExpired() && !sc.isCompleted()) {
+                else if (sc.isAuctionClosed() && !sc.isSnailMail() && sc.isExpired() && !sc.isCompleted()) {
+                    // Either nobody accepted the courier job in time, or a player courier accepted it
+                    // and never delivered. Both fall back to snail mail so cargo and escrow resolve.
+                    if (sc.isCourierAssigned()) {
+                        invalidatePickupReward(sc);
+                        LOGGER.info("Contract {} courier {} failed to deliver before expiry; falling back to snail mail",
+                                sc.getId(), sc.getCourierId());
+                    }
                     sc.setCourierId(SellContract.SNAIL_MAIL_UUID);
                     sc.setCourierAcceptedTime(com.quackers29.businesscraft.util.GameClock.millis());
 
@@ -392,12 +450,65 @@ public class ContractBoard {
                     broadcastUpdate();
                 }
                 else if (sc.isSnailMail() && sc.isExpired() && !sc.isCompleted()) {
+                    // Snail mail pays no courier, so the escrowed courier fee goes back to the winner.
+                    refundCourierEscrow(sc);
                     sc.complete();
                     markDirty();
                     broadcastUpdate();
                 }
             }
         }
+    }
+
+    /** Returns {@code amount} emeralds from a town's escrow to its spendable balance. */
+    private static void releaseEscrow(com.quackers29.businesscraft.town.Town town, long amount) {
+        if (town == null || amount <= 0) {
+            return;
+        }
+        town.removeEscrowResource(net.minecraft.world.item.Items.EMERALD, amount);
+        town.addResource(net.minecraft.world.item.Items.EMERALD, amount);
+    }
+
+    /** Refunds the courier fee still escrowed by the winner (no courier earned it). */
+    private void refundCourierEscrow(SellContract sc) {
+        int escrowed = sc.getEscrowedCourierCost();
+        if (escrowed <= 0) {
+            return;
+        }
+        com.quackers29.businesscraft.town.Town winner = town(sc.getWinningTownId());
+        if (winner != null) {
+            releaseEscrow(winner, escrowed);
+            sc.setEscrowedCourierCost(0);
+            sc.setCourierReward(0);
+        }
+    }
+
+    /** Refunds every remaining bid escrow on the contract (bidders that did not win). */
+    private void refundLosingBidders(SellContract sc) {
+        for (Map.Entry<UUID, SellContract.BidEscrow> entry : new ArrayList<>(sc.getBidEscrows().entrySet())) {
+            com.quackers29.businesscraft.town.Town bidderTown = town(entry.getKey());
+            if (bidderTown != null) {
+                releaseEscrow(bidderTown, entry.getValue().total());
+                sc.removeBidEscrow(entry.getKey());
+            }
+        }
+    }
+
+    /** Expires the unclaimed cargo pickup of a contract whose courier forfeited it. */
+    private void invalidatePickupReward(SellContract sc) {
+        com.quackers29.businesscraft.town.Town seller = town(sc.getIssuerTownId());
+        if (seller == null) {
+            return;
+        }
+        String contractId = sc.getId().toString();
+        for (com.quackers29.businesscraft.town.data.RewardEntry entry : seller.getPaymentBoard()
+                .getRewardsBySource(com.quackers29.businesscraft.town.data.RewardSource.COURIER_PICKUP)) {
+            if (contractId.equals(entry.getMetadata().get("contractId"))
+                    && entry.getStatus() == com.quackers29.businesscraft.town.data.ClaimStatus.UNCLAIMED) {
+                entry.setStatus(com.quackers29.businesscraft.town.data.ClaimStatus.EXPIRED);
+            }
+        }
+        seller.markDirty();
     }
 
     private void processContractDelivery(SellContract sc, ServerLevel ignoredLevel) {
@@ -444,6 +555,11 @@ public class ContractBoard {
                     return;
                 }
 
+                if (sc.isAuctionClosed() || sc.isExpired()) {
+                    LOGGER.warn("Cannot place bid on closed or expired contract {}", contractId);
+                    return;
+                }
+
                 com.quackers29.businesscraft.town.Town bidderTown = town(bidder);
                 com.quackers29.businesscraft.town.Town sellerTown = town(sc.getIssuerTownId());
 
@@ -458,27 +574,51 @@ public class ContractBoard {
                 }
 
                 UUID previousHighestBidder = contract.getHighestBidder();
-                float previousHighestBid = contract.getHighestBid();
 
                 int courierCost = calculateCourierCost(bidderTown, sellerTown);
 
+                // Reject NaN, non-positive and amounts whose escrow would not fit the int escrow fields.
+                if (!(amount > 0f) || Math.ceil(amount) > (double) Integer.MAX_VALUE - courierCost) {
+                    LOGGER.warn("Town {} placed an invalid bid amount {} on contract {}", bidderTown.getName(), amount,
+                            contractId);
+                    return;
+                }
+
                 float roundedAmount = (float) Math.ceil(amount);
-                int totalCost = (int) roundedAmount + courierCost;
+
+                // A bidder can only raise their own bid, otherwise the escrow and the bid would disagree.
+                Float ownPreviousBid = contract.getBids().get(bidder);
+                if (ownPreviousBid != null && roundedAmount <= ownPreviousBid) {
+                    LOGGER.warn("Town {} must raise its bid on contract {} above {}", bidderTown.getName(), contractId,
+                            ownPreviousBid);
+                    return;
+                }
+
+                // Only the difference to what this bidder already has escrowed has to be paid.
+                SellContract.BidEscrow existingEscrow = sc.getBidEscrow(bidder);
+                SellContract.BidEscrow newEscrow = new SellContract.BidEscrow((int) roundedAmount, courierCost);
+                long deltaRequired = newEscrow.total() - (existingEscrow == null ? 0L : existingEscrow.total());
+
+                long availableEmeralds = bidderTown.getResourceCount(net.minecraft.world.item.Items.EMERALD);
+                if (availableEmeralds < deltaRequired) {
+                    LOGGER.warn("Town {} cannot afford a bid of {} on contract {} ({} emeralds available, {} needed)",
+                            bidderTown.getName(), roundedAmount, contractId, availableEmeralds, deltaRequired);
+                    return;
+                }
 
                 contract.addBid(bidder, bidderTown.getName(), roundedAmount);
+                sc.setBidEscrow(bidder, newEscrow);
 
-                bidderTown.addResource(net.minecraft.world.item.Items.EMERALD, -totalCost);
-                bidderTown.addEscrowResource(net.minecraft.world.item.Items.EMERALD, totalCost);
+                bidderTown.addResource(net.minecraft.world.item.Items.EMERALD, -deltaRequired);
+                bidderTown.addEscrowResource(net.minecraft.world.item.Items.EMERALD, deltaRequired);
 
-                if (previousHighestBidder != null) {
+                // The previous leader is refunded exactly what it escrowed, but only if it was actually outbid.
+                if (previousHighestBidder != null && !previousHighestBidder.equals(contract.getHighestBidder())) {
+                    SellContract.BidEscrow previousEscrow = sc.getBidEscrow(previousHighestBidder);
                     com.quackers29.businesscraft.town.Town previousTown = town(previousHighestBidder);
-                    if (previousTown != null) {
-                        int prevBid = (int) Math.ceil(previousHighestBid);
-                        int prevCourierCost = calculateCourierCost(previousTown, sellerTown);
-                        int refundAmount = prevBid + prevCourierCost;
-
-                        previousTown.addResource(net.minecraft.world.item.Items.EMERALD, refundAmount);
-                        previousTown.removeEscrowResource(net.minecraft.world.item.Items.EMERALD, refundAmount);
+                    if (previousEscrow != null && previousTown != null) {
+                        releaseEscrow(previousTown, previousEscrow.total());
+                        sc.removeBidEscrow(previousHighestBidder);
                     }
                 }
 
@@ -503,13 +643,33 @@ public class ContractBoard {
         return (int) Math.ceil(distance / 10.0);
     }
 
+    /** Players for whom {@code isViewing} holds; only they receive board updates. */
+    static <P> List<P> filterViewers(java.util.Collection<P> players, java.util.function.Predicate<P> isViewing) {
+        List<P> viewers = new ArrayList<>();
+        for (P player : players) {
+            if (isViewing.test(player)) {
+                viewers.add(player);
+            }
+        }
+        return viewers;
+    }
+
+    /** Sends the board only to players that currently have the contract board open. */
     private void broadcastUpdate() {
         try {
-            if (PlatformAccess.networkMessages != null) {
+            if (PlatformAccess.networkMessages != null && level != null) {
+                List<net.minecraft.server.level.ServerPlayer> viewers = filterViewers(
+                        level.getServer().getPlayerList().getPlayers(),
+                        p -> p.containerMenu instanceof com.quackers29.businesscraft.menu.ContractBoardMenu);
+                if (viewers.isEmpty()) {
+                    return;
+                }
                 Map<String, Float> prices = getAllMarketPrices();
-                PlatformAccess.getNetworkMessages().sendToAllPlayers(
-                        new com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket(
-                                contracts, prices));
+                com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket packet = new com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket(
+                        contracts, prices);
+                for (net.minecraft.server.level.ServerPlayer viewer : viewers) {
+                    PlatformAccess.getNetworkMessages().sendToPlayer(packet, viewer);
+                }
             }
         } catch (Exception e) {
             LOGGER.error("Failed to broadcast contract update", e);

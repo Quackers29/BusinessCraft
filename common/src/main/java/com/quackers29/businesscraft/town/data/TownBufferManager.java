@@ -195,6 +195,36 @@ public class TownBufferManager {
     }
 
     /**
+     * Copies handler slots into the town's buffer storage and marks the town dirty when
+     * anything changed, so hopper extraction survives a restart (no claimed-item dupes).
+     *
+     * @param handlerStacks one entry per handler slot; {@code null} entries are skipped
+     * @return true when at least one slot changed
+     */
+    public static boolean applyHandlerStacks(Town town, SlotBasedStorage slotStorage,
+            java.util.List<ItemStack> handlerStacks) {
+        boolean bufferChanged = false;
+        for (int i = 0; i < handlerStacks.size() && i < slotStorage.getSlotCount(); i++) {
+            ItemStack handlerStack = handlerStacks.get(i);
+            if (handlerStack == null) {
+                continue;
+            }
+            ItemStack storageStack = slotStorage.getSlot(i);
+
+            // Check if slot contents changed
+            if (!ItemStack.isSameItemSameTags(handlerStack, storageStack) ||
+                    handlerStack.getCount() != storageStack.getCount()) {
+                slotStorage.setSlot(i, handlerStack);
+                bufferChanged = true;
+            }
+        }
+        if (bufferChanged) {
+            town.markDirty();
+        }
+        return bufferChanged;
+    }
+
+    /**
      * Synchronizes ItemStackHandler changes back to town payment buffer data
      * Now preserves exact slot positions using SlotBasedStorage
      */
@@ -208,24 +238,14 @@ public class TownBufferManager {
             if (town != null) {
                 // Get the SlotBasedStorage and update it directly from ItemStackHandler
                 SlotBasedStorage slotStorage = town.getPaymentBoard().getBufferStorageSlots();
-                boolean bufferChanged = false;
 
                 // Copy each slot from ItemStackHandler to SlotBasedStorage
-                for (int i = 0; i < PlatformAccess.getItemHandlers().getSlots(bufferHandler)
-                        && i < slotStorage.getSlotCount(); i++) {
+                java.util.List<ItemStack> handlerStacks = new java.util.ArrayList<>();
+                for (int i = 0; i < PlatformAccess.getItemHandlers().getSlots(bufferHandler); i++) {
                     Object stackObj = PlatformAccess.getItemHandlers().getStackInSlot(bufferHandler, i);
-                    if (stackObj instanceof net.minecraft.world.item.ItemStack handlerStack) {
-                        ItemStack storageStack = slotStorage.getSlot(i);
-
-                        // Check if slot contents changed
-                        if (!ItemStack.isSameItemSameTags(handlerStack, storageStack) ||
-                                handlerStack.getCount() != storageStack.getCount()) {
-
-                            slotStorage.setSlot(i, handlerStack);
-                            bufferChanged = true;
-                        }
-                    }
+                    handlerStacks.add(stackObj instanceof ItemStack handlerStack ? handlerStack : null);
                 }
+                boolean bufferChanged = applyHandlerStacks(town, slotStorage, handlerStacks);
 
                 // Update our tracking if buffer changed
                 if (bufferChanged) {

@@ -10,10 +10,22 @@ import java.util.List;
 
 /**
  * Moves item counts between a player's inventory and town storage.
- * Stacks are matched by item type, which is all the count-based town stores keep.
+ * Stacks are matched by item type, which is all the count-based town stores keep, so only
+ * plain stacks (no tag, undamaged) take part: damaged, enchanted, named or contract items would
+ * otherwise be consumed and come back as fresh plain items.
  */
 public final class PlayerItemExchange {
     private PlayerItemExchange() {
+    }
+
+    /** True for a stack of {@code item} that can safely be converted to a bare count. */
+    public static boolean isPlainStackOf(ItemStack stack, Item item) {
+        if (stack == null || !stack.is(item) || stack.isDamaged()) {
+            return false;
+        }
+        // Damageable items carry a bare {Damage:0}; any other tag (enchantments, name, contract data) is not plain.
+        return stack.getTag() == null
+                || stack.getTag().getAllKeys().stream().allMatch(ItemStack.TAG_DAMAGE::equals);
     }
 
     /**
@@ -48,7 +60,7 @@ public final class PlayerItemExchange {
         }
         int available = 0;
         for (ItemStack stack : stacks) {
-            if (stack != null && stack.is(item)) {
+            if (isPlainStackOf(stack, item)) {
                 available += stack.getCount();
             }
         }
@@ -60,7 +72,7 @@ public final class PlayerItemExchange {
             if (remaining <= 0) {
                 break;
             }
-            if (stack != null && stack.is(item)) {
+            if (isPlainStackOf(stack, item)) {
                 int take = Math.min(remaining, stack.getCount());
                 stack.shrink(take);
                 remaining -= take;
