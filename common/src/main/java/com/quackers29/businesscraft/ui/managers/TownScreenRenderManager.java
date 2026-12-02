@@ -104,7 +104,6 @@ public class TownScreenRenderManager {
             TownDataCacheManager cacheManager = cacheProvider.getCacheManager();
             if (cacheManager != null) {
                 cacheManager.invalidateCache();
-                cacheManager.refreshCachedValues();
             }
             
             // Update the active tab if exists

@@ -8,9 +8,7 @@ import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Packet to sync paginated contract summaries from server to client.
@@ -25,7 +23,6 @@ public class ContractListSyncPacket implements BCPacket {
     private final int totalCount;
     private final boolean hasMore;
     private final long serverCurrentTime;
-    private final Map<String, Float> marketPrices;
 
     public ContractListSyncPacket(
             String tab,
@@ -34,8 +31,7 @@ public class ContractListSyncPacket implements BCPacket {
             int pageSize,
             int totalCount,
             boolean hasMore,
-            long serverCurrentTime,
-            Map<String, Float> marketPrices) {
+            long serverCurrentTime) {
         this.tab = tab;
         this.contracts = contracts;
         this.page = page;
@@ -43,7 +39,6 @@ public class ContractListSyncPacket implements BCPacket {
         this.totalCount = totalCount;
         this.hasMore = hasMore;
         this.serverCurrentTime = serverCurrentTime;
-        this.marketPrices = marketPrices;
     }
 
     /**
@@ -52,8 +47,7 @@ public class ContractListSyncPacket implements BCPacket {
     public ContractListSyncPacket(
             String tab,
             ContractSummaryViewModelBuilder.ContractListResult result,
-            long serverCurrentTime,
-            Map<String, Float> marketPrices) {
+            long serverCurrentTime) {
         this(
                 tab,
                 result.contracts(),
@@ -61,8 +55,7 @@ public class ContractListSyncPacket implements BCPacket {
                 result.pageSize(),
                 result.totalCount(),
                 result.hasMore(),
-                serverCurrentTime,
-                marketPrices
+                serverCurrentTime
         );
     }
 
@@ -79,12 +72,6 @@ public class ContractListSyncPacket implements BCPacket {
         for (int i = 0; i < contractCount; i++) {
             this.contracts.add(new ContractSummaryViewModel(buf));
         }
-
-        int priceCount = ServerPacketGuards.readBoundedSize(buf);
-        this.marketPrices = new HashMap<>(priceCount);
-        for (int i = 0; i < priceCount; i++) {
-            this.marketPrices.put(buf.readUtf(), buf.readFloat());
-        }
     }
 
     private void write(FriendlyByteBuf buf) {
@@ -99,12 +86,6 @@ public class ContractListSyncPacket implements BCPacket {
         for (ContractSummaryViewModel vm : contracts) {
             vm.toBytes(buf);
         }
-
-        buf.writeInt(marketPrices.size());
-        marketPrices.forEach((k, v) -> {
-            buf.writeUtf(k);
-            buf.writeFloat(v);
-        });
     }
 
     public static void encode(ContractListSyncPacket msg, FriendlyByteBuf buf) {
@@ -130,6 +111,5 @@ public class ContractListSyncPacket implements BCPacket {
     public int getTotalCount() { return totalCount; }
     public boolean hasMore() { return hasMore; }
     public long getServerCurrentTime() { return serverCurrentTime; }
-    public Map<String, Float> getMarketPrices() { return marketPrices; }
 }
 

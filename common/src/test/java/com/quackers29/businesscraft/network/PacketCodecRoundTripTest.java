@@ -753,7 +753,7 @@ class PacketCodecRoundTripTest {
         addSample(m, ContractSyncPacket.class,
                 () -> {
                     SellContract contract = new SellContract(UUID_A, "Oakville", 60_000L, "food", 40L, 1.5f);
-                    return new ContractSyncPacket(List.of(contract), Map.of("food", 1.5f));
+                    return new ContractSyncPacket(List.of(contract));
                 },
                 (a, b) -> {
                     assertEquals(1, b.getContracts().size());
@@ -762,7 +762,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(ca.getId(), cb.getId());
                     assertEquals(ca.getIssuerTownId(), cb.getIssuerTownId());
                     assertEquals(ca.getIssuerTownName(), cb.getIssuerTownName());
-                    assertEquals(a.getMarketPrices(), b.getMarketPrices());
                 });
 
         addSample(m, ContractListSyncPacket.class,
@@ -771,7 +770,7 @@ class PacketCodecRoundTripTest {
                             UUID_A, "sell", "food", 50L, UUID_B, "Oakville",
                             "2m", "80E", "Open", "1.6E", true, false, false, false);
                     return new ContractListSyncPacket(
-                            "auction", List.of(summary), 0, 20, 1, false, 123456L, Map.of("food", 1.6f));
+                            "auction", List.of(summary), 0, 20, 1, false, 123456L);
                 },
                 (a, b) -> {
                     assertEquals(a.getTab(), b.getTab());
@@ -780,7 +779,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(a.getTotalCount(), b.getTotalCount());
                     assertEquals(a.hasMore(), b.hasMore());
                     assertEquals(a.getServerCurrentTime(), b.getServerCurrentTime());
-                    assertEquals(a.getMarketPrices(), b.getMarketPrices());
                     assertEquals(1, b.getContracts().size());
                     assertEquals(a.getContracts().get(0).getContractId(), b.getContracts().get(0).getContractId());
                 });

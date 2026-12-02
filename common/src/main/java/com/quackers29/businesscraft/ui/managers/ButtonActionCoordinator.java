@@ -140,34 +140,6 @@ public class ButtonActionCoordinator {
     }
 
     /**
-     * Handles the save settings action.
-     */
-    public void handleSaveSettings() {
-        try {
-            DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Handling save settings action");
-            // TODO: Implement actual settings save logic
-            screen.sendChatMessage("Settings saved successfully!");
-        } catch (Exception e) {
-            LOGGER.error("Failed to handle save settings action", e);
-            screen.sendChatMessage("Failed to save settings");
-        }
-    }
-
-    /**
-     * Handles the reset defaults action.
-     */
-    public void handleResetDefaults() {
-        try {
-            DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Handling reset defaults action");
-            // TODO: Implement actual reset logic
-            screen.sendChatMessage("Settings reset to defaults!");
-        } catch (Exception e) {
-            LOGGER.error("Failed to handle reset defaults action", e);
-            screen.sendChatMessage("Failed to reset settings");
-        }
-    }
-
-    /**
      * Handles the map view action by opening the town map modal.
      */
     public void handleManagePlatforms() {
@@ -345,14 +317,6 @@ public class ButtonActionCoordinator {
      */
     private void refreshScreenData() {
         try {
-            // Refresh cache data
-            if (screen.getCacheManager() != null) {
-                // screen.getCacheManager().refreshCachedValues(); // Removed - less aggressive
-                // refresh
-                DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS,
-                        "Modal closed - relying on normal data sync mechanisms");
-            }
-
             // Force refresh specific tabs that might have changed (keep this for resources)
             if (screen instanceof com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen) {
                 ((com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen) screen).forceRefreshResourcesTab();

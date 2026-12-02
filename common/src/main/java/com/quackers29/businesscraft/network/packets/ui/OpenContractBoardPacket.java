@@ -74,7 +74,7 @@ public class OpenContractBoardPacket implements BCPacket {
                                 .get(level);
                         PlatformAccess.getNetworkMessages().sendToPlayer(
                                 new com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket(
-                                        board.getContracts(), board.getAllMarketPrices()),
+                                        board.getContracts()),
                                 player);
                         DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                                 "Sent initial contract sync to player {}", player.getName().getString());

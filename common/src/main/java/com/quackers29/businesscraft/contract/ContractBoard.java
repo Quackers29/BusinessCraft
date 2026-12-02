@@ -241,13 +241,6 @@ public class ContractBoard {
         return com.quackers29.businesscraft.economy.GlobalMarket.get().getPrice(resourceId);
     }
 
-    public Map<String, Float> getAllMarketPrices() {
-        Map<String, Float> merged = new HashMap<>(
-                com.quackers29.businesscraft.production.ProductionRegistry.getAllEstimatedValues());
-        merged.putAll(com.quackers29.businesscraft.economy.GlobalMarket.get().getPrices());
-        return Collections.unmodifiableMap(merged);
-    }
-
     public void updateMarketPrice(String resourceId, float quantity, float transactionPrice) {
         com.quackers29.businesscraft.economy.GlobalMarket.get().recordTrade(resourceId, quantity, transactionPrice);
     }
@@ -796,9 +789,8 @@ public class ContractBoard {
                 if (viewers.isEmpty()) {
                     return;
                 }
-                Map<String, Float> prices = getAllMarketPrices();
                 com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket packet = new com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket(
-                        contracts, prices);
+                        contracts);
                 for (net.minecraft.server.level.ServerPlayer viewer : viewers) {
                     PlatformAccess.getNetworkMessages().sendToPlayer(packet, viewer);
                 }

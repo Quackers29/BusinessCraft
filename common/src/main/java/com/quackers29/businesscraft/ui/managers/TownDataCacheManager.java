@@ -25,11 +25,6 @@ public class TownDataCacheManager {
     private final TownDataCache dataCache;
     private final TownInterfaceMenu menu;
 
-    // Cached values for UI updates
-    private int cachedPopulation;
-    private int cachedTourists;
-    private int cachedMaxTourists;
-
     // Static cache for trading view-model (Global sync)
     private static TradingViewModel globalTradingViewModel;
 
@@ -91,18 +86,6 @@ public class TownDataCacheManager {
     public TownDataCacheManager(TownDataCache dataCache, TownInterfaceMenu menu) {
         this.dataCache = dataCache;
         this.menu = menu;
-
-        // Initialize cached values
-        refreshCachedValues();
-    }
-
-    /**
-     * Refreshes all cached values from the cache or menu.
-     */
-    public void refreshCachedValues() {
-        this.cachedPopulation = getCachedPopulation();
-        this.cachedTourists = getCachedTouristCount();
-        this.cachedMaxTourists = getCachedMaxTourists();
     }
 
     /**
@@ -139,34 +122,13 @@ public class TownDataCacheManager {
     }
 
     /**
-     * Gets the cached tourist count.
-     * FIX: Now uses view-model instead of ContainerData to avoid client-side sync
-     * issues.
-     *
-     * @return The current tourist count
-     */
-    public int getCachedTouristCount() {
-        // NEW: Use resource view-model which syncs reliably
-        var viewModel = getResourceViewModel();
-        if (viewModel != null) {
-            return (int) viewModel.getTouristCount();
-        }
-
-        // FALLBACK: Legacy data sources (should rarely be used)
-        if (dataCache != null) {
-            return dataCache.getTouristCount();
-        }
-        return menu.getCurrentTourists();
-    }
-
-    /**
      * Gets the cached maximum tourists.
      * FIX: Now uses view-model instead of ContainerData to avoid client-side sync
      * issues.
      *
      * @return The maximum tourist count
      */
-    public int getCachedMaxTourists() {
+    private int getCachedMaxTourists() {
         // NEW: Use resource view-model which syncs reliably
         var viewModel = getResourceViewModel();
         if (viewModel != null) {
@@ -190,18 +152,6 @@ public class TownDataCacheManager {
             return dataCache.getAllResources();
         }
         return menu.getAllResources();
-    }
-
-    /**
-     * Gets the cached visit history.
-     * 
-     * @return List of visit history records
-     */
-    public List<VisitHistoryRecord> getCachedVisitHistory() {
-        if (dataCache != null) {
-            return dataCache.getVisitHistory();
-        }
-        return Collections.emptyList(); // Fallback when cache is not available
     }
 
     /**
@@ -235,45 +185,13 @@ public class TownDataCacheManager {
         }
     }
 
-    /**
-     * Gets the locally cached population (for UI updates).
-     * 
-     * @return The locally cached population
-     */
-    public int getLocalCachedPopulation() {
-        return cachedPopulation;
-    }
-
-    /**
-     * Gets the locally cached tourist count (for UI updates).
-     * 
-     * @return The locally cached tourist count
-     */
-    public int getLocalCachedTourists() {
-        return cachedTourists;
-    }
-
-    /**
-     * Gets the locally cached max tourists (for UI updates).
-     * 
-     * @return The locally cached max tourists
-     */
-    public int getLocalCachedMaxTourists() {
-        return cachedMaxTourists;
-    }
-
-    // --- Overview Data ---
-    // --- Overview Data (Delegated to TownInterfaceViewModel) ---
-    // These fields are deprecated in favor of cachedInterfaceViewModel in
-    // TownInterfaceEntity
-
-    // Legacy update method kept briefly for compatibility but empty
+    /** Receiver for TownOverviewSyncPacket. The overview tab reads TownInterfaceViewModel instead. */
     public void updateOverviewData(float happiness, String biome, String biomeVariant, String currentResearch,
             float researchProgress,
             int dailyTickInterval, Map<String, Float> activeProductions, Map<String, Integer> upgradeLevels,
             float populationCap, int totalTouristsArrived, double totalTouristDistance, float borderRadius,
             Map<String, Float> aiScores) {
-        // No-op: Data now handled by TownInterfaceViewModel and other ViewModels
+        // Nothing to store
     }
 
     public float getCachedBorderRadius() {
@@ -281,28 +199,8 @@ public class TownDataCacheManager {
         return (vm != null) ? vm.getBorderRadius() : ConfigLoader.defaultBorderRadius;
     }
 
-    public float getCachedAiScore(String nodeId) {
-        var vm = getUpgradeViewModel();
-        if (vm != null) {
-            var info = vm.getUpgradeInfo(nodeId);
-            return (info != null) ? info.getAiScore() : 0f;
-        }
-        return 0f;
-    }
-
-    /**
-     * DEPRECATED: Use getUpgradeViewModel().getResearchSpeedMultiplier() instead.
-     * 
-     * This method violated server-authoritative architecture by accessing
-     * UpgradeRegistry
-     * and performing business logic calculations on the client.
-     * 
-     * @deprecated Replaced by server-calculated research speed in
-     *             UpgradeStatusViewModel
-     */
-    @Deprecated
+    /** Server-calculated research speed multiplier. */
     public float getCachedResearchSpeed() {
-        // NEW: Use server-authoritative view-model instead of client-side calculations
         var upgradeViewModel = getUpgradeViewModel();
         if (upgradeViewModel != null) {
             return upgradeViewModel.getResearchSpeedMultiplier();
@@ -310,19 +208,8 @@ public class TownDataCacheManager {
         return 1.0f;
     }
 
-    /**
-     * DEPRECATED: Use getUpgradeViewModel().getResearchSpeedTooltip() instead.
-     * 
-     * This method violated server-authoritative architecture by accessing
-     * UpgradeRegistry
-     * and performing business logic calculations on the client.
-     * 
-     * @deprecated Replaced by server-calculated research speed tooltip in
-     *             UpgradeStatusViewModel
-     */
-    @Deprecated
+    /** Server-calculated research speed tooltip. */
     public String getResearchSpeedTooltip() {
-        // NEW: Use server-authoritative view-model instead of client-side calculations
         var upgradeViewModel = getUpgradeViewModel();
         if (upgradeViewModel != null) {
             return upgradeViewModel.getResearchSpeedTooltip();
@@ -368,59 +255,12 @@ public class TownDataCacheManager {
         return (vm != null) ? vm.getBiomeVariantFormatted() : "Unknown";
     }
 
-    public String getCachedCurrentResearch() {
-        var vm = getUpgradeViewModel();
-        if (vm != null) {
-            // Find current research
-            for (String uid : vm.getResearchableUpgradeIds()) {
-                var info = vm.getUpgradeInfo(uid);
-                if (info != null && info.isCurrentResearch())
-                    return uid;
-            }
-        }
-        return "";
-    }
-
-    public float getCachedResearchProgress() {
-        var vm = getUpgradeViewModel();
-        if (vm != null) {
-            for (String uid : vm.getResearchableUpgradeIds()) {
-                var info = vm.getUpgradeInfo(uid);
-                if (info != null && info.isCurrentResearch())
-                    return info.getProgressPercentage() * 100f; // Approx
-            }
-        }
-        return 0f;
-    }
-
-    public int getCachedDailyTickInterval() {
-        // This was config based, assumes standard
-        return 24000;
-    }
-
-    public Map<String, Float> getCachedActiveProductions() {
-        var vm = getProductionViewModel();
-        // Convert ProductionViewModel to old map format for compatibility if needed?
-        // Actually the UI (ProductionTab) has been updated to use ViewModel directly.
-        // This method might be unused now or should be deprecated.
-        return Collections.emptyMap();
-    }
-
     public java.util.Set<String> getCachedUnlockedNodes() {
         var vm = getUpgradeViewModel();
         if (vm != null) {
             return new java.util.HashSet<>(vm.getUnlockedUpgradeIds());
         }
         return Collections.emptySet();
-    }
-
-    public int getCachedUpgradeLevel(String nodeId) {
-        var vm = getUpgradeViewModel();
-        if (vm != null) {
-            var info = vm.getUpgradeInfo(nodeId);
-            return (info != null) ? info.getCurrentLevel() : 0;
-        }
-        return 0;
     }
 
     public float getCachedPopulationCap() {
@@ -435,41 +275,6 @@ public class TownDataCacheManager {
             }
         }
         return 10f; // Default cap
-    }
-
-    // ============================================================================
-    // REMOVED IN PHASE 3.2: getResourceStats(Item)
-    // ============================================================================
-    // This deprecated method was removed as part of Phase 3.2 cleanup.
-    // It accessed ClientSyncHelper.getClientResourceStats() which has been removed.
-    //
-    // REPLACEMENT: Use getResourceDisplayInfo(Item) which accesses the
-    // server-authoritative TownResourceViewModel instead.
-    // ============================================================================
-
-    /**
-     * NEW: Gets resource display information from the server-authoritative
-     * view-model.
-     * This contains pre-calculated display strings, eliminating client-side
-     * calculations.
-     * 
-     * @param item The item to get display info for
-     * @return The display info containing formatted strings and status, or null if
-     *         not available
-     */
-    public com.quackers29.businesscraft.town.viewmodel.TownResourceViewModel.ResourceDisplayInfo getResourceDisplayInfo(
-            Item item) {
-        if (menu != null) {
-            net.minecraft.world.level.block.entity.BlockEntity be = menu.getBlockEntity();
-            if (be instanceof com.quackers29.businesscraft.block.entity.TownInterfaceEntity entity) {
-                com.quackers29.businesscraft.town.viewmodel.TownResourceViewModel viewModel = entity
-                        .getVmCache().get(com.quackers29.businesscraft.town.viewmodel.TownResourceViewModel.class);
-                if (viewModel != null) {
-                    return viewModel.getResourceDisplay(item);
-                }
-            }
-        }
-        return null;
     }
 
     /**
@@ -507,25 +312,6 @@ public class TownDataCacheManager {
     }
 
     /**
-     * NEW: Gets production recipe display info by recipe ID from the
-     * server-authoritative view-model.
-     * This replaces ProductionRegistry.get() calls that violated the
-     * server-authoritative pattern.
-     *
-     * @param recipeId The recipe ID to get display info for
-     * @return The display info containing recipe name and details, or null if not
-     *         available
-     */
-    public com.quackers29.businesscraft.town.viewmodel.ProductionStatusViewModel.ProductionRecipeInfo getProductionRecipeInfo(
-            String recipeId) {
-        var viewModel = getProductionViewModel();
-        if (viewModel != null) {
-            return viewModel.getRecipeInfo(recipeId);
-        }
-        return null;
-    }
-
-    /**
      * NEW: Gets the complete upgrade view-model containing all upgrade display
      * data.
      * This eliminates client-side UpgradeRegistry access and config file reading.
@@ -551,25 +337,6 @@ public class TownDataCacheManager {
     }
 
     /**
-     * NEW: Gets upgrade display info by node ID from the server-authoritative
-     * view-model.
-     * This replaces UpgradeRegistry.get() calls that violated the
-     * server-authoritative pattern.
-     *
-     * @param nodeId The upgrade node ID to get display info for
-     * @return The display info containing upgrade name, costs, effects, etc., or
-     *         null if not available
-     */
-    public com.quackers29.businesscraft.town.viewmodel.UpgradeStatusViewModel.UpgradeDisplayInfo getUpgradeInfo(
-            String nodeId) {
-        var viewModel = getUpgradeViewModel();
-        if (viewModel != null) {
-            return viewModel.getUpgradeInfo(nodeId);
-        }
-        return null;
-    }
-
-    /**
      * NEW: Gets the town interface view-model containing all main overview display
      * data.
      * Replaces client-side fallbacks in TownInterfaceMenu.
@@ -584,26 +351,6 @@ public class TownDataCacheManager {
             }
         }
         return null;
-    }
-
-    public Map<String, String> getCachedTownStats() {
-        if (dataCache != null) {
-            // dataCache might not have a generic stats map, but we can construct it or
-            // check if it has one.
-            // Assuming dataCache has access to basic stats.
-            // If not, we use the cached fields in this manager.
-            // Map keys expected by ClientTownState: "Population"
-            java.util.LinkedHashMap<String, String> stats = new java.util.LinkedHashMap<>();
-            stats.put("Population", getCachedPopulation() + " (" + (int) getCachedPopulationCap() + ")");
-            return stats;
-        }
-        return Collections.emptyMap();
-    }
-
-    public Map<String, String> getTourismStats() {
-        java.util.LinkedHashMap<String, String> stats = new java.util.LinkedHashMap<>();
-        stats.put("Current Tourists", String.valueOf(getCachedTouristCount()));
-        return stats;
     }
 
     /**
@@ -636,16 +383,6 @@ public class TownDataCacheManager {
      */
     public static ContractListCache getContractListCache(String tab) {
         return contractListCache.get(tab.toLowerCase());
-    }
-
-    /**
-     * Gets the cached contracts for a tab.
-     * @param tab The tab name
-     * @return List of contract summaries, or empty list if not cached
-     */
-    public static List<ContractSummaryViewModel> getCachedContracts(String tab) {
-        ContractListCache cache = contractListCache.get(tab.toLowerCase());
-        return cache != null ? cache.contracts : Collections.emptyList();
     }
 
     /**

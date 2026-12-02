@@ -26,11 +26,6 @@ public class BottomButtonManager {
         void onManageStorage();
 
         void onViewVisitorHistory();
-
-        void onSaveSettings();
-
-        void onResetDefaults();
-
         void onManagePlatforms();
 
         void onGenericAction(String action);

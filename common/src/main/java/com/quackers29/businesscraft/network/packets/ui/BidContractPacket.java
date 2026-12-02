@@ -97,7 +97,7 @@ public class BidContractPacket implements BCPacket {
                     return;
                 }
                 PlatformAccess.getNetworkMessages().sendToPlayer(
-                        new ContractSyncPacket(board.getContracts(), board.getAllMarketPrices()), player);
+                        new ContractSyncPacket(board.getContracts()), player);
             }
         });
     }
