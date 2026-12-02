@@ -19,6 +19,15 @@ public class PlatformPathKeyHandler {
     private static BlockPos townPos;
     private static UUID platformId;
 
+    static {
+        // The platform being edited belongs to the current level.
+        ClientStateReset.registerLevel("platformPath", PlatformPathKeyHandler::clearActivePlatform);
+    }
+
+    public static boolean isActive() {
+        return isActive;
+    }
+
     public static void initialize() {
         PlatformAccess.getEvents().registerKeyInputCallback(PlatformPathKeyHandler::onKeyPress);
     }

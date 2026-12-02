@@ -105,6 +105,8 @@ public class ConfigLoader {
     public static volatile boolean productionEventLog = false;
     /** Empty uses {@code <server run dir>/businesscraft-debug}. */
     public static volatile String productionEventLogDir = "";
+    public static volatile int debugOverlayRefreshTicks = 20;
+    public static volatile int debugOverlayScrollStep = 15;
 
     // Contract Timing Config
     public static volatile double contractAuctionDurationMinutes = 1.0;
@@ -351,6 +353,8 @@ public class ConfigLoader {
                 researchWantsIntervalTicks = readPositiveInt(config, "research.wantsIntervalTicks", 100);
                 productionEventLog = config.getOrElse("debug.productionEventLog", false);
                 productionEventLogDir = config.getOrElse("debug.productionEventLogDir", "");
+                debugOverlayRefreshTicks = readPositiveInt(config, "debug.overlayRefreshTicks", 20);
+                debugOverlayScrollStep = readPositiveInt(config, "debug.overlayScrollStep", 15);
 
                 // Trading settings
                 tradingEnabled = config.getOrElse("trading.enabled", false);
@@ -712,6 +716,12 @@ public class ConfigLoader {
                 config.set("debug.productionEventLogDir", productionEventLogDir);
                 config.setComment("debug.productionEventLogDir",
                         " Directory for the event CSV. Empty uses <run dir>/businesscraft-debug");
+                config.set("debug.overlayRefreshTicks", debugOverlayRefreshTicks);
+                config.setComment("debug.overlayRefreshTicks",
+                        " Client ticks between data requests while the F4 town debug overlay is open. Default 20.");
+                config.set("debug.overlayScrollStep", debugOverlayScrollStep);
+                config.setComment("debug.overlayScrollStep",
+                        " Pixels the F4 town debug overlay moves per mouse wheel notch. Default 15.");
 
                 config.set("jade.platformInterface", jadePlatformInterfaceTooltip);
                 config.setComment("jade.platformInterface",

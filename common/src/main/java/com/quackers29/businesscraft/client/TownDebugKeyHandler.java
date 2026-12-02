@@ -10,15 +10,14 @@ public class TownDebugKeyHandler {
     }
 
     private static boolean onKeyInput(int keyCode, int action) {
-        if (action != GLFW.GLFW_PRESS) {
-            return false;
-        }
-
-        if (keyCode == GLFW.GLFW_KEY_F4) {
+        if (shouldToggle(keyCode, action, TownDebugOverlay.isScreenOpen())) {
             TownDebugOverlay.toggleVisibility();
-            return false;
         }
-
         return false;
+    }
+
+    /** F4 is ignored while any screen, including chat, has the keyboard. */
+    static boolean shouldToggle(int keyCode, int action, boolean screenOpen) {
+        return action == GLFW.GLFW_PRESS && keyCode == GLFW.GLFW_KEY_F4 && !screenOpen;
     }
 }

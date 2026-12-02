@@ -209,6 +209,10 @@
     productionEventLog = false
     # Directory for that CSV. Empty uses <server run dir>/businesscraft-debug
     productionEventLogDir = ""
+    # Client ticks between data requests while the F4 town debug overlay is open
+    overlayRefreshTicks = 20
+    # Pixels the F4 town debug overlay moves per mouse wheel notch
+    overlayScrollStep = 15
 
 [network]
     # Maximum interaction reach in blocks for C2S town/platform/block-entity packets
