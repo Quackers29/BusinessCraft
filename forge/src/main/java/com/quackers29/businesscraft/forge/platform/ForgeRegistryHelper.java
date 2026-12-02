@@ -86,10 +86,8 @@ public class ForgeRegistryHelper implements RegistryHelper {
 
     @Override
     public Item getItem(ResourceLocation location) {
-        if (location == null) {
-            return null;
-        }
-        return ForgeRegistries.ITEMS.getValue(location);
+        // ForgeRegistries.ITEMS.getValue falls back to Items.AIR for unknown IDs; use the shared null-for-unknown contract.
+        return RegistryHelper.lookupBuiltInItem(location);
     }
 
     @Override
