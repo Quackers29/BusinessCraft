@@ -273,46 +273,6 @@ public class ButtonActionCoordinator {
     }
 
     /**
-     * Returns to the specified tab, with fallback to current tab.
-     * 
-     * @param targetTab   The tab to return to
-     * @param fallbackTab The fallback tab if target is not available
-     */
-    private void returnToTab(String targetTab, String fallbackTab) {
-        try {
-            if (screen.getTabPanel() != null) {
-                // Try target tab first, then fallback, then overview
-                String tabToActivate = targetTab;
-                if (!isTabAvailable(targetTab)) {
-                    tabToActivate = fallbackTab;
-                    if (!isTabAvailable(fallbackTab)) {
-                        tabToActivate = "overview";
-                    }
-                }
-
-                screen.getTabPanel().setActiveTab(tabToActivate);
-                DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Returned to tab: {}", tabToActivate);
-            }
-        } catch (Exception e) {
-            LOGGER.warn("Failed to return to tab: {}", targetTab, e);
-        }
-    }
-
-    /**
-     * Checks if a tab is available in the tab panel.
-     * 
-     * @param tabId The tab ID to check
-     * @return True if the tab exists
-     */
-    private boolean isTabAvailable(String tabId) {
-        try {
-            return screen.getTabPanel() != null && screen.getTabPanel().getTabPanel(tabId) != null;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /**
      * Refreshes screen data after modal operations.
      */
     private void refreshScreenData() {

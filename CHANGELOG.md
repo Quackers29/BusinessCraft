@@ -6,6 +6,74 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Configurable limits and dead code removal (V1 follow-up Phase 5)
+
+#### Added
+- Limits and tunables that were literals in the code are now settings in `businesscraft.toml`. Defaults equal the old values, except the town name limit, which is now `network.maxTownNameLength` (30) everywhere, including the naming popup.
+
+| Old literal | New key | Default |
+|---|---|---|
+| `MAX_PLATFORMS = 10` | `platforms.maxPerTown` | 10 |
+| `MIN_SEPARATION = 5` | `platforms.minSeparation` | 5 |
+| `32.0` inactive notice radius | `platforms.inactiveNoticeRadius` | 32.0 |
+| `40` tick link refresh | `platforms.linkRefreshTicks` | 40 |
+| `MAX_HISTORY_SIZE = 50` | `general.maxVisitHistory` | 50 |
+| `OverviewSyncSchedule.REFRESH_TICKS = 20` | `general.overviewRefreshTicks` | 20 |
+| `MAX_TOWN_NAME_LENGTH = 50`, popup `setMaxLength(100)` | `network.maxTownNameLength (existing)` | 30 |
+| `64 * 9 * 6` initial amount | `network.maxInitialResourceAmount` | 3456 |
+| `100` initial item types | `network.maxInitialResourceTypes` | 100 |
+| `64` Town Centre sync radius | `network.townInterfaceSyncRadius` | 64.0 |
+| `MAX_REWARDS = 100` | `payment.maxRewards` | 100 |
+| 7 day reward expiry | `payment.rewardExpiryDays` | 7 |
+| 30 day expired purge | `payment.expiredPurgeDays` | 30 |
+| `CHECK_INTERVAL = 100` | `contracts.checkIntervalTicks` | 100 |
+| `MAX_ACTIVE_CONTRACTS = 3` | `contracts.maxActivePerTown` | 3 |
+| `MAX_BID_MULTIPLIER = 3.0f` | `contracts.maxBidMultiplier` | 3.0 |
+| wanted multiplier `5.0f` | `contracts.wantedBidMultiplier` | 5.0 |
+| bid increment `1.0f` | `contracts.minBidIncrement` | 1.0 |
+| bid increment `0.10f` | `contracts.minBidIncrementShare` | 0.1 |
+| max sell `10000` | `contracts.maxSellQuantity` | 10000 |
+| auto sell price floor `0.1f` | `contracts.minSellPrice` | 0.1 |
+| `10_000_000L` | `contracts.maxQuantity` | 10000000 |
+| `0.01f` | `contracts.minUnitPrice` | 0.01 |
+| `1_000_000f` | `contracts.maxUnitPrice` | 1000000.0 |
+| courier `distance / 10.0` | `contracts.courierBlocksPerEmerald` | 10.0 |
+| `MIN_PRICE = 0.0001f` | `economy.marketMinPrice` | 0.0001 |
+| `FAILED_AUCTION_DROP_RATE = 0.05f` | `economy.marketFailedAuctionDropRate` | 0.05 |
+| EMA `0.9f / 0.1f` | `economy.marketPriceLearningRate` | 0.1 |
+| `20.0f * effort` | `economy.estimatedPricePerEffort` | 20.0 |
+| research speed floor `0.1f` | `research.minSpeedModifier` | 0.1 |
+| `aiCheckCooldown = 200` | `research.aiCheckIntervalTicks` | 200 |
+| base happiness `50.0f` | `production.baseHappinessAtMinStock` | 50.0 |
+| `MAX_TRAVELED_DISTANCE_MULTIPLIER = 2.0` | `tourists.maxTravelDistanceMultiplier` | 2.0 |
+| `BUFFER_TIMEOUT_MS = 1000` | `tourists.visitBufferTimeoutMillis` | 1000 |
+| `3` spawn attempts | `tourists.spawnAttempts` | 3 |
+| `MOVEMENT_THRESHOLD = 2.0` | `tourists.movementThreshold` | 2.0 |
+| `POSITION_UPDATE_INTERVAL = 40` | `tourists.positionUpdateTicks` | 40 |
+| `STATIONARY_THRESHOLD = 0.5` | `tourists.stationaryThreshold` | 0.5 |
+| `SPEED_THRESHOLD = 0.5` | `tourists.speedThreshold` | 0.5 |
+| `SPEED_REACTION_COOLDOWN = 100` | `tourists.speedReactionCooldownTicks` | 100 |
+| `NOTIFICATION_RANGE = 64` | `player.notificationRange` | 64 |
+| `MESSAGE_COOLDOWN_MS = 2000` | `player.boundaryMessageCooldownMillis` | 2000 |
+| `TRACKING_INTERVAL_TICKS = 10` | `player.trackingIntervalTicks` | 10 |
+| `distSqr < 16` | `player.minMoveDistance` | 4.0 |
+| `600` tick outline duration | `visualization.durationTicks` | 600 |
+| `maxActive(50)` | `visualization.maxActive` | 50 |
+| platform render distance `128` | `visualization.platformRenderDistance` | 128 |
+| boundary render distance `256` | `visualization.boundaryRenderDistance` | 256 |
+| `GLOBAL_SYNC_INTERVAL_MS = 2000` | `visualization.boundarySyncIntervalMillis` | 2000 |
+| client Town Centre search `128` | `visualization.townSearchRadius` | 128 |
+
+#### Fixed
+- `tourists.autoMaxLearnedTowns` is no longer capped at 5 on the destinations screen.
+- The "platform cap" and "too close" messages show the configured numbers.
+
+#### Removed
+- Unused settings `vehicles.vehicleSearchRadius`, `tourists.populationPerTourist`, `tourists.maxPopBasedTourists` and `trading.tickInterval`.
+- Seven packets nothing sent (`SetPlatformPathPacket`, `CommunalStoragePacket`, `CommunalStorageResponsePacket`, `PersonalStoragePacket`, `PersonalStorageRequestPacket`, `PersonalStorageResponsePacket`, `ToggleTouristSpawningPacket`), the duplicate `BufferStorageResponsePacket` sync, and the market price map in the two contract sync packets, which the client no longer read.
+- Pre-alpha migration paths: block-entity visit history, `communalStorage`, `escrow`, name-only visit records, town `PathStart`/`PathEnd`, and the old `biomes.csv` column-order warning.
+- `TouristRouteDiscoverySimulator`, the unused route, debug, territory and quest visualization types, and other dead UI, cache and town manager methods.
+
 ### Forge/Fabric parity, persistence and cleanup (V1 follow-up Phase 3)
 - A freshly placed Town Centre now works with hoppers and pipes at once on both loaders (it previously needed a chunk reload on Forge).
 - The Town Centre input slot only takes plain town resources (`items.csv` entries and their equivalents) and contract cargo. Other, enchanted, damaged or renamed items are refused instead of being destroyed.

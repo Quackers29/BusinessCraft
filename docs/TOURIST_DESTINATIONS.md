@@ -71,13 +71,12 @@ New platforms use `tourists.defaultDestinationMode` (**auto**). AUTO tuning defa
 
 ## Tests
 
-- `TouristRouteDiscoverySimulatorTest` — documents first-stop failure on A→B→C and A→B→C→D loops vs ride-on.
 - `TouristAlightDecisionTest`, `PlatformLearnedRoutesTest` (distance bias), existing learning/NBT tests.
 
 ## Files (main touch points)
 
 - `platform/DestinationMode.java`, `platform/PlatformLearnedRoutes.java`, `platform/Platform.java`
-- `town/data/TouristDestinationLearning.java`, `TouristAlightDecision.java`, `TouristRouteDiscoverySimulator.java`, `TouristSpawningHelper.java`, `VisitorProcessingHelper.java`
+- `town/data/TouristDestinationLearning.java`, `TouristAlightDecision.java`, `TouristSpawningHelper.java`, `VisitorProcessingHelper.java`
 - `config/ConfigLoader.java`, `assets/businesscraft/config/businesscraft.toml`
 - UI: `PlatformInterfaceScreen.java`, `PlatformManagementScreenV2.java`, destination packets
-- Tests: `PlatformLearnedRoutesTest.java`, `TouristRouteDiscoverySimulatorTest.java`, updates to `PlatformTest`
+- Tests: `PlatformLearnedRoutesTest.java`, updates to `PlatformTest`
