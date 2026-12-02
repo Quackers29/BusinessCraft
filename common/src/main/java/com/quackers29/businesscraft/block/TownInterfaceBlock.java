@@ -171,9 +171,7 @@ public class TownInterfaceBlock extends BaseEntityBlock {
 
                             player.displayClientMessage(net.minecraft.network.chat.Component.literal(
                                     "Town cannot be placed here - " + errorMessage), false);
-                            if (!player.isCreative()) {
-                                player.getInventory().add(stack.copy());
-                            }
+                            PlacementRefund.refund(player.isCreative(), stack);
                         }
                         return;
                     }

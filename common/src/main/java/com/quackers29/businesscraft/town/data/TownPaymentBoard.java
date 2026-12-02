@@ -195,24 +195,45 @@ public class TownPaymentBoard {
     }
 
     /**
-     * Remove items from buffer storage (legacy compatibility)
+     * Adds a full stack (tags, enchantments and damage preserved) to buffer storage.
+     * Transactional: either the whole stack fits or the buffer is left untouched.
+     */
+    public boolean addStackToBuffer(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return true;
+        }
+        SlotBasedStorage staged = bufferStorage.copy();
+        if (!staged.addItemFully(stack)) {
+            return false;
+        }
+        bufferStorage.copyFrom(staged);
+        return true;
+    }
+
+    /**
+     * Remove items from buffer storage (legacy compatibility).
+     * Atomic: the available count is checked first, so a failed removal never
+     * destroys part of the buffer.
      */
     public boolean removeFromBuffer(Item item, long count) {
         if (count <= 0) return true;
 
+        long available = getBufferStorage().getOrDefault(item, 0L);
+        if (available < count) {
+            return false;
+        }
+
         // Remove in chunks if needed
         long remaining = count;
-        long totalRemoved = 0;
         while (remaining > 0) {
             int chunkSize = (int) Math.min(remaining, Integer.MAX_VALUE);
             ItemStack removed = bufferStorage.removeItem(item, chunkSize);
-            totalRemoved += removed.getCount();
             remaining -= removed.getCount();
             if (removed.getCount() < chunkSize) {
-                break; // Not enough items
+                break; // Unreachable after the pre-check; guards against an endless loop
             }
         }
-        return totalRemoved == count;
+        return remaining == 0;
     }
     
     /**

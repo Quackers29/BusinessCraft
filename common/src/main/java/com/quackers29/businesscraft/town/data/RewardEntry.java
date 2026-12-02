@@ -35,7 +35,8 @@ public class RewardEntry {
         this.timestamp = System.currentTimeMillis();
         this.expirationTime = timestamp + (24 * 60 * 60 * 1000L); // 24 hours default
         this.source = source;
-        this.rewards = new ArrayList<>(rewards);
+        // ItemStack.save stores Count as a signed byte, so split oversized stacks up front.
+        this.rewards = new ArrayList<>(com.quackers29.businesscraft.util.ItemStackSplitter.normalize(rewards));
         this.status = ClaimStatus.UNCLAIMED;
         this.eligibility = eligibility != null ? eligibility : "ALL";
         this.metadata = new HashMap<>();

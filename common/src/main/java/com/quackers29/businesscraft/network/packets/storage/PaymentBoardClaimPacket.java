@@ -111,7 +111,7 @@ public class PaymentBoardClaimPacket {
                                         // addToBuffer is all-or-nothing (T-012): if the buffer can't
                                         // take it either, drop at the player's feet instead of
                                         // destroying the items.
-                                        if (!town.getPaymentBoard().addToBuffer(stack.getItem(), stack.getCount())) {
+                                        if (!town.getPaymentBoard().addStackToBuffer(stack)) {
                                             player.drop(stack.copy(), false);
                                             droppedSome = true;
                                         }
