@@ -22,7 +22,6 @@ public class PlayerBoundaryTracker {
     private static final long MESSAGE_COOLDOWN_MS = 2000; // 2 seconds between messages
     private static final int TRACKING_INTERVAL_TICKS = 10; // Check every 10 ticks (0.5 seconds)
     private static final Map<UUID, PlayerBoundaryState> playerStates = new ConcurrentHashMap<>();
-    private static int tickCounter = 0;
 
     private static class PlayerBoundaryState {
         public Town currentTown = null;
@@ -53,7 +52,7 @@ public class PlayerBoundaryTracker {
             return;
         }
 
-        if (++tickCounter % TRACKING_INTERVAL_TICKS != 0) {
+        if (!TickIntervals.isDue(player.tickCount, TRACKING_INTERVAL_TICKS)) {
             return;
         }
 
