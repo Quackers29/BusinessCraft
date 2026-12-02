@@ -330,16 +330,12 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     // ================================
 
     /**
-     * Boundary radius in blocks from the {@code border} upgrade/kit modifier.
-     * Independent of population; falls back to {@link ConfigLoader#defaultBorderRadius}.
+     * Boundary radius in blocks: {@link ConfigLoader#defaultBorderRadius} plus the
+     * {@code border} bonus earned from upgrades and recipes. Independent of population.
      * Population-linked growth is optional via production recipes (e.g. crowded pop → border).
      */
     public int getBoundaryRadius() {
-        float borderMod = upgrades.getModifier("border");
-        if (borderMod <= 0) {
-            borderMod = ConfigLoader.defaultBorderRadius;
-        }
-        return (int) borderMod;
+        return ConfigLoader.defaultBorderRadius + Math.max(0, (int) upgrades.getModifier("border"));
     }
 
     @Override

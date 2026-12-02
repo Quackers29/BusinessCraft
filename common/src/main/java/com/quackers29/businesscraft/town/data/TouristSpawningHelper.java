@@ -228,6 +228,12 @@ public class TouristSpawningHelper {
         return null;
     }
 
+    /** Counts a newly spawned tourist against its origin town and destination allocation. */
+    static void registerSpawn(Town originTown, UUID destinationTownId) {
+        originTown.addTourist();
+        TouristAllocationTracker.recordTouristSpawn(originTown.getId(), destinationTownId);
+    }
+
     /**
      * Spawns a tourist villager at the specified location
      * 
@@ -254,10 +260,6 @@ public class TouristSpawningHelper {
             // Position the tourist
             tourist.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 
-            // Set expiry time based on config (convert minutes to ticks)
-            int expiryTicks = (int) (ConfigLoader.touristExpiryMinutes * 60 * 20);
-            tourist.setExpiryTicks(expiryTicks);
-
             // Spawn the entity into the world
             boolean success = level.addFreshEntity(tourist);
 
@@ -270,11 +272,7 @@ public class TouristSpawningHelper {
                             serverLevel, tourist.position());
                 }
 
-                originTown.addTourist();
-                if (destinationTownId != null && !ANY_TOWN_DESTINATION.equals(destinationTownId)) {
-                    com.quackers29.businesscraft.town.utils.TouristAllocationTracker
-                            .recordTouristSpawn(originTown.getId(), destinationTownId);
-                }
+                registerSpawn(originTown, destinationTownId);
             }
             return success;
         }

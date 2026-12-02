@@ -6,9 +6,9 @@
     # Default starting population for new towns
     # (Town spacing uses each town's boundary radius, not a flat min-distance setting.)
     defaultStartingPopulation = 5
-    # Default town boundary radius (blocks) when no border modifier is set.
-    # New-town placement requires defaultBorderRadius + existing town's border.
-    defaultBorderRadius = 50
+    # Starting boundary radius (blocks) of every town; border upgrades add to it.
+    # New-town placement requires defaultBorderRadius + existing town's radius.
+    defaultBorderRadius = 10
     # When false: Town Interface block is nearly indestructible in survival.
     # Creative players can still place and break it.
     # When true (default): Block is craftable and can be mined with a diamond pickaxe or better (obsidian difficulty).
@@ -51,6 +51,10 @@
     touristExpiryMinutes = 120.0
     # Enable tourist expiry system
     enableTouristExpiry = true
+    # Ticks a tourist must stand still on a platform before the arrival is paid (checked every 40 ticks)
+    arrivalDwellTicks = 40
+    # Largest movement in blocks between arrival checks that still counts as standing still
+    arrivalStillThreshold = 0.001
     # Notify origin town when tourist departs
     notifyOnTouristDeparture = true
     # Blocks traveled to reach tourist ranks 2, 3, 4, 5 (rank 1 is below the first number).

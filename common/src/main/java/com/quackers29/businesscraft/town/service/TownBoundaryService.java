@@ -13,8 +13,8 @@ import java.util.Collection;
 
 /**
  * Town boundary calculations and validation.
- * Radii come from the {@code border} upgrade/kit modifier (plus
- * {@link ConfigLoader#defaultBorderRadius} fallback) — never from population.
+ * A radius is {@link ConfigLoader#defaultBorderRadius} plus the {@code border}
+ * bonus from upgrades and recipes — never derived from population.
  * Optional population-linked border growth belongs in production recipes
  * (e.g. {@code pop:>80%pop_cap;crowding:>1} → {@code border:1}), not this service.
  * Crowding compares the town to its biome starting density so the recipe stops
@@ -107,8 +107,8 @@ public class TownBoundaryService {
 
     /**
      * Checks whether growing a town's border to {@code proposedBorderRadius} would
-     * overlap another town. Population changes do not call this — production/upgrade
-     * paths that change the border modifier may use it when conflict checks are wired.
+     * overlap another town. {@code TownUpgradeComponent} calls it before any upgrade
+     * or recipe adds to the border bonus.
      */
     public Result<Void, BCError.TownError> checkBorderExpansion(Town expandingTown, int proposedBorderRadius,
             Collection<Town> existingTowns) {

@@ -142,7 +142,7 @@ class ShowcaseProductionLayoutTest {
         String bundled = Files.readString(root.resolve(
                 "common/src/main/resources/assets/businesscraft/config/businesscraft.toml"));
         assertEquals("false", sectionValue(bundled, "contracts", "enabled"));
-        assertEquals("50", sectionValue(bundled, "general", "defaultBorderRadius"));
+        assertEquals("10", sectionValue(bundled, "general", "defaultBorderRadius"));
     }
 
     private static String sectionValue(String toml, String section, String key) {

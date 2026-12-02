@@ -21,9 +21,10 @@ public class ConfigurationService {
     
     private final Map<String, ConfigEntry> configurations = new ConcurrentHashMap<>();
     private final Map<String, WatchKey> watchKeys = new ConcurrentHashMap<>();
+    /** Runs the delayed reloads. The blocking watch loop has its own thread so it cannot starve them. */
     private final ScheduledExecutorService executorService = Executors.newSingleThreadScheduledExecutor(
         r -> {
-            Thread t = new Thread(r, "ConfigurationService-Watcher");
+            Thread t = new Thread(r, "ConfigurationService-Reload");
             t.setDaemon(true);
             return t;
         }
@@ -32,7 +33,7 @@ public class ConfigurationService {
     private WatchService watchService;
     private volatile boolean isRunning = false;
     
-    private ConfigurationService() {
+    ConfigurationService() {
         try {
             this.watchService = FileSystems.getDefault().newWatchService();
             startWatching();
@@ -83,7 +84,7 @@ public class ConfigurationService {
                 LOGGER.info("Registered file watcher for directory: {}", parentDir);
             }
             
-            ConfigEntry entry = new ConfigEntry(filePath, reloadCallback, System.currentTimeMillis());
+            ConfigEntry entry = new ConfigEntry(filePath, reloadCallback, 0L);
             configurations.put(configName, entry);
             
             LOGGER.info("Registered configuration '{}' for hot-reloading: {}", configName, filePath);
@@ -160,17 +161,16 @@ public class ConfigurationService {
         }
         
         isRunning = true;
-        executorService.submit(this::watchForChanges);
+        Thread watcher = new Thread(this::watchForChanges, "ConfigurationService-Watcher");
+        watcher.setDaemon(true);
+        watcher.start();
         LOGGER.info("Started configuration file watching service");
     }
     
     private void watchForChanges() {
         while (isRunning) {
             try {
-                WatchKey key = watchService.poll(1, TimeUnit.SECONDS);
-                if (key == null) {
-                    continue;
-                }
+                WatchKey key = watchService.take();
                 
                 for (WatchEvent<?> event : key.pollEvents()) {
                     WatchEvent.Kind<?> kind = event.kind();
@@ -195,6 +195,8 @@ public class ConfigurationService {
                 
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                break;
+            } catch (ClosedWatchServiceException e) {
                 break;
             } catch (Exception e) {
                 LOGGER.error("Error in file watching loop", e);

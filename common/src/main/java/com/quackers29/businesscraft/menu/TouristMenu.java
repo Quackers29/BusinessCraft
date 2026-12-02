@@ -181,7 +181,7 @@ public class TouristMenu extends AbstractContainerMenu {
 
     public int remainingSeconds() {
         int seconds = data.get(DATA_REMAINING_SEC);
-        return seconds < 0 ? opened.remainingSeconds() : seconds;
+        return seconds < com.quackers29.businesscraft.entity.TouristExpiry.NEVER ? opened.remainingSeconds() : seconds;
     }
 
     public boolean stationary() {
@@ -223,7 +223,8 @@ public class TouristMenu extends AbstractContainerMenu {
                 com.quackers29.businesscraft.economy.JourneyProgress.tierName(level),
                 tourist.getTotalDistanceTraveled(),
                 TouristTradeCatalog.formatDuration(Math.max(0, tourist.getJourneyTicks() / 20)),
-                TouristTradeCatalog.formatDuration(Math.max(0, tourist.getExpiryTicks() / 20)),
+                TouristTradeCatalog.formatRemaining(
+                        com.quackers29.businesscraft.entity.TouristExpiry.remainingSeconds(tourist.getExpiryTicks())),
                 tourist.isStationary());
     }
 

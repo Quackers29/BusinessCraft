@@ -31,6 +31,9 @@ public final class TouristTimer {
 
     public static int minusElapsed(int anchorSeconds, long anchorGameTime, long nowGameTime) {
         long elapsedTicks = Math.max(0L, nowGameTime - anchorGameTime);
+        if (anchorSeconds == TouristExpiry.NEVER) {
+            return TouristExpiry.NEVER;
+        }
         long total = (long) Math.max(0, anchorSeconds) - elapsedTicks / 20L;
         return (int) Math.max(0L, total);
     }
@@ -59,14 +62,14 @@ public final class TouristTimer {
             if (!anchored) {
                 anchorTime = now;
                 anchorJourney = Math.max(0, openedJourney);
-                anchorRemaining = Math.max(0, openedRemaining);
+                anchorRemaining = Math.max(TouristExpiry.NEVER, openedRemaining);
                 anchorStationary = stationary;
                 lastRemainingSlot = remainingSlot;
                 anchored = true;
             } else if (stationary != anchorStationary || remainingSlot != lastRemainingSlot) {
                 anchorJourney = plusElapsed(anchorJourney, anchorTime, now);
                 anchorTime = now;
-                anchorRemaining = Math.max(0, remainingSlot);
+                anchorRemaining = Math.max(TouristExpiry.NEVER, remainingSlot);
                 anchorStationary = stationary;
                 lastRemainingSlot = remainingSlot;
                 cachedKey = Integer.MIN_VALUE;
@@ -75,7 +78,8 @@ public final class TouristTimer {
             shownRemaining = anchorStationary
                     ? minusElapsed(anchorRemaining, anchorTime, now)
                     : anchorRemaining;
-            int key = minuteBucket(shownJourney) * 8192 + minuteBucket(shownRemaining) * 2 + (stationary ? 1 : 0);
+            int remainingKey = shownRemaining == TouristExpiry.NEVER ? 4095 : minuteBucket(shownRemaining);
+            int key = minuteBucket(shownJourney) * 8192 + remainingKey * 2 + (stationary ? 1 : 0);
             if (key != cachedKey) {
                 cachedKey = key;
                 cached = TouristTradeCatalog.waitingLine(shownJourney, shownRemaining, stationary);
