@@ -65,8 +65,6 @@ public class RequestTownDataPacket implements BCPacket {
                             (int) town.getPopulation(),
                             town.isTouristSpawningEnabled(),
                             town.canSpawnTourists(),
-                            town.getPathStart() != null ? town.getPathStart().toShortString() : null,
-                            town.getPathEnd() != null ? town.getPathEnd().toShortString() : null,
                             town.getTotalVisitors()));
                 }
             }

@@ -86,7 +86,6 @@ public class ContractSyncPacket implements BCPacket {
             if (player != null && player.containerMenu instanceof ContractBoardMenu menu) {
                 menu.setContracts(contracts);
             }
-            com.quackers29.businesscraft.client.ClientGlobalMarket.get().setPrices(marketPrices);
         });
     }
 

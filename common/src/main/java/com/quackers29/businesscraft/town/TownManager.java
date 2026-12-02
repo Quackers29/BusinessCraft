@@ -336,41 +336,8 @@ public class TownManager {
         }
     }
 
-    public void saveAllTowns(CompoundTag worldData) {
-        CompoundTag townsTag = new CompoundTag();
-        savedData.getTowns().forEach((id, town) -> {
-            CompoundTag townTag = new CompoundTag();
-            town.save(townTag);
-            townsTag.put(id.toString(), townTag);
-        });
-        worldData.put("towns", townsTag);
-
-        savedData.setDirty();
-    }
-
-    public void loadAllTowns(CompoundTag worldData) {
-        savedData.getTowns().clear();
-        if (worldData.contains("towns")) {
-            CompoundTag townsTag = worldData.getCompound("towns");
-            townsTag.getAllKeys().forEach(key -> {
-                UUID id = UUID.fromString(key);
-                Town town = Town.load(townsTag.getCompound(key));
-                savedData.getTowns().put(id, town);
-            });
-        }
-    }
-
     public Map<UUID, Town> getAllTowns() {
         return Collections.unmodifiableMap(savedData.getTowns());
-    }
-
-    public void clearGhostTowns() {
-        savedData.getTowns().entrySet().removeIf(entry -> {
-            Town town = entry.getValue();
-            // Define your logic to determine if a town is a "ghost town"
-            return town.getPopulation() == 0; // Example: remove towns with zero population
-        });
-        savedData.setDirty();
     }
 
     public int clearAllTowns() {

@@ -212,7 +212,7 @@ public class PlatformInterfaceBlock extends BaseEntityBlock {
     private static void reject(Level level, BlockPos pos, @Nullable LivingEntity placer, ItemStack stack, String key) {
         level.removeBlock(pos, false);
         if (placer instanceof ServerPlayer player) {
-            player.displayClientMessage(Component.translatable(key), false);
+            player.displayClientMessage(PlatformPlacement.message(key), false);
             if (!player.isCreative() && !stack.isEmpty()) {
                 // Placement shrinks the hand stack after setPlacedBy returns, so grow it back by one.
                 stack.grow(1);
@@ -230,7 +230,7 @@ public class PlatformInterfaceBlock extends BaseEntityBlock {
                         ? PlatformInterfaceEntity.REASON_NOT_LINKED
                         : entity.getInactiveReason();
                 serverPlayer.displayClientMessage(Component.translatable(
-                        "businesscraft.platform_interface.inactive", Component.translatable(reason)), false);
+                        "businesscraft.platform_interface.inactive", PlatformPlacement.message(reason)), false);
             }
             PlatformAccess.getNetwork().openScreen(serverPlayer, new MenuProvider() {
                 @Override

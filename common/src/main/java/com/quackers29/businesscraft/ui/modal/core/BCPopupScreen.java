@@ -175,7 +175,7 @@ public class BCPopupScreen extends BCPanel {
             );
             
             // Configure the vanilla EditBox
-            vanillaEditBox.setMaxLength(100);
+            vanillaEditBox.setMaxLength(com.quackers29.businesscraft.config.ConfigLoader.maxTownNameLength);
             vanillaEditBox.setBordered(true);
             vanillaEditBox.setTextColor(0xFFFFFFFF); // White text
             vanillaEditBox.setValue(currentInputValue);

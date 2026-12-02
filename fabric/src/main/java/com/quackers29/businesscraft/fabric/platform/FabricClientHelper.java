@@ -103,11 +103,4 @@ public class FabricClientHelper implements ClientHelper {
         }
     }
 
-    @Override
-    public void updateContractBoard(java.util.List<com.quackers29.businesscraft.contract.Contract> contracts) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof com.quackers29.businesscraft.ui.screens.town.ContractBoardScreen screen) {
-            screen.updateContracts(contracts);
-        }
-    }
 }

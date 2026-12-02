@@ -47,5 +47,4 @@ public interface ClientHelper {
             double totalTouristDistance, float borderRadius,
             java.util.Map<String, Float> aiScores);
 
-    void updateContractBoard(java.util.List<com.quackers29.businesscraft.contract.Contract> contracts);
 }

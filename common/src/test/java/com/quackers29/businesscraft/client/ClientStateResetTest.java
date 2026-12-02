@@ -47,12 +47,10 @@ class ClientStateResetTest {
     void clearAllEmptiesClientGlobalMarket() {
         ClientGlobalMarket market = ClientGlobalMarket.get();
         market.setMarketViewModel(new MarketViewModel(Map.of(), "stale", 0));
-        market.setPrices(Map.of("wood", 7.5f));
 
         ClientStateReset.clearAll();
 
         assertNull(market.getMarketViewModel());
-        assertEquals(1.0f, market.getPrice("wood"));
     }
 
     @Test
@@ -128,7 +126,6 @@ class ClientStateResetTest {
     void clearLevelStateLeavesSessionCachesAndClearsRenderState() {
         ClientGlobalMarket market = ClientGlobalMarket.get();
         market.setMarketViewModel(new MarketViewModel(Map.of(), "stale", 0));
-        market.setPrices(Map.of("wood", 7.5f));
 
         ClientTownMapCache townMap = ClientTownMapCache.getInstance();
         UUID town = UUID.randomUUID();

@@ -1,7 +1,5 @@
 package com.quackers29.businesscraft.client;
 
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.world.item.Item;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.town.viewmodel.MarketViewModel;
@@ -14,7 +12,6 @@ public class ClientGlobalMarket {
         ClientStateReset.register("globalMarket", INSTANCE::reset);
     }
 
-    private final Map<String, Float> prices = new HashMap<>();
     private MarketViewModel marketViewModel;
 
     private ClientGlobalMarket() {
@@ -25,9 +22,8 @@ public class ClientGlobalMarket {
     }
 
     public void reset() {
-        prices.clear();
         marketViewModel = null;
-        LOGGER.info("ClientGlobalMarket reset - all cached prices cleared");
+        LOGGER.info("ClientGlobalMarket reset - all cached market data cleared");
     }
 
     public void setMarketViewModel(MarketViewModel viewModel) {
@@ -35,19 +31,6 @@ public class ClientGlobalMarket {
         DebugConfig.debug(LOGGER, DebugConfig.GLOBAL_MARKET,
                 "[CLIENT] Market view-model updated: {} items with prices",
                 viewModel != null ? viewModel.getTotalPricedItems() : 0);
-    }
-
-    @Deprecated
-    public void setPrices(Map<String, Float> newPrices) {
-        prices.clear();
-        if (newPrices != null) {
-            prices.putAll(newPrices);
-        }
-    }
-
-    @Deprecated
-    public float getPrice(String resourceId) {
-        return prices.getOrDefault(resourceId, 1.0f);
     }
 
     public float getPrice(Item item) {

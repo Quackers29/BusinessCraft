@@ -149,10 +149,6 @@ class ClientSyncHelperTest {
         @Override public long getWorkUnitCap() { return 0; }
         @Override public boolean isTouristSpawningEnabled() { return false; }
         @Override public void setTouristSpawningEnabled(boolean enabled) {}
-        @Override public BlockPos getPathStart() { return null; }
-        @Override public void setPathStart(BlockPos pos) {}
-        @Override public BlockPos getPathEnd() { return null; }
-        @Override public void setPathEnd(BlockPos pos) {}
         @Override public boolean canSpawnTourists() { return false; }
         @Override public void markDirty() {}
         @Override public BlockPos getPosition() { return BlockPos.ZERO; }

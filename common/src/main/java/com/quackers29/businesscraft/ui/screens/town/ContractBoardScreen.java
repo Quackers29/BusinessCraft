@@ -123,17 +123,6 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
         }
     }
 
-    /**
-     * @deprecated Use view-model based updateContractData() instead.
-     * Kept for backwards compatibility with old ContractSyncPacket.
-     */
-    @Deprecated
-    public void updateContracts(List<Contract> contracts) {
-        menu.setContracts(contracts);
-        // Note: This legacy method is no longer used for display.
-        // The screen now uses ContractSummaryViewModel from cache.
-    }
-
     private void createContractGrid() {
         contractGrid = UIGridBuilder
                 .create(CONTRACT_GRID_X, CONTRACT_GRID_Y + 5, CONTRACT_GRID_WIDTH - 8, CONTRACT_GRID_HEIGHT - 6, 4)

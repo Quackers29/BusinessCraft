@@ -604,7 +604,7 @@ class PacketCodecRoundTripTest {
                 () -> new TownDataResponsePacket(List.of(
                         new TownDebugOverlay.TownDebugData(
                                 UUID_A.toString(), "Oakville", "12, 65, -44", 10,
-                                true, true, "10, 65, -40", null, 33))),
+                                true, true, 33))),
                 (a, b) -> {
                     assertEquals(1, b.getTownData().size());
                     var da = a.getTownData().get(0);
@@ -615,8 +615,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(da.population, db.population);
                     assertEquals(da.touristSpawningEnabled, db.touristSpawningEnabled);
                     assertEquals(da.canSpawnTourists, db.canSpawnTourists);
-                    assertEquals(da.pathStart, db.pathStart);
-                    assertEquals(da.pathEnd, db.pathEnd);
                     assertEquals(da.totalVisitors, db.totalVisitors);
                 });
 

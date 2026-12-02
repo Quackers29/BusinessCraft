@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
-import com.quackers29.businesscraft.platform.PlatformPlacement;
+import com.quackers29.businesscraft.config.ConfigLoader;
 import net.minecraft.core.BlockPos;
 
 /**
