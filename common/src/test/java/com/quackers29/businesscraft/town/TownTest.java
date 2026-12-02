@@ -268,31 +268,28 @@ class TownTest {
         return v == null ? 0f : v;
     }
 
-    // --- getBoundaryRadius (fallback 50 + explicit modifier) ---
+    // --- getBoundaryRadius (configured base + border bonus) ---
 
     @Test
-    void getBoundaryRadius_freshTown_noModifier_returnsFallback50() {
-        // No "border" entry → ConfigLoader.defaultBorderRadius (50)
+    void getBoundaryRadius_freshTown_isTheConfiguredBase() {
         assertEquals(ConfigLoader.defaultBorderRadius, town.getBoundaryRadius());
         assertEquals(50, town.getBoundaryRadius());
     }
 
     @Test
-    void getBoundaryRadius_explicitBorder30_returns30() throws Exception {
+    void getBoundaryRadius_borderBonusAddsToTheBase() throws Exception {
         setBorder(30.0f);
-        // (int)30.0f = 30
-        assertEquals(30, town.getBoundaryRadius());
+        assertEquals(80, town.getBoundaryRadius());
     }
 
     @Test
-    void getBoundaryRadius_borderWithFraction_truncatesTowardZero() throws Exception {
+    void getBoundaryRadius_bonusWithFraction_truncatesTowardZero() throws Exception {
         setBorder(45.9f);
-        // (int)45.9f = 45 (truncation toward zero)
-        assertEquals(45, town.getBoundaryRadius());
+        assertEquals(95, town.getBoundaryRadius());
     }
 
     @Test
-    void getBoundaryRadius_borderZeroOrNegative_fallsBackToDefaultBorderRadius() throws Exception {
+    void getBoundaryRadius_zeroOrNegativeBonus_staysAtTheBase() throws Exception {
         setBorder(0.0f);
         assertEquals(ConfigLoader.defaultBorderRadius, town.getBoundaryRadius());
         setBorder(-7.5f);
@@ -329,10 +326,9 @@ class TownTest {
 
     @Test
     void isPositionInside_withCustomRadius_affectsResult() throws Exception {
-        setBorder(10.0f);
-        BlockPos inside = new BlockPos(TOWN_POS.getX() + 5, TOWN_POS.getY(), TOWN_POS.getZ());
-        BlockPos outside = new BlockPos(TOWN_POS.getX() + 11, TOWN_POS.getY(), TOWN_POS.getZ());
-        // 5^2=25 <= 100 → true; 11^2=121 > 100 → false
+        setBorder(10.0f); // r = 50 + 10
+        BlockPos inside = new BlockPos(TOWN_POS.getX() + 60, TOWN_POS.getY(), TOWN_POS.getZ());
+        BlockPos outside = new BlockPos(TOWN_POS.getX() + 61, TOWN_POS.getY(), TOWN_POS.getZ());
         assertEquals(true, town.isPositionInside(inside));
         assertEquals(false, town.isPositionInside(outside));
     }
@@ -367,10 +363,10 @@ class TownTest {
 
     @Test
     void wouldOverlapWith_differentRadii_usesSum() throws Exception {
-        setBorder(30.0f); // this r=30
-        Town other = new Town(UUID.randomUUID(), new BlockPos(TOWN_POS.getX() + 70, TOWN_POS.getY(), TOWN_POS.getZ()), "Other");
+        setBorder(30.0f); // this r=80
+        Town other = new Town(UUID.randomUUID(), new BlockPos(TOWN_POS.getX() + 120, TOWN_POS.getY(), TOWN_POS.getZ()), "Other");
         // Force other to r=50 via its own upgrades (fresh other starts at 50)
-        // 70 < (30+50)=80 → true
+        // 120 < (80+50)=130 → true
         assertEquals(true, town.wouldOverlapWith(other));
     }
 
@@ -384,16 +380,16 @@ class TownTest {
 
     @Test
     void getMinimumDistanceRequired_twoTowns_returnsSum() throws Exception {
-        setBorder(40.0f); // this=40
+        setBorder(40.0f); // this=90
         Town other = new Town(UUID.randomUUID(), new BlockPos(TOWN_POS.getX() + 123, TOWN_POS.getY(), TOWN_POS.getZ()), "Other");
-        // other fresh r=50; 40+50=90
-        assertEquals(90.0, town.getMinimumDistanceRequired(other), 0.0001);
+        // other fresh r=50; 90+50=140
+        assertEquals(140.0, town.getMinimumDistanceRequired(other), 0.0001);
     }
 
     @Test
     void getMinimumDistanceRequired_afterBorderChange_affectsResult() throws Exception {
         setBorder(25.0f);
-        assertEquals(25.0, town.getMinimumDistanceRequired(null), 0.0001);
+        assertEquals(75.0, town.getMinimumDistanceRequired(null), 0.0001);
     }
 
     // ============================================================

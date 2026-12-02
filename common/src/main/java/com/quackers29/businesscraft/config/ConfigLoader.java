@@ -32,7 +32,7 @@ public class ConfigLoader {
     public static List<String> townNames = new ArrayList<>();
     public static int minPopForTourists = 5;
     public static int defaultStartingPopulation = 5;
-    /** Default town boundary radius (blocks) when no {@code border} modifier is set. */
+    /** Starting boundary radius (blocks) of every town; {@code border} upgrades add to it. */
     public static int defaultBorderRadius = 50;
     /**
      * Highest search radius one platform may use, in blocks. Each platform still starts at 10.
@@ -412,7 +412,7 @@ public class ConfigLoader {
                 config.set("general.defaultStartingPopulation", defaultStartingPopulation);
                 config.setComment("general.defaultStartingPopulation", " Default starting population for new towns");
                 config.set("general.defaultBorderRadius", defaultBorderRadius);
-                config.setComment("general.defaultBorderRadius", " Default town boundary radius in blocks when no border modifier is set. Also used for new-town placement spacing.");
+                config.setComment("general.defaultBorderRadius", " Starting boundary radius in blocks of every town; border upgrades add to it. A new town must be at least this plus the existing town's radius away.");
                 config.set("general.craftableTownInterface", craftableTownInterface);
                 config.setComment("general.craftableTownInterface", " When false: Town Centre is nearly indestructible in survival. Creative players can still break it. When true (default): block is craftable and breakable.");
                 config.set("general.townNames", townNames);

@@ -190,8 +190,8 @@ public class TownManager {
      * <ul>
      * <li>Research off: unlock {@code basic_settlement} only (keeps Option C tourism /
      * tourist_cap); skip other starting nodes.</li>
-     * <li>Starting stats ({@code pop}/{@code happiness}/{@code tourist}/{@code *_cap}/
-     * {@code border}) always apply.</li>
+     * <li>Starting stats ({@code pop}/{@code happiness}/{@code tourist}/{@code *_cap})
+     * always apply.</li>
      * <li>Production off: skip ResourceRegistry stock grants (food/wood/money/…).</li>
      * </ul>
      * Package-visible for unit tests.
@@ -237,7 +237,7 @@ public class TownManager {
                     town.setHappiness(value);
                 } else if (key.equals("tourist")) {
                     town.addPendingTouristSpawns((int) value);
-                } else if (key.endsWith("_cap") || key.endsWith("_modifier") || key.equals("border")) {
+                } else if (key.endsWith("_cap") || key.endsWith("_modifier")) {
                     town.getUpgrades().addFlatModifier(key, value);
                 } else if (!ConfigLoader.productionEnabled) {
                     // Resource stock only feeds production/trading loops — skip when production off

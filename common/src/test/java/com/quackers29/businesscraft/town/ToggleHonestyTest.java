@@ -103,7 +103,7 @@ class ToggleHonestyTest {
 
         BiomeRegistry.BiomeKit kit = kit(
                 List.of("basic_settlement", "tourism_basic", "research_basic"),
-                Map.of("pop", 6f, "happiness", 70f, "tourist", 2f, "tourist_cap", 3f, "border", 10f,
+                Map.of("pop", 6f, "happiness", 70f, "tourist", 2f, "tourist_cap", 3f,
                         "food", 100f, "wood", 50f, "money", 80f));
 
         TownManager.applyBiomeKit(town, kit);
@@ -121,7 +121,6 @@ class ToggleHonestyTest {
         // getHappiness = base (70 from kit) + upgrade modifier (50 from basic_settlement), clamped to 100
         assertEquals(100f, town.getHappiness(), 1e-4f);
         assertEquals(2, town.getPendingTouristSpawns());
-        assertEquals(10f, town.getUpgrades().getModifier("border"), 1e-4f);
         // kit tourist_cap flat + node tourist_cap:2 → at least 3 from flat alone
         assertTrue(town.getUpgrades().getModifier("tourist_cap") >= 3f);
     }

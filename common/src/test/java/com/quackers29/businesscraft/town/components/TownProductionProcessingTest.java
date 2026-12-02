@@ -92,6 +92,13 @@ class TownProductionProcessingTest {
 
     // --- cycle timing, consume, produce ---
 
+    private final int savedBorderRadius = ConfigLoader.defaultBorderRadius;
+
+    @org.junit.jupiter.api.AfterEach
+    void restoreBorderRadius() {
+        ConfigLoader.defaultBorderRadius = savedBorderRadius;
+    }
+
     @Test
     void recipe_completesOnTheCycleTick_andProgressResets() throws Exception {
         recipes("farm,Farm," + SIX + ",,food:4\n");
@@ -567,44 +574,44 @@ class TownProductionProcessingTest {
 
     @Test
     void expandBorder_runsWhileCrowded_andStopsWhenTheTownHasRoom() throws Exception {
+        ConfigLoader.defaultBorderRadius = 10;
         recipes("border_expansion_production,Expand," + SIX + ",pop:>80%pop_cap;crowding:>1,border:1\n");
         env.writeCsv("biomes.csv",
                 "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n"
-                        + "minecraft:plains,test,Test Town,d,10,,pop:10;border:10\n");
+                        + "minecraft:plains,test,Test Town,d,10,,pop:10\n");
         com.quackers29.businesscraft.world.BiomeRegistry.load();
         unlock("border_expansion_production");
         town.setBiome("minecraft:plains");
         town.setBiomeVariant("Test Town");
         town.getUpgrades().addFlatModifier("pop_cap", 100f);
         town.setPopulation(90);
-        town.getUpgrades().addFlatModifier("border", 10f);
 
         // baseline density 10/100 = 0.1; current 90/100 = 0.9; ratio 9 > 1, and 90 > 80
         tick(6);
-        assertEquals(11f, town.getUpgrades().getModifier("border"), 1e-4f);
+        assertEquals(11, town.getBoundaryRadius());
 
         // 90/40^2 = 0.05625, ratio 0.5625 < 1: the town has its room back
-        town.getUpgrades().addFlatModifier("border", 40f);
+        town.getUpgrades().addFlatModifier("border", 30f);
         tick(18);
-        assertEquals(40f, town.getUpgrades().getModifier("border"), 1e-4f);
+        assertEquals(40, town.getBoundaryRadius());
     }
 
     @Test
     void expandBorder_doesNotRunAtOrBelowEightyPercentOfPopCap() throws Exception {
+        ConfigLoader.defaultBorderRadius = 10;
         recipes("border_expansion_production,Expand," + SIX + ",pop:>80%pop_cap;crowding:>1,border:1\n");
         env.writeCsv("biomes.csv",
                 "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n"
-                        + "minecraft:plains,test,Test Town,d,10,,pop:10;border:10\n");
+                        + "minecraft:plains,test,Test Town,d,10,,pop:10\n");
         com.quackers29.businesscraft.world.BiomeRegistry.load();
         unlock("border_expansion_production");
         town.setBiome("minecraft:plains");
         town.setBiomeVariant("Test Town");
         town.getUpgrades().addFlatModifier("pop_cap", 100f);
         town.setPopulation(80);
-        town.getUpgrades().addFlatModifier("border", 10f);
 
         tick(12);
-        assertEquals(10f, town.getUpgrades().getModifier("border"), 1e-4f);
+        assertEquals(10, town.getBoundaryRadius());
     }
 
     @Test

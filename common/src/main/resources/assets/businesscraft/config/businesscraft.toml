@@ -6,8 +6,8 @@
     # Default starting population for new towns
     # (Town spacing uses each town's boundary radius, not a flat min-distance setting.)
     defaultStartingPopulation = 5
-    # Default town boundary radius (blocks) when no border modifier is set.
-    # New-town placement requires defaultBorderRadius + existing town's border.
+    # Starting boundary radius (blocks) of every town; border upgrades add to it.
+    # New-town placement requires defaultBorderRadius + existing town's radius.
     defaultBorderRadius = 50
     # When false: Town Interface block is nearly indestructible in survival.
     # Creative players can still place and break it.

@@ -13,8 +13,8 @@ import java.util.Collection;
 
 /**
  * Town boundary calculations and validation.
- * Radii come from the {@code border} upgrade/kit modifier (plus
- * {@link ConfigLoader#defaultBorderRadius} fallback) — never from population.
+ * A radius is {@link ConfigLoader#defaultBorderRadius} plus the {@code border}
+ * bonus from upgrades and recipes — never derived from population.
  * Optional population-linked border growth belongs in production recipes
  * (e.g. {@code pop:>80%pop_cap;crowding:>1} → {@code border:1}), not this service.
  * Crowding compares the town to its biome starting density so the recipe stops
