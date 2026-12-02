@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.town.viewmodel;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
+import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class MarketViewModelBuilderTest {
     private RegistryHelper savedRegistry;
@@ -58,5 +60,18 @@ class MarketViewModelBuilderTest {
     void containsOnlyResourceMappedItems() {
         assertEquals(Set.of(Items.OAK_LOG, Items.BIRCH_LOG),
                 MarketViewModelBuilder.buildMarketViewModel().getItemPrices().keySet());
+    }
+
+    @Test
+    void anItemWithNoMarketPriceFallsBackToOneEmerald() {
+        GlobalMarket.get().reset();
+        MarketViewModel vm = MarketViewModelBuilder.buildMarketViewModel();
+
+        MarketViewModel.MarketPriceInfo oak = vm.getPriceInfo(Items.OAK_LOG);
+        assertEquals(1.0f, oak.getPriceValue());
+        assertEquals("1.0 emerald", oak.getPriceDisplay());
+        assertFalse(oak.hasKnownPrice());
+        assertEquals("Inactive", vm.getMarketStatus());
+        assertEquals(0, vm.getTotalPricedItems());
     }
 }

@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -34,7 +34,21 @@ public class ConfigurationService {
     private WatchService watchService;
     private volatile boolean isRunning = false;
     
+    /** Runs {@code task} after {@code delayMillis}. */
+    interface Scheduler {
+        Future<?> schedule(Runnable task, long delayMillis);
+    }
+
+    private final Scheduler scheduler;
+
     ConfigurationService() {
+        this(null);
+    }
+
+    /** @param scheduler replaces the real delay, or null for the service's own thread */
+    ConfigurationService(Scheduler scheduler) {
+        this.scheduler = scheduler != null ? scheduler
+                : (task, delay) -> executorService.schedule(task, delay, TimeUnit.MILLISECONDS);
         try {
             this.watchService = FileSystems.getDefault().newWatchService();
             startWatching();
@@ -252,14 +266,14 @@ public class ConfigurationService {
         if (config.pending != null) {
             config.pending.cancel(false);
         }
-        config.pending = executorService.schedule(() -> {
+        config.pending = scheduler.schedule(() -> {
             try {
                 config.reloadCallback.accept(config.filePath);
                 LOGGER.info("Successfully reloaded configuration: {}", configName);
             } catch (Exception e) {
                 LOGGER.error("Failed to reload configuration '{}': {}", configName, e.getMessage(), e);
             }
-        }, Math.max(1, ConfigLoader.configReloadDebounceMillis), TimeUnit.MILLISECONDS);
+        }, Math.max(1, ConfigLoader.configReloadDebounceMillis));
     }
     
     public int getRegisteredConfigurationCount() {
@@ -303,7 +317,7 @@ public class ConfigurationService {
         final Path filePath;
         final Consumer<Path> reloadCallback;
         /** Reload waiting out the debounce period. Guarded by the service monitor. */
-        ScheduledFuture<?> pending;
+        Future<?> pending;
         
         ConfigEntry(Path filePath, Consumer<Path> reloadCallback) {
             this.filePath = filePath;

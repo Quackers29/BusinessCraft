@@ -11,9 +11,9 @@
 ## Overall Assessment
 
 **Strengths**
-- Extremely strong architecture for a Minecraft mod (component-based Town, sophisticated UI framework, packet boilerplate, viewmodel caching, world visualization, debug system).
+- Extremely strong architecture for a Minecraft mod (component-based Town, sophisticated UI framework, shared packet table, viewmodel caching, world visualization, debug system).
 - Rich feature set already implemented: Tourism with real distance tracking + milestones, Contracts, Production/Upgrades, Global Market, Payment Board, multiple storage tiers.
-- Excellent separation of concerns and production-grade patterns (provider, component, state binding, rate limiting).
+- Excellent separation of concerns and production-grade patterns (provider, component, server-built view models, rate limiting).
 - Good debuggability (`DebugConfig` with 25+ flags, hot-reload config).
 - Multi-platform ready (common + forge/fabric modules).
 
@@ -32,7 +32,7 @@
 
 ### 2. Core Tourism Loop Balance & Feedback
 - Tourist spawning, travel, and reward loop exists but feels opaque.
-- Payment rate (`metersPerEmerald = 1000`) and milestone thresholds need tuning/playtesting.
+- Payment rate (`metersPerEmerald`, now default 100) and milestone thresholds need tuning/playtesting.
 - **Suggestions**:
   - Add more frequent positive feedback when tourists arrive (particles, better notifications).
   - Show "tourist journey" stats in the Town Overview UI (average distance, total revenue).
@@ -70,14 +70,12 @@
   - World unload / dimension travel edge cases for active tourists.
 
 ### 7. Visual & Audio Feedback
-- Tourist behaviors (gossip, gazing, celebration) are implemented but subtle.
+- Tourists have little visible behaviour beyond their looks and name tags (the earlier gossip, gazing and celebration goals are gone).
 - **Suggestions**:
-  - Add subtle particle effects when tourists celebrate or gossip.
-  - Improve hat layer or add small visual variety to tourists.
+  - Add subtle particle effects on arrival.
   - Consider ambient town sounds or platform arrival chimes (vanilla only).
 
 ### 8. Minor Technical / Quality Items
-- Gossip sound chance is currently `0.0f` in `TouristGossipGoal` — should be raised (0.10–0.15).
 - Some debug logs still use `TOURIST_ENTITY` even in production paths.
 - Consider adding a simple `/businesscraft help` or version command.
 - Add mod version to debug overlay.
@@ -86,7 +84,7 @@
 
 ## Medium / Nice-to-Have Improvements
 
-- Job assignment system (UI exists, logic is placeholder)
+- Job assignment system (not implemented; no UI today)
 - More contract types and deeper contract economy
 - Research / tech tree system (mentioned in global toggles)
 - Territory visualization improvements
@@ -103,8 +101,8 @@
 - [ ] Config values balanced with community feedback
 - [ ] Basic documentation published
 - [ ] Performance tested with 5+ active towns
-- [ ] All debug flags default to `false`
-- [ ] Changelog and version bump prepared
+- [x] All debug flags default to `false`
+- [x] Changelog and version bump prepared
 
 ---
 
@@ -181,7 +179,7 @@ Vip train or plane way more lucrative, speed is key there
 - Add upgradeable platform count limits per town (costing tourism success + money).
 - Make high-speed VIP trains and premium transport dramatically more profitable, rewarding investment in speed and quality.
 
-**Notes**: These ideas represent a major expansion of the existing contract system (currently Sell + Courier only) into passenger/tourism transport. They have very strong synergy with the core "actual distance traveled" tourism loop and Create integration. This direction is likely too large for v1.0 and should be treated as a major post-release pillar. See the dedicated section in `tasks/ROADMAP_v1.md` for the structured version of these ideas.
+**Notes**: These ideas represent a major expansion of the existing contract system (currently sell contracts with courier delivery only) into passenger/tourism transport. They have very strong synergy with the core "actual distance traveled" tourism loop and Create integration. This direction is likely too large for v1.0 and should be treated as a major post-release pillar. See the dedicated section in `tasks/ROADMAP_v1.md` for the structured version of these ideas.
 
 ---
 

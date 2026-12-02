@@ -1,7 +1,10 @@
 package com.quackers29.businesscraft.contract;
 
 import net.minecraft.nbt.CompoundTag;
+import com.quackers29.businesscraft.util.GameClock;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import java.util.concurrent.atomic.AtomicLong;
 
 import java.util.UUID;
 
@@ -24,6 +27,11 @@ import static org.junit.jupiter.api.Assertions.*;
  * Documentation: vault/Trade/Contracts/Bid Selection and Clamping.md
  */
 class ContractTest {
+
+    @AfterEach
+    void restoreClock() {
+        GameClock.reset();
+    }
 
     private static final UUID ISSUER = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID BIDDER_A = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
@@ -132,25 +140,34 @@ class ContractTest {
 
     @Test
     void expireNow_forcesStrictlyPastExpiry() {
+        AtomicLong now = new AtomicLong(5_000_000L);
+        GameClock.set(now::get);
         TestContract c = makeFresh(10_000_000); // far future
         assertFalse(c.isExpired());
         c.expireNow();
         assertTrue(c.isExpired());
-        assertTrue(c.getExpiryTime() < System.currentTimeMillis());
+        assertEquals(now.get() - 1, c.getExpiryTime());
     }
 
     @Test
-    void extendExpiry_setsAbsoluteWindowFromCallInstant_notRelativeToOldExpiry() throws Exception {
+    void extendExpiry_setsAbsoluteWindowFromCallInstant_notRelativeToOldExpiry() {
+        AtomicLong now = new AtomicLong(5_000_000L);
+        GameClock.set(now::get);
         TestContract c = makeFresh(1_000); // tiny initial window
-        long before = c.getExpiryTime();
-        Thread.sleep(5);
-        c.extendExpiry(5_000); // should reset to ~now + 5000
-        long after = c.getExpiryTime();
-        long now = System.currentTimeMillis();
-        // New expiry must be close to (now + 5000), not (before + 5000)
-        assertTrue(after > now + 4000 && after < now + 6000,
-                "extendExpiry must measure from call time, not add to prior deadline");
-        assertNotEquals(before + 5_000, after);
+        now.addAndGet(5);
+        c.extendExpiry(5_000); // resets to now + 5000, not old deadline + 5000
+        assertEquals(now.get() + 5_000, c.getExpiryTime());
+    }
+
+    @Test
+    void isExpired_followsTheGameClockStrictlyAfterTheDeadline() {
+        AtomicLong now = new AtomicLong(5_000_000L);
+        GameClock.set(now::get);
+        TestContract c = makeFresh(60_000);
+        now.addAndGet(60_000);
+        assertFalse(c.isExpired(), "the deadline instant is still live");
+        now.addAndGet(1);
+        assertTrue(c.isExpired());
     }
 
     // --- display formatting ---

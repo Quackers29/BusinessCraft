@@ -1,31 +1,33 @@
 plugins {
     id 'java-library'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
-    id 'org.parchmentmc.librarian.forgegradle' version '1.+'
+    id 'net.minecraftforge.gradle' version "${forge_gradle_version}"
+    id 'org.parchmentmc.librarian.forgegradle' version "${librarian_version}"
 }
 
-archivesBaseName = 'businesscraft-common'
+base {
+    archivesName = 'businesscraft-common'
+}
 
 minecraft {
-    mappings channel: 'parchment', version: '2023.06.26-1.20.1'
+    mappings channel: 'parchment', version: "${parchment_version}"
 }
 
 dependencies {
-    minecraft('net.minecraftforge:forge:1.20.1-47.1.0') {
+    minecraft("net.minecraftforge:forge:${mc_version}-${forge_version}") {
         transitive = false
     }
 
     // SLF4J for logging (used by debug and configuration classes)
-    api 'org.slf4j:slf4j-api:1.7.36'
+    api "org.slf4j:slf4j-api:${slf4j_version}"
 
     // JetBrains annotations for @NotNull/@Nullable
-    api 'org.jetbrains:annotations:23.0.0'
+    api "org.jetbrains:annotations:${jetbrains_annotations_version}"
 
     // Jade API for optional tooltip providers (compile-time only; not bundled)
     compileOnly fg.deobf("curse.maven:jade-324717:${jade_forge_curse_file}")
 
     // Unit testing (Test + Docs Loop — see tasks/test_doc_loop.md)
-    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testImplementation "org.junit.jupiter:junit-jupiter:${junit_version}"
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.debug.production;
 
 import com.quackers29.businesscraft.client.showcase.ShowcaseProductionLayout;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,20 +21,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Headless run of the four showcase towns. No Minecraft server.
  */
 class ProductionSimulationTest {
+    /** Long enough for every town to be created and recipes to run, short enough to run twice. */
+    private static final int REPEAT_TICKS = 100;
+
+    @TempDir
+    Path temp;
+
     @Test
-    void seededRunIsSaneAndRepeatable() throws Exception {
-        Path dir = Path.of(System.getProperty(ProductionSimulation.DIR_PROPERTY,
-                Path.of("build", "production-sim").toString()));
+    void seededRunIsSane() throws Exception {
+        // productionSim passes an output directory so the CSVs survive; unit tests use a temp one.
+        String configured = System.getProperty(ProductionSimulation.DIR_PROPERTY);
+        Path dir = configured == null ? temp : Path.of(configured);
         int ticks = Integer.parseInt(System.getProperty(ProductionSimulation.TICKS_PROPERTY,
                 Integer.toString(ProductionSimulation.DEFAULT_TICKS)));
-        long seed = Long.parseLong(System.getProperty(ProductionSimulation.SEED_PROPERTY,
-                Long.toString(ProductionSimulation.DEFAULT_SEED)));
-        ProductionSimulation.Request request = new ProductionSimulation.Request(ticks, seed, dir);
 
-        ProductionSimulation.Result first = ProductionSimulation.run(request);
-        List<List<String>> rows = dataRows(first.eventsCsv());
-        List<List<String>> summary = dataRows(first.summaryCsv());
-        ProductionSimulation.Result second = ProductionSimulation.run(request);
+        ProductionSimulation.Result result = ProductionSimulation.run(
+                new ProductionSimulation.Request(ticks, seed(), dir));
+
+        List<List<String>> rows = dataRows(result.eventsCsv());
         assertFalse(rows.isEmpty(), "events csv has data rows");
         for (ShowcaseProductionLayout.TownSpec spec : ShowcaseProductionLayout.TOWNS) {
             assertTrue(rows.stream().anyMatch(row -> spec.name().equals(row.get(2))
@@ -43,9 +48,23 @@ class ProductionSimulationTest {
         assertFalse(rows.stream().anyMatch(row -> row.get(7).contains("biome=Unknown")));
         assertTrue(rows.stream().anyMatch(row -> ProductionEvent.RECIPE_COMPLETED.equals(row.get(4))));
         assertNoDuplicateTickRows(rows);
-        assertSummaryMatches(rows, summary);
-        assertEquals(identity(rows), identity(dataRows(second.eventsCsv())));
-        assertTrue(Files.exists(first.summaryMarkdown()));
+        assertSummaryMatches(rows, dataRows(result.summaryCsv()));
+        assertTrue(Files.exists(result.summaryMarkdown()));
+    }
+
+    @Test
+    void theSameSeedRepeatsTheSameEvents() throws Exception {
+        List<String> first = identity(dataRows(ProductionSimulation.run(
+                new ProductionSimulation.Request(REPEAT_TICKS, seed(), temp.resolve("a"))).eventsCsv()));
+        List<String> second = identity(dataRows(ProductionSimulation.run(
+                new ProductionSimulation.Request(REPEAT_TICKS, seed(), temp.resolve("b"))).eventsCsv()));
+        assertFalse(first.isEmpty());
+        assertEquals(first, second);
+    }
+
+    private static long seed() {
+        return Long.parseLong(System.getProperty(ProductionSimulation.SEED_PROPERTY,
+                Long.toString(ProductionSimulation.DEFAULT_SEED)));
     }
 
     private static List<List<String>> dataRows(Path file) throws Exception {

@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.util.GameClock;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -75,7 +76,7 @@ public class VisitBuffer {
             }
         });
         
-        lastVisitTime = System.currentTimeMillis();
+        lastVisitTime = GameClock.millis();
     }
     
     /**
@@ -116,7 +117,7 @@ public class VisitBuffer {
      */
     public boolean shouldProcess() {
         return !visitors.isEmpty() && 
-               System.currentTimeMillis() - lastVisitTime > ConfigLoader.visitBufferTimeoutMillis;
+               GameClock.millis() - lastVisitTime > ConfigLoader.visitBufferTimeoutMillis;
     }
 
     /**
@@ -137,7 +138,7 @@ public class VisitBuffer {
             }
         });
         
-        long now = System.currentTimeMillis();
+        long now = GameClock.millis();
         List<VisitHistoryRecord> records = visitors.entrySet().stream()
             .map(entry -> new VisitHistoryRecord(
                 now, 

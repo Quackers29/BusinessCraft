@@ -19,10 +19,10 @@ A new player should be able to found their first town, immediately grasp that "t
 - Release hygiene (Phase B / Steps 2–3): MIT license; toggle honesty (packets + kit filter + wants); debug flags off; dead code/demo screens gone; Forge jar ships assets/data; Fabric loot in jar; placeholder icon; `0.9.0-beta` + CHANGELOG; GitHub URLs in mod metadata; `TownSavedData.dataVersion`; repo ignore/untrack for obsidian + loom-cache (commit when asked)
 - Tourism Option C: free `tourism` recipe owned by `tourists.enabled` (works with production off)
 - Economy integrity: T-012 payment board; distance clamp (2× straight-line); `minPayoutDistance=100`
-- Border cleanup: radius from border modifier / `defaultBorderRadius=50` (not population); optional CSV growth `pop:>80%pop_cap`
+- Border cleanup: radius from border modifier / `defaultBorderRadius` (default 10, not population); optional CSV growth `pop:>80%pop_cap`
 - Tourism-only **defaults** flipped: `metersPerEmerald=100`; milestones 1000m→apple, 5000m→bread; subsystems locked as documented in `todo.md`
 - Town Centre + Platform Interface design implemented (not an open design item)
-- Tourist catalog: **16 looks**, names, ranks, tourist screen (`docs/TOURIST_MODELS.md`)
+- Tourist catalog: **32 looks**, names, ranks, tourist screen (`docs/TOURIST_MODELS.md`)
 - Unit tests + vault: Test + Docs Loop parked (39 ledger rows)
 - Scope cuts: no in-game handbook / next-UI; arrival polish + journey stats → v1; multiplayer playtest → v1; localization → v1
 - **Dedicated-server boot smoke** (Forge + Fabric): **2026-10-26** — `tools/server-boot-smoke.sh`, both loaders reached Done
@@ -66,7 +66,7 @@ Quick fake-success audit completed for 0.9 (see `todo.md`).
 - [x] Dedicated-server boot smoke both loaders (2026-10-26)
 - [x] Save-format `dataVersion` in town NBT
 - [ ] Beta save-compat caveat in README/listing
-- [ ] Repo cleaned commit landed; GitHub links in metadata ([x] metadata done; commit pending)
+- [x] Repo cleaned commit landed; GitHub links in metadata
 - [ ] Performance acceptable (thresholds TBD in playtesting)
 - [x] Changelog + version `0.9.0-beta`
 - [ ] Listings published

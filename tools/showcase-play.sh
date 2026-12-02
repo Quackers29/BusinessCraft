@@ -581,7 +581,7 @@ do_stop() {
 
 # ---- main -----------------------------------------------------------------------------------
 
-# Sourced by ShowcaseProductionLayoutTest so it can call write_server_config. A normal run falls through.
+# Sourced by tools/showcase-play-config-selftest.sh so it can call write_server_config. A normal run falls through.
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
     return 0
 fi

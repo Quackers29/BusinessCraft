@@ -17,7 +17,7 @@ tags:
 - **Cancellation** — Cancelling a contract returns every bid escrow and, while the auction is still open, the seller's escrowed goods. An auction whose seller or winner no longer exists is cancelled. Breaking a Town Centre cancels the town's open auctions and undelivered purchases and withdraws its bids; sales it already got paid for are still delivered. The board is anchored to the overworld and finds towns in any dimension.
 
 ## How it connects
-Sell contracts are created autonomously by towns with surplus stock ([[Town/Town Overview|Town]]) or by players. Completed sales update [[Economy/Economy Overview|Economy]] global market prices, and contract items and payouts land on each town's Payment Board. Contract timings and feature toggles live in [[Config/Config Overview|Config]] (`businesscraft.toml`).
+Sell contracts are created only by towns, autonomously, from surplus stock ([[Town/Town Overview|Town]]). Players take part as couriers. Completed sales update [[Economy/Economy Overview|Economy]] global market prices, and contract items and payouts land on each town's Payment Board. Contract timings and feature toggles live in [[Config/Config Overview|Config]] (`businesscraft.toml`).
 
 ## Manual player trading (`trading.enabled`, off by default)
 The server owns the trade screen's slots. A trade sells what is really in the input slot (plain items only: tagged or damaged stacks are refused), takes the payment from the town's currency stock, caps it at `trading.maxPaymentPerTrade`, and puts it in the output slot with any overflow going to the player's inventory. Closing the screen returns anything left in either slot.

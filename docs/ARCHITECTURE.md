@@ -22,7 +22,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 
 **Success metric for v1.0**: Player understands they are building a living transport economy within the first 10-15 minutes. (0.9 focuses on getting tourism transport understandable and honest.)
 
-## Current Focus Areas (0.9 beta)
+## Current Focus Areas (0.9 alpha)
 
 - **Tourism transport loop**: Town Centre + Platform Interface setup, honest UI, distance payouts
 - **Tourist presentation**: 32 layered looks, names, ranks — see **`docs/TOURIST_MODELS.md`** (not a `config/skins` folder workflow)
@@ -50,14 +50,14 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - Integration point for Create and minecarts
 
 ### UI & Supporting Systems
-- Production-grade UI framework (`BCScreenBuilder`, state binding, modals)
+- UI framework (tabbed town screen, grid lists, modals) rendering server-built view models
 - Network layer (platform/town/storage/UI packets), debug system (`DebugConfig`), data helpers
 
 ## Architecture Principles
 - Common-first (all logic in `common/`)
 - Component and Provider patterns for clean separation
 - Living documentation (this file is the single source of truth for architecture intent)
-- Observability-first (excellent debug overlay via F3+K)
+- Observability-first (town debug overlay on F4, `DebugConfig` flags)
 
 ## Roadmap pointers
 - **0.9**: `tasks/ROADMAP_v0.9.md`, checklist `tasks/todo.md`

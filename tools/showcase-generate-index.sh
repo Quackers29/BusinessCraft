@@ -8,7 +8,9 @@ shift
 python3 - "$OUT" "$@" <<'PY'
 import html
 import json
+import os
 import sys
+from urllib.parse import quote
 from pathlib import Path
 
 out_path = Path(sys.argv[1])
@@ -38,11 +40,12 @@ for e in entries:
     shot = e.get("screenshot")
     if shot and ok:
         img_path = Path(e["_shot_dir"]) / shot
-        rel = html.escape(shot)
+        # Relative to the index, which sits beside or above the run's screenshots/ folder.
+        rel = os.path.relpath(img_path, out_path.parent)
         if img_path.is_file():
-            thumb = f'<img src="{rel}" alt="{route}" loading="lazy" />'
+            thumb = f'<img src="{html.escape(quote(rel))}" alt="{route}" loading="lazy" />'
         else:
-            thumb = f'<span class="missing">{rel}</span>'
+            thumb = f'<span class="missing">{html.escape(rel)}</span>'
     rows.append(
         f"<tr><td>{thumb}</td><td><code>{route}</code></td><td>{loader}</td>"
         f"<td><pre>{steps}</pre></td><td>{status}</td></tr>"

@@ -3,14 +3,12 @@
 
 plugins {
     id 'java'
-    id 'fabric-loom' version '1.5.8'
+    id 'fabric-loom' version "${fabric_loom_version}"
 }
 
-archivesBaseName = 'businesscraft-fabric'
-
-// Ensure common module is compiled before fabric module compiles
-tasks.compileJava.dependsOn(':common:compileJava')
-tasks.compileJava.dependsOn(':common:jar')
+base {
+    archivesName = 'businesscraft-fabric'
+}
 
 // Dev-only showcase / smoke harness sourceSet (wired into runClient/runServer, excluded from jar/remapJar).
 // Created via create('showcase') so -Pshowcase=<scenes> never shadows the sourceSet name.
@@ -42,33 +40,35 @@ dependencies {
     // Fabric API
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    // Include common module - use api to expose common module's classes
-    // Ensure common module jar is built first (see task dependency above)
-    // Exclude Forge dependency since Fabric doesn't need it
-    // Include common module - use implementation since we are using Mojang mappings
-    // Ensure common module jar is built first (see task dependency above)
-    // Exclude Forge dependency since Fabric doesn't need it
-    implementation(project(':common')) {
-        exclude group: 'net.minecraftforge', module: 'forge'
-    }
-    // Also add as compileOnly to ensure classes are available
-    // compileOnly(project(':common')) {
-    //    exclude group: 'net.minecraftforge', module: 'forge'
-    // }
-
     // Jade API (optional at runtime — mod loads without Jade)
     modCompileOnly "curse.maven:jade-324717:${jade_fabric_curse_file}"
     modLocalRuntime "curse.maven:jade-324717:${jade_fabric_curse_file}"
 
     // JetBrains annotations for @NotNull/@Nullable
-    compileOnly 'org.jetbrains:annotations:23.0.0'
+    compileOnly "org.jetbrains:annotations:${jetbrains_annotations_version}"
 
     // NightConfig for TOML configuration (bundled with Forge, need to add for Fabric)
-    include implementation('com.electronwill.night-config:core:3.8.1')
-    include implementation('com.electronwill.night-config:toml:3.8.1')
+    include implementation("com.electronwill.night-config:core:${night_config_version}")
+    include implementation("com.electronwill.night-config:toml:${night_config_version}")
+
+    // Unit tests of the loader adapters; no running game
+    testImplementation "org.junit.jupiter:junit-jupiter:${junit_version}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testCompileOnly "org.jetbrains:annotations:${jetbrains_annotations_version}"
 }
 
-// Include common module source directly to allow compilation
+test {
+    useJUnitPlatform()
+    // Loader libraries write logs/ into the working directory
+    def testRunDir = layout.buildDirectory.dir('test-run').get().asFile
+    workingDir testRunDir
+    doFirst { testRunDir.mkdirs() }
+    testLogging {
+        events "passed", "skipped", "failed"
+    }
+}
+
+// Common sources are compiled here directly (Mojang mappings); there is no :common artifact dependency
 sourceSets.main.java.srcDirs += project(':common').sourceSets.main.java.srcDirs
 
 // No excludes - we want full common module visibility
@@ -84,20 +84,18 @@ showcaseSourceSet.runtimeClasspath += sourceSets.main.output + sourceSets.main.r
 
 // Loot tables are now included for Fabric (self-drop for Town Interface block, etc.)
 
-// Process resources to replace version placeholder
+// Fill version placeholders from gradle.properties
 processResources {
-    inputs.property "version", project.version
-    inputs.property "mod_version", project.findProperty('mod_version') ?: project.version
+    def values = [version: project.version, mc_version: mc_version, loader_version: loader_version]
+    inputs.properties(values)
 
     filesMatching("fabric.mod.json") {
-        expand "version": project.version
+        expand values
     }
 }
 
 jar {
-    from("LICENSE") {
-        rename { "${it}_${project.base.archivesBaseName}" }
-    }
+    from(rootProject.file('LICENSE'))
 }
 
 // Dev-only client flags. -PquickPlay=<save> jumps into that world.

@@ -88,7 +88,7 @@ public class TownInterfaceViewModelBuilder {
 
         String waitingSummary = "—";
         String recentSummary = "—";
-        if (entity.getLevel() instanceof ServerLevel serverLevel) {
+        if (entity != null && entity.getLevel() instanceof ServerLevel serverLevel) {
             waitingSummary = TouristUiSummaries.formatWaitingAtPlatforms(serverLevel, town, entity);
             recentSummary = TouristUiSummaries.formatRecentArrivals(
                     town, TouristUiSummaries.townNameResolver(serverLevel));

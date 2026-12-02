@@ -24,6 +24,8 @@ DRY=0
 REGRESSION=0
 ROUTES=""
 SELECT_ARGS=()
+# Kept for the xvfb-run re-exec: the loop below consumes "$@".
+ORIG_ARGS=("$@")
 while (( $# > 0 )); do
     case "$1" in
         --regression) REGRESSION=1 ;;
@@ -63,7 +65,7 @@ if [[ "$DRY" -eq 1 ]]; then
     exit 0
 fi
 
-bc_ensure_display "$ROOT/tools/showcase-run.sh" "$@"
+bc_ensure_display "$ROOT/tools/showcase-run.sh" ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}
 RESULTS=()
 FAILED=0
 for loader in "${LOADERS[@]}"; do

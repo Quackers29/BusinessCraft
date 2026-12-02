@@ -121,7 +121,7 @@ def self_test() -> None:
 
     base = "common/src/main/java/com/quackers29/businesscraft/"
     check([], [])
-    check(["README.md", "vault/UI/Screen Style.md", "common/src/test/java/com/quackers29/businesscraft/A.java"], [])
+    check(["README.md", "vault/Home.md", "common/src/test/java/com/quackers29/businesscraft/A.java"], [])
     check([base + "ui/screens/town/PaymentBoardScreen.java"], ["routes town/payment"])
     check([base + "ui/screens/platform/PlatformInterfaceScreen.java"], ["routes platform", "platform"])
     check([base + "ui/components/BCButton.java"], ["all-views"])
@@ -130,6 +130,7 @@ def self_test() -> None:
     check([base + "economy/Whatever.java", base + "ui/screens/town/ContractBoardScreen.java"],
           ["routes town/trade,town/contracts,town/contract-detail", "testbed trade-contract"])
     check([base + "util/Mystery.java"], ["town"], [base + "util/Mystery.java"])
+    check(["tools/bump-alpha.sh"], [])
     print("showcase-select self-test passed")
 
 

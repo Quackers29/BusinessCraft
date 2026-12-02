@@ -2,11 +2,11 @@
 
 **Status**: Implemented  
 **Scope**: Op-only server command that writes a **full-picture** snapshot of all BusinessCraft persisted state. Not a live HUD; not F4 changes.  
-**Permission**: Brigadier `.requires(source -> source.hasPermission(2))` (same as `/bc debug clear_contracts`)  
+**Permission**: `network.adminPermissionLevel`, default 2 (same as `/bc debug clear_contracts`)  
 **Format**: SNBT (Minecraft `CompoundTag` text) — zero extra deps, matches save format, dynamic by construction  
 **Out of scope for this task**: F4 overlay changes, in-game tree UI, dump-on-shutdown, CSV  
 
-**Owner decisions**: path A; platforms + slim BE; tourists deferred (possibly v1); UTC via `DateTimeFormatter.ISO_INSTANT` + filename `yyyyMMdd-HHmmss` UTC (same Instant style as `ErrorReporter`).
+**Owner decisions**: path A; platforms + slim BE; tourists deferred (possibly v1); UTC via `DateTimeFormatter.ISO_INSTANT` + filename `yyyyMMdd-HHmmss` UTC.
 
 ---
 
@@ -23,7 +23,7 @@ Give operators / developers a single command that materializes **everything the 
 ```
 
 - Registers under existing `/bc debug` tree (alongside `clear_contracts`)
-- Permission level **2** (op)
+- Permission level `network.adminPermissionLevel` (default 2)
 - Iterates **all loaded `ServerLevel`s**
 - Writes one snapshot file; chat feedback with absolute/relative path + town/contract counts
 - Optional later (not v1 of this plan): `/bc debug dump <townName|uuid>` filter
@@ -72,7 +72,7 @@ CompoundTag                          # dump root (wrapper only; not a SavedData 
 | Full picture | Towns + platforms (BE) + contracts + global market |
 | Per-level | Towns and contracts are per-`ServerLevel`; market is overworld singleton |
 | Per-town convenience | Duplicate filtered contracts under each town **and** keep `contractsAll` so nothing is lost |
-| Schema bugs visible | Dump writes **what `save()` emits**, so escrow/happiness asymmetries show up as-is (document, don’t “fix” in dump) |
+| Schema bugs visible | Dump writes **what `save()` emits**, so any save/load asymmetry shows up as-is |
 
 ---
 
@@ -130,14 +130,14 @@ Source of truth is the Java listed below. Dump implementation should **call thes
   }
   personalStorage? : { "<playerUUID>" : { "<itemId>" : long } }
   wantedResources? : { "<itemId>" : long }
-  escrowedResources? : { "<itemId>" : long }      # ⚠ load looks for "escrow" — dump shows save key
+  escrowedResources? : { "<itemId>" : long }
+  happiness : float
 }
 ```
 
 **Empty-omit (as coded today):** `PathStart`/`PathEnd` if null; `visitHistory` / `personalStorage` / `wantedResources` / `escrowedResources` if empty. Components + `paymentBoard` always written.
 
 **Not in Town.save (known gaps):**
-- `happiness` — loaded, never saved (runtime-only today)
 - Active sell/courier contracts — in `ContractSavedData`
 - Platforms — on `TownInterfaceEntity`
 - Global market prices — in `MarketSavedData`
@@ -173,11 +173,11 @@ Do **not** dump `TownBufferManager` separately — it mirrors `paymentBoard.buff
 
 ### 4. Contracts (`ContractSavedData`, disk id: `businesscraft_contracts`)
 
-**Files:** `data/ContractSavedData.java`, `contract/Contract.java`, `SellContract.java`, `CourierContract.java`, `ContractBoard.java`
+**Files:** `data/ContractSavedData.java`, `contract/Contract.java`, `SellContract.java`, `ContractBoard.java`
 
 ```
 contracts : [ {
-  type : "sell" | "courier"
+  type : "sell"
   # common:
   id, issuerTownId : UUID
   issuerTownName? : string
@@ -188,15 +188,11 @@ contracts : [ {
   resourceId, quantity, pricePerUnit, buyerTownId?, winningTownId?,
   winningTownName?, acceptedBid, isDelivered, courierId?, courierReward,
   courierAcceptedTime, deliveredAmount
-  # courier extras:
-  resourceId, quantity, deliveredAmount, destinationTownId,
-  destinationTownName?, reward, courierId?, acceptedTime,
-  sourceX/Y/Z?, sourceRadius
 } ]
 ```
 
 **Per-town filter** (for `levels.*.towns.*.contracts`): include contract if any of  
-`issuerTownId`, `buyerTownId`, `winningTownId`, `destinationTownId` equals town id, **or** any bid `bidder` equals… (bidder is player UUID — skip unless we also want player-centric; **v1: town UUID fields only**).
+`issuerTownId`, `buyerTownId`, `winningTownId` equals town id, **or** any bid `bidder` equals… (bidder is player UUID — skip unless we also want player-centric; **v1: town UUID fields only**).
 
 **Note:** `ContractSavedData` historically could load `marketPrices` but **never saves** them; ignore that path. Market comes from `MarketSavedData`.
 
@@ -252,13 +248,13 @@ Keep command class thin (permission + IO); builder owns schema assembly.
 
 - [x] `TownDataSnapshotBuilder` assembles envelope from `Town.save` + BE platforms + contracts + market
 - [x] SNBT written under `<world>/businesscraft/dumps/bc-dump-<timestamp>.snbt`
-- [x] `/bc debug dump` registered, `hasPermission(2)`, works on Forge + Fabric
+- [x] `/bc debug dump` registered behind the admin permission level, works on Forge + Fabric
 - [x] Chat success: path + counts (towns, contracts, whether market present)
 - [x] Chat failure paths: IO error, no server
-- [x] Document in command feedback that dump reflects **save()** output (including known asymmetries)
+- [x] Dump reflects **save()** output
 - [x] Unit test: builder includes nested `economy` / `paymentBoard` without hardcoding every leaf
 - [ ] Manual smoke: create 2 towns + platform + reward → dump → open file, confirm sections present
-- [x] Do **not** change F4, SavedData formats, or “fix” escrow/happiness in this task
+- [x] Do **not** change F4 or SavedData formats in this task
 
 **Code landed**
 - `common/.../debug/TownDataSnapshotBuilder.java`
@@ -272,14 +268,11 @@ Keep command class thin (permission + IO); builder owns schema assembly.
 - No dump-on-shutdown (can be a follow-up one-liner calling the same builder)
 - No client packets / F4 changes
 - No restore/import command
-- No fixing escrow key / happiness persistence here (file a note if dump makes them obvious)
 
-### Known save asymmetries (document in dump header comment or chat tip)
+### Reading notes
 
-1. Escrow saved as `escrowedResources`, loaded as `escrow` → currently broken across restarts  
-2. `happiness` never written by `Town.save`  
-3. Town `contracts` compound is only `lastContractCheckTime`; real contracts are under `contractsAll` / per-town filtered list  
-4. Platforms only appear if the Town Interface chunk/BE is loaded
+1. Town `contracts` compound is only `lastContractCheckTime`; real contracts are under `contractsAll` / per-town filtered list  
+2. Platforms only appear if the Town Interface chunk/BE is loaded
 
 ---
 
