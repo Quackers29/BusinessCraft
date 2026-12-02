@@ -12,7 +12,7 @@ public class VisualizationManager {
     private static final VisualizationManager INSTANCE = new VisualizationManager();
 
     static {
-        ClientStateReset.register("visualizations", () -> INSTANCE.clearAll());
+        ClientStateReset.registerLevel("visualizations", () -> INSTANCE.clearAll());
     }
     
     public static class VisualizationEntry {
@@ -323,14 +323,5 @@ public class VisualizationManager {
         }
         return System.currentTimeMillis() / 50;
     }
-    
-    @Deprecated
-    public void registerPlayerExitUI(BlockPos townBlockPos, long gameTime) {
-        showVisualization(TYPE_PLATFORM, townBlockPos, null, 600);
-    }
-    
-    @Deprecated
-    public boolean shouldShowVisualization(BlockPos townBlockPos, long currentGameTime) {
-        return shouldShowVisualization(TYPE_PLATFORM, townBlockPos);
-    }
+
 }

@@ -16,7 +16,7 @@ public final class ClientTownIndicatorCache {
     private static final ClientTownIndicatorCache INSTANCE = new ClientTownIndicatorCache();
 
     static {
-        ClientStateReset.register("townIndicators", INSTANCE::clear);
+        ClientStateReset.registerLevel("townIndicators", INSTANCE::clear);
     }
 
     /** Radius per tracked town; 0 until the server answers. */

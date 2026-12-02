@@ -61,12 +61,13 @@ public class ClientRenderEvents {
     }
     
     /**
-     * Clean up visualization state when the player changes worlds
+     * Clean up per-level render state when the player changes worlds or dimensions.
+     * Session caches stay; the server may not resend them after a dimension change.
      */
     private static void onLevelUnload(Level level) {
         if (level.isClientSide()) {
             VisualizationManager.getInstance().onLevelUnload();
-            ClientStateReset.clearAll();
+            ClientStateReset.clearLevelState();
         }
     }
     

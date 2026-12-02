@@ -17,4 +17,16 @@ class VisitorHistoryManagerResetTest {
 
         assertFalse(VisitorHistoryManager.hasPendingOpen());
     }
+
+    @Test
+    void clearLevelStateLeavesPendingVisitorHistoryOpen() {
+        VisitorHistoryManager.rememberPendingOpen(null, BlockPos.ZERO, "history", null);
+        assertTrue(VisitorHistoryManager.hasPendingOpen());
+
+        ClientStateReset.clearLevelState();
+
+        assertTrue(VisitorHistoryManager.hasPendingOpen());
+        ClientStateReset.clearAll();
+        assertFalse(VisitorHistoryManager.hasPendingOpen());
+    }
 }

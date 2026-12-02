@@ -7,23 +7,43 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Registry of client-side static caches that describe the connected server or loaded world.
- * Each cache registers its own clear callback when its class loads; the loaders call
- * {@link #clearAll()} on disconnect and world unload.
+ * Registry of client-side static caches.
+ * <p>
+ * Session/server-wide caches (market prices, town map, contract lists, pending visit history)
+ * register with {@link #register} and are cleared only by {@link #clearAll()} on disconnect.
+ * The server may not resend those after a dimension change, so a level unload must not drop them.
+ * <p>
+ * Per-level render state (visualizations, town indicator radii) registers with
+ * {@link #registerLevel} and is cleared by {@link #clearLevelState()} on world unload,
+ * and also by {@link #clearAll()} on disconnect.
  */
 public final class ClientStateReset {
     private static final Logger LOGGER = LoggerFactory.getLogger(ClientStateReset.class);
-    private static final Map<String, Runnable> CACHES = new ConcurrentHashMap<>();
+    private static final Map<String, Runnable> SESSION_CACHES = new ConcurrentHashMap<>();
+    private static final Map<String, Runnable> LEVEL_CACHES = new ConcurrentHashMap<>();
 
     private ClientStateReset() {
     }
 
     public static void register(String name, Runnable clear) {
-        CACHES.put(name, clear);
+        SESSION_CACHES.put(name, clear);
+    }
+
+    public static void registerLevel(String name, Runnable clear) {
+        LEVEL_CACHES.put(name, clear);
+    }
+
+    public static void clearLevelState() {
+        runAll(LEVEL_CACHES);
     }
 
     public static void clearAll() {
-        CACHES.forEach((name, clear) -> {
+        runAll(SESSION_CACHES);
+        clearLevelState();
+    }
+
+    private static void runAll(Map<String, Runnable> caches) {
+        caches.forEach((name, clear) -> {
             try {
                 clear.run();
             } catch (RuntimeException e) {

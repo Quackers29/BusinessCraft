@@ -8,6 +8,7 @@ import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.viewmodel.MarketViewModel;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
+import com.quackers29.businesscraft.ui.managers.VisitorHistoryManager;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -103,5 +104,68 @@ class ClientStateResetTest {
         ClientStateReset.clearAll();
 
         assertEquals(0, manager.getActiveCount(VisualizationManager.TYPE_PLATFORM));
+    }
+    @Test
+    void clearLevelStateRunsOnlyLevelCallbacks() {
+        AtomicInteger session = new AtomicInteger();
+        AtomicInteger level = new AtomicInteger();
+        ClientStateReset.register("test-session", session::incrementAndGet);
+        ClientStateReset.registerLevel("test-level", level::incrementAndGet);
+
+        ClientStateReset.clearLevelState();
+
+        assertEquals(0, session.get());
+        assertEquals(1, level.get());
+
+        ClientStateReset.clearAll();
+
+        assertEquals(1, session.get());
+        assertEquals(2, level.get());
+        ClientStateReset.register("test-session", () -> { });
+        ClientStateReset.registerLevel("test-level", () -> { });
+    }
+
+    @Test
+    void clearLevelStateLeavesSessionCachesAndClearsRenderState() {
+        ClientGlobalMarket market = ClientGlobalMarket.get();
+        market.setMarketViewModel(new MarketViewModel(Map.of(), "stale", 0));
+        market.setPrices(Map.of("wood", 7.5f));
+
+        ClientTownMapCache townMap = ClientTownMapCache.getInstance();
+        UUID town = UUID.randomUUID();
+        townMap.updateTownData(Map.of(town, new TownMapDataResponsePacket.TownMapInfo(
+                town, "Old World", BlockPos.ZERO, 5, 1)));
+        townMap.updateTownPlatformData(town, Map.of());
+
+        TownDataCacheManager.updateTradingViewModel(new TradingViewModel(Map.of(), "Emerald", "now"));
+        TownDataCacheManager.updateContractList("auction", List.of(), 0, 10, 0, false, 1L);
+        VisitorHistoryManager.rememberPendingOpen(null, BlockPos.ZERO, "history", null);
+
+        ClientTownIndicatorCache indicators = ClientTownIndicatorCache.get();
+        BlockPos pos = new BlockPos(1, 64, 1);
+        indicators.track(pos);
+        indicators.updateBoundaryRadius(pos, 80);
+
+        VisualizationManager manager = VisualizationManager.getInstance();
+        manager.showVisualization(VisualizationManager.TYPE_PLATFORM, BlockPos.ZERO, null);
+
+        ClientStateReset.clearLevelState();
+
+        assertNotNull(market.getMarketViewModel());
+        assertEquals(7.5f, market.getPrice("wood"));
+        assertTrue(townMap.hasData());
+        assertTrue(townMap.hasTownPlatformData(town));
+        assertNotNull(TownDataCacheManager.getTradingViewModel());
+        assertNotNull(TownDataCacheManager.getContractListCache("auction"));
+        assertTrue(VisitorHistoryManager.hasPendingOpen());
+
+        assertEquals(0, indicators.size());
+        assertEquals(0, indicators.getBoundaryRadius(pos));
+        assertEquals(0, manager.getActiveCount(VisualizationManager.TYPE_PLATFORM));
+
+        ClientStateReset.clearAll();
+        assertNull(market.getMarketViewModel());
+        assertFalse(townMap.hasData());
+        assertFalse(VisitorHistoryManager.hasPendingOpen());
     }
 }
