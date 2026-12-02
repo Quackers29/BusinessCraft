@@ -67,6 +67,20 @@ public class TownManager {
         return INSTANCES.computeIfAbsent(level, key -> new TownManager(level));
     }
 
+    /** Finds a town in whichever of {@code levels} holds it, or null. */
+    public static <L> Town findTown(Iterable<L> levels, java.util.function.Function<L, TownManager> managers, UUID id) {
+        if (id == null) {
+            return null;
+        }
+        for (L level : levels) {
+            Town town = managers.apply(level).getTown(id);
+            if (town != null) {
+                return town;
+            }
+        }
+        return null;
+    }
+
     /** Test and simulation manager that is not attached to a world. */
     TownManager(TownSavedData savedData) {
         this.level = null;

@@ -14,5 +14,7 @@ tags:
 - **Contract Board UI** — The server builds paged, pre-formatted summary and detail view models (auction, active, and history tabs) so the client screen is a thin display. Updates are sent only to players with the board open, delivered contracts beyond `contracts.maxStoredHistory` are pruned oldest first, and the page maths cannot overflow however large a page or page size is requested.
 - **Global Market** — Tracks going prices per resource from completed sales and unbid auctions, persisting across server restarts.
 
+- **Cancellation** — Cancelling a contract returns every bid escrow and, while the auction is still open, the seller's escrowed goods. An auction whose seller or winner no longer exists is cancelled. Breaking a Town Centre cancels the town's open auctions and undelivered purchases and withdraws its bids; sales it already got paid for are still delivered. The board is anchored to the overworld and finds towns in any dimension.
+
 ## How it connects
 Sell contracts are created autonomously by towns with surplus stock ([[Town/Town Overview|Town]]) or by players. Completed sales update [[Economy/Economy Overview|Economy]] global market prices, and contract items and payouts land on each town's Payment Board. Contract timings and feature toggles live in [[Config/Config Overview|Config]] (`businesscraft.toml`).

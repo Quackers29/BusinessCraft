@@ -33,8 +33,10 @@ public class ContractBoard {
         this.level = level;
         this.savedData = ContractSavedData.get(level);
         this.contracts = this.savedData.getContracts();
+        // The board is anchored to the overworld, but its towns may stand in any dimension.
         this.towns = id -> id == null ? null
-                : com.quackers29.businesscraft.town.TownManager.get(level).getTown(id);
+                : com.quackers29.businesscraft.town.TownManager.findTown(
+                        level.getServer().getAllLevels(), com.quackers29.businesscraft.town.TownManager::get, id);
     }
 
     private ContractBoard(TownResolver towns) {
@@ -89,9 +91,10 @@ public class ContractBoard {
             return;
         }
         if (existing instanceof SellContract cancelled) {
-            // Cancelling must never strand locked emeralds.
+            // Cancelling must never strand locked emeralds or goods.
             refundLosingBidders(cancelled);
             refundCourierEscrow(cancelled);
+            returnSellerCargo(cancelled);
         }
         markDirty();
         broadcastUpdate();
@@ -105,6 +108,55 @@ public class ContractBoard {
                     sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                     type, sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                     "", "");
+        }
+    }
+
+    /**
+     * Cancels what a town that is going away takes part in. Auctions it issued are removed (bidders
+     * refunded) and so are undelivered purchases it won; its bids on other auctions are withdrawn.
+     * A sale it made that is already paid for is left to be delivered to the buyer.
+     */
+    public void cancelContractsForTown(UUID townId) {
+        if (townId == null) {
+            return;
+        }
+        for (Contract contract : new ArrayList<>(contracts)) {
+            if (!(contract instanceof SellContract sc) || sc.isDelivered()) {
+                continue;
+            }
+            boolean unsettled = !sc.isAuctionClosed() && !sc.isCompleted();
+            if (townId.equals(sc.getWinningTownId())) {
+                invalidatePickupReward(sc);
+                removeContract(sc.getId());
+            } else if (unsettled && townId.equals(sc.getIssuerTownId())) {
+                removeContract(sc.getId());
+            } else if (unsettled && sc.getBids().containsKey(townId)) {
+                SellContract.BidEscrow escrow = sc.removeBidEscrow(townId);
+                if (escrow != null) {
+                    releaseEscrow(town(townId), escrow.total());
+                }
+                sc.removeBid(townId);
+                markDirty();
+                broadcastUpdate();
+            }
+        }
+    }
+
+    /** Returns the goods of an auction that never settled from the seller's escrow to its stock. */
+    private void returnSellerCargo(SellContract sc) {
+        if (sc.isAuctionClosed() || sc.isCompleted()) {
+            return;
+        }
+        com.quackers29.businesscraft.town.Town seller = town(sc.getIssuerTownId());
+        net.minecraft.world.item.Item item = com.quackers29.businesscraft.util.ContractItemHelper
+                .getBaseItemForResource(sc.getResourceId());
+        if (seller == null || item == null || item == net.minecraft.world.item.Items.PAPER) {
+            return;
+        }
+        long amount = Math.min(sc.getQuantity(), seller.getEscrowResourceCount(item));
+        if (amount > 0) {
+            seller.removeEscrowResource(item, amount);
+            seller.addResource(item, amount);
         }
     }
 
@@ -344,12 +396,17 @@ public class ContractBoard {
 
                         if (highestBidder != null) {
                             com.quackers29.businesscraft.town.Town winnerTown = town(highestBidder);
-                            if (winnerTown != null) {
-                                sc.setWinningTown(highestBidder, winnerTown.getName());
-                            } else {
-                                sc.setWinningTownId(highestBidder);
+                            com.quackers29.businesscraft.town.Town sellerTown = town(sc.getIssuerTownId());
+
+                            if (winnerTown == null || sellerTown == null) {
+                                // Nothing can be traded: abort, refunding bidders and returning the goods.
+                                LOGGER.warn("Cancelling auction {}: {} town no longer exists", sc.getId(),
+                                        sellerTown == null ? "seller" : "winning");
+                                removeContract(sc.getId());
+                                continue;
                             }
 
+                            sc.setWinningTown(highestBidder, winnerTown.getName());
                             sc.setAcceptedBid(highestBid);
 
                             if (sc.getQuantity() > 0 && highestBid > 0) {
@@ -357,35 +414,24 @@ public class ContractBoard {
                                 updateMarketPrice(sc.getResourceId(), (float) sc.getQuantity(), transactionPrice);
                             }
 
-                            com.quackers29.businesscraft.town.Town sellerTown = town(sc.getIssuerTownId());
-
                             // The winner's escrow was recorded exactly when the bid was placed.
                             SellContract.BidEscrow winnerEscrow = sc.removeBidEscrow(highestBidder);
                             int bidEscrowed = winnerEscrow == null ? 0 : winnerEscrow.bid();
                             int courierCost = winnerEscrow == null ? 0 : winnerEscrow.courierCost();
 
-                            if (winnerTown != null) {
-                                if (sellerTown != null) {
-                                    if (bidEscrowed > 0) {
-                                        sellerTown.addResource(net.minecraft.world.item.Items.EMERALD, bidEscrowed);
-                                        winnerTown.removeEscrowResource(net.minecraft.world.item.Items.EMERALD,
-                                                bidEscrowed);
-                                    }
+                            if (bidEscrowed > 0) {
+                                sellerTown.addResource(net.minecraft.world.item.Items.EMERALD, bidEscrowed);
+                                winnerTown.removeEscrowResource(net.minecraft.world.item.Items.EMERALD, bidEscrowed);
+                            }
 
-                                    net.minecraft.world.item.Item item = com.quackers29.businesscraft.util.ContractItemHelper
-                                            .getBaseItemForResource(sc.getResourceId());
-                                    if (item != null && item != net.minecraft.world.item.Items.PAPER) {
-                                        sellerTown.removeEscrowResource(item, sc.getQuantity());
-                                    }
-                                } else if (winnerEscrow != null) {
-                                    // No seller left to pay: give the winner everything back.
-                                    releaseEscrow(winnerTown, winnerEscrow.total());
-                                    courierCost = 0;
-                                }
+                            net.minecraft.world.item.Item item = com.quackers29.businesscraft.util.ContractItemHelper
+                                    .getBaseItemForResource(sc.getResourceId());
+                            if (item != null && item != net.minecraft.world.item.Items.PAPER) {
+                                sellerTown.removeEscrowResource(item, sc.getQuantity());
                             }
 
                             // Courier reward (distance based) stays escrowed until delivery resolves it.
-                            sc.setEscrowedCourierCost(winnerTown == null ? 0 : courierCost);
+                            sc.setEscrowedCourierCost(courierCost);
                             sc.setCourierReward(courierCost);
                             refundLosingBidders(sc);
 
@@ -395,34 +441,24 @@ public class ContractBoard {
 
                             markDirty();
                             com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
-                                    winnerTown, winnerTown == null ? "" : winnerTown.getName(),
+                                    winnerTown, winnerTown.getName(),
                                     highestBidder.toString(),
                                     com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_WON,
                                     sc.getId().toString(), sc.getResourceId(), sc.getQuantity(),
                                     sc.getQuantity() == 0 ? 0 : highestBid / sc.getQuantity(),
                                     sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
-                                    sellerTown == null ? sc.getIssuerTownName() : sellerTown.getName());
+                                    sellerTown.getName());
                         }
                     } else {
                         com.quackers29.businesscraft.town.Town sellerTown = town(sc.getIssuerTownId());
                         if (sellerTown != null) {
-                            net.minecraft.world.item.Item item = com.quackers29.businesscraft.util.ContractItemHelper
-                                    .getBaseItemForResource(sc.getResourceId());
-
-                            if (item != null && item != net.minecraft.world.item.Items.PAPER) {
-                                sellerTown.addResource(item, sc.getQuantity());
-                                sellerTown.removeEscrowResource(item, sc.getQuantity());
-
-                                // Apply supply pressure: failed auction drops price slightly
-                                com.quackers29.businesscraft.economy.GlobalMarket.get().recordFailedAuction(sc.getResourceId());
-
-                                DebugConfig.debug(LOGGER, DebugConfig.GLOBAL_MARKET,
-                                        "Refunded {} {} to town {} (auction {} had no bids). GPI reduced due to oversupply.",
-                                        sc.getQuantity(), sc.getResourceId(), sellerTown.getName(), sc.getId());
-                            }
+                            // Apply supply pressure: failed auction drops price slightly
+                            com.quackers29.businesscraft.economy.GlobalMarket.get().recordFailedAuction(sc.getResourceId());
+                            DebugConfig.debug(LOGGER, DebugConfig.GLOBAL_MARKET,
+                                    "Auction {} had no bids: returning {} {} to town {}",
+                                    sc.getId(), sc.getQuantity(), sc.getResourceId(), sellerTown.getName());
                         }
-                        removeContract(sc.getId());
-                        markDirty();
+                        removeContract(sc.getId()); // returns the escrowed goods
                     }
                 }
                 else if (sc.isAuctionClosed() && !sc.isSnailMail() && sc.isExpired() && !sc.isCompleted()) {
