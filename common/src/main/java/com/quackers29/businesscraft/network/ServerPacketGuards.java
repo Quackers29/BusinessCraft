@@ -88,10 +88,6 @@ public final class ServerPacketGuards {
         return Math.max(1, ConfigLoader.maxPacketStringLength);
     }
 
-    public static int maxPacketCollectionSize() {
-        return Math.max(1, ConfigLoader.maxPacketCollectionSize);
-    }
-
     public static int clampInt(int value, int min, int max) {
         if (max < min) {
             return min;
@@ -174,16 +170,18 @@ public final class ServerPacketGuards {
 
     /**
      * Reads a collection/map length prefix from {@code buf} and enforces
-     * {@code 0 <= size <= maxPacketCollectionSize()}.
+     * {@code 0 <= size <= buf.readableBytes()} (measured after the prefix).
+     * Every element occupies at least one byte, so allocation is bounded by the real packet size
+     * without imposing a fixed collection limit.
      * Throws {@link IllegalArgumentException} on out-of-range sizes so malformed
      * packets are rejected without allocating huge collections.
      */
     public static int readBoundedSize(FriendlyByteBuf buf) {
         int size = buf.readInt();
-        int max = maxPacketCollectionSize();
-        if (size < 0 || size > max) {
+        int remaining = buf.readableBytes();
+        if (size < 0 || size > remaining) {
             throw new IllegalArgumentException(
-                    "Packet collection size " + size + " out of bounds [0, " + max + "]");
+                    "Packet collection size " + size + " out of bounds [0, " + remaining + "]");
         }
         return size;
     }

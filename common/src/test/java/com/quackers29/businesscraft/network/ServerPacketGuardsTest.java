@@ -33,7 +33,6 @@ class ServerPacketGuardsTest {
     private int savedMaxStorageSlot;
     private int savedMaxItemTransfer;
     private float savedMaxBidAmount;
-    private int savedMaxCollectionSize;
 
     @BeforeEach
     void snapshotConfig() {
@@ -47,7 +46,6 @@ class ServerPacketGuardsTest {
         savedMaxStorageSlot = ConfigLoader.maxStorageSlotIndex;
         savedMaxItemTransfer = ConfigLoader.maxItemTransferCount;
         savedMaxBidAmount = ConfigLoader.maxBidAmount;
-        savedMaxCollectionSize = ConfigLoader.maxPacketCollectionSize;
     }
 
     @AfterEach
@@ -62,7 +60,6 @@ class ServerPacketGuardsTest {
         ConfigLoader.maxStorageSlotIndex = savedMaxStorageSlot;
         ConfigLoader.maxItemTransferCount = savedMaxItemTransfer;
         ConfigLoader.maxBidAmount = savedMaxBidAmount;
-        ConfigLoader.maxPacketCollectionSize = savedMaxCollectionSize;
     }
 
     @Test
@@ -210,16 +207,16 @@ class ServerPacketGuardsTest {
     }
 
     @Test
-    void readBoundedSizeEnforcesConfiguredCollectionCap() {
-        ConfigLoader.maxPacketCollectionSize = 10;
-
+    void readBoundedSizeIsLimitedByReadableBytes() {
         FriendlyByteBuf okBuf = new FriendlyByteBuf(Unpooled.buffer());
         okBuf.writeInt(10);
+        okBuf.writeZero(10);
         assertEquals(10, ServerPacketGuards.readBoundedSize(okBuf));
         okBuf.release();
 
         FriendlyByteBuf tooLargeBuf = new FriendlyByteBuf(Unpooled.buffer());
         tooLargeBuf.writeInt(11);
+        tooLargeBuf.writeZero(10);
         assertThrows(IllegalArgumentException.class, () -> ServerPacketGuards.readBoundedSize(tooLargeBuf));
         tooLargeBuf.release();
 

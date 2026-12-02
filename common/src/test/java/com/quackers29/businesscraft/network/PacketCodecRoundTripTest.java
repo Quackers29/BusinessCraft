@@ -1,9 +1,9 @@
 package com.quackers29.businesscraft.network;
 
+import java.util.ArrayList;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.client.TownDebugOverlay;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
@@ -305,15 +305,14 @@ class PacketCodecRoundTripTest {
 
     @Test
     void decodeOversizedOrNegativeCollectionSizeThrowsIllegalArgumentException() {
-        int oversized = ConfigLoader.maxPacketCollectionSize + 1;
-
         FriendlyByteBuf negativeBuf = new FriendlyByteBuf(Unpooled.buffer());
         negativeBuf.writeInt(-5);
         assertThrows(IllegalArgumentException.class, () -> TownMapDataResponsePacket.decode(negativeBuf));
         negativeBuf.release();
 
         FriendlyByteBuf hugeBuf = new FriendlyByteBuf(Unpooled.buffer());
-        hugeBuf.writeInt(oversized);
+        hugeBuf.writeInt(9);
+        hugeBuf.writeZero(8);
         assertThrows(IllegalArgumentException.class, () -> BufferSlotStorageResponsePacket.decode(hugeBuf));
         hugeBuf.release();
 
@@ -321,6 +320,22 @@ class PacketCodecRoundTripTest {
         hugeDebugBuf.writeInt(Integer.MAX_VALUE);
         assertThrows(IllegalArgumentException.class, () -> TownDataResponsePacket.decode(hugeDebugBuf));
         hugeDebugBuf.release();
+    }
+
+    @Test
+    void largeServerCollectionRoundTrips() {
+        List<TownLeaderboardData> towns = new ArrayList<>();
+        for (int i = 0; i < 5000; i++) {
+            towns.add(new TownLeaderboardData(
+                    new UUID(0L, i), "Town " + i, new BlockPos(i, 64, -i), i, i * 2L, 0.5f, i * 3L, i * 1.5, "Known"));
+        }
+
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        LeaderboardDataResponsePacket.encode(new LeaderboardDataResponsePacket(towns, "Town 0"), buf);
+        LeaderboardDataResponsePacket decoded = LeaderboardDataResponsePacket.decode(buf);
+        assertEquals(0, buf.readableBytes());
+        assertEquals(towns, decoded.getTowns());
+        buf.release();
     }
 
     private static <T extends BCPacket> void addSample(

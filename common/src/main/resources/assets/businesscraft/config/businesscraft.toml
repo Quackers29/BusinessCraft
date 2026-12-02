@@ -216,5 +216,3 @@
     maxItemTransferCount = 64
     # Maximum bid amount accepted in C2S contract bid packets
     maxBidAmount = 1000000.0
-    # Maximum list/map size accepted when decoding network packets
-    maxPacketCollectionSize = 4096

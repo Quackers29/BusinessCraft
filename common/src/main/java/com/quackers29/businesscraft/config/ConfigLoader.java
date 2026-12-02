@@ -184,8 +184,6 @@ public class ConfigLoader {
     public static int maxItemTransferCount = 64;
     /** Maximum bid amount accepted in C2S contract bid packets. */
     public static float maxBidAmount = 1_000_000.0f;
-    /** Maximum collection/map size accepted when decoding packets from a network buffer. */
-    public static int maxPacketCollectionSize = 4096;
 
     private static final Executor DIRECT = Runnable::run;
     /** Where hot reloads run: the server thread while a world is loaded, as registries are not thread-safe. */
@@ -358,7 +356,6 @@ public class ConfigLoader {
                 maxStorageSlotIndex = Math.max(0, config.getIntOrElse("network.maxStorageSlotIndex", 64));
                 maxItemTransferCount = readPositiveInt(config, "network.maxItemTransferCount", 64);
                 maxBidAmount = (float) readPositiveDouble(config, "network.maxBidAmount", 1_000_000.0);
-                maxPacketCollectionSize = readPositiveInt(config, "network.maxPacketCollectionSize", 4096);
             }
 
             // Load registries after config
@@ -703,9 +700,6 @@ public class ConfigLoader {
                 config.set("network.maxBidAmount", (double) maxBidAmount);
                 config.setComment("network.maxBidAmount",
                         " Maximum bid amount accepted in C2S contract bid packets");
-                config.set("network.maxPacketCollectionSize", maxPacketCollectionSize);
-                config.setComment("network.maxPacketCollectionSize",
-                        " Maximum list/map size accepted when decoding network packets");
 
                 config.save();
             }

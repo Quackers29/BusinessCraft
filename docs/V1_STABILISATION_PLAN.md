@@ -165,7 +165,7 @@ Every item in Groups A & B below causes silent item loss, item/emerald duplicati
 - [x] 2. Replace duplicated Forge/Fabric packet registration lists with a single `CommonPackets.ALL` table consumed by both loaders; remove `PacketRegistry` and untyped `NetworkHelper` context shims. — **DONE**
 - [x] 3. **Security & robustness audit across all C2S packets:** — **DONE**
    - [x] Enforce configurable reach check (`network.maxInteractionReach`, default 8.0) via shared `ServerPacketGuards` / `LoadedTownAccess` on every town/platform/block-entity-mutating C2S packet (and prevent unloaded-chunk force-loading).
-   - [x] Clamp/validate all client-supplied ints, page indices, search radii, slot indices, item counts, bid amounts, enum values, and string lengths from `[network]` config values, using bounded `buf.readUtf(maxLen)` on C2S decode and `ServerPacketGuards.readBoundedSize` on collections.
+   - [x] Clamp/validate all client-supplied ints, page indices, search radii, slot indices, item counts, bid amounts, enum values, and string lengths from `[network]` config values, using bounded `buf.readUtf(maxLen)` on C2S decode. Collection sizes on decode are bounded by remaining readable bytes (`ServerPacketGuards.readBoundedSize`).
    - [x] Enforce configurable permission/OP check (`network.adminPermissionLevel`, default 2) on `RequestTownDataPacket`.
    - [x] Fix ViewModel (`MarketViewModel`, `TownResourceViewModel`) and storage response (`BufferStorageResponsePacket`, `CommunalStorageResponsePacket`, `PersonalStorageResponsePacket`) stream alignment bugs and add parameterized round-trip encode/decode unit tests covering all 56 concrete packets in `CommonPackets.ALL`.
 

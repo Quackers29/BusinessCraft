@@ -64,7 +64,7 @@ class ConfigLoaderTest {
     private double savedMaxInteractionReach;
     private int savedAdminPermissionLevel, savedMaxTownNameLength, savedMaxPlatformNameLength;
     private int savedMaxPacketStringLength, savedMaxContractPageSize, savedMaxContractPageIndex;
-    private int savedMaxStorageSlotIndex, savedMaxItemTransferCount, savedMaxPacketCollectionSize;
+    private int savedMaxStorageSlotIndex, savedMaxItemTransferCount;
     private float savedMaxBidAmount;
 
     private Path tempDir;
@@ -136,7 +136,6 @@ class ConfigLoaderTest {
         savedMaxStorageSlotIndex = ConfigLoader.maxStorageSlotIndex;
         savedMaxItemTransferCount = ConfigLoader.maxItemTransferCount;
         savedMaxBidAmount = ConfigLoader.maxBidAmount;
-        savedMaxPacketCollectionSize = ConfigLoader.maxPacketCollectionSize;
 
         // Fresh temp dir for this test (platform will point here)
         tempDir = Files.createTempDirectory("bc-config-test-");
@@ -214,7 +213,6 @@ class ConfigLoaderTest {
         ConfigLoader.maxStorageSlotIndex = savedMaxStorageSlotIndex;
         ConfigLoader.maxItemTransferCount = savedMaxItemTransferCount;
         ConfigLoader.maxBidAmount = savedMaxBidAmount;
-        ConfigLoader.maxPacketCollectionSize = savedMaxPacketCollectionSize;
 
         // Best-effort cleanup of temp test dir
         try {
@@ -331,7 +329,6 @@ class ConfigLoaderTest {
         assertEquals(64, ConfigLoader.maxStorageSlotIndex);
         assertEquals(64, ConfigLoader.maxItemTransferCount);
         assertEquals(1_000_000.0f, ConfigLoader.maxBidAmount, 1e-3f);
-        assertEquals(4096, ConfigLoader.maxPacketCollectionSize);
     }
 
     @Test
@@ -656,7 +653,6 @@ class ConfigLoaderTest {
             maxStorageSlotIndex = 36
             maxItemTransferCount = 32
             maxBidAmount = 250000.0
-            maxPacketCollectionSize = 1024
             """);
         ConfigLoader.loadConfig();
         assertEquals(12.5, ConfigLoader.maxInteractionReach, 1e-9);
@@ -669,7 +665,6 @@ class ConfigLoaderTest {
         assertEquals(36, ConfigLoader.maxStorageSlotIndex);
         assertEquals(32, ConfigLoader.maxItemTransferCount);
         assertEquals(250_000.0f, ConfigLoader.maxBidAmount, 1e-3f);
-        assertEquals(1024, ConfigLoader.maxPacketCollectionSize);
     }
 
     @Test
