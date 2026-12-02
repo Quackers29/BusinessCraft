@@ -71,14 +71,13 @@ class DistanceMilestoneHelperTest {
 
         // Start each test from a clean, deterministic config state
         ConfigLoader.enableMilestones = true;
-        ConfigLoader.milestoneRewards.clear();
+        ConfigLoader.milestoneRewards = new HashMap<>();
     }
 
     @AfterEach
     void tearDown() {
         ConfigLoader.enableMilestones = savedEnableMilestones;
-        ConfigLoader.milestoneRewards.clear();
-        ConfigLoader.milestoneRewards.putAll(savedMilestoneRewards);
+        ConfigLoader.milestoneRewards = savedMilestoneRewards;
         PlatformAccess.registry = savedRegistry;
     }
 

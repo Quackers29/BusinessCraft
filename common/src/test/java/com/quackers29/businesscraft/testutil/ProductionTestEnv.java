@@ -87,23 +87,19 @@ public final class ProductionTestEnv implements AutoCloseable {
         ResourceRegistry.load();
     }
 
-    @SuppressWarnings("unchecked")
+    /** Registries publish immutable snapshots, so keeping the references is enough. */
     private void snapshotRegistries() {
         try {
             for (Class<?> reg : REGISTRIES) {
                 for (Field f : reg.getDeclaredFields()) {
-                    if (!java.lang.reflect.Modifier.isStatic(f.getModifiers()))
+                    int modifiers = f.getModifiers();
+                    if (!java.lang.reflect.Modifier.isStatic(modifiers) || java.lang.reflect.Modifier.isFinal(modifiers))
                         continue;
                     Class<?> t = f.getType();
                     if (!Map.class.isAssignableFrom(t) && !List.class.isAssignableFrom(t))
                         continue;
                     f.setAccessible(true);
-                    Object cur = f.get(null);
-                    if (cur instanceof Map<?, ?> m) {
-                        savedState.put(f, new HashMap<>(deepCopyValues((Map<Object, Object>) m)));
-                    } else if (cur instanceof List<?> l) {
-                        savedState.put(f, new ArrayList<>(l));
-                    }
+                    savedState.put(f, f.get(null));
                 }
             }
         } catch (ReflectiveOperationException e) {
@@ -111,29 +107,11 @@ public final class ProductionTestEnv implements AutoCloseable {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<Object, Object> deepCopyValues(Map<Object, Object> m) {
-        Map<Object, Object> copy = new HashMap<>();
-        for (Map.Entry<Object, Object> e : m.entrySet()) {
-            Object v = e.getValue();
-            copy.put(e.getKey(), v instanceof List<?> l ? new ArrayList<>(l) : v);
-        }
-        return copy;
-    }
-
-    @SuppressWarnings("unchecked")
     @Override
     public void close() {
         try {
             for (Map.Entry<Field, Object> e : savedState.entrySet()) {
-                Object cur = e.getKey().get(null);
-                if (cur instanceof Map<?, ?> m) {
-                    ((Map<Object, Object>) m).clear();
-                    ((Map<Object, Object>) m).putAll((Map<Object, Object>) e.getValue());
-                } else if (cur instanceof List<?> l) {
-                    ((List<Object>) l).clear();
-                    ((List<Object>) l).addAll((List<Object>) e.getValue());
-                }
+                e.getKey().set(null, e.getValue());
             }
         } catch (ReflectiveOperationException ex) {
             throw new IllegalStateException(ex);

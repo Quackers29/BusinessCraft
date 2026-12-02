@@ -13,19 +13,21 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 public class ProductionRegistry {
     private static final Logger LOGGER = LoggerFactory.getLogger(ProductionRegistry.class);
-    private static final Map<String, ProductionRecipe> RECIPES = new HashMap<>();
-    private static final Map<String, Float> ESTIMATED_VALUES = new HashMap<>(); // Base price estimation
-    private static final Map<String, Float> EFFORT_VALUES = new HashMap<>(); // Raw effort (min/unit)
+    // Immutable snapshots; a reload publishes new maps, so readers never see a partial one.
+    private static volatile Map<String, ProductionRecipe> RECIPES = Map.of();
+    private static volatile Map<String, Float> ESTIMATED_VALUES = Map.of(); // Base price estimation
+    private static volatile Map<String, Float> EFFORT_VALUES = Map.of(); // Raw effort (min/unit)
     private static final String CONFIG_FILE_NAME = "productions.csv";
 
     public static void load() {
-        RECIPES.clear();
+        Map<String, ProductionRecipe> loaded = new HashMap<>();
         File configFile = CsvConfig.ensureInstalled(PlatformAccess.platform.getConfigDirectory(), CONFIG_FILE_NAME);
 
         try {
@@ -46,7 +48,7 @@ public class ProductionRegistry {
                     ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(), "empty prod_id; row skipped");
                     continue;
                 }
-                if (RECIPES.containsKey(id)) {
+                if (loaded.containsKey(id)) {
                     ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
                             "duplicate prod_id '" + id + "'; later row replaces the earlier one");
                 }
@@ -117,23 +119,24 @@ public class ProductionRegistry {
                             "outputs '" + outputsRaw + "' of " + id + " are not all in resource:amount form");
                 }
 
-                RECIPES.put(id, new ProductionRecipe(id, displayName, cycleTime, inputs, outputs, conditions));
+                loaded.put(id, new ProductionRecipe(id, displayName, cycleTime, inputs, outputs, conditions));
                 LOGGER.info("Registered production: {} (Time: {})", id, cycleTime);
             }
         } catch (IOException e) {
             LOGGER.error("Failed to load {}", CONFIG_FILE_NAME, e);
         }
 
-        calculateEstimatedValues();
+        RECIPES = Collections.unmodifiableMap(loaded);
+        calculateEstimatedValues(loaded);
     }
 
-    private static void calculateEstimatedValues() {
-        ESTIMATED_VALUES.clear();
-        EFFORT_VALUES.clear();
+    private static void calculateEstimatedValues(Map<String, ProductionRecipe> recipes) {
+        Map<String, Float> estimated = new HashMap<>();
+        Map<String, Float> efforts = new HashMap<>();
 
         // Build reverse lookup: Resource -> producing recipes
         Map<String, java.util.List<ProductionRecipe>> producers = new HashMap<>();
-        for (ProductionRecipe recipe : RECIPES.values()) {
+        for (ProductionRecipe recipe : recipes.values()) {
             for (ResourceAmount output : recipe.getOutputs()) {
                 producers.computeIfAbsent(output.resourceId, k -> new java.util.ArrayList<>()).add(recipe);
             }
@@ -147,8 +150,8 @@ public class ProductionRegistry {
         for (String resourceId : producers.keySet()) {
             float effort = recursiveGetEffort(resourceId, producers, effortCache, visiting);
             float estimatedPrice = 20.0f * effort;
-            ESTIMATED_VALUES.put(resourceId, estimatedPrice);
-            EFFORT_VALUES.put(resourceId, effort);
+            estimated.put(resourceId, estimatedPrice);
+            efforts.put(resourceId, effort);
 
             if (com.quackers29.businesscraft.debug.DebugConfig
                     .isEnabled(com.quackers29.businesscraft.debug.DebugConfig.SMART_GPI_DEBUG)) {
@@ -156,6 +159,8 @@ public class ProductionRegistry {
                         resourceId, effort, estimatedPrice);
             }
         }
+        ESTIMATED_VALUES = Collections.unmodifiableMap(estimated);
+        EFFORT_VALUES = Collections.unmodifiableMap(efforts);
     }
 
     private static float recursiveGetEffort(String resourceId,
@@ -268,6 +273,6 @@ public class ProductionRegistry {
     }
 
     public static Map<String, Float> getAllEstimatedValues() {
-        return java.util.Collections.unmodifiableMap(ESTIMATED_VALUES);
+        return ESTIMATED_VALUES;
     }
 }

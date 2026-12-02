@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.config.ConfigLoader;
@@ -73,10 +74,7 @@ class TownTradingComponentTest {
 
         // Registry + ResourceRegistry snapshot/restore (so delegation + alias tests are isolated)
         savedRegistry = PlatformAccess.registry;
-        Field resField = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        resField.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ResourceType> cur = (Map<String, ResourceType>) resField.get(null);
+        Map<String, ResourceType> cur = RegistryFields.mutableMap(ResourceRegistry.class, "RESOURCES");
         savedResources = new HashMap<>(cur);
 
         PlatformAccess.registry = new TestRegistryHelper();
@@ -94,10 +92,7 @@ class TownTradingComponentTest {
         PlatformAccess.registry = savedRegistry;
 
         // Restore ResourceRegistry map exactly
-        Field resField = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        resField.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ResourceType> cur = (Map<String, ResourceType>) resField.get(null);
+        Map<String, ResourceType> cur = RegistryFields.mutableMap(ResourceRegistry.class, "RESOURCES");
         cur.clear();
         if (savedResources != null) {
             cur.putAll(savedResources);
@@ -165,10 +160,7 @@ class TownTradingComponentTest {
         // Ensure canonical is in equivalents for getFor (defensive: expand may early-return or registry state varies across suite order)
         rt.getEquivalents().put(rl, 1.0f);
         rt.expand();
-        Field f = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        f.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ResourceType> map = (Map<String, ResourceType>) f.get(null);
+        Map<String, ResourceType> map = RegistryFields.mutableMap(ResourceRegistry.class, "RESOURCES");
         map.put(id, rt);
     }
 

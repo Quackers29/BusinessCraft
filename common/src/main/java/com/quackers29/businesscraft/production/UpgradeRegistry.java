@@ -15,11 +15,12 @@ import java.util.*;
 
 public class UpgradeRegistry {
     private static final Logger LOGGER = LoggerFactory.getLogger(UpgradeRegistry.class);
-    private static final Map<String, UpgradeNode> NODES = new HashMap<>();
+    /** Immutable snapshot; a reload publishes a new map, so readers never see a partial one. */
+    private static volatile Map<String, UpgradeNode> NODES = Map.of();
     private static final String UPGRADES_FILE = "upgrades.csv";
 
     public static void load() {
-        NODES.clear();
+        Map<String, UpgradeNode> loaded = new HashMap<>();
         File file = CsvConfig.ensureInstalled(PlatformAccess.platform.getConfigDirectory(), UPGRADES_FILE);
 
         try {
@@ -46,7 +47,7 @@ public class UpgradeRegistry {
                         ConfigWarnings.warn(UPGRADES_FILE, row.lineNumber(), "empty node_id; row skipped");
                         continue;
                     }
-                    if (NODES.containsKey(id)) {
+                    if (loaded.containsKey(id)) {
                         ConfigWarnings.warn(UPGRADES_FILE, row.lineNumber(),
                                 "duplicate node_id '" + id + "'; later row replaces the earlier one");
                     }
@@ -77,7 +78,7 @@ public class UpgradeRegistry {
 
                     UpgradeNode node = new UpgradeNode(id, category, name, repeat, prereqs, desc, effects);
                     node.setRequirements(minutes, costs);
-                    NODES.put(id, node);
+                    loaded.put(id, node);
 
                     LOGGER.info("Registered upgrade node: {}", id);
                 } catch (Exception e) {
@@ -87,6 +88,7 @@ public class UpgradeRegistry {
         } catch (IOException e) {
             LOGGER.error("Failed to load {}", UPGRADES_FILE, e);
         }
+        NODES = Collections.unmodifiableMap(loaded);
     }
 
     public static UpgradeNode get(String id) {

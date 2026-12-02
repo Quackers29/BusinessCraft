@@ -29,7 +29,6 @@ import java.util.*;
  */
 public class TouristSpawningHelper {
     private static final Logger LOGGER = LoggerFactory.getLogger(TouristSpawningHelper.class);
-    private static final ConfigLoader CONFIG = ConfigLoader.INSTANCE;
 
     // Special UUID for "any town" destination
     private static final UUID ANY_TOWN_DESTINATION = new UUID(0, 0);

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.util;
 
+import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.api.RegistryHelper;
@@ -18,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -69,10 +69,7 @@ class ContractItemHelperTest {
         savedPlatform = PlatformAccess.platform;
 
         // Snapshot ResourceRegistry private map for clean restore
-        Field f = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        f.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ResourceType> cur = (Map<String, ResourceType>) f.get(null);
+        Map<String, ResourceType> cur = RegistryFields.mutableMap(ResourceRegistry.class, "RESOURCES");
         savedResources = new HashMap<>(cur);
 
         // Install test doubles (registry before any getBaseItemForResource calls)
@@ -93,10 +90,7 @@ class ContractItemHelperTest {
         PlatformAccess.platform = savedPlatform;
 
         // Restore resources map exactly
-        Field f = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        f.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ResourceType> cur = (Map<String, ResourceType>) f.get(null);
+        Map<String, ResourceType> cur = RegistryFields.mutableMap(ResourceRegistry.class, "RESOURCES");
         cur.clear();
         if (savedResources != null) {
             cur.putAll(savedResources);
