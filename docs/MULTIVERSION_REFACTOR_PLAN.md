@@ -1,6 +1,6 @@
 # BusinessCraft — Core Extraction & Multi-Version (`1.20.1` + `1.21.1`) Refactor Plan
 
-> **Prerequisite:** Complete [V1_STABILISATION_PLAN.md](V1_STABILISATION_PLAN.md) (Phases 1–4: showcase isolation, v1.0 bugfixes, Forge/Fabric parity, and packet codec unification) first so we extract clean, bug-free code and only port one unified packet layer.
+> **Prerequisite:** The V1 stabilisation plan (Phases 1–4: showcase isolation, v1.0 bugfixes, Forge/Fabric parity, and packet codec unification; PRs #49–#54, 0.9.0-alpha6 to alpha11) is complete and was retired from `docs/`. Complete the P0/P1 phases of [V1_FOLLOWUP_PLAN.md](V1_FOLLOWUP_PLAN.md) first so we extract clean, bug-free code and only port one unified packet layer.
 
 ---
 
