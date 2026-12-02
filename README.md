@@ -10,7 +10,6 @@
 - **Multi-Tiered Storage Architecture**:
   - Town Resources: Bread, building materials, and consumables
   - Payment Board System: Structured reward claiming with configurable distance milestones
-  - Personal Storage: Per-player UUID-based inventory (18 slots each)
   
 - **Advanced Population Mechanics**:
   - Dynamic population growth from tourist visits
@@ -194,9 +193,8 @@ The **Town Centre** block provides a tabbed interface for town overview, resourc
   - Player-specific claim history
 
 #### **🏪 Trade and storage** (`BCModalInventoryScreen`)
-**✅ Commerce and inventory windows**
-- Trade, communal storage, and personal storage open as `BCModalInventoryScreen`
-- `TradeMenu` and `StorageMenu` are the menus behind those windows
+**✅ Commerce windows**
+- Trade opens as `BCModalInventoryScreen`, backed by `TradeMenu`
 
 ### **Advanced UI Manager System**
 
@@ -264,17 +262,17 @@ Each content type optimizes rendering and interaction patterns for specific data
 
 ## 🌐 Network Communication System
 
-### **~57-Packet System** (6 organized packages + view-model sync)
+### **48-Packet System** (6 organized packages + view-model sync)
 **✅ Complete Client-Server Communication**
 
-#### **Platform Management** (`network/packets/platform/` - 9 packets)
-Path setting and reset, destination selection, enable/disable, path creation mode, search radius and spread, refresh — e.g. `SetPlatformPathPacket`, `SetPlatformDestinationPacket`, `SetPlatformEnabledPacket`, `SetPlatformAreaPacket`
+#### **Platform Management** (`network/packets/platform/` - 8 packets)
+Path reset, destination selection, enable/disable, path creation mode, search radius and spread, refresh — e.g. `ResetPlatformPathPacket`, `SetPlatformDestinationPacket`, `SetPlatformEnabledPacket`, `SetPlatformAreaPacket`
 
-#### **Storage & Payment Board** (`network/packets/storage/` - 12 packets)
-Communal/personal/buffer storage request+response pairs, payment board sync and claims, resource trading — e.g. `PaymentBoardClaimPacket`, `PersonalStoragePacket`, `BufferStorageResponsePacket`, `TradeResourcePacket`
+#### **Storage & Payment Board** (`network/packets/storage/` - 6 packets)
+Payment board buffer storage, sync and claims, resource trading — e.g. `PaymentBoardClaimPacket`, `BufferStoragePacket`, `BufferSlotStorageResponsePacket`, `TradeResourcePacket`
 
-#### **Town Management** (`network/packets/town/` - 2 packets)
-`SetTownNamePacket`, `ToggleTouristSpawningPacket`
+#### **Town Management** (`network/packets/town/` - 1 packet)
+`SetTownNamePacket`
 
 #### **UI & Contracts** (`network/packets/ui/` - ~24 packets)
 Screen navigation, contract board (list/detail/bid/accept), town map data, leaderboard, boundary visualization, platform visualization — e.g. `OpenTownInterfacePacket`, `BidContractPacket`, `RequestTownMapDataPacket`, `LeaderboardDataResponsePacket`
@@ -387,7 +385,7 @@ Server-built UI view models pushed to the client: town interface, resources, pro
 ### **How a town is set up**
 
 1. **Craft and place a Town Centre** — recipe: 8 obsidian around 1 diamond (`OOO` / `O#O` / `OOO`). Place it at least **100 blocks** from another Town Centre if both use the default radius (50). The town name is chosen from config; there is no town owner. The Town Centre lists platforms; it does not add or remove them.
-2. **Craft Platform Interface blocks** — recipe: rails and iron around redstone (`RIR` / `I#I` / `RIR`). Place them **inside** the town boundary (max 10 per town, at least **5 blocks** from another interface of the same town). Placement outside the boundary fails.
+2. **Craft Platform Interface blocks** — recipe: rails and iron around redstone (`RIR` / `I#I` / `RIR`). Place them **inside** the town boundary (max 10 per town, at least **5 blocks** from another interface of the same town; both numbers are `platforms.maxPerTown` and `platforms.minSeparation`). Placement outside the boundary fails.
 3. **On each Platform Interface** — set the spawn path (two right-clicks), search radius and spread, enable the platform, and pick destination towns (or leave none for “any town”). The sign lamp is on only when the platform is linked and enabled.
 4. **Move tourists** — they **do not walk**; use minecarts or Create trains. Fare is linear: default **100 blocks per emerald** (`economy.metersPerEmerald`). Claim distance milestones from the Payment Board.
 5. **Breaking blocks** — breaking a Platform Interface removes that platform; breaking the Town Centre deactivates loaded interfaces and dismisses tourists on those platforms.

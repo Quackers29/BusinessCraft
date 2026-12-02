@@ -146,11 +146,11 @@ class TownValidationServiceTest {
         assertEquals("EMPTY_NAME", validator.validateTownName("").getError().getCode());
         // exactly 1 is ok
         assertTrue(validator.validateTownName("A").isSuccess());
-        // exactly 50 is ok
-        String fifty = "a".repeat(50);
-        assertTrue(validator.validateTownName(fifty).isSuccess());
-        // 51 is too long
-        assertEquals("NAME_TOO_LONG", validator.validateTownName("a".repeat(51)).getError().getCode());
+        // exactly the configured maximum is ok
+        int max = com.quackers29.businesscraft.config.ConfigLoader.maxTownNameLength;
+        assertTrue(validator.validateTownName("a".repeat(max)).isSuccess());
+        // one over is too long
+        assertEquals("NAME_TOO_LONG", validator.validateTownName("a".repeat(max + 1)).getError().getCode());
     }
 
     @Test

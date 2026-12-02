@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.render.world;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.client.ClientStateReset;
 import net.minecraft.core.BlockPos;
@@ -72,44 +73,14 @@ public class VisualizationManager {
     
     public static class VisualizationTypeConfig {
         private final String typeName;
-        private long defaultDuration;
-        private int maxActiveVisualizations;
-        private boolean allowMultiplePerPosition;
-        private boolean cleanupOnLevelUnload;
-        
+
         public VisualizationTypeConfig(String typeName) {
             this.typeName = typeName;
-            this.defaultDuration = 600; // 30 seconds in ticks
-            this.maxActiveVisualizations = 100;
-            this.allowMultiplePerPosition = false;
-            this.cleanupOnLevelUnload = true;
         }
-        
-        public VisualizationTypeConfig defaultDuration(long ticks) {
-            this.defaultDuration = ticks;
-            return this;
-        }
-        
-        public VisualizationTypeConfig maxActive(int max) {
-            this.maxActiveVisualizations = max;
-            return this;
-        }
-        
-        public VisualizationTypeConfig allowMultiple(boolean allow) {
-            this.allowMultiplePerPosition = allow;
-            return this;
-        }
-        
-        public VisualizationTypeConfig cleanupOnUnload(boolean cleanup) {
-            this.cleanupOnLevelUnload = cleanup;
-            return this;
-        }
-        
+
         public String getTypeName() { return typeName; }
-        public long getDefaultDuration() { return defaultDuration; }
-        public int getMaxActiveVisualizations() { return maxActiveVisualizations; }
-        public boolean isMultiplePerPositionAllowed() { return allowMultiplePerPosition; }
-        public boolean shouldCleanupOnLevelUnload() { return cleanupOnLevelUnload; }
+        public long getDefaultDuration() { return ConfigLoader.visualizationDurationTicks; }
+        public int getMaxActiveVisualizations() { return ConfigLoader.visualizationMaxActive; }
     }
     
     // Thread-safe storage for visualization entries and configurations
@@ -118,43 +89,11 @@ public class VisualizationManager {
     private final Map<String, WorldVisualizationRenderer> registeredRenderers = new ConcurrentHashMap<>();
     
     public static final String TYPE_PLATFORM = "platform";
-    public static final String TYPE_ROUTE = "route";
-    public static final String TYPE_DEBUG = "debug";
-    public static final String TYPE_TERRITORY = "territory";
-    public static final String TYPE_QUEST = "quest";
     public static final String TYPE_TOWN_BOUNDARY = "town_boundary";
     
     private VisualizationManager() {
-        // Initialize default visualization types
-        registerVisualizationType(new VisualizationTypeConfig(TYPE_PLATFORM)
-            .defaultDuration(600)
-            .maxActive(50)
-            .allowMultiple(false));
-        
-        registerVisualizationType(new VisualizationTypeConfig(TYPE_ROUTE)
-            .defaultDuration(1200)
-            .maxActive(20)
-            .allowMultiple(true));
-        
-        registerVisualizationType(new VisualizationTypeConfig(TYPE_DEBUG)
-            .defaultDuration(0)
-            .maxActive(200)
-            .allowMultiple(true));
-        
-        registerVisualizationType(new VisualizationTypeConfig(TYPE_TERRITORY)
-            .defaultDuration(2400)
-            .maxActive(30)
-            .allowMultiple(false));
-        
-        registerVisualizationType(new VisualizationTypeConfig(TYPE_QUEST)
-            .defaultDuration(1800)
-            .maxActive(10)
-            .allowMultiple(false));
-        
-        registerVisualizationType(new VisualizationTypeConfig(TYPE_TOWN_BOUNDARY)
-            .defaultDuration(600)
-            .maxActive(50)
-            .allowMultiple(false));
+        registerVisualizationType(new VisualizationTypeConfig(TYPE_PLATFORM));
+        registerVisualizationType(new VisualizationTypeConfig(TYPE_TOWN_BOUNDARY));
     }
     
     public static VisualizationManager getInstance() {
@@ -193,19 +132,16 @@ public class VisualizationManager {
         long currentTime = getCurrentTime();
         
         synchronized (typeVisualizations) {
-            // Remove existing visualization at this position if not allowing multiples
-            if (!config.isMultiplePerPositionAllowed()) {
-                typeVisualizations.removeIf(entry -> entry.getPosition().equals(position));
-            }
-            
-            // Check max active limit
-            if (typeVisualizations.size() >= config.getMaxActiveVisualizations()) {
-                typeVisualizations.sort(Comparator.comparingLong(VisualizationEntry::getStartTime));
+            // One visualization per position: a new one replaces the old
+            typeVisualizations.removeIf(entry -> entry.getPosition().equals(position));
+
+            // Drop the oldest entries beyond the configured limit
+            typeVisualizations.sort(Comparator.comparingLong(VisualizationEntry::getStartTime));
+            while (!typeVisualizations.isEmpty() && typeVisualizations.size() >= config.getMaxActiveVisualizations()) {
                 typeVisualizations.remove(0);
             }
-            
-            VisualizationEntry entry = new VisualizationEntry(type, position, data, currentTime, duration);
-            typeVisualizations.add(entry);
+
+            typeVisualizations.add(new VisualizationEntry(type, position, data, currentTime, duration));
         }
     }
     
@@ -297,9 +233,7 @@ public class VisualizationManager {
     
     public void onLevelUnload() {
         for (Map.Entry<String, VisualizationTypeConfig> entry : typeConfigs.entrySet()) {
-            if (entry.getValue().shouldCleanupOnLevelUnload()) {
-                clearType(entry.getKey());
-            }
+            clearType(entry.getKey());
         }
         
         for (WorldVisualizationRenderer renderer : registeredRenderers.values()) {

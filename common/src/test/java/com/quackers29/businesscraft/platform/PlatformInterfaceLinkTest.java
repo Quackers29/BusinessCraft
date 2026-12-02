@@ -75,7 +75,7 @@ class PlatformInterfaceLinkTest {
     void atCap_isRejectedWithTheTownIdentified() {
         PlatformPlacement.Decision decision = PlatformPlacement.evaluate(
                 new BlockPos(8, 64, 0),
-                List.of(town(TOWN_A, CENTRE, 50, PlatformManager.MAX_PLATFORMS, List.of())));
+                List.of(town(TOWN_A, CENTRE, 50, com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown, List.of())));
         assertFalse(decision.accepted());
         assertEquals(PlatformPlacement.Reject.AT_CAP, decision.reject());
         assertEquals(TOWN_A, decision.townId());
@@ -131,12 +131,12 @@ class PlatformInterfaceLinkTest {
         assertNull(manager.addInterfacePlatform(new BlockPos(4, 64, 0)));
         assertNotNull(manager.addInterfacePlatform(new BlockPos(5, 64, 0)));
 
-        while (manager.getPlatformCount() < PlatformManager.MAX_PLATFORMS) {
+        while (manager.getPlatformCount() < com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown) {
             int i = manager.getPlatformCount();
             assertNotNull(manager.addInterfacePlatform(new BlockPos(i * 5, 70, 0)));
         }
         assertNull(manager.addInterfacePlatform(new BlockPos(200, 64, 0)));
-        assertEquals(PlatformManager.MAX_PLATFORMS, manager.getPlatformCount());
+        assertEquals(com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown, manager.getPlatformCount());
     }
 
     @Test
@@ -210,7 +210,7 @@ class PlatformInterfaceLinkTest {
 
         assertEquals(PlatformManager.RelinkResult.DUPLICATE, manager.relink(UUID.randomUUID(), pos));
 
-        while (manager.getPlatformCount() < PlatformManager.MAX_PLATFORMS) {
+        while (manager.getPlatformCount() < com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown) {
             assertNotNull(manager.addInterfacePlatform(new BlockPos(manager.getPlatformCount() * 6, 80, 0)));
         }
         assertEquals(PlatformManager.RelinkResult.AT_CAP,

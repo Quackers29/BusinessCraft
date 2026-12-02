@@ -42,7 +42,7 @@ class BoundaryRequestOrderTest {
         Thread writer = new Thread(() -> {
             try {
                 for (int i = 0; i < 20_000; i++) {
-                    manager.showVisualization(VisualizationManager.TYPE_ROUTE, new BlockPos(i % 40, 64, 0), null);
+                    manager.showVisualization(VisualizationManager.TYPE_PLATFORM, new BlockPos(i % 40, 64, 0), null);
                 }
             } catch (Throwable t) {
                 failure.set(t);
@@ -52,8 +52,8 @@ class BoundaryRequestOrderTest {
         });
         writer.start();
         while (running.get()) {
-            manager.shouldShowVisualization(VisualizationManager.TYPE_ROUTE, new BlockPos(-1, 64, 0));
-            manager.getActiveVisualizations(VisualizationManager.TYPE_ROUTE);
+            manager.shouldShowVisualization(VisualizationManager.TYPE_PLATFORM, new BlockPos(-1, 64, 0));
+            manager.getActiveVisualizations(VisualizationManager.TYPE_PLATFORM);
         }
         writer.join();
         assertNull(failure.get());

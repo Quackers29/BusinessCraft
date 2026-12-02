@@ -4,11 +4,9 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.data.TownSavedData;
 import com.quackers29.businesscraft.testutil.McBootstrap;
-import com.quackers29.businesscraft.town.data.LegacyVisitHistoryMigration;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -62,22 +60,6 @@ class TownPersistenceTest {
     }
 
     @Test
-    void load_readsLegacyEscrowKey() {
-        CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", TOWN_ID);
-        tag.putString("name", "Legacy");
-        tag.putInt("posX", 1);
-        tag.putInt("posY", 64);
-        tag.putInt("posZ", 1);
-        CompoundTag escrow = new CompoundTag();
-        escrow.putLong("minecraft:emerald", 9L);
-        tag.put("escrow", escrow);
-
-        Town loaded = Town.load(tag);
-        assertEquals(9L, loaded.getEscrowResourceCount(Items.EMERALD));
-    }
-
-    @Test
     void saveLoad_roundTripsHappiness() {
         Town town = new Town(TOWN_ID, POS, "Happy");
         town.setHappiness(72.5f);
@@ -104,22 +86,6 @@ class TownPersistenceTest {
     }
 
     @Test
-    void legacyVisitHistory_importsOnceThenIgnoresRepeat() {
-        Town town = new Town(TOWN_ID, POS, "Visits");
-        UUID origin = UUID.fromString("55555555-5555-5555-5555-555555555555");
-        CompoundTag chunk = visitTag(origin, 2);
-
-        LegacyVisitHistoryMigration.apply(chunk, town);
-        assertEquals(1, town.getVisitHistory().size());
-        assertEquals(2, town.getVisitHistory().get(0).getCount());
-        assertTrue(town.isLegacyVisitHistoryMigrated());
-        assertFalse(chunk.contains("visitHistory"));
-
-        LegacyVisitHistoryMigration.apply(visitTag(origin, 2), town);
-        assertEquals(1, town.getVisitHistory().size());
-    }
-
-    @Test
     void save_omitsTownSearchRadius_andLoadIgnoresALeftoverKey() {
         Town town = new Town(TOWN_ID, POS, "NoRadius");
         CompoundTag saved = new CompoundTag();
@@ -136,33 +102,6 @@ class TownPersistenceTest {
         Town loaded = Town.load(legacy);
         assertEquals("LegacyRadius", loaded.getName());
         assertEquals(POS, loaded.getPosition());
-    }
-
-    @Test
-    void saveLoad_roundTripsLegacyVisitFlag() {
-        Town town = new Town(TOWN_ID, POS, "Flag");
-        town.setLegacyVisitHistoryMigrated(true);
-        CompoundTag tag = new CompoundTag();
-        town.save(tag);
-        Town loaded = Town.load(tag);
-        assertTrue(loaded.isLegacyVisitHistoryMigrated());
-    }
-
-    private static CompoundTag visitTag(UUID origin, int count) {
-        CompoundTag chunk = new CompoundTag();
-        ListTag history = new ListTag();
-        CompoundTag visit = new CompoundTag();
-        visit.putLong("timestamp", 50L);
-        visit.putUUID("townId", origin);
-        visit.putInt("count", count);
-        CompoundTag pos = new CompoundTag();
-        pos.putInt("x", 8);
-        pos.putInt("y", 64);
-        pos.putInt("z", 8);
-        visit.put("pos", pos);
-        history.add(visit);
-        chunk.put("visitHistory", history);
-        return chunk;
     }
 
     private static final class ItemRegistry implements RegistryHelper {

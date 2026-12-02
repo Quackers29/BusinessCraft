@@ -149,7 +149,7 @@ public class RefreshDestinationsPacket implements BCPacket {
         UUID originId = originTown != null ? originTown.getId() : null;
         var valid = new java.util.HashSet<>(TownManager.get(serverLevel).getAllTowns().keySet());
         double total = platform.getLearnedRoutes().totalScoreFor(valid, originId);
-        int show = Math.min(5, ConfigLoader.touristAutoMaxLearnedTowns);
+        int show = ConfigLoader.touristAutoMaxLearnedTowns;
         for (var entry : platform.getLearnedRoutes().topRoutes(show, valid, originId)) {
             UUID destId = entry.getKey();
             double score = entry.getValue();

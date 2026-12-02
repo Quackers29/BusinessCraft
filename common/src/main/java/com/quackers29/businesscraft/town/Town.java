@@ -38,8 +38,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     private String biome = "Unknown";
     private String biomeVariant = "Unknown";
     private boolean touristSpawningEnabled;
-    private BlockPos pathStart;
-    private BlockPos pathEnd;
     // Pending tourist spawns buffer (accumulated from production)
     private int pendingTouristSpawns = 0;
 
@@ -96,7 +94,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     // Visit history storage - moved from TownBlockEntity
     private final List<VisitHistoryRecord> visitHistory = new ArrayList<>();
-    private static final int MAX_HISTORY_SIZE = 50; // Maximum history entries to keep
 
     // Payment board system - replaces communal storage
     private final TownPaymentBoard paymentBoard = new TownPaymentBoard();
@@ -142,7 +139,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     // Stats
     private float happiness = 50.0f; // 0-100
     private float happinessModifier = 0f; // Calculated from upgrades
-    private boolean legacyVisitHistoryMigrated;
     private boolean loading;
     private final com.quackers29.businesscraft.town.data.PendingRouteEvents pendingRouteEvents =
             new com.quackers29.businesscraft.town.data.PendingRouteEvents();
@@ -182,25 +178,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     public int getRevision() {
         return revision;
-    }
-
-    public boolean isLegacyVisitHistoryMigrated() {
-        return legacyVisitHistoryMigrated;
-    }
-
-    public void setLegacyVisitHistoryMigrated(boolean migrated) {
-        this.legacyVisitHistoryMigrated = migrated;
-    }
-
-    /**
-     * Appends one legacy block-entity visit without recounting arrival totals.
-     */
-    public void importLegacyVisit(long timestamp, UUID originTownId, int count, BlockPos originPos) {
-        visitHistory.add(new ITownDataProvider.VisitHistoryRecord(timestamp, originTownId, count, originPos));
-        visitHistory.sort((a, b) -> Long.compare(b.getTimestamp(), a.getTimestamp()));
-        while (visitHistory.size() > MAX_HISTORY_SIZE) {
-            visitHistory.remove(visitHistory.size() - 1);
-        }
     }
 
     public TownContractComponent getContracts() {
@@ -541,7 +518,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         tag.putString("biome", biome);
         tag.putString("biomeVariant", biomeVariant);
         tag.putFloat("happiness", happiness);
-        tag.putBoolean("legacyVisitHistoryMigrated", legacyVisitHistoryMigrated);
 
         tag.putLong("workUnits", workUnits);
 
@@ -575,22 +551,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         CompoundTag contractsTag = new CompoundTag();
         contracts.save(contractsTag);
         tag.put("contracts", contractsTag);
-
-        if (pathStart != null) {
-            CompoundTag startPos = new CompoundTag();
-            startPos.putInt("x", pathStart.getX());
-            startPos.putInt("y", pathStart.getY());
-            startPos.putInt("z", pathStart.getZ());
-            tag.put("PathStart", startPos);
-        }
-
-        if (pathEnd != null) {
-            CompoundTag endPos = new CompoundTag();
-            endPos.putInt("x", pathEnd.getX());
-            endPos.putInt("y", pathEnd.getY());
-            endPos.putInt("z", pathEnd.getZ());
-            tag.put("PathEnd", endPos);
-        }
 
         tag.putInt("pendingTouristSpawns", pendingTouristSpawns);
         tag.putBoolean("touristSpawningEnabled", touristSpawningEnabled);
@@ -732,26 +692,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         if (tag.contains("happiness")) {
             town.happiness = tag.getFloat("happiness");
         }
-        if (tag.contains("legacyVisitHistoryMigrated")) {
-            town.legacyVisitHistoryMigrated = tag.getBoolean("legacyVisitHistoryMigrated");
-        }
-
-        if (tag.contains("PathStart")) {
-            CompoundTag startPos = tag.getCompound("PathStart");
-            town.pathStart = new BlockPos(
-                    startPos.getInt("x"),
-                    startPos.getInt("y"),
-                    startPos.getInt("z"));
-        }
-
-        if (tag.contains("PathEnd")) {
-            CompoundTag endPos = tag.getCompound("PathEnd");
-            town.pathEnd = new BlockPos(
-                    endPos.getInt("x"),
-                    endPos.getInt("y"),
-                    endPos.getInt("z"));
-        }
-
         if (tag.contains("pendingTouristSpawns")) {
             town.pendingTouristSpawns = tag.getInt("pendingTouristSpawns");
         }
@@ -768,15 +708,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
                 long timestamp = visitTag.getLong("timestamp");
 
-                // Handle both legacy (name-based) and new (UUID-based) records
-                UUID townId = null;
-                if (visitTag.contains("townId")) {
-                    townId = visitTag.getUUID("townId");
-                } else if (visitTag.contains("town")) {
-                    // Legacy record with only a town name - create a random UUID
-                    // This is just a fallback for migration
-                    townId = UUID.nameUUIDFromBytes(visitTag.getString("town").getBytes());
-                }
+                UUID townId = visitTag.contains("townId") ? visitTag.getUUID("townId") : null;
 
                 int count = visitTag.getInt("count");
 
@@ -798,25 +730,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         // Load payment board (replaces communal storage)
         if (tag.contains("paymentBoard")) {
             town.paymentBoard.fromNBT(tag.getCompound("paymentBoard"));
-        } else if (tag.contains("communalStorage")) {
-            // Migration: convert old communal storage to payment buffer
-            CompoundTag storageTag = tag.getCompound("communalStorage");
-            storageTag.getAllKeys().forEach(key -> {
-                try {
-                    net.minecraft.resources.ResourceLocation itemId = new net.minecraft.resources.ResourceLocation(key);
-                    Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
-                    if (itemObj instanceof net.minecraft.world.item.Item item) {
-                        if (item != null) {
-                            int count = storageTag.getInt(key);
-                            if (count > 0) {
-                                town.paymentBoard.addToBuffer(item, count);
-                            }
-                        }
-                    }
-                } catch (Exception e) {
-                    LOGGER.error("Error migrating communal storage item: {}", key, e);
-                }
-            });
         }
 
         // Load personal storage
@@ -878,10 +791,8 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             });
         }
 
-        String escrowKey = tag.contains("escrowedResources") ? "escrowedResources"
-                : (tag.contains("escrow") ? "escrow" : null);
-        if (escrowKey != null) {
-            CompoundTag escrowTag = tag.getCompound(escrowKey);
+        if (tag.contains("escrowedResources")) {
+            CompoundTag escrowTag = tag.getCompound("escrowedResources");
             escrowTag.getAllKeys().forEach(key -> {
                 try {
                     net.minecraft.resources.ResourceLocation resourceLocation = new net.minecraft.resources.ResourceLocation(
@@ -988,22 +899,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         return touristSpawningEnabled;
     }
 
-    public void setPathStart(BlockPos pathStart) {
-        this.pathStart = pathStart;
-    }
-
-    public void setPathEnd(BlockPos pathEnd) {
-        this.pathEnd = pathEnd;
-    }
-
-    public BlockPos getPathStart() {
-        return pathStart;
-    }
-
-    public BlockPos getPathEnd() {
-        return pathEnd;
-    }
-
     public String getBiome() {
         return biome;
     }
@@ -1093,7 +988,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         visitHistory.add(0, record);
 
         // Trim if we exceed the maximum history size
-        while (visitHistory.size() > MAX_HISTORY_SIZE) {
+        while (visitHistory.size() > ConfigLoader.maxVisitHistory) {
             visitHistory.remove(visitHistory.size() - 1);
         }
 

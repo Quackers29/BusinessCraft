@@ -655,11 +655,12 @@ public class TownProductionComponent implements TownComponent {
                 float minStockLevel = cap * minStockPct;
 
                 float ratio = current / minStockLevel;
-                float baseHappiness = ratio * 50.0f;
+                float maxBase = (float) com.quackers29.businesscraft.config.ConfigLoader.baseHappinessAtMinStock;
+                float baseHappiness = ratio * maxBase;
 
-                // Clamp max base to 50 (reached at minStockLevel)
-                if (baseHappiness > 50.0f)
-                    baseHappiness = 50.0f;
+                // Clamp to the configured base (reached at minStockLevel)
+                if (baseHappiness > maxBase)
+                    baseHappiness = maxBase;
 
                 town.setHappiness(baseHappiness);
             }

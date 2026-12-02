@@ -145,10 +145,11 @@ public class PlatformInterfaceEntity extends BlockEntity {
             return;
         }
         Component message = Component.translatable("businesscraft.platform_interface.inactive",
-                Component.translatable(reasonKey));
+                com.quackers29.businesscraft.platform.PlatformPlacement.message(reasonKey));
         Vec3 centre = Vec3.atCenterOf(getBlockPos());
         for (ServerPlayer player : server.players()) {
-            if (player.distanceToSqr(centre) <= 32.0 * 32.0) {
+            double notice = com.quackers29.businesscraft.config.ConfigLoader.platformNoticeRadius;
+            if (player.distanceToSqr(centre) <= notice * notice) {
                 player.displayClientMessage(message, false);
             }
         }
@@ -220,7 +221,8 @@ public class PlatformInterfaceEntity extends BlockEntity {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
-        if (!refreshedAfterLoad || serverLevel.getGameTime() % 40L == 0L) {
+        if (!refreshedAfterLoad || serverLevel.getGameTime()
+                % com.quackers29.businesscraft.config.ConfigLoader.platformLinkRefreshTicks == 0L) {
             refreshedAfterLoad = true;
             refreshLink(serverLevel);
         }

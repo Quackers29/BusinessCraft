@@ -94,8 +94,7 @@ public class RequestContractListPacket implements BCPacket {
                 ContractListSyncPacket response = new ContractListSyncPacket(
                         tab,
                         result,
-                        serverTime,
-                        board.getAllMarketPrices()
+                        serverTime
                 );
 
                 PlatformAccess.getNetworkMessages().sendToPlayer(response, player);

@@ -82,8 +82,8 @@ public class TouristSpawningHelper {
                 return false;
             }
 
-            // Try up to 3 times to find a valid spawn location
-            for (int attempt = 0; attempt < 3; attempt++) {
+            // Retry until a free spot is found, up to tourists.spawnAttempts
+            for (int attempt = 0; attempt < ConfigLoader.touristSpawnAttempts; attempt++) {
                 double progress = random.nextDouble();
                 double lateral = spread == 0 ? 0 : (random.nextDouble() * 2.0 - 1.0) * spread;
                 double[] xz = com.quackers29.businesscraft.platform.PlatformSpawn.point(

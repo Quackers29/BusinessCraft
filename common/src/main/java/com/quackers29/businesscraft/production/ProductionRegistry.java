@@ -149,7 +149,7 @@ public class ProductionRegistry {
         // Calculate for all known outputs
         for (String resourceId : producers.keySet()) {
             float effort = recursiveGetEffort(resourceId, producers, effortCache, visiting);
-            float estimatedPrice = 20.0f * effort;
+            float estimatedPrice = (float) com.quackers29.businesscraft.config.ConfigLoader.estimatedPricePerEffort * effort;
             estimated.put(resourceId, estimatedPrice);
             efforts.put(resourceId, effort);
 

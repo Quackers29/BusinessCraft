@@ -40,14 +40,6 @@ public class VisitorProcessingHelper {
     // Constants
     private static final UUID ANY_TOWN_DESTINATION = new UUID(0, 0);
 
-    /**
-     * Anti-cheat cap on payable travel distance: a tourist can be paid for at most
-     * this multiple of the straight-line origin→destination distance. Path-based
-     * payment stays (deliberate design), but loop-back track farming of the
-     * per-~2s distance counter is capped.
-     */
-    public static final double MAX_TRAVELED_DISTANCE_MULTIPLIER = 2.0;
-
     private final VisitorDwellTracker dwellTracker = new VisitorDwellTracker();
 
     /**
@@ -378,7 +370,7 @@ public class VisitorProcessingHelper {
 
     /**
      * Clamps a tourist's traveled path distance to at most
-     * {@link #MAX_TRAVELED_DISTANCE_MULTIPLIER} × the straight-line
+     * {@code tourists.maxTravelDistanceMultiplier} × the straight-line
      * origin→destination distance (anti-cheat: loop-back track farming).
      *
      * @param traveledDistance     the accumulated path distance from the tourist entity
@@ -386,7 +378,7 @@ public class VisitorProcessingHelper {
      * @return the payable distance
      */
     public static double clampTraveledDistance(double traveledDistance, double straightLineDistance) {
-        return Math.min(traveledDistance, MAX_TRAVELED_DISTANCE_MULTIPLIER * straightLineDistance);
+        return Math.min(traveledDistance, ConfigLoader.touristMaxTravelDistanceMultiplier * straightLineDistance);
     }
 
     /**

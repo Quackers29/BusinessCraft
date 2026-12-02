@@ -16,6 +16,10 @@
     configReloadDebounceMillis = 250
     # List of random town names for auto-naming
     townNames = ["Riverside", "Hillcrest", "Meadowbrook", "Oakville", "Stonebridge", "Willowglen", "Sunnyvale", "Cedarwood", "Maplehaven", "Brookside", "Fairview", "Pinehurst", "Elmwood", "Greystone"]
+    # Visit history entries each town keeps. Default 50.
+    maxVisitHistory = 50
+    # Ticks between server refreshes of an open town overview menu. Default 20.
+    overviewRefreshTicks = 20
 
 [platforms]
     # Blocks added or removed per click on a platform radius or spread control.
@@ -26,6 +30,14 @@
     # Each platform still starts at 10, with spread 0 (tourists stand on the path line).
     # Spread cannot exceed that platform's own search radius, so this is also the spread cap.
     maxSearchRadius = 100
+    # Most platforms one town may have. Default 10.
+    maxPerTown = 10
+    # Closest two Platform Interfaces of one town may be, in blocks (3D). Default 5.
+    minSeparation = 5
+    # Players within this many blocks are told when a Platform Interface goes inactive. Default 32.0.
+    inactiveNoticeRadius = 32.0
+    # Ticks between Platform Interface re-checks of its town link. Default 40.
+    linkRefreshTicks = 40
     # Client ticks between data requests while the Platform Interface screen is open
     screenRefreshTicks = 40
 
@@ -34,8 +46,6 @@
     enableCreateTrains = true
     # Enable minecart detection for tourists
     enableMinecarts = true
-    # Search radius for vehicle detection (blocks)
-    vehicleSearchRadius = 3
     # Minecart stop velocity threshold
     minecartStopThreshold = 0.001
     # Seconds a vehicle's last position is remembered after it was last seen
@@ -50,10 +60,6 @@
     minPopForTourists = 5
     # Maximum tourists per town
     maxTouristsPerTown = 1000
-    # Population required per tourist slot
-    populationPerTourist = 5
-    # Maximum population-based tourists
-    maxPopBasedTourists = 20
     # Tourist expiry time in minutes (0 = never expire)
     touristExpiryMinutes = 120.0
     # Enable tourist expiry system
@@ -96,6 +102,22 @@
     # Learned spawn selection (does not change fares)
     autoDistanceBias = 0.75
     autoRandomness = 0.35
+    # Paid distance is capped at this times the straight-line distance. Default 2.0.
+    maxTravelDistanceMultiplier = 2.0
+    # Milliseconds without a new arrival before a batch of visits is flushed. Default 1000.
+    visitBufferTimeoutMillis = 1000
+    # Tries made to find a free standing spot for a new tourist. Default 3.
+    spawnAttempts = 3
+    # Blocks a tourist must move from its spawn to count as having moved. Default 2.0.
+    movementThreshold = 2.0
+    # Ticks between tourist speed and movement samples. Default 40.
+    positionUpdateTicks = 40
+    # Blocks per sample below which a tourist counts as stationary. Default 0.5.
+    stationaryThreshold = 0.5
+    # Blocks per second above which a tourist reacts to its speed. Default 0.5.
+    speedThreshold = 0.5
+    # Ticks between a tourist's speed reactions. Default 100.
+    speedReactionCooldownTicks = 100
 
 [economy]
     # Blocks traveled per emerald per tourist (linear curve when payoutCurveExponent = 1.0).
@@ -114,6 +136,14 @@
     notorietyDistances = [2000, 10000, 40000, 120000]
     # Currency item for trading (format: modid:item)
     currencyItem = "minecraft:emerald"
+    # Lowest global market price an item can fall to. Default 0.0001.
+    marketMinPrice = 0.0001
+    # Fraction the market price drops when an auction ends without bids (0-1). Default 0.05.
+    marketFailedAuctionDropRate = 0.05
+    # Weight of a trade's price when the market price moves toward it (0-1). Default 0.1.
+    marketPriceLearningRate = 0.1
+    # Estimated market price per unit of production effort. Default 20.0.
+    estimatedPricePerEffort = 20.0
 
 [milestones]
     # Enable distance milestone rewards
@@ -151,6 +181,30 @@
     maxStoredHistory = 500
     # Bid rows drawn on the contract detail screen before the remainder is summarised.
     visibleBids = 2
+    # Ticks between a town scanning for contracts to create or bid on. Default 100.
+    checkIntervalTicks = 100
+    # Most contracts one town may have active at once. Default 3.
+    maxActivePerTown = 3
+    # A town's total bid budget is at most this times the base price. Default 3.0.
+    maxBidMultiplier = 3.0
+    # Same as maxBidMultiplier, but for items the town has marked as wanted. Default 5.0.
+    wantedBidMultiplier = 5.0
+    # Most units a town offers in one automatic sell contract. Default 10000.
+    maxSellQuantity = 10000
+    # A new bid must beat the highest by at least this many emeralds. Default 1.0.
+    minBidIncrement = 1.0
+    # A new bid must beat the highest by at least this share of it (0-1). Default 0.1.
+    minBidIncrementShare = 0.1
+    # Lowest unit price a town sets on an automatic sell contract. Default 0.1.
+    minSellPrice = 0.1
+    # Largest quantity any sell contract may hold. Default 10000000.
+    maxQuantity = 10000000
+    # Lowest unit price any sell contract may hold. Default 0.01.
+    minUnitPrice = 0.01
+    # Highest unit price any sell contract may hold. Default 1000000.0.
+    maxUnitPrice = 1000000.0
+    # Blocks between two towns that cost one emerald of courier fee. Default 10.0.
+    courierBlocksPerEmerald = 10.0
 
 [production]
     # Run the production recipes in productions.csv for every town
@@ -165,14 +219,14 @@
     # Stock level (percent of storage cap) above which stock counts as excess. Used by the excess
     # recipe condition and when contracts decide what a town can sell
     excessStockPercent = 80
+    # Base happiness a town gets from food once stock reaches minStockPercent. Default 50.0.
+    baseHappinessAtMinStock = 50.0
 
 [trading]
     # Enable trading system
     enabled = false
     # Most currency items a town pays for a single manual trade. Overflow past the output slot goes to the player's inventory
     maxPaymentPerTrade = 2304
-    # Ticks between trading cycles
-    tickInterval = 60
     # Restock rate multiplier
     restockRate = 0.5
     # Default max stock for items
@@ -188,6 +242,28 @@
     playerTracking = true
     # Show town boundary entry/exit messages
     townBoundaryMessages = true
+    # Players within this many blocks receive town and platform notifications. Default 64.
+    notificationRange = 64
+    # Milliseconds between town boundary messages to one player. Default 2000.
+    boundaryMessageCooldownMillis = 2000
+    # Ticks between boundary checks for each player. Default 10.
+    trackingIntervalTicks = 10
+    # Blocks a player must move before the boundary is re-checked. Default 4.0.
+    minMoveDistance = 4.0
+
+[visualization]
+    # Ticks a platform path or town boundary outline stays on screen. Default 600.
+    durationTicks = 600
+    # Most outlines of one kind shown at once; the oldest are dropped beyond this. Default 50.
+    maxActive = 50
+    # Platform paths are drawn within this many blocks. Default 128.
+    platformRenderDistance = 128
+    # Town boundary outlines are drawn within this many blocks. Default 256.
+    boundaryRenderDistance = 256
+    # Milliseconds between client requests for fresh boundary radii. Default 2000.
+    boundarySyncIntervalMillis = 2000
+    # Blocks around the player the client searches for a Town Centre block. Default 128.
+    townSearchRadius = 128
 
 [research]
     # Let towns research upgrades from upgrades.csv automatically (research is chosen by the town
@@ -195,6 +271,10 @@
     enabled = false
     # Ticks between recalculations of what each town wants for its next upgrade
     wantsIntervalTicks = 100
+    # Slowest research speed multiplier a town can be pushed down to. Default 0.1.
+    minSpeedModifier = 0.1
+    # Ticks between an idle town picking its next research. Default 200.
+    aiCheckIntervalTicks = 200
 
 [jade]
     # Jade (WAILA-style) tooltips — only apply when the Jade mod is installed
@@ -237,3 +317,17 @@
     slotSyncIntervalTicks = 10
     # Maximum bid amount accepted in C2S contract bid packets
     maxBidAmount = 1000000.0
+    # Largest amount of one item accepted as a new town's initial resources. Default 3456.
+    maxInitialResourceAmount = 3456
+    # Most different item types accepted as a new town's initial resources. Default 100.
+    maxInitialResourceTypes = 100
+    # Players within this many blocks of a Town Centre receive its menu data pushes. Default 64.0.
+    townInterfaceSyncRadius = 64.0
+
+[payment]
+    # Rewards a town payment board keeps; the oldest are dropped beyond this. Default 100.
+    maxRewards = 100
+    # Real days an unclaimed reward waits before it expires. Default 7.
+    rewardExpiryDays = 7
+    # Real days an expired reward is kept before it is deleted. Default 30.
+    expiredPurgeDays = 30

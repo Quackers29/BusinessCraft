@@ -150,24 +150,6 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
     }
 
     @Override
-    public void onSaveSettings() {
-        if (dependencies != null) {
-            dependencies.getButtonCoordinator().handleSaveSettings();
-        } else {
-            sendChatMessage("Settings saved successfully!");
-        }
-    }
-
-    @Override
-    public void onResetDefaults() {
-        if (dependencies != null) {
-            dependencies.getButtonCoordinator().handleResetDefaults();
-        } else {
-            sendChatMessage("Settings reset to defaults!");
-        }
-    }
-
-    @Override
     public void onManagePlatforms() {
         if (dependencies != null) {
             dependencies.getButtonCoordinator().handleManagePlatforms();
@@ -302,7 +284,6 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
     public void invalidateCache() {
         if (cacheManager != null) {
             cacheManager.invalidateCache();
-            cacheManager.refreshCachedValues();
 
             // Force refresh all tabs to show updated data
             if (tabController != null) {

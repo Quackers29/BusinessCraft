@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.render.world;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.api.RenderHelper;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -43,7 +44,7 @@ public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
 
     public PlatformVisualizationRenderer() {
         super(new RenderConfig()
-                .maxRenderDistance(128)
+                .maxRenderDistance(() -> ConfigLoader.platformRenderDistance)
                 .renderStage(RenderHelper.RenderStage.AFTER_TRANSLUCENT_BLOCKS));
     }
 
@@ -137,16 +138,12 @@ public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
         manager.showVisualization(
                 VisualizationManager.TYPE_PLATFORM,
                 townBlockPos,
-                null, // Every platform on the Town Centre. Data is read from the block entity.
-                600 // 30 seconds duration
-        );
+                null); // Every platform on the Town Centre. Data is read from the block entity.
 
         manager.showVisualization(
                 VisualizationManager.TYPE_TOWN_BOUNDARY,
                 townBlockPos,
-                null,
-                600
-        );
+                null);
     }
 
     /**
@@ -160,8 +157,7 @@ public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
         VisualizationManager.getInstance().showVisualization(
                 VisualizationManager.TYPE_PLATFORM,
                 interfacePos,
-                platformId,
-                600);
+                platformId);
     }
 
     public static void hidePlatformVisualization(BlockPos townBlockPos) {

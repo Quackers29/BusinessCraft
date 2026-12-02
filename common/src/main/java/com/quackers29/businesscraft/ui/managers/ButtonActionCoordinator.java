@@ -140,34 +140,6 @@ public class ButtonActionCoordinator {
     }
 
     /**
-     * Handles the save settings action.
-     */
-    public void handleSaveSettings() {
-        try {
-            DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Handling save settings action");
-            // TODO: Implement actual settings save logic
-            screen.sendChatMessage("Settings saved successfully!");
-        } catch (Exception e) {
-            LOGGER.error("Failed to handle save settings action", e);
-            screen.sendChatMessage("Failed to save settings");
-        }
-    }
-
-    /**
-     * Handles the reset defaults action.
-     */
-    public void handleResetDefaults() {
-        try {
-            DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Handling reset defaults action");
-            // TODO: Implement actual reset logic
-            screen.sendChatMessage("Settings reset to defaults!");
-        } catch (Exception e) {
-            LOGGER.error("Failed to handle reset defaults action", e);
-            screen.sendChatMessage("Failed to reset settings");
-        }
-    }
-
-    /**
      * Handles the map view action by opening the town map modal.
      */
     public void handleManagePlatforms() {
@@ -301,58 +273,10 @@ public class ButtonActionCoordinator {
     }
 
     /**
-     * Returns to the specified tab, with fallback to current tab.
-     * 
-     * @param targetTab   The tab to return to
-     * @param fallbackTab The fallback tab if target is not available
-     */
-    private void returnToTab(String targetTab, String fallbackTab) {
-        try {
-            if (screen.getTabPanel() != null) {
-                // Try target tab first, then fallback, then overview
-                String tabToActivate = targetTab;
-                if (!isTabAvailable(targetTab)) {
-                    tabToActivate = fallbackTab;
-                    if (!isTabAvailable(fallbackTab)) {
-                        tabToActivate = "overview";
-                    }
-                }
-
-                screen.getTabPanel().setActiveTab(tabToActivate);
-                DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Returned to tab: {}", tabToActivate);
-            }
-        } catch (Exception e) {
-            LOGGER.warn("Failed to return to tab: {}", targetTab, e);
-        }
-    }
-
-    /**
-     * Checks if a tab is available in the tab panel.
-     * 
-     * @param tabId The tab ID to check
-     * @return True if the tab exists
-     */
-    private boolean isTabAvailable(String tabId) {
-        try {
-            return screen.getTabPanel() != null && screen.getTabPanel().getTabPanel(tabId) != null;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /**
      * Refreshes screen data after modal operations.
      */
     private void refreshScreenData() {
         try {
-            // Refresh cache data
-            if (screen.getCacheManager() != null) {
-                // screen.getCacheManager().refreshCachedValues(); // Removed - less aggressive
-                // refresh
-                DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS,
-                        "Modal closed - relying on normal data sync mechanisms");
-            }
-
             // Force refresh specific tabs that might have changed (keep this for resources)
             if (screen instanceof com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen) {
                 ((com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen) screen).forceRefreshResourcesTab();

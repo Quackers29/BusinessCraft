@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.economy;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import net.minecraft.nbt.CompoundTag;
 import org.slf4j.Logger;
@@ -11,13 +12,6 @@ import java.util.Map;
 public class GlobalMarket {
     private static final Logger LOGGER = LoggerFactory.getLogger(GlobalMarket.class);
     private static final GlobalMarket INSTANCE = new GlobalMarket();
-
-    // Minimum price floor to prevent prices from collapsing to absolute zero
-    // Floor at 0.0001 = 10,000 items per emerald (for bulk items like sticks, dirt)
-    private static final float MIN_PRICE = 0.0001f;
-
-    // Drop rate when an auction fails (no bids) - 5% per failed auction
-    private static final float FAILED_AUCTION_DROP_RATE = 0.05f;
 
     private final Map<String, Float> prices = new HashMap<>();
     private final Map<String, Long> totalVolume = new HashMap<>();
@@ -31,6 +25,11 @@ public class GlobalMarket {
         if (dirtyCallback != null) {
             dirtyCallback.run();
         }
+    }
+
+    /** Price floor ({@code economy.marketMinPrice}) so prices never collapse to zero. */
+    private static float minPrice() {
+        return (float) ConfigLoader.marketMinPrice;
     }
 
     public static GlobalMarket get() {
@@ -56,11 +55,11 @@ public class GlobalMarket {
 
     public float getPrice(String resourceId) {
         float price = prices.getOrDefault(resourceId, 1.0f);
-        return Math.max(price, MIN_PRICE);
+        return Math.max(price, minPrice());
     }
 
     public void setPrice(String resourceId, float price) {
-        prices.put(resourceId, Math.max(price, MIN_PRICE));
+        prices.put(resourceId, Math.max(price, minPrice()));
         markDirty();
     }
 
@@ -76,9 +75,10 @@ public class GlobalMarket {
         // Update price (weighted average or simple learning)
         // For now, simple convergence towards the traded price
         float currentPrice = getPrice(resourceId);
-        float newPrice = (currentPrice * 0.9f) + (unitPrice * 0.1f); // 10% learning rate
+        float rate = (float) ConfigLoader.marketPriceLearningRate;
+        float newPrice = (currentPrice * (1 - rate)) + (unitPrice * rate);
         // Enforce minimum price floor
-        newPrice = Math.max(newPrice, MIN_PRICE);
+        newPrice = Math.max(newPrice, minPrice());
         prices.put(resourceId, newPrice);
 
         LOGGER.debug("Market update {}: price {} -> {}, vol {}", resourceId, currentPrice, newPrice, quantity);
@@ -87,13 +87,14 @@ public class GlobalMarket {
 
     public void recordFailedAuction(String resourceId) {
         float currentPrice = getPrice(resourceId);
-        float newPrice = Math.max(currentPrice * (1 - FAILED_AUCTION_DROP_RATE), MIN_PRICE);
+        float dropRate = (float) ConfigLoader.marketFailedAuctionDropRate;
+        float newPrice = Math.max(currentPrice * (1 - dropRate), minPrice());
         prices.put(resourceId, newPrice);
 
         DebugConfig.debug(LOGGER, DebugConfig.GLOBAL_MARKET,
                 "Failed auction: {} price {} -> {} ({}% drop)",
                 resourceId, String.format("%.4f", currentPrice), String.format("%.4f", newPrice),
-                (int)(FAILED_AUCTION_DROP_RATE * 100));
+                Math.round(dropRate * 100));
         markDirty();
     }
 
@@ -107,7 +108,7 @@ public class GlobalMarket {
             for (String key : pricesTag.getAllKeys()) {
                 // Enforce minimum price floor on load to fix corrupted data
                 float loadedPrice = pricesTag.getFloat(key);
-                prices.put(key, Math.max(loadedPrice, MIN_PRICE));
+                prices.put(key, Math.max(loadedPrice, minPrice()));
             }
         }
         if (tag.contains("volume")) {
