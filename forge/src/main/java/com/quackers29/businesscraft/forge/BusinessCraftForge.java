@@ -43,7 +43,6 @@ import net.minecraftforge.server.ServerLifecycleHooks;
 import net.minecraft.server.level.ServerLevel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.quackers29.businesscraft.service.TouristVehicleManager;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -90,9 +89,6 @@ public class BusinessCraftForge {
         PlatformAccess.touristHelper = TOURIST_HELPER;
     }
 
-    // Add a static reference to the manager to use in event handlers
-    public static final TouristVehicleManager TOURIST_VEHICLE_MANAGER = new TouristVehicleManager();
-
     public BusinessCraftForge() {
         LOGGER.info("BusinessCraft Forge mod starting up");
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
@@ -118,6 +114,8 @@ public class BusinessCraftForge {
         // Register server lifecycle events
         MinecraftForge.EVENT_BUS.addListener(this::onServerStopping);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent event) ->
+                com.quackers29.businesscraft.event.WorldStateReset.onServerStopped());
 
         MinecraftForge.EVENT_BUS.addListener(
                 (net.minecraftforge.event.GameShuttingDownEvent event) -> ConfigLoader.shutdownHotReload());
@@ -173,10 +171,6 @@ public class BusinessCraftForge {
         // Clear all instances after saving to ensure a clean slate on next load
         TownManager.clearInstances();
 
-        // Don't forget to clean up the tourist vehicle manager
-        LOGGER.info("Clearing tracked vehicles on server stopping");
-        TOURIST_VEHICLE_MANAGER.clearTrackedVehicles();
-
         // Clear ContractBoard instances
         com.quackers29.businesscraft.contract.ContractBoard.clearInstances();
 
@@ -222,9 +216,8 @@ public class BusinessCraftForge {
 
     // Add a level unload event handler
     private void onLevelUnload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel) {
-            DebugConfig.debug(LOGGER, DebugConfig.MOD_INITIALIZATION, "Clearing tracked vehicles on level unload");
-            TOURIST_VEHICLE_MANAGER.clearTrackedVehicles();
+        if (event.getLevel() instanceof ServerLevel serverLevel) {
+            com.quackers29.businesscraft.event.WorldStateReset.onLevelUnload(serverLevel);
         }
     }
 

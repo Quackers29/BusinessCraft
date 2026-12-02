@@ -127,6 +127,11 @@ public class TownManager {
         com.quackers29.businesscraft.config.ConfigLoader.setReloadExecutor(null);
     }
 
+    /** Forgets the manager of an unloaded level; its data belongs to that level's storage. */
+    public static void evict(ServerLevel level) {
+        INSTANCES.remove(level);
+    }
+
     /**
      * Get all active TownManager instances across all loaded levels.
      * Platform-agnostic method to iterate through all managers.

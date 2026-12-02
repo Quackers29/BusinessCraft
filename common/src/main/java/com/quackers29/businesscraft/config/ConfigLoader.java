@@ -29,6 +29,8 @@ public class ConfigLoader {
     public static volatile boolean enableMinecarts = true;
     public static volatile int vehicleSearchRadius = 3;
     public static volatile double minecartStopThreshold = 0.001;
+    public static volatile int vehiclePositionRetentionSeconds = 60;
+    public static volatile int maxTrackedVehicles = 256;
 
     // Town-related config
     public static volatile List<String> townNames = new ArrayList<>();
@@ -266,6 +268,8 @@ public class ConfigLoader {
                 enableMinecarts = config.getOrElse("vehicles.enableMinecarts", true);
                 vehicleSearchRadius = config.getIntOrElse("vehicles.vehicleSearchRadius", 3);
                 minecartStopThreshold = readDouble(config, "vehicles.minecartStopThreshold", 0.001);
+                vehiclePositionRetentionSeconds = readPositiveInt(config, "vehicles.positionRetentionSeconds", 60);
+                maxTrackedVehicles = readPositiveInt(config, "vehicles.maxTrackedVehicles", 256);
 
                 // Tourist settings
                 minPopForTourists = config.getIntOrElse("tourists.minPopForTourists", 5);
@@ -504,6 +508,12 @@ public class ConfigLoader {
                 config.setComment("vehicles.vehicleSearchRadius", " Search radius for vehicle detection (blocks)");
                 config.set("vehicles.minecartStopThreshold", minecartStopThreshold);
                 config.setComment("vehicles.minecartStopThreshold", " Minecart stop velocity threshold");
+                config.set("vehicles.positionRetentionSeconds", vehiclePositionRetentionSeconds);
+                config.setComment("vehicles.positionRetentionSeconds",
+                        " Seconds a vehicle's last position is remembered after it was last seen. Default 60.");
+                config.set("vehicles.maxTrackedVehicles", maxTrackedVehicles);
+                config.setComment("vehicles.maxTrackedVehicles",
+                        " Most vehicle positions each Town Centre remembers. Default 256.");
 
                 // Tourist settings
                 config.set("tourists.minPopForTourists", minPopForTourists);

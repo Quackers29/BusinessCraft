@@ -44,6 +44,16 @@ public class GlobalMarket {
         markDirty();
     }
 
+    /**
+     * Drops the finished world's prices and its save callback. Unlike {@link #reset()} nothing is
+     * flagged for saving, so call it only after the world has been written.
+     */
+    public void unload() {
+        dirtyCallback = null;
+        prices.clear();
+        totalVolume.clear();
+    }
+
     public float getPrice(String resourceId) {
         float price = prices.getOrDefault(resourceId, 1.0f);
         return Math.max(price, MIN_PRICE);

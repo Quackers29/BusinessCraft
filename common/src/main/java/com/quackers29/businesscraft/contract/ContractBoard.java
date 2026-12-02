@@ -64,6 +64,11 @@ public class ContractBoard {
         }
     }
 
+    /** Forgets the board of an unloaded level. */
+    public static void evict(ServerLevel level) {
+        INSTANCES.remove(level);
+    }
+
     public static void clearInstances() {
         INSTANCES.clear();
     }
