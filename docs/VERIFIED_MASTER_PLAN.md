@@ -61,15 +61,16 @@ _Answered by Gareth on 2 Dec 2026._
 - **Q11** Keep GitHub Actions (`build.yml`) manual-only; do not run tests automatically on pull requests (`M6.8`).
 - **Q12** The M5.1 translation sweep also covers server-built view-model tooltips.
 - **Q13** Create-built boats, planes and air balloons are expected to work via Create seats if Create trains work; that needs in-game verification (`M7.16`, `M7.17`). Which non-Create vehicle mod to support first is to be decided later.
+- **MA pre-beta scope (2 Dec 2026):** Nether and End towns are not planned; ignore the courier dimension issue for now. `MA.11` keeps only bid-pricing dedupe and the explicit courier-accept packet. Full contract polymorphism (`MA.12`) moves to the start of `M3`, before `M3.1`. Domain decoupling (`MA.5`, `MA.6`) and the UI framework collapse (`MA.15`) stay in full before 0.9 beta; the "too much" fallbacks are rejected.
 
 ## Milestone order
 
-_From Q5 and Q1. IDs are not renumbered. Note: unverified pre-beta architecture items (`MA.1`–`MA.20`, from the `0.9.0-alpha22` review) are proposed before `M1.11` in [`docs/UNVERIFIED_MASTER_PLAN.md`](UNVERIFIED_MASTER_PLAN.md) and are awaiting verification._
+_From Q5, Q1, and the 2 Dec 2026 MA scope decisions. IDs are not renumbered._
 
-1. M1 leftover fixes and M2 economy work (including the CSV assessment).
-2. Publish 0.9.0-beta (M1.11) only after M2 is done (and after the unverified MA items, if confirmed).
+1. M1 leftover fixes, M2 economy work (including the CSV assessment), and pre-beta architecture items `MA.1`–`MA.11` and `MA.13`–`MA.20` (`MA.5`, `MA.6` and `MA.15` in full).
+2. Publish 0.9.0-beta (M1.11) only after M2 and those pre-beta MA items are done.
 3. M6 `:core` extraction and the 1.21.1/NeoForge port.
-4. M3, M4 and M5: v1.0 gameplay, worldgen, polish, and the v1.0.0 release on all four targets.
+4. M3 starting with `MA.12`, then M4 and M5: v1.0 gameplay, worldgen, polish, and the v1.0.0 release on all four targets.
 5. M7 v2.0 single-server economy depth.
 6. M8 v3.0 federation MVP.
 
