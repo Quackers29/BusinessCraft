@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.debug;
 
 import com.quackers29.businesscraft.config.ConfigLoader;
-import com.quackers29.businesscraft.contract.CourierContract;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.data.TownSavedData;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -94,12 +93,12 @@ class TownDataSnapshotBuilderTest {
     }
 
     @Test
-    void contractTouchesTown_filtersIssuerBuyerWinningDestination() {
+    void contractTouchesTown_filtersIssuerBuyerWinning() {
         SellContract sell = new SellContract(TOWN_A, "Alpha", 60_000L, "iron", 10, 1.5f);
         sell.setWinningTown(TOWN_B, "Bravo");
 
-        CourierContract courier = new CourierContract(
-                TOWN_A, "Alpha", new BlockPos(0, 64, 0), 50, 60_000L, "iron", 5, TOWN_C, "Charlie", 2.0f);
+        SellContract buyerMatch = new SellContract(TOWN_C, "Charlie", 60_000L, "wood", 5, 2.0f);
+        buyerMatch.setBuyerTownId(TOWN_A);
 
         SellContract unrelated = new SellContract(TOWN_C, "Charlie", 60_000L, "gold", 1, 1.0f);
 
@@ -107,9 +106,9 @@ class TownDataSnapshotBuilderTest {
         assertTrue(TownDataSnapshotBuilder.contractTouchesTown(sell, TOWN_B));
         assertFalse(TownDataSnapshotBuilder.contractTouchesTown(sell, TOWN_C));
 
-        assertTrue(TownDataSnapshotBuilder.contractTouchesTown(courier, TOWN_A));
-        assertTrue(TownDataSnapshotBuilder.contractTouchesTown(courier, TOWN_C));
-        assertFalse(TownDataSnapshotBuilder.contractTouchesTown(courier, TOWN_B));
+        assertTrue(TownDataSnapshotBuilder.contractTouchesTown(buyerMatch, TOWN_A));
+        assertTrue(TownDataSnapshotBuilder.contractTouchesTown(buyerMatch, TOWN_C));
+        assertFalse(TownDataSnapshotBuilder.contractTouchesTown(buyerMatch, TOWN_B));
 
         assertFalse(TownDataSnapshotBuilder.contractTouchesTown(unrelated, TOWN_A));
 
@@ -118,7 +117,7 @@ class TownDataSnapshotBuilderTest {
                 TownSavedData.CURRENT_DATA_VERSION,
                 null,
                 null,
-                List.of(sell, courier, unrelated));
+                List.of(sell, buyerMatch, unrelated));
 
         assertEquals(2, entry.getList("contracts", Tag.TAG_COMPOUND).size());
     }

@@ -26,9 +26,4 @@ public class ForgeMenuTypeHelper implements MenuTypeHelper {
     public Object getTradeMenuType() {
         return ForgeModMenuTypes.TRADE_MENU.get();
     }
-
-    @Override
-    public Object getStorageMenuType() {
-        return ForgeModMenuTypes.STORAGE_MENU.get();
-    }
 }

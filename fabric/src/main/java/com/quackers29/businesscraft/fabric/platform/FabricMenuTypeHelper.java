@@ -10,8 +10,8 @@ public class FabricMenuTypeHelper implements MenuTypeHelper {
     // Menu type instances - these will be set during mod initialization
     private static Object townInterfaceMenuType;
     private static Object tradeMenuType;
-    private static Object storageMenuType;
     private static Object paymentBoardMenuType;
+    private static Object contractBoardMenuType;
 
     @Override
     public Object getPaymentBoardMenuType() {
@@ -29,12 +29,12 @@ public class FabricMenuTypeHelper implements MenuTypeHelper {
         tradeMenuType = menuType;
     }
 
-    public static void setStorageMenuType(Object menuType) {
-        storageMenuType = menuType;
-    }
-
     public static void setPaymentBoardMenuType(Object menuType) {
         paymentBoardMenuType = menuType;
+    }
+
+    public static void setContractBoardMenuType(Object menuType) {
+        contractBoardMenuType = menuType;
     }
 
     /**
@@ -48,23 +48,12 @@ public class FabricMenuTypeHelper implements MenuTypeHelper {
         return tradeMenuType;
     }
 
-    public static Object getStorageMenuTypeStatic() {
-        return storageMenuType;
-    }
-
     public static Object getPaymentBoardMenuTypeStatic() {
         return paymentBoardMenuType;
     }
 
     public static Object getContractBoardMenuTypeStatic() {
         return contractBoardMenuType;
-    }
-
-    // New field
-    private static Object contractBoardMenuType;
-
-    public static void setContractBoardMenuType(Object menuType) {
-        contractBoardMenuType = menuType;
     }
 
     @Override
@@ -80,10 +69,5 @@ public class FabricMenuTypeHelper implements MenuTypeHelper {
     @Override
     public Object getTradeMenuType() {
         return getTradeMenuTypeStatic();
-    }
-
-    @Override
-    public Object getStorageMenuType() {
-        return getStorageMenuTypeStatic();
     }
 }

@@ -3,7 +3,7 @@ package com.quackers29.businesscraft.contract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModelBuilder;
 import com.quackers29.businesscraft.util.BCTimeUtils;
-import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,12 +18,12 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * Covers the single-contract detail building used by RequestContractDetailPacket:
  * - Sell-specific rich path (20+ fields, sorted bid list, progress, courier, tooltip, rewards)
- * - Generic fallback for non-Sell contracts (CourierContract here)
+ * - Generic fallback for non-Sell contracts
  * - Status, canBid, canAcceptCourier, bid-list sorting + isHighest tolerance (duplicated logic paths)
  * - Date/time display delegation and isExpired using BCTimeUtils with controlled serverTime
  *
- * Pure logic only. Uses BlockPos for CourierContract ctor (allowed per protocol). Timezone forced
- * to UTC. Hand-computed expects for bid ordering, isHighest tolerance, total value in tooltip, etc.
+ * Pure logic only. Timezone forced to UTC. Hand-computed expects for bid ordering,
+ * isHighest tolerance, total value in tooltip, etc.
  *
  * Documentation: vault/Trade/Contracts/Contract List and Detail ViewModels.md
  */
@@ -33,6 +33,25 @@ class ContractDetailViewModelBuilderTest {
     private static final UUID BIDDER1 = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static final UUID BIDDER2 = UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc");
     private static final UUID WINNER = UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd");
+
+    private static final class GenericContract extends Contract {
+        GenericContract(UUID issuerId, String issuerName, long durationMs) {
+            super(issuerId, issuerName, durationMs);
+        }
+
+        @Override
+        protected void saveAdditional(CompoundTag tag) {
+        }
+
+        @Override
+        protected void loadAdditional(CompoundTag tag) {
+        }
+
+        @Override
+        public String getType() {
+            return "generic";
+        }
+    }
 
     private String savedTimezone;
 
@@ -51,9 +70,8 @@ class ContractDetailViewModelBuilderTest {
         return new SellContract(ISSUER, "IssuerTown", durMs, res, qty, price);
     }
 
-    private CourierContract courierGeneric() {
-        return new CourierContract(ISSUER, "IssuerTown", new BlockPos(0, 64, 0), 3,
-                60_000L, "gravel", 32, WINNER, "DestTown", 4.0f);
+    private Contract genericContract() {
+        return new GenericContract(ISSUER, "IssuerTown", 60_000L);
     }
 
     // --- generic fallback ---
@@ -65,11 +83,11 @@ class ContractDetailViewModelBuilderTest {
 
     @Test
     void build_nonSellContract_usesGenericFallback() {
-        CourierContract cc = courierGeneric();
-        long serverTime = cc.getCreationTime() + 10_000L;
-        ContractDetailViewModel vm = ContractDetailViewModelBuilder.build(cc, null, serverTime);
+        Contract generic = genericContract();
+        long serverTime = generic.getCreationTime() + 10_000L;
+        ContractDetailViewModel vm = ContractDetailViewModelBuilder.build(generic, null, serverTime);
         assertNotNull(vm);
-        assertEquals("courier", vm.getContractType()); // from getType
+        assertEquals("generic", vm.getContractType()); // from getType
         assertEquals("unknown", vm.getResourceId());
         assertEquals(0, vm.getQuantity());
         assertFalse(vm.canBid());

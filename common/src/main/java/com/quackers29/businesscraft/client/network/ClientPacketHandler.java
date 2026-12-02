@@ -3,16 +3,13 @@ package com.quackers29.businesscraft.client.network;
 import com.quackers29.businesscraft.api.ClientHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.menu.StorageMenu;
 import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.packets.BaseViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.misc.PaymentResultPacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferStorageResponsePacket;
-import com.quackers29.businesscraft.network.packets.storage.CommunalStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponsePacket;
-import com.quackers29.businesscraft.network.packets.storage.PersonalStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryResponsePacket;
 import com.quackers29.businesscraft.ui.managers.VisitorHistoryManager;
@@ -61,12 +58,8 @@ public final class ClientPacketHandler {
             applyBufferSlots(slots);
         } else if (packet instanceof BufferStorageResponsePacket buffer) {
             applyBuffer(buffer);
-        } else if (packet instanceof CommunalStorageResponsePacket communal) {
-            applyCommunal(communal);
         } else if (packet instanceof PaymentBoardResponsePacket board) {
             applyPaymentBoard(board);
-        } else if (packet instanceof PersonalStorageResponsePacket personal) {
-            applyPersonal(personal);
         } else if (packet instanceof TownMapDataResponsePacket map) {
             applyTownMap(map);
         } else if (packet instanceof TownPlatformDataResponsePacket platforms) {
@@ -146,20 +139,6 @@ public final class ClientPacketHandler {
         });
     }
 
-    private static void applyCommunal(CommunalStorageResponsePacket packet) {
-        ClientHelper clientHelper = PlatformAccess.getClient();
-        if (clientHelper == null) {
-            return;
-        }
-        clientHelper.executeOnClientThread(() -> {
-            Object currentScreen = clientHelper.getCurrentScreen();
-            if (currentScreen instanceof BCModalInventoryScreen<?> modalScreen
-                    && modalScreen.getMenu() instanceof StorageMenu storageMenu) {
-                storageMenu.updateStorageItems(packet.getStorageItems());
-            }
-        });
-    }
-
     private static void applyPaymentBoard(PaymentBoardResponsePacket packet) {
         ClientHelper clientHelper = PlatformAccess.getClient();
         if (clientHelper == null) {
@@ -170,20 +149,6 @@ public final class ClientPacketHandler {
             if (currentScreen instanceof PaymentBoardScreen paymentScreen) {
                 paymentScreen.updateRewardData(packet.getRewards());
                 paymentScreen.getMenu().updateCachedRewards(packet.getRewards());
-            }
-        });
-    }
-
-    private static void applyPersonal(PersonalStorageResponsePacket packet) {
-        ClientHelper clientHelper = PlatformAccess.getClient();
-        if (clientHelper == null) {
-            return;
-        }
-        clientHelper.executeOnClientThread(() -> {
-            Object currentScreen = clientHelper.getCurrentScreen();
-            if (currentScreen instanceof BCModalInventoryScreen<?> modalScreen
-                    && modalScreen.getMenu() instanceof StorageMenu storageMenu) {
-                storageMenu.updatePersonalStorageItems(packet.getStorageItems());
             }
         });
     }

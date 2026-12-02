@@ -5,7 +5,7 @@ import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelB
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder.ContractListResult;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder.Tab;
 import com.quackers29.businesscraft.util.BCTimeUtils;
-import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *   time remaining via BCTimeUtils, canBid / canAcceptCourier predicates
  * - Generic fallback path exercised via non-Sell contracts (they are filtered out of tab lists)
  *
- * All tests are pure logic. CompoundTag/BlockPos/UUID used (allowed). BCTimeUtils timezone
+ * All tests are pure logic. CompoundTag/UUID used (allowed). BCTimeUtils timezone
  * forced to UTC for deterministic date strings where exercised. No ItemStack or registries.
  *
  * Documentation: vault/Trade/Contracts/Contract List and Detail ViewModels.md
@@ -37,6 +37,25 @@ class ContractSummaryViewModelBuilderTest {
     private static final UUID ISSUER = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static final UUID BIDDER1 = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static final UUID BIDDER2 = UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc");
+
+    private static final class GenericContract extends Contract {
+        GenericContract(UUID issuerId, String issuerName, long durationMs) {
+            super(issuerId, issuerName, durationMs);
+        }
+
+        @Override
+        protected void saveAdditional(CompoundTag tag) {
+        }
+
+        @Override
+        protected void loadAdditional(CompoundTag tag) {
+        }
+
+        @Override
+        public String getType() {
+            return "generic";
+        }
+    }
 
     private String savedTimezone;
 
@@ -70,10 +89,9 @@ class ContractSummaryViewModelBuilderTest {
         return sc;
     }
 
-    private CourierContract courierForGeneric() {
+    private Contract genericContract() {
         // Non-sell contract to exercise generic fallback (filtered from tab results)
-        return new CourierContract(ISSUER, "CourierIssuer", new BlockPos(10, 64, 10), 5,
-                60_000L, "stone", 64, BIDDER1, "DestTown", 5.0f);
+        return new GenericContract(ISSUER, "GenericIssuer", 60_000L);
     }
 
     // --- filter + tab coverage ---
@@ -87,7 +105,7 @@ class ContractSummaryViewModelBuilderTest {
         contracts.add(open);
         contracts.add(closed);
         contracts.add(delivered);
-        contracts.add(courierForGeneric());
+        contracts.add(genericContract());
 
         ContractListResult result = ContractSummaryViewModelBuilder.build(contracts, Tab.AUCTION, 0, 20, null, System.currentTimeMillis());
 
@@ -133,7 +151,7 @@ class ContractSummaryViewModelBuilderTest {
 
     @Test
     void build_nonSellContracts_areIgnoredForAllTabs() {
-        List<Contract> contracts = List.of(courierForGeneric(), courierForGeneric());
+        List<Contract> contracts = List.of(genericContract(), genericContract());
         ContractListResult r1 = ContractSummaryViewModelBuilder.build(contracts, Tab.AUCTION, 0, 20, null, System.currentTimeMillis());
         ContractListResult r2 = ContractSummaryViewModelBuilder.build(contracts, Tab.ACTIVE, 0, 20, null, System.currentTimeMillis());
         ContractListResult r3 = ContractSummaryViewModelBuilder.build(contracts, Tab.HISTORY, 0, 20, null, System.currentTimeMillis());

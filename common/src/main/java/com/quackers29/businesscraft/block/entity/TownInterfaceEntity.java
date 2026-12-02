@@ -8,7 +8,6 @@ import com.quackers29.businesscraft.service.TouristVehicleManager;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.api.ITownDataProvider;
-import com.quackers29.businesscraft.scoreboard.TownScoreboardManager;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
 import java.util.Map;
@@ -37,10 +36,8 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.core.Direction;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -49,9 +46,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import net.minecraft.world.entity.npc.VillagerProfession;
-import com.quackers29.businesscraft.town.Town;
-import com.quackers29.businesscraft.town.TownManager;
-import com.quackers29.businesscraft.scoreboard.TownScoreboardManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -728,10 +722,6 @@ public ViewModelCache getVmCache() {
                                 name,
                                 this::setChanged);
                     }
-
-                    if (level instanceof ServerLevel sLevel2) {
-                        TownScoreboardManager.updateScoreboard(sLevel2);
-                    }
                 }
             }
         }
@@ -1028,9 +1018,6 @@ public ViewModelCache getVmCache() {
         }
         if (menu instanceof com.quackers29.businesscraft.menu.ContractBoardMenu contractMenu) {
             return pos.equals(contractMenu.getTownBlockPos());
-        }
-        if (menu instanceof com.quackers29.businesscraft.menu.StorageMenu storageMenu) {
-            return pos.equals(storageMenu.getTownBlockPos());
         }
         return false;
     }

@@ -8,6 +8,4 @@ public interface MenuTypeHelper {
     Object getTownInterfaceMenuType();
 
     Object getTradeMenuType();
-
-    Object getStorageMenuType();
 }

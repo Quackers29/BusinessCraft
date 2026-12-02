@@ -3,7 +3,6 @@ package com.quackers29.businesscraft.debug;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
-import com.quackers29.businesscraft.contract.CourierContract;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.data.TownSavedData;
 import com.quackers29.businesscraft.economy.GlobalMarket;
@@ -140,9 +139,6 @@ public final class TownDataSnapshotBuilder {
             if (townId.equals(sell.getBuyerTownId()) || townId.equals(sell.getWinningTownId())) {
                 return true;
             }
-        }
-        if (contract instanceof CourierContract courier) {
-            return townId.equals(courier.getDestinationTownId());
         }
         return false;
     }

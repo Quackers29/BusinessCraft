@@ -180,10 +180,6 @@ public class PacketRegistry {
                                 BidContractPacket::decode, BidContractPacket::encode,
                                 BidContractPacket::handle);
 
-                register(AcceptContractPacket.class, "accept_contract_packet", NetworkDirection.PLAY_TO_SERVER,
-                                AcceptContractPacket::decode, AcceptContractPacket::encode,
-                                AcceptContractPacket::handle);
-
                 // Phase 5: Contract list request packet (client requests paginated contracts)
                 register(RequestContractListPacket.class, "request_contract_list_packet",
                                 NetworkDirection.PLAY_TO_SERVER,

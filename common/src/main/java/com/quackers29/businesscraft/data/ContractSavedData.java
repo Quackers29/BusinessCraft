@@ -2,7 +2,6 @@ package com.quackers29.businesscraft.data;
 
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.SellContract;
-import com.quackers29.businesscraft.contract.CourierContract;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -48,8 +47,6 @@ public class ContractSavedData extends SavedData {
 
                 if ("sell".equals(type)) {
                     contract = new SellContract(contractTag);
-                } else if ("courier".equals(type)) {
-                    contract = new CourierContract(contractTag);
                 }
 
                 if (contract != null) {
