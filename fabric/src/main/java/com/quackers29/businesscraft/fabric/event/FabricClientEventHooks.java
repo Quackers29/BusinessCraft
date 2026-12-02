@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.fabric.event;
 
+import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.EventCallbacks;
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.client.showcase.Showcase;
 import com.quackers29.businesscraft.network.packets.ui.OpenTownInterfacePacket;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -32,7 +32,7 @@ public final class FabricClientEventHooks {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            Showcase.tick();
+            DevShowcaseHooks.get().onClientTick();
             for (EventCallbacks.ClientTickCallback callback : FabricEventCallbackHandler.clientTickCallbacks) {
                 callback.onClientTick();
             }

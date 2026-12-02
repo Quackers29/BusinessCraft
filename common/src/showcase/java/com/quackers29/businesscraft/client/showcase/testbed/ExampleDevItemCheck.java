@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.client.showcase.testbed;
 
 import com.quackers29.businesscraft.client.showcase.Showcase;
-import com.quackers29.businesscraft.client.showcase.ShowcaseButtonIds;
 import com.quackers29.businesscraft.client.showcase.ShowcaseNavigator;
+import com.quackers29.businesscraft.ui.util.UiButtonIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
@@ -46,7 +46,7 @@ public final class ExampleDevItemCheck implements ShowcaseTestbedCheck {
             ShowcaseNavigator.runStep(minecraft, active, "set-tab:resources");
         } else if (ticks >= 40) {
             String err = ShowcaseNavigator.runStep(minecraft, active,
-                    "press-button:id:" + ShowcaseButtonIds.TRADE);
+                    "press-button:id:" + UiButtonIds.TRADE);
             pass = err == null;
             Screenshot.grab(minecraft.gameDirectory, "showcase_testbed_example_dev_item.png",
                     minecraft.getMainRenderTarget(), message ->

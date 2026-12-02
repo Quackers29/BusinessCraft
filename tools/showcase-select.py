@@ -125,7 +125,7 @@ def self_test() -> None:
     check([base + "ui/screens/town/PaymentBoardScreen.java"], ["routes town/payment"])
     check([base + "ui/screens/platform/PlatformInterfaceScreen.java"], ["routes platform", "platform"])
     check([base + "ui/components/BCButton.java"], ["all-views"])
-    check([base + "client/showcase/ShowcaseAllViews.java"], ["full"])
+    check(["common/src/showcase/java/com/quackers29/businesscraft/client/showcase/ShowcaseAllViews.java"], ["full"])
     check([base + "entity/TouristEntity.java"], ["tourists"])
     check([base + "economy/Whatever.java", base + "ui/screens/town/ContractBoardScreen.java"],
           ["routes town/trade,town/contracts,town/contract-detail", "testbed trade-contract"])

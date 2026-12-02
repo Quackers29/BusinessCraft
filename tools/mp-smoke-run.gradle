@@ -83,7 +83,7 @@ ext.dumpForge = { task ->
     def props = new LinkedHashMap<String, String>()
     cfg.properties.each { key, value -> props[key.toString()] = cfg.replace(tokens, value.toString()) }
     task.systemProperties.each { key, value -> props[key.toString()] = value.toString() }
-    def classpath = []
+    def classpath = new LinkedHashSet<String>()
     cfg.allSources.each { sourceSet ->
         sourceSet.runtimeClasspath.files.each { classpath << it.absolutePath }
     }
@@ -96,7 +96,7 @@ ext.dumpForge = { task ->
             executable      : javaBin,
             workingDir      : workFile.absolutePath,
             mainClass       : cfg.main,
-            classpath       : classpath,
+            classpath       : new ArrayList<String>(classpath),
             jvmArgs         : jvm,
             systemProperties: props,
             environment     : env,

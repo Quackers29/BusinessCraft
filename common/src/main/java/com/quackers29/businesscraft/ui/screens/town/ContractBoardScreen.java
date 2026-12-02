@@ -5,11 +5,11 @@ import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
 import com.quackers29.businesscraft.menu.ContractBoardMenu;
 import com.quackers29.businesscraft.network.packets.ui.RequestContractListPacket;
-import com.quackers29.businesscraft.client.showcase.ShowcaseButtonIds;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;
 import com.quackers29.businesscraft.ui.util.ScreenNavigationHelper;
+import com.quackers29.businesscraft.ui.util.UiButtonIds;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -211,7 +211,7 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
                 buttonColor = com.quackers29.businesscraft.ui.theme.UiTheme.BUTTON;
             }
             
-            String buttonId = (selectedTab == 0) ? ShowcaseButtonIds.CONTRACT_VIEW : null;
+            String buttonId = (selectedTab == 0) ? UiButtonIds.CONTRACT_VIEW : null;
             contractGrid.addButtonWithTooltip(i, 3, buttonId, buttonText, buttonTooltip,
                     (Consumer<Void>) v -> openContractDetails(contractId), buttonColor);
         }

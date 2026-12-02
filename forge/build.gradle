@@ -9,6 +9,10 @@ plugins {
 
 archivesBaseName = 'businesscraft-forge'
 
+// Dev-only showcase / smoke harness sourceSet (wired into runClient/runServer, excluded from jar).
+// Created via create('showcase') so -Pshowcase=<scenes> never shadows the sourceSet name.
+def showcaseSourceSet = sourceSets.create('showcase')
+
 minecraft {
     mappings channel: 'parchment', version: '2023.06.26-1.20.1'
 
@@ -23,6 +27,7 @@ minecraft {
             mods {
                 businesscraft {
                     source sourceSets.main
+                    source showcaseSourceSet
                 }
             }
         }
@@ -35,6 +40,7 @@ minecraft {
             mods {
                 businesscraft {
                     source sourceSets.main
+                    source showcaseSourceSet
                 }
             }
         }
@@ -58,6 +64,13 @@ dependencies {
 // Include common module source directly
 sourceSets.main.java.srcDirs += project(':common').sourceSets.main.java.srcDirs
 sourceSets.main.resources.srcDirs += project(':common').sourceSets.main.resources.srcDirs
+
+// Dev-only showcase sources & SPI resources (not included in jar)
+def commonShowcase = project(':common').sourceSets.getByName('showcase')
+showcaseSourceSet.java.srcDirs += commonShowcase.java.srcDirs
+showcaseSourceSet.resources.srcDirs += commonShowcase.resources.srcDirs
+showcaseSourceSet.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+showcaseSourceSet.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
 
 jar {
     manifest {
@@ -84,6 +97,9 @@ jar {
 // configure the task when it appears. Args live on the task so a quick-play
 // world is already present before launch, instead of the default save.
 tasks.configureEach { task ->
+    if (task.name == 'runClient' || task.name == 'runServer') {
+        task.dependsOn(tasks.named('showcaseClasses'))
+    }
     if (task.name != 'runClient') {
         return
     }
