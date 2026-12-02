@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Manages the synchronization between town buffer storage and ItemStackHandler
@@ -30,7 +31,6 @@ public class TownBufferManager {
     private static final int BUFFER_SLOTS = 18; // 2x9 grid
 
     // References
-    private final TownInterfaceEntity blockEntity;
     private Level level;
     private UUID townId;
 
@@ -39,12 +39,31 @@ public class TownBufferManager {
     private boolean bufferNeedsSync = true;
     private boolean suppressBufferCallbacks = false; // Prevents infinite sync loops
 
+    private final Supplier<Town> townSource;
+    private final Runnable markChanged;
+
     // Payment Buffer ItemHandler - 18 slots (2x9) for hopper extraction
-    private final Object bufferHandler = createBufferHandler();
+    private final Object bufferHandler;
 
     public TownBufferManager(TownInterfaceEntity blockEntity, Level level) {
-        this.blockEntity = blockEntity;
         this.level = level;
+        this.townSource = this::townFromLevel;
+        this.markChanged = blockEntity::setChanged;
+        this.bufferHandler = createBufferHandler();
+    }
+
+    /** Manager for a town that is not attached to a world (tests). */
+    TownBufferManager(Supplier<Town> townSource, Runnable markChanged) {
+        this.townSource = townSource;
+        this.markChanged = markChanged;
+        this.bufferHandler = createBufferHandler();
+    }
+
+    private Town townFromLevel() {
+        if (townId != null && level instanceof ServerLevel sLevel) {
+            return TownManager.get(sLevel).getTown(townId);
+        }
+        return null;
     }
 
     /**
@@ -58,7 +77,7 @@ public class TownBufferManager {
                 // Sync buffer changes back to town data and notify clients
                 syncBufferToTownData();
             }
-            blockEntity.setChanged();
+            markChanged.run();
         });
     }
 
@@ -89,108 +108,52 @@ public class TownBufferManager {
      * Called every few seconds to maintain synchronization
      */
     public void tick() {
-        if (!level.isClientSide() && townId != null) {
-            // Only sync town data to buffer if buffer is empty or if town storage changed
-            // significantly
-            // This prevents overwriting items during hopper operations
-            syncTownDataToBufferIfNeeded();
-        }
+        syncTownDataToBufferIfNeeded();
     }
 
     /**
-     * Called when items are added to town buffer storage externally (e.g., from
-     * claim system)
-     * Forces a buffer sync to ensure ItemStackHandler reflects the new items
+     * Must be called after every change to town buffer storage that did not come through the
+     * handler, otherwise the next hopper operation writes the stale handler back over it.
      */
     public void onTownBufferChanged() {
         bufferNeedsSync = true;
-        // Immediately sync if we're on server side
-        if (level != null && !level.isClientSide()) {
-            syncTownDataToBufferIfNeeded();
-        }
+        syncTownDataToBufferIfNeeded();
     }
 
     /**
-     * Synchronizes town payment buffer data to the ItemStackHandler for hopper
-     * access
-     * Only syncs when needed to avoid conflicts with hopper operations
+     * Mirrors town payment buffer data into the ItemStackHandler for hopper access.
+     * Handler changes are written back to the town as they happen, so the town is always
+     * authoritative and can be copied over the handler whenever it differs.
      */
     private void syncTownDataToBufferIfNeeded() {
-        if (level == null || level.isClientSide() || townId == null)
+        Town town = townSource.get();
+        if (town == null) {
             return;
-
-        if (level instanceof ServerLevel sLevel) {
-            Town town = TownManager.get(sLevel).getTown(townId);
-            if (town != null) {
-                Map<Item, Long> currentTownBuffer = town.getPaymentBoard().getBufferStorage();
-
-                // Check if town buffer has changed significantly or if we need initial sync
-                if (bufferNeedsSync || !currentTownBuffer.equals(lastKnownTownBuffer)) {
-                    // Only sync if buffer is mostly empty or if this is initial sync
-                    boolean bufferMostlyEmpty = isBufferMostlyEmpty();
-
-                    if (bufferNeedsSync || bufferMostlyEmpty) {
-                        syncTownDataToBuffer(currentTownBuffer);
-                        lastKnownTownBuffer = new HashMap<>(currentTownBuffer);
-                        bufferNeedsSync = false;
-                    }
-                }
-            }
+        }
+        Map<Item, Long> currentTownBuffer = town.getPaymentBoard().getBufferStorage();
+        if (bufferNeedsSync || !currentTownBuffer.equals(lastKnownTownBuffer)) {
+            syncTownDataToBuffer(town.getPaymentBoard().getBufferStorageSlots());
+            lastKnownTownBuffer = new HashMap<>(currentTownBuffer);
+            bufferNeedsSync = false;
         }
     }
 
     /**
-     * Checks if the buffer handler is mostly empty (less than 3 items total)
+     * Copies the town's buffer slots into the ItemStackHandler, preserving exact slot positions.
      */
-    private boolean isBufferMostlyEmpty() {
-        int totalItems = 0;
-        for (int i = 0; i < PlatformAccess.getItemHandlers().getSlots(bufferHandler); i++) {
-            Object stackObj = PlatformAccess.getItemHandlers().getStackInSlot(bufferHandler, i);
-            if (stackObj instanceof net.minecraft.world.item.ItemStack stack) {
-                if (!stack.isEmpty()) {
-                    totalItems += stack.getCount();
-                }
+    private void syncTownDataToBuffer(SlotBasedStorage slotStorage) {
+        // Suppress callbacks while we're syncing to prevent infinite loops
+        suppressBufferCallbacks = true;
+
+        try {
+            int handlerSlots = PlatformAccess.getItemHandlers().getSlots(bufferHandler);
+            for (int i = 0; i < handlerSlots; i++) {
+                // getSlot returns a copy, and EMPTY past the end of the storage
+                PlatformAccess.getItemHandlers().setStackInSlot(bufferHandler, i, slotStorage.getSlot(i));
             }
-        }
-        return totalItems < 3; // Consider mostly empty if less than 3 items
-    }
-
-    /**
-     * Synchronizes town payment buffer data to the ItemStackHandler for hopper
-     * access
-     * Now preserves exact slot positions using SlotBasedStorage
-     */
-    private void syncTownDataToBuffer(Map<Item, Long> bufferStorage) {
-        if (level == null || level.isClientSide() || townId == null)
-            return;
-
-        if (level instanceof ServerLevel sLevel) {
-            Town town = TownManager.get(sLevel).getTown(townId);
-            if (town != null) {
-                // Get the actual SlotBasedStorage from the town
-                SlotBasedStorage slotStorage = town.getPaymentBoard().getBufferStorageSlots();
-
-                // Suppress callbacks while we're syncing to prevent infinite loops
-                suppressBufferCallbacks = true;
-
-                try {
-                    // Copy each slot directly from SlotBasedStorage to ItemStackHandler
-                    for (int i = 0; i < PlatformAccess.getItemHandlers().getSlots(bufferHandler)
-                            && i < slotStorage.getSlotCount(); i++) {
-                        ItemStack slotStack = slotStorage.getSlot(i);
-                        PlatformAccess.getItemHandlers().setStackInSlot(bufferHandler, i, slotStack);
-                    }
-
-                    // Clear any remaining slots if handler is larger
-                    for (int i = slotStorage.getSlotCount(); i < PlatformAccess.getItemHandlers()
-                            .getSlots(bufferHandler); i++) {
-                        PlatformAccess.getItemHandlers().setStackInSlot(bufferHandler, i, ItemStack.EMPTY);
-                    }
-                } finally {
-                    // Always re-enable callbacks
-                    suppressBufferCallbacks = false;
-                }
-            }
+        } finally {
+            // Always re-enable callbacks
+            suppressBufferCallbacks = false;
         }
     }
 
@@ -229,49 +192,25 @@ public class TownBufferManager {
      * Now preserves exact slot positions using SlotBasedStorage
      */
     private void syncBufferToTownData() {
-        if (level == null || level.isClientSide() || townId == null) {
+        Town town = townSource.get();
+        if (town == null) {
             return;
         }
+        // Get the SlotBasedStorage and update it directly from ItemStackHandler
+        SlotBasedStorage slotStorage = town.getPaymentBoard().getBufferStorageSlots();
 
-        if (level instanceof ServerLevel sLevel) {
-            Town town = TownManager.get(sLevel).getTown(townId);
-            if (town != null) {
-                // Get the SlotBasedStorage and update it directly from ItemStackHandler
-                SlotBasedStorage slotStorage = town.getPaymentBoard().getBufferStorageSlots();
-
-                // Copy each slot from ItemStackHandler to SlotBasedStorage
-                java.util.List<ItemStack> handlerStacks = new java.util.ArrayList<>();
-                for (int i = 0; i < PlatformAccess.getItemHandlers().getSlots(bufferHandler); i++) {
-                    Object stackObj = PlatformAccess.getItemHandlers().getStackInSlot(bufferHandler, i);
-                    handlerStacks.add(stackObj instanceof ItemStack handlerStack ? handlerStack : null);
-                }
-                boolean bufferChanged = applyHandlerStacks(town, slotStorage, handlerStacks);
-
-                // Update our tracking if buffer changed
-                if (bufferChanged) {
-                    lastKnownTownBuffer = new HashMap<>(town.getPaymentBoard().getBufferStorage());
-
-                    // Notify clients of buffer storage changes for UI updates using new slot-based
-                    // method
-                    notifyClientsOfSlotBasedBufferChange(town);
-                } else {
-                    // Always notify clients, even if no changes detected, in case of sync issues
-                    notifyClientsOfSlotBasedBufferChange(town);
-                }
-            }
+        // Copy each slot from ItemStackHandler to SlotBasedStorage
+        java.util.List<ItemStack> handlerStacks = new java.util.ArrayList<>();
+        for (int i = 0; i < PlatformAccess.getItemHandlers().getSlots(bufferHandler); i++) {
+            Object stackObj = PlatformAccess.getItemHandlers().getStackInSlot(bufferHandler, i);
+            handlerStacks.add(stackObj instanceof ItemStack handlerStack ? handlerStack : null);
         }
-    }
-
-    /**
-     * Notifies all clients with the Payment Board UI open of buffer storage changes
-     * (legacy method)
-     */
-    private void notifyClientsOfBufferChange(Town town) {
-        if (level instanceof ServerLevel sLevel) {
-            // Send legacy buffer update packet to all players with Payment Board UI open
-            // This ensures real-time UI updates when hoppers extract items
-            ClientSyncHelper.notifyBufferStorageChange(sLevel, townId, town.getPaymentBoard().getBufferStorage());
+        if (applyHandlerStacks(town, slotStorage, handlerStacks)) {
+            lastKnownTownBuffer = new HashMap<>(town.getPaymentBoard().getBufferStorage());
         }
+
+        // Always notify clients, even if no changes detected, in case of sync issues
+        notifyClientsOfSlotBasedBufferChange(town);
     }
 
     /**

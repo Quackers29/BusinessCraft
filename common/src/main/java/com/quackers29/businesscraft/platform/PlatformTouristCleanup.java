@@ -6,8 +6,12 @@ import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * When a platform is removed, loaded tourists that were spawned on it are dismissed and the origin
@@ -44,21 +48,32 @@ public final class PlatformTouristCleanup {
         if (level == null || platformId == null) {
             return 0;
         }
-        int dismissed = 0;
-        for (Entity entity : level.getAllEntities()) {
-            if (!(entity instanceof TouristEntity tourist)) {
-                continue;
+        return forEachSnapshot(level.getAllEntities(),
+                entity -> entity instanceof TouristEntity tourist
+                        && taggedForPlatform(tourist.getTags(), platformId),
+                entity -> {
+                    UUID origin = originTownId(entity.getTags());
+                    if (origin != null) {
+                        TownNotificationUtils.removeTouristFromOrigin(level, origin);
+                    }
+                    entity.discard();
+                });
+    }
+
+    /**
+     * Collects the matches before acting on any, so {@code action} may remove entries from
+     * {@code live} (discarding an entity does) without breaking the iteration.
+     *
+     * @return the number of matches
+     */
+    static <T> int forEachSnapshot(Iterable<T> live, Predicate<? super T> match, Consumer<? super T> action) {
+        List<T> matches = new ArrayList<>();
+        for (T item : live) {
+            if (match.test(item)) {
+                matches.add(item);
             }
-            if (!taggedForPlatform(tourist.getTags(), platformId)) {
-                continue;
-            }
-            UUID origin = originTownId(tourist.getTags());
-            if (origin != null) {
-                TownNotificationUtils.removeTouristFromOrigin(level, origin);
-            }
-            tourist.discard();
-            dismissed++;
         }
-        return dismissed;
+        matches.forEach(action);
+        return matches.size();
     }
 }

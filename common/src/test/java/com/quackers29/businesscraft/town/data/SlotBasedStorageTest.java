@@ -228,10 +228,10 @@ class SlotBasedStorageTest {
         assertEquals(2, countNonEmptySlots(s));
         assertEquals(8, s.getTotalCount(Items.EMERALD));
 
-        // But removeItem uses raw item == , so pulls from both indiscriminately
+        // A removal by item type only takes the plain stack
         ItemStack removed = s.removeItem(Items.EMERALD, 10);
-        assertEquals(8, removed.getCount());
-        assertEquals(0, s.getTotalCount(Items.EMERALD));
+        assertEquals(plain.getCount(), removed.getCount());
+        assertEquals(tagged.getCount(), s.getTotalCount(Items.EMERALD));
     }
 
     @Test
@@ -282,17 +282,48 @@ class SlotBasedStorageTest {
     }
 
     @Test
-    void removeItem_onlyMatchesOnRawItem_ignoresTags() {
+    void removeItem_neverConsumesTaggedStacks() {
         SlotBasedStorage s = new SlotBasedStorage(2);
-        ItemStack plain = new ItemStack(Items.EMERALD, 2);
         ItemStack tagged = new ItemStack(Items.EMERALD, 3);
         tagged.getOrCreateTag().putString("x", "y");
-        s.addItem(plain);
         s.addItem(tagged);
+        s.addItem(new ItemStack(Items.EMERALD, 2));
 
-        // remove sees them as same Item despite tags (as documented)
         ItemStack rem = s.removeItem(Items.EMERALD, 99);
-        assertEquals(5, rem.getCount());
+        assertEquals(2, rem.getCount());
+        assertNull(rem.getTag());
+        assertTrue(ItemStack.isSameItemSameTags(tagged, s.getSlot(0)));
+        assertEquals(3, s.getSlot(0).getCount());
+    }
+
+    @Test
+    void removeItem_keepsTheTagsOfTheStackItTookFrom() {
+        SlotBasedStorage s = new SlotBasedStorage(1);
+        s.setSlot(0, new ItemStack(Items.IRON_PICKAXE)); // carries {Damage:0}
+
+        ItemStack rem = s.removeItem(Items.IRON_PICKAXE, 1);
+        assertTrue(ItemStack.isSameItemSameTags(new ItemStack(Items.IRON_PICKAXE), rem));
+    }
+
+    @Test
+    void removeFromSlot_returnsFullCopy_andRejectsMismatches() {
+        SlotBasedStorage s = new SlotBasedStorage(2);
+        ItemStack contract = new ItemStack(Items.IRON_INGOT, 10);
+        contract.getOrCreateTag().putString("contractId", "abc");
+        s.setSlot(1, contract);
+
+        assertTrue(s.removeFromSlot(1, new ItemStack(Items.IRON_INGOT, 4)).isEmpty(), "tags differ");
+        assertTrue(s.removeFromSlot(0, contract).isEmpty(), "wrong slot");
+        ItemStack tooMany = contract.copy();
+        tooMany.setCount(11);
+        assertTrue(s.removeFromSlot(1, tooMany).isEmpty());
+
+        ItemStack four = contract.copy();
+        four.setCount(4);
+        ItemStack rem = s.removeFromSlot(1, four);
+        assertEquals(4, rem.getCount());
+        assertEquals("abc", rem.getTag().getString("contractId"));
+        assertEquals(6, s.getSlot(1).getCount());
     }
 
     // --- totals / empty / clear ---
@@ -413,34 +444,6 @@ class SlotBasedStorageTest {
         assertEquals(1, dst.getSlot(0).getCount());
         assertTrue(dst.getSlot(1).isEmpty());
         // dst never had slot 3
-    }
-
-    // --- quirk pinning (documented in vault note Open questions) ---
-
-    @Test
-    void addRemove_asymmetry_sameItemDifferentTags_doNotStackOnAdd_butRemoveSeesBoth() {
-        // QUIRK (pinned): addItem / findStackable use isSameItemSameTags (tags matter).
-        // removeItem / getTotalCount use raw getItem() == (tags ignored).
-        // For the payment buffer this is usually fine (rewards are plain stacks),
-        // but means you can "hide" tagged variants from stacking while still having
-        // them drained by a bulk removeItem(emerald, N).
-        SlotBasedStorage s = new SlotBasedStorage(3);
-
-        ItemStack a = new ItemStack(Items.EMERALD, 4);
-        ItemStack b = new ItemStack(Items.EMERALD, 5);
-        CompoundTag tb = new CompoundTag();
-        tb.putInt("Unique", 42);
-        b.getOrCreateTag().put("Unique", tb);
-
-        s.addItem(a);
-        s.addItem(b);
-        // Because tags differ they land in separate slots (no stacking)
-        assertEquals(2, countNonEmptySlots(s));
-
-        // removeItem still aggregates across both because it only checks item type
-        ItemStack pulled = s.removeItem(Items.EMERALD, 100);
-        assertEquals(9, pulled.getCount());
-        assertEquals(0, s.getTotalCount(Items.EMERALD));
     }
 
     @Test

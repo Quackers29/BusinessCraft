@@ -43,16 +43,23 @@ Ordered by priority: **P0** (data loss, duplication, crashes, security) → **P1
 - **Defensive crash / CME hazards:** `TownInterfaceEntity.java:613,748` dereferences `level` without null guards; `PlatformTouristCleanup.java:48-61` calls `tourist.discard()` while iterating `level.getAllEntities()`; `TownUpgradeComponent.java:323-349` recurses in `raiseLevel()` with no cycle guard (`StackOverflowError` on cyclic `upgrades.csv`); `ContractDetailScreen.java:223,350` lacks empty-string/split-length checks; `BCPopupScreen.java:255` uncaught `NumberFormatException` on int overflow.
 
 **Fix:**
-- [ ] Sync `TownBufferManager.onTownBufferChanged()` on every buffer mutation (`BufferStoragePacket`), preserve full `ItemStack` copies/tags in `SlotBasedStorage.removeItem` and `ForgeItemHandlerHelper.SlotBasedItemStackHandler`, and align `BufferStoragePacket` to operate on buffer storage directly.
-- [ ] Resolve towns across all server levels (or scope contracts explicitly to overworld towns), cancel/abort auction settlement cleanly when `sellerTown == null` or `winnerTown == null`, refund seller cargo escrow in `ContractBoard.removeContract()`, and drop slot 0 + cancel town contracts in `TownInterfaceBlock.onRemove()`.
-- [ ] Replace `event.setCanceled(true)` with `event.setSound(null)` in `ForgeTouristSoundEvents.java:35` and remove invalid `event.setCanceled(true)` on `InputEvent.Key` in `ForgeEventCallbackHandler.java:132`.
-- [ ] Clear `needsImmediateSync = false` and guard `town == null` in `TownInterfaceMenu.broadcastChanges()`.
-- [ ] Persist `customOffers` (or trade use counts) in `TouristEntity` NBT; flush `VisitBuffer` in `TownInterfaceEntity.setRemoved()` and server stopping; evict `CLAIMED`/`EXPIRED` entries before `UNCLAIMED` in `TownPaymentBoard.addReward()`.
-- [ ] Add null-`level` guards in `TownInterfaceEntity`, snapshot-before-discard in `PlatformTouristCleanup`, visited-set cycle guard in `TownUpgradeComponent.raiseLevel()`, and safe string/number parsing in `ContractDetailScreen` and `BCPopupScreen`.
+- [x] Sync `TownBufferManager.onTownBufferChanged()` on every buffer mutation (`BufferStoragePacket`), preserve full `ItemStack` copies/tags in `SlotBasedStorage.removeItem` and `ForgeItemHandlerHelper.SlotBasedItemStackHandler`, and align `BufferStoragePacket` to operate on buffer storage directly.
+- [x] Resolve towns across all server levels (or scope contracts explicitly to overworld towns), cancel/abort auction settlement cleanly when `sellerTown == null` or `winnerTown == null`, refund seller cargo escrow in `ContractBoard.removeContract()`, and drop slot 0 + cancel town contracts in `TownInterfaceBlock.onRemove()`.
+- [x] Replace `event.setCanceled(true)` with `event.setSound(null)` in `ForgeTouristSoundEvents.java:35` and remove invalid `event.setCanceled(true)` on `InputEvent.Key` in `ForgeEventCallbackHandler.java:132`.
+- [x] Clear `needsImmediateSync = false` and guard `town == null` in `TownInterfaceMenu.broadcastChanges()`.
+- [x] Persist `customOffers` (or trade use counts) in `TouristEntity` NBT; flush `VisitBuffer` in `TownInterfaceEntity.setRemoved()` and server stopping; evict `CLAIMED`/`EXPIRED` entries before `UNCLAIMED` in `TownPaymentBoard.addReward()`.
+- [x] Add null-`level` guards in `TownInterfaceEntity`, snapshot-before-discard in `PlatformTouristCleanup`, visited-set cycle guard in `TownUpgradeComponent.raiseLevel()`, and safe string/number parsing in `ContractDetailScreen` and `BCPopupScreen`.
 
 **Acceptance criteria:**
-- [ ] Regression JUnit tests cover buffer hopper sync, NBT preservation, contract missing-seller/buyer/cancel escrow, `TouristEntity` offer persistence, `VisitBuffer` flush, `TownPaymentBoard` eviction order, and `TownUpgradeComponent` cycle safety.
-- [ ] Forge sound suppression runs without `UnsupportedOperationException`; `:common:test`, `:forge:build`, `:fabric:build` green.
+- [x] Regression JUnit tests cover buffer hopper sync, NBT preservation, contract missing-seller/buyer/cancel escrow, `TouristEntity` offer persistence, `VisitBuffer` flush, `TownPaymentBoard` eviction order, and `TownUpgradeComponent` cycle safety.
+- [x] Forge sound suppression runs without `UnsupportedOperationException`; `:common:test`, `:forge:build`, `:fabric:build` green.
+
+**Implementation notes:**
+- Buffer: `CommunalStoragePacket` mutates the same buffer and had the same missing sync, so it is fixed too. The "only sync when nearly empty" rule in `TownBufferManager` is gone. Removal by item type takes only plain stacks; `BufferStoragePacket` removal takes the exact stack from the addressed slot. The server branch of `PaymentBoardMenu.processBufferStorageRemove` is only reached from the client screen and was left alone.
+- Contracts: when a Town Centre is broken, a sale that town has already been paid for is still delivered to the buyer; cancelling it would take goods the buyer paid for.
+- Tourist offers: vanilla already wrote an `Offers` tag through `getOffers()`, but it was read into a field the override ignores, so the claimed reset was real. They are now saved and read under `TouristOffers`.
+- Town overview: sent once on opening, then once a second, so research progress on an open screen keeps updating.
+- Test coverage limits: the Forge event fixes have no JUnit test (the Forge module has no test source set) and were checked by compile and inspection, not in a live client. The Forge storage wrapper, `TownInterfaceBlock.onRemove`, the `TownInterfaceEntity` null guards and flush hooks, and the `TouristEntity` save/load calls need a live world; the tests cover the common classes they delegate to.
 
 ---
 

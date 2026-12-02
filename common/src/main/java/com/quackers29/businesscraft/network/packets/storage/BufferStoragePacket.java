@@ -145,20 +145,26 @@ public class BufferStoragePacket extends BaseBlockEntityPacket {
                 if (!PlayerItemExchange.tryTake(player, item, itemCount)) {
                     success = false;
                 } else {
-                    success = town.addToCommunalStorage(item, itemCount);
+                    success = town.getPaymentBoard().addToBuffer(item, itemCount);
                     if (!success) {
                         PlayerItemExchange.give(player, item, itemCount);
                     }
                 }
             } else {
-                success = town.addToCommunalStorage(item, -itemCount);
-                if (success) {
-                    PlayerItemExchange.give(player, item, itemCount);
+                // Take the exact stack from the addressed slot so tags survive the trip
+                ItemStack removed = town.getPaymentBoard().getBufferStorageSlots().removeFromSlot(slotId, itemStack);
+                success = !removed.isEmpty();
+                if (success && !player.getInventory().add(removed)) {
+                    player.drop(removed, false);
                 }
             }
 
             if (success) {
+                // Mirror the change into the hopper handler before it can write stale slots back
+                townInterfaceEntity.onTownBufferChanged();
+
                 // Mark dirty after storage update
+                town.markDirty();
                 townManager.markDirty();
 
                 // Force the townInterfaceEntity to update and sync

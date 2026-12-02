@@ -12,6 +12,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Containers;
+import com.quackers29.businesscraft.contract.ContractBoard;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -177,10 +179,15 @@ public class TownInterfaceBlock extends BaseEntityBlock {
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock())) {
-            if (level.getBlockEntity(pos) instanceof TownInterfaceEntity townInterface) {
+            if (level.getBlockEntity(pos) instanceof TownInterfaceEntity townInterface
+                    && !level.isClientSide() && level instanceof ServerLevel serverLevel) {
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(),
+                        townInterface.removeItemNoUpdate(0));
                 UUID townId = townInterface.getTownId();
-                if (townId != null && !level.isClientSide() && level instanceof ServerLevel serverLevel) {
+                if (townId != null) {
                     townInterface.releasePlatformsForRemovedTown(serverLevel);
+                    // While the town still exists, so its escrow can be settled
+                    ContractBoard.get(serverLevel).cancelContractsForTown(townId);
                     TownManager.get(serverLevel).removeTown(serverLevel, townId);
                 }
             }
