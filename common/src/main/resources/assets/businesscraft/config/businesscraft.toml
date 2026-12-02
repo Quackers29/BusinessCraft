@@ -132,6 +132,8 @@
     pageSize = 20
     # History rows shown before Show All.
     historyLimit = 50
+    # Delivered contracts kept in the world save; the oldest are pruned beyond this.
+    maxStoredHistory = 500
     # Bid rows drawn on the contract detail screen before the remainder is summarised.
     visibleBids = 2
 

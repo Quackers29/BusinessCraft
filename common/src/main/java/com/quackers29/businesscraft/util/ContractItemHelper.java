@@ -62,6 +62,50 @@ public class ContractItemHelper {
     }
 
     /**
+     * Creates the cargo for a contract as one or more stacks, each within the persistable
+     * stack size (a single stack above 127 would be corrupted by the signed-byte Count).
+     * Every stack carries the same contract data; each item delivers one unit.
+     */
+    public static List<ItemStack> createContractItems(String resourceType, long quantity,
+            UUID contractId, UUID destinationTownId,
+            String destinationTownName, String sourceTownName) {
+        if (quantity <= 0) {
+            return new ArrayList<>();
+        }
+        int templateQuantity = (int) Math.min(Integer.MAX_VALUE, quantity);
+        ItemStack template = createContractItem(resourceType, templateQuantity, contractId, destinationTownId,
+                destinationTownName, sourceTownName);
+        return ItemStackSplitter.split(template, quantity);
+    }
+
+    /** What the Town Interface input slot should do with a stack. */
+    public enum SlotAction {
+        /** Plain item: deposit as a town resource. */
+        NOT_CONTRACT,
+        /** Contract cargo addressed to this town: deliver it. */
+        DELIVER,
+        /** Contract cargo addressed elsewhere or malformed: leave the stack untouched. */
+        REJECT
+    }
+
+    /** Decides how the input slot of town {@code townId} treats {@code stack}. */
+    public static SlotAction slotActionFor(ItemStack stack, UUID townId) {
+        if (!isContractItem(stack)) {
+            return SlotAction.NOT_CONTRACT;
+        }
+        CompoundTag data = getContractData(stack);
+        if (townId == null || !matchesDestination(data, townId) || getContractId(stack) == null) {
+            return SlotAction.REJECT;
+        }
+        return SlotAction.DELIVER;
+    }
+
+    private static boolean matchesDestination(CompoundTag data, UUID townId) {
+        return data != null && data.hasUUID("destinationTownId")
+                && townId.equals(data.getUUID("destinationTownId"));
+    }
+
+    /**
      * Adds custom lore to a contract item showing contract details
      */
     private static void addContractLore(ItemStack stack, String resourceType, int quantity,

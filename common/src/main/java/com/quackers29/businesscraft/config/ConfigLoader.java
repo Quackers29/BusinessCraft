@@ -103,6 +103,7 @@ public class ConfigLoader {
     public static double contractSnailMailDeliveryMinutesPerMeter = 0.1;
     public static int contractPageSize = 20;
     public static int contractHistoryLimit = 50;
+    public static int contractMaxStoredHistory = 500;
     public static int contractVisibleBids = 2;
     public static int platformRadiusStep = 1;
     public static int platformRadiusStepFast = 5;
@@ -273,6 +274,7 @@ public class ConfigLoader {
                 contractsEnabled = config.getOrElse("contracts.enabled", false);
                 contractPageSize = Math.max(1, config.getIntOrElse("contracts.pageSize", 20));
                 contractHistoryLimit = Math.max(1, config.getIntOrElse("contracts.historyLimit", 50));
+                contractMaxStoredHistory = Math.max(1, config.getIntOrElse("contracts.maxStoredHistory", 500));
                 contractVisibleBids = Math.max(1, config.getIntOrElse("contracts.visibleBids", 2));
 
                 // Production settings
@@ -553,6 +555,9 @@ public class ConfigLoader {
                 config.set("contracts.historyLimit", contractHistoryLimit);
                 config.setComment("contracts.historyLimit",
                         " History rows shown before Show All. Default 50.");
+                config.set("contracts.maxStoredHistory", contractMaxStoredHistory);
+                config.setComment("contracts.maxStoredHistory",
+                        " Delivered contracts kept in the world save; the oldest are pruned beyond this. Default 500.");
                 config.set("contracts.visibleBids", contractVisibleBids);
                 config.setComment("contracts.visibleBids",
                         " Bid rows drawn on the contract detail screen before the remainder is summarised. Default 2.");
