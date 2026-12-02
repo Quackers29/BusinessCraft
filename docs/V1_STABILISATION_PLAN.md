@@ -102,15 +102,15 @@ Every item in Groups A & B below causes silent item loss, item/emerald duplicati
    - **Fix:** Validate destination town UUID before consuming the stack; reject and leave item intact if wrong town.
 
 #### Group C — Tourism, Boundaries & Config Fixes
-1. **Overlapping platforms double-pay tourists & instant-arrive moving trains:**
+1. ✅ Done — **Overlapping platforms double-pay tourists & instant-arrive moving trains:**
    - **Where:** `VisitorProcessingHelper.java`.
    - **Fix:** Deduplicate detected tourists per tick (`Set<UUID>`), skip `villager.isRemoved()`, and enforce an already-arrived / dwell check before paying.
-2. **`touristExpiryMinutes = 0` insta-deletes tourists on tick 1:**
+2. ✅ Done — **`touristExpiryMinutes = 0` insta-deletes tourists on tick 1:**
    - **Fix:** Treat `<= 0` as "never expire" (or clamp to a safe minimum with clear config semantics).
-3. **`TouristVehicleManager` non-passenger minecarts & brittle Create commands:**
+3. ✅ Done — **`TouristVehicleManager` non-passenger minecarts & brittle Create commands:**
    - **Bug:** Mounts tourists into chest/hopper/TNT `AbstractMinecart` subclasses; drives Create train boarding via Brigadier `/data get entity` + `/create passenger` string commands.
    - **Fix:** Restrict minecart mounting to `Minecart.class` (rideable empty minecart only); isolate Create train integration behind a clean optional-compat adapter (no chat/command execution spam).
-4. **Dead/unwired domain rules:**
+4. ✅ Done — **Dead/unwired domain rules:**
    - Wire `TouristAllocationTracker.recordSpawn(...)` on spawn so population-proportional destination balancing actually works.
    - Wire `TownBoundaryService.checkBorderExpansion(...)` when border-expanding upgrades complete so towns cannot expand into neighbors.
    - Fix `ConfigurationService` single-thread hot-reload deadlock.

@@ -6,6 +6,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- `general.defaultBorderRadius` (default 50) is the only starting radius of a town. A town's radius is that value plus the `border` bonus from upgrades and recipes, and a new town must be at least that value plus the existing town's radius away. `biomes.csv` no longer sets `border:10` (which gave new towns a radius of 10 while spacing used 50); a `border` starting value in `biomes.csv` is ignored and reported by the config validator. Remove it from an existing `biomes.csv`.
+- Tourists ride only the plain minecart, not chest, hopper, TNT, furnace, spawner or command block carts.
+- Create train boarding calls the carriage's own seating methods through an optional adapter and no longer runs server commands. Nothing refers to Create classes when it is not installed.
+
+### Added
+- `tourists.arrivalDwellTicks` (default 40) and `tourists.arrivalStillThreshold` (default 0.001): how long, and how still, a tourist must stand on a platform before the arrival is paid. Arrivals are checked every 40 ticks, so the dwell rounds up to that.
+
+### Fixed
+- Overlapping platforms no longer pay the same tourist more than once, or pay a tourist on a moving train the first time it is seen.
+- `tourists.touristExpiryMinutes` of 0 or less means tourists never expire (they were removed on their first tick). The tourist screen shows no time limit.
+- Destination allocations are released when a tourist expires, dies or is cleared, not only on arrival, so population-proportional destination choice stays balanced. Any-town arrivals no longer subtract from a town's allocation.
+- Border upgrades and the Expand Border recipe cannot grow a town into a neighbour. A blocked upgrade still completes with its other effects but adds no radius; a blocked recipe stalls.
+- Editing `businesscraft.toml` while the game runs now reloads it. The file watcher blocked the only thread that could run the reload.
+
 ### Fixed
 - `town_created` records the biome at the town block. The row was written before that id was stored, so a live world logged `biome=Unknown`.
 - A `biomes.csv` that still uses the old column order (`weight` before `description`) is reported by the config validator and is not read as a second format. The only supported header is `biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values`. `bash tools/showcase-play.sh start --production` already replaces that server's CSV with the bundled file.
