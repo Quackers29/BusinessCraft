@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens;
 
+import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
 import com.quackers29.businesscraft.ui.templates.BCTheme;
@@ -175,7 +176,7 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         this.layoutChrome = TownScreenLayout.fitChrome(this.height, this.imageHeight);
         this.leftPos = TownScreenLayout.panelLeftX(this.width, this.imageWidth);
         this.topPos = TownScreenLayout.panelTopY(this.height, this.imageHeight, layoutChrome);
-        if (System.getProperty("businesscraft.showcase") != null) {
+        if (DevShowcaseHooks.get().isShowcaseActive()) {
             LOGGER.info(
                     "Showcase town layout: scaled={}x{} topPos={} chrome={} bottomRowBottom={} marginTop={} marginBottom={}",
                     this.width,
