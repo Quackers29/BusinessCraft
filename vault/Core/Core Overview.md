@@ -14,3 +14,8 @@ tags:
 
 ## How it connects
 Contract viewmodels and payment board entries format timestamps using server-captured "now" values so countdowns and history labels stay consistent. `ConfigLoader` wires `displayTimezone` into `BCTimeUtils` on load and hot-reload. These utilities are pure Java and unit-tested without Minecraft bootstrap.
+
+## Client state
+- Anything cached on the client about a server or world registers with `ClientStateReset`, which is cleared on disconnect and world unload.
+- World visualizations cost nothing while idle and draw only from positions the server sent; they never scan loaded chunks.
+- Blocks are singletons and hold no per-world or per-player state.
