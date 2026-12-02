@@ -47,14 +47,14 @@ public class TownPaymentBoard {
         // Clean up old rewards if we have too many
         if (rewards.size() > MAX_REWARDS) {
             cleanupExpiredRewards();
-            if (rewards.size() > MAX_REWARDS) {
-                // Remove oldest rewards if still over limit
-                rewards.sort(Comparator.comparing(RewardEntry::getTimestamp));
-                while (rewards.size() > MAX_REWARDS) {
-                    RewardEntry removed = rewards.remove(0);
-                    DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, 
-                        "Removed old reward due to size limit: {}", removed.getId());
-                }
+            while (rewards.size() > MAX_REWARDS) {
+                // Oldest claimed or expired entry first; unclaimed rewards only when nothing else is left
+                RewardEntry removed = Collections.min(rewards, Comparator
+                        .comparing((RewardEntry r) -> r.getStatus() == ClaimStatus.UNCLAIMED)
+                        .thenComparingLong(RewardEntry::getTimestamp));
+                rewards.remove(removed);
+                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, 
+                    "Removed old reward due to size limit: {}", removed.getId());
             }
         }
         

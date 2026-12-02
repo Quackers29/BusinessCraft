@@ -376,6 +376,9 @@ public class TownManager {
     }
 
     public void onServerStopping() {
+        if (level != null) {
+            com.quackers29.businesscraft.block.entity.TownInterfaceEntity.flushPendingVisits(level);
+        }
         if (savedData != null) {
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Server stopping, marking {} towns as dirty",
                     savedData.getTowns().size());
