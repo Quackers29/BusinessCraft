@@ -6,11 +6,11 @@ import com.quackers29.businesscraft.network.CommonPackets;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PacketDescriptor;
 import io.netty.buffer.Unpooled;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,7 +18,7 @@ import net.minecraft.world.level.ChunkPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
 
 /**
  * Fabric adapter that registers every packet from {@link CommonPackets#ALL}
@@ -28,7 +28,7 @@ public final class FabricModMessages {
     private static final Logger LOGGER = LoggerFactory.getLogger(FabricModMessages.class);
 
     private static volatile MinecraftServer serverInstance;
-    private static volatile boolean clientPacketsRegistered = false;
+    private static volatile BiConsumer<ResourceLocation, FriendlyByteBuf> clientSender;
 
     private FabricModMessages() {
     }
@@ -48,32 +48,13 @@ public final class FabricModMessages {
                 c2sCount, CommonPackets.ALL.size());
     }
 
-    /**
-     * Registers all S2C client receivers from {@link CommonPackets#ALL}.
-     * Called from {@link FabricClientSetup#onInitializeClient()}.
-     */
-    public static void registerClientPackets() {
-        if (clientPacketsRegistered) {
-            return;
-        }
-        int s2cCount = 0;
-        for (PacketDescriptor<?> descriptor : CommonPackets.ALL) {
-            if (descriptor.direction() == PacketDescriptor.Direction.S2C) {
-                registerClientPacket(descriptor);
-                s2cCount++;
-            }
-        }
-        clientPacketsRegistered = true;
-        LOGGER.info("Fabric client network receivers registered ({} S2C packets)", s2cCount);
-    }
-
     private static <T extends BCPacket> void registerServerPacket(PacketDescriptor<T> descriptor) {
         ServerPlayNetworking.registerGlobalReceiver(descriptor.id(), (server, player, handler, buf, responseSender) -> {
             try {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                         "[C2S RECEIVED] {} from {}", descriptor.id(), player.getName().getString());
                 T packet = descriptor.decoder().apply(buf);
-                PacketContext context = new FabricPacketContext(player, PacketDescriptor.Direction.C2S, server::execute);
+                PacketContext context = new FabricPacketContext(player, PacketDescriptor.Direction.C2S);
                 server.execute(() -> {
                     try {
                         descriptor.handler().accept(packet, context);
@@ -84,26 +65,6 @@ public final class FabricModMessages {
             } catch (Exception e) {
                 LOGGER.debug("Rejected malformed C2S packet {} from {}: {}",
                         descriptor.id(), player.getName().getString(), e.getMessage());
-            }
-        });
-    }
-
-    private static <T extends BCPacket> void registerClientPacket(PacketDescriptor<T> descriptor) {
-        ClientPlayNetworking.registerGlobalReceiver(descriptor.id(), (client, handler, buf, responseSender) -> {
-            try {
-                DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                        "[S2C RECEIVED] {}", descriptor.id());
-                T packet = descriptor.decoder().apply(buf);
-                PacketContext context = new FabricPacketContext(null, PacketDescriptor.Direction.S2C, client::execute);
-                client.execute(() -> {
-                    try {
-                        descriptor.handler().accept(packet, context);
-                    } catch (Exception e) {
-                        LOGGER.error("Error handling S2C packet {}", descriptor.id(), e);
-                    }
-                });
-            } catch (Exception e) {
-                LOGGER.error("Error decoding S2C packet {}", descriptor.id(), e);
             }
         });
     }
@@ -170,24 +131,35 @@ public final class FabricModMessages {
         }
     }
 
+    /** Installed by {@link FabricClientModMessages}; stays null on a dedicated server. */
+    static void setClientSender(BiConsumer<ResourceLocation, FriendlyByteBuf> sender) {
+        clientSender = sender;
+    }
+
     public static void sendToServer(Object message) {
         try {
+            BiConsumer<ResourceLocation, FriendlyByteBuf> sender = clientSender;
+            if (sender == null) {
+                LOGGER.warn("sendToServer called without a client: {}",
+                        message != null ? message.getClass().getName() : "null");
+                return;
+            }
             FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
             PacketDescriptor<?> descriptor = encodePacket(message, buf);
-            ClientPlayNetworking.send(descriptor.id(), buf);
+            sender.accept(descriptor.id(), buf);
         } catch (Exception e) {
             LOGGER.error("Error in sendToServer for {}", message != null ? message.getClass().getName() : "null", e);
         }
     }
 
-    private record FabricPacketContext(
+    /** Handlers already run on the main thread, so enqueued work runs there and then. */
+    record FabricPacketContext(
             ServerPlayer sender,
-            PacketDescriptor.Direction direction,
-            Executor mainThreadExecutor
+            PacketDescriptor.Direction direction
     ) implements PacketContext {
         @Override
         public void enqueueWork(Runnable work) {
-            mainThreadExecutor.execute(work);
+            work.run();
         }
     }
 }
