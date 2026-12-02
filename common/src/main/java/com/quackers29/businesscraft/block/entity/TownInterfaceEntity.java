@@ -1030,24 +1030,21 @@ public ViewModelCache getVmCache() {
         if (stackObj instanceof net.minecraft.world.item.ItemStack stack) {
             if (!stack.isEmpty() && townId != null) {
                 if (level instanceof ServerLevel sLevel) {
-                    if (ConfigLoader.contractsEnabled
-                            && com.quackers29.businesscraft.util.ContractItemHelper.isContractItem(stack)) {
-                        UUID contractId = com.quackers29.businesscraft.util.ContractItemHelper.getContractId(stack);
-                        CompoundTag contractData = com.quackers29.businesscraft.util.ContractItemHelper
-                                .getContractData(stack);
-
-                        if (contractId != null && contractData != null) {
-                            UUID destTownId = contractData.getUUID("destinationTownId");
-
-                            if (townId.equals(destTownId)) {
+                    com.quackers29.businesscraft.util.ContractItemHelper.SlotAction action = com.quackers29.businesscraft.util.ContractItemHelper
+                            .slotActionFor(stack, townId);
+                    if (action != com.quackers29.businesscraft.util.ContractItemHelper.SlotAction.NOT_CONTRACT) {
+                        // Contract cargo is never a plain resource: deliver it to its own town or leave it intact.
+                        if (action == com.quackers29.businesscraft.util.ContractItemHelper.SlotAction.DELIVER
+                                && ConfigLoader.contractsEnabled) {
+                            UUID contractId = com.quackers29.businesscraft.util.ContractItemHelper.getContractId(stack);
+                            if (ContractBoard.get(sLevel).processCourierDelivery(contractId, 1L)) {
                                 stack.shrink(1);
-                                ContractBoard.get(sLevel).processCourierDelivery(contractId, 1L);
                                 setChanged();
                                 level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(),
                                         Block.UPDATE_ALL);
-                                return;
                             }
                         }
+                        return;
                     }
 
                     Town town = TownManager.get(sLevel).getTown(townId);

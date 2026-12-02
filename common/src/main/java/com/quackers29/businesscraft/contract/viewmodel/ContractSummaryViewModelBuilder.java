@@ -46,12 +46,14 @@ public class ContractSummaryViewModelBuilder {
         sortContracts(filtered, tab);
 
         int totalCount = filtered.size();
-        int startIndex = page * pageSize;
-        int endIndex = Math.min(startIndex + pageSize, totalCount);
+        // A page can never be larger than the list, which keeps the index maths below inside int range.
+        int effectivePageSize = Math.min(pageSize, Math.max(1, totalCount));
+        long startIndex = (long) page * effectivePageSize;
+        int endIndex = (int) Math.min(startIndex + effectivePageSize, totalCount);
         boolean hasMore = endIndex < totalCount;
 
         List<Contract> pageContracts = (startIndex < totalCount)
-                ? filtered.subList(startIndex, endIndex)
+                ? filtered.subList((int) startIndex, endIndex)
                 : List.of();
 
         List<ContractSummaryViewModel> summaries = new ArrayList<>();
