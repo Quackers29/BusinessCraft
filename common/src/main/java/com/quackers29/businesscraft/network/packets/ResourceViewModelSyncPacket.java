@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.network.packets;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.town.viewmodel.TownResourceViewModel;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import net.minecraft.core.BlockPos;
@@ -47,7 +46,7 @@ public class ResourceViewModelSyncPacket extends BaseViewModelSyncPacket<TownRes
     }
 
     @Override
-    public void handle(Object context) {
+    public void handle(PacketContext context) {
         DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "[CLIENT] ResourceViewModelSyncPacket received for pos {}", pos);
         super.handle(context);
     }

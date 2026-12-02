@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.storage;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.core.BlockPos;
@@ -20,7 +22,7 @@ import java.util.UUID;
 /**
  * Server-bound packet for claiming rewards from the payment board
  */
-public class PaymentBoardClaimPacket {
+public class PaymentBoardClaimPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(PaymentBoardClaimPacket.class);
 
     private final BlockPos townBlockPos;
@@ -59,22 +61,21 @@ public class PaymentBoardClaimPacket {
         return new PaymentBoardClaimPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             // Server-side handling
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
+            ServerPlayer player = context.sender();
             DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                     "PaymentBoardClaimPacket.handle() - received claim request from player: {}, rewardId: {}, toBuffer: {}",
-                    senderObj != null ? ((ServerPlayer) senderObj).getName().getString() : "null", rewardId, toBuffer);
+                    player != null ? player.getName().getString() : "null", rewardId, toBuffer);
 
-            if (senderObj instanceof ServerPlayer player && player.level() instanceof ServerLevel serverLevel) {
+            if (player != null && player.level() instanceof ServerLevel serverLevel) {
                 handleServerSide(player, serverLevel);
             } else {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                         "PaymentBoardClaimPacket.handle() - Invalid player or level state");
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     private void handleServerSide(ServerPlayer player, ServerLevel serverLevel) {

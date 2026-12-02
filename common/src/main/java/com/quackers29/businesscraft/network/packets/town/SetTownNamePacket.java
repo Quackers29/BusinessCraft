@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.network.packets.town;
 
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.town.Town;
 import net.minecraft.core.BlockPos;
@@ -49,8 +50,8 @@ public class SetTownNamePacket extends BaseBlockEntityPacket {
         return new SetTownNamePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             handlePacketInReach(context, (player, townBlock) -> {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                         "Processing SetTownNamePacket for position {} with new name: '{}'",
@@ -114,6 +115,5 @@ public class SetTownNamePacket extends BaseBlockEntityPacket {
                 }
             });
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

@@ -1,209 +1,146 @@
 package com.quackers29.businesscraft.fabric;
 
-import com.quackers29.businesscraft.network.PacketRegistry;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.BiConsumer;
-
 import com.quackers29.businesscraft.debug.DebugConfig;
-
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.CommonPackets;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.PacketDescriptor;
+import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.resources.ResourceLocation;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-
-import io.netty.buffer.Unpooled;
+import net.minecraft.world.level.ChunkPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.concurrent.Executor;
+
 /**
- * Fabric networking setup for BusinessCraft mod
- * Registers all packets using Fabric's networking API
+ * Fabric adapter that registers every packet from {@link CommonPackets#ALL}
+ * using Fabric's networking API and dispatches typed {@link PacketContext}s.
  */
-public class FabricModMessages {
+public final class FabricModMessages {
     private static final Logger LOGGER = LoggerFactory.getLogger(FabricModMessages.class);
-    private static final String MOD_ID = "businesscraft";
+
+    private static volatile MinecraftServer serverInstance;
+    private static volatile boolean clientPacketsRegistered = false;
+
+    private FabricModMessages() {
+    }
 
     /**
-     * Register all network messages using Fabric's networking API
+     * Registers all C2S server receivers from {@link CommonPackets#ALL}.
      */
     public static void register() {
-        LOGGER.info("Registering Fabric network messages...");
-
-        try {
-            List<String> clientPacketIds = new ArrayList<>();
-            List<Class<?>> clientPacketClasses = new ArrayList<>();
-
-            for (PacketRegistry.PacketDefinition<?> packet : PacketRegistry.getPackets()) {
-                if (packet.direction() == PacketRegistry.NetworkDirection.PLAY_TO_SERVER) {
-                    registerServerPacket(packet);
-                } else {
-                    // Register client-to-client packets (PLAY_TO_CLIENT)
-                    // Server side registration for sending
-                    registerClientPacketForServer(packet.name(), packet.packetClass());
-
-                    // Store for client-side registration
-                    clientPacketIds.add(packet.name());
-                    clientPacketClasses.add(packet.packetClass());
-                }
+        int c2sCount = 0;
+        for (PacketDescriptor<?> descriptor : CommonPackets.ALL) {
+            if (descriptor.direction() == PacketDescriptor.Direction.C2S) {
+                registerServerPacket(descriptor);
+                c2sCount++;
             }
-
-            // Store identifiers for client-side registration
-            CLIENT_PACKET_IDS = clientPacketIds.toArray(new String[0]);
-            CLIENT_PACKET_CLASSES = clientPacketClasses.toArray(new Class<?>[0]);
-
-            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "Client packet arrays initialized with {} packets",
-                    CLIENT_PACKET_IDS.length);
-
-            LOGGER.info("Fabric network messages registered successfully ({} total packets)",
-                    PacketRegistry.getPackets().size());
-        } catch (Exception e) {
-            LOGGER.error("Error registering network messages", e);
-            e.printStackTrace();
         }
+        LOGGER.info("Fabric server network receivers registered ({} C2S packets out of {} total)",
+                c2sCount, CommonPackets.ALL.size());
     }
 
-    // Store client packet info for client-side registration
-    public static String[] CLIENT_PACKET_IDS;
-    public static Class<?>[] CLIENT_PACKET_CLASSES;
-
     /**
-     * Register a server-side packet handler (PLAY_TO_SERVER)
+     * Registers all S2C client receivers from {@link CommonPackets#ALL}.
+     * Called from {@link FabricClientSetup#onInitializeClient()}.
      */
-    /**
-     * Register a server-side packet handler (PLAY_TO_SERVER)
-     */
-    private static <MSG> void registerServerPacket(PacketRegistry.PacketDefinition<MSG> packetDef) {
-        String packetName = packetDef.name();
-        try {
-            // Create packet-specific identifier
-            ResourceLocation packetId = new ResourceLocation(MOD_ID, packetName);
-
-            ServerPlayNetworking.registerGlobalReceiver(packetId, (server, player, handler, buf, responseSender) -> {
-                try {
-                    DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                            "[PACKET RECEIVED] Server received packet: {} from player: {}", packetName,
-                            player.getName().getString());
-
-                    // Convert PacketByteBuf to FriendlyByteBuf (they're compatible)
-                    FriendlyByteBuf friendlyBuf = new FriendlyByteBuf(buf);
-
-                    // Use the decoder from the definition
-                    MSG packet = packetDef.decoder().apply(friendlyBuf);
-                    DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                            "[PACKET DECODED] Successfully decoded packet: {}", packetName);
-
-                    // Execute on server thread
-                    server.execute(() -> {
-                        try {
-                            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                                    "[PACKET HANDLING] About to handle packet: {} for player: {}", packetName,
-                                    player.getName().getString());
-                            // Use the handler from the definition
-                            packetDef.handler().accept(packet, player);
-                            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                                    "[PACKET HANDLED] Successfully handled packet: {}", packetName);
-                        } catch (Exception e) {
-                            LOGGER.error("Error handling server packet {}", packetName, e);
-                            e.printStackTrace();
-                        }
-                    });
-                } catch (Exception e) {
-                    LOGGER.error("Error decoding server packet {}", packetName, e);
-                    e.printStackTrace();
-                }
-            });
-
-            LOGGER.debug("Registered server packet: {}", packetName);
-        } catch (Exception e) {
-            LOGGER.error("Error registering server packet {}", packetName, e);
-            e.printStackTrace();
+    public static void registerClientPackets() {
+        if (clientPacketsRegistered) {
+            return;
         }
+        int s2cCount = 0;
+        for (PacketDescriptor<?> descriptor : CommonPackets.ALL) {
+            if (descriptor.direction() == PacketDescriptor.Direction.S2C) {
+                registerClientPacket(descriptor);
+                s2cCount++;
+            }
+        }
+        clientPacketsRegistered = true;
+        LOGGER.info("Fabric client network receivers registered ({} S2C packets)", s2cCount);
     }
 
-    /**
-     * Register a client-side packet for server-side sending (PLAY_TO_CLIENT)
-     * This just stores the information - actual client registration happens in
-     * FabricClientSetup
-     */
-    private static void registerClientPacketForServer(String packetName, Class<?> packetClass) {
-        // No-op for now - client registration happens in FabricClientSetup
-        LOGGER.debug("Prepared client packet for registration: {}", packetName);
+    private static <T extends BCPacket> void registerServerPacket(PacketDescriptor<T> descriptor) {
+        ServerPlayNetworking.registerGlobalReceiver(descriptor.id(), (server, player, handler, buf, responseSender) -> {
+            try {
+                DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
+                        "[C2S RECEIVED] {} from {}", descriptor.id(), player.getName().getString());
+                T packet = descriptor.decoder().apply(buf);
+                PacketContext context = new FabricPacketContext(player, PacketDescriptor.Direction.C2S, server::execute);
+                server.execute(() -> {
+                    try {
+                        descriptor.handler().accept(packet, context);
+                    } catch (Exception e) {
+                        LOGGER.error("Error handling C2S packet {}", descriptor.id(), e);
+                    }
+                });
+            } catch (Exception e) {
+                LOGGER.debug("Rejected malformed C2S packet {} from {}: {}",
+                        descriptor.id(), player.getName().getString(), e.getMessage());
+            }
+        });
     }
 
-    /**
-     * Encode using {@link PacketRegistry} (static {@code encode(MSG, buf)} / {@code toBytes}) — same as Forge.
-     * Reflection-only {@code encode(FriendlyByteBuf)} misses almost all common packets and failed silently.
-     */
+    private static <T extends BCPacket> void registerClientPacket(PacketDescriptor<T> descriptor) {
+        ClientPlayNetworking.registerGlobalReceiver(descriptor.id(), (client, handler, buf, responseSender) -> {
+            try {
+                DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
+                        "[S2C RECEIVED] {}", descriptor.id());
+                T packet = descriptor.decoder().apply(buf);
+                PacketContext context = new FabricPacketContext(null, PacketDescriptor.Direction.S2C, client::execute);
+                client.execute(() -> {
+                    try {
+                        descriptor.handler().accept(packet, context);
+                    } catch (Exception e) {
+                        LOGGER.error("Error handling S2C packet {}", descriptor.id(), e);
+                    }
+                });
+            } catch (Exception e) {
+                LOGGER.error("Error decoding S2C packet {}", descriptor.id(), e);
+            }
+        });
+    }
+
     @SuppressWarnings("unchecked")
-    private static <MSG> void encodeOutgoing(MSG message, FriendlyByteBuf buf) throws Exception {
-        Class<?> msgClass = message.getClass();
-        for (PacketRegistry.PacketDefinition<?> def : PacketRegistry.getPackets()) {
-            if (def.packetClass() == msgClass) {
-                ((PacketRegistry.PacketDefinition<MSG>) def).encoder().accept(message, buf);
-                return;
-            }
+    private static <T extends BCPacket> PacketDescriptor<T> encodePacket(Object message, FriendlyByteBuf buf) {
+        if (!(message instanceof BCPacket bcPacket)) {
+            throw new IllegalArgumentException("Packet must implement BCPacket: "
+                    + (message == null ? "null" : message.getClass().getName()));
         }
-        try {
-            java.lang.reflect.Method encodeMethod = message.getClass().getMethod("encode", FriendlyByteBuf.class);
-            encodeMethod.invoke(message, buf);
-        } catch (NoSuchMethodException e) {
-            java.lang.reflect.Method toBytesMethod = message.getClass().getMethod("toBytes", FriendlyByteBuf.class);
-            toBytesMethod.invoke(message, buf);
-        }
+        PacketDescriptor<T> descriptor = (PacketDescriptor<T>) CommonPackets.descriptorFor(bcPacket);
+        descriptor.encoder().accept((T) bcPacket, buf);
+        return descriptor;
     }
 
-    /**
-     * Send a message to a specific player
-     */
     public static void sendToPlayer(Object message, Object player) {
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
         try {
-            if (!(player instanceof ServerPlayer))
-                return;
-            ServerPlayer serverPlayer = (ServerPlayer) player;
-
-            // Get packet class name and create identifier
-            String packetName = getPacketName(message.getClass());
-            ResourceLocation packetId = new ResourceLocation(MOD_ID, packetName);
-
-            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                    "[SEND TO PLAYER] Preparing to send packet: {} with ID: {}", packetName, packetId);
-
-            // Create buffer
-            FriendlyByteBuf friendlyBuf = new FriendlyByteBuf(Unpooled.buffer());
-
-            encodeOutgoing(message, friendlyBuf);
-            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                    "[SEND TO PLAYER] Encoded packet via PacketRegistry or legacy reflection");
-
-            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "[SEND TO PLAYER] Buffer size: {} bytes",
-                    friendlyBuf.writerIndex());
-
-            // Send to player
-            ServerPlayNetworking.send(serverPlayer, packetId, friendlyBuf);
-            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                    "[SEND TO PLAYER] Successfully sent packet: {} to player: {}", packetName,
-                    serverPlayer.getName().getString());
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            PacketDescriptor<?> descriptor = encodePacket(message, buf);
+            ServerPlayNetworking.send(serverPlayer, descriptor.id(), buf);
         } catch (Exception e) {
             LOGGER.error("Error in sendToPlayer for {}", message != null ? message.getClass().getName() : "null", e);
         }
     }
 
-    private static net.minecraft.server.MinecraftServer serverInstance;
-
-    public static void setServer(net.minecraft.server.MinecraftServer server) {
+    public static void setServer(MinecraftServer server) {
         serverInstance = server;
     }
 
-    /**
-     * Send a message to all players on the server
-     */
     public static void sendToAllPlayers(Object message) {
         try {
-            if (serverInstance != null) {
-                for (ServerPlayer player : PlayerLookup.all(serverInstance)) {
+            MinecraftServer server = serverInstance;
+            if (server != null) {
+                for (ServerPlayer player : PlayerLookup.all(server)) {
                     sendToPlayer(message, player);
                 }
             } else {
@@ -214,25 +151,16 @@ public class FabricModMessages {
         }
     }
 
-    /**
-     * Send a message to all players tracking a specific chunk
-     */
-
     public static void sendToAllTrackingChunk(Object message, Object level, Object pos) {
         try {
-            if (!(level instanceof net.minecraft.server.level.ServerLevel))
+            if (!(level instanceof ServerLevel serverLevel)) {
                 return;
-            net.minecraft.server.level.ServerLevel serverLevel = (net.minecraft.server.level.ServerLevel) level;
-
-            if (pos instanceof net.minecraft.core.BlockPos) {
-                net.minecraft.core.BlockPos blockPos = (net.minecraft.core.BlockPos) pos;
-
+            }
+            if (pos instanceof BlockPos blockPos) {
                 for (ServerPlayer player : PlayerLookup.tracking(serverLevel, blockPos)) {
                     sendToPlayer(message, player);
                 }
-            } else if (pos instanceof net.minecraft.world.level.ChunkPos) {
-                net.minecraft.world.level.ChunkPos chunkPos = (net.minecraft.world.level.ChunkPos) pos;
-
+            } else if (pos instanceof ChunkPos chunkPos) {
                 for (ServerPlayer player : PlayerLookup.tracking(serverLevel, chunkPos)) {
                     sendToPlayer(message, player);
                 }
@@ -242,139 +170,24 @@ public class FabricModMessages {
         }
     }
 
-    /**
-     * Send a message from client to server
-     */
     public static void sendToServer(Object message) {
         try {
-            // Get packet class name and create identifier
-            String packetName = getPacketName(message.getClass());
-            ResourceLocation packetId = new ResourceLocation(MOD_ID, packetName);
-
-            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                    "[SEND TO SERVER] Preparing to send packet: {} with ID: {}", packetName, packetId);
-
-            // Create buffer
-            FriendlyByteBuf friendlyBuf = new FriendlyByteBuf(Unpooled.buffer());
-
-            encodeOutgoing(message, friendlyBuf);
-            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                    "[SEND TO SERVER] Encoded packet via PacketRegistry or legacy reflection");
-
-            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "[SEND TO SERVER] Buffer size: {} bytes",
-                    friendlyBuf.writerIndex());
-
-            // Send to server
-            ClientPlayNetworking.send(packetId, friendlyBuf);
-            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "[SEND TO SERVER] Successfully sent packet: {}",
-                    packetName);
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            PacketDescriptor<?> descriptor = encodePacket(message, buf);
+            ClientPlayNetworking.send(descriptor.id(), buf);
         } catch (Exception e) {
             LOGGER.error("Error in sendToServer for {}", message != null ? message.getClass().getName() : "null", e);
         }
     }
 
-    /**
-     * Register client-side packet handlers (called from FabricClientSetup)
-     * Registers all client-bound packets so the client can receive them from the
-     * server
-     */
-    public static void registerClientPackets() {
-        DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "Registering Fabric client packet handlers...");
-
-        try {
-            if (CLIENT_PACKET_IDS == null) {
-                LOGGER.error("CLIENT_PACKET_IDS is null!");
-                return;
-            }
-            if (CLIENT_PACKET_CLASSES == null) {
-                LOGGER.error("CLIENT_PACKET_CLASSES is null!");
-                return;
-            }
-
-            if (CLIENT_PACKET_IDS.length != CLIENT_PACKET_CLASSES.length) {
-                LOGGER.error("Mismatch between client packet IDs and classes count");
-                return;
-            }
-
-            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "Registering {} client packet handlers",
-                    CLIENT_PACKET_IDS.length);
-
-            // Register each client packet
-            for (int i = 0; i < CLIENT_PACKET_IDS.length; i++) {
-                String packetName = CLIENT_PACKET_IDS[i];
-                Class<?> packetClass = CLIENT_PACKET_CLASSES[i];
-
-                try {
-                    // Find definition
-                    PacketRegistry.PacketDefinition<?> definition = null;
-                    for (PacketRegistry.PacketDefinition<?> def : PacketRegistry.getPackets()) {
-                        if (def.name().equals(packetName)) {
-                            definition = def;
-                            break;
-                        }
-                    }
-
-                    if (definition == null) {
-                        LOGGER.error("Could not find definition for client packet: {}", packetName);
-                        continue;
-                    }
-
-                    final PacketRegistry.PacketDefinition<?> finalDef = definition;
-
-                    // Create packet identifier
-                    ResourceLocation packetId = new ResourceLocation(MOD_ID, packetName);
-                    DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "Registering client packet: {} -> {}",
-                            packetName, packetId);
-
-                    ClientPlayNetworking.registerGlobalReceiver(packetId, (client, handler, buf, responseSender) -> {
-                        try {
-                            DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "Received client packet: {}",
-                                    packetName);
-                            // Convert PacketByteBuf to FriendlyByteBuf
-                            FriendlyByteBuf friendlyBuf = new FriendlyByteBuf(buf);
-
-                            // Use decoder
-                            Object packet = finalDef.decoder().apply(friendlyBuf);
-
-                            // Execute on client thread
-                            client.execute(() -> {
-                                try {
-                                    // Use handler
-                                    @SuppressWarnings("unchecked")
-                                    BiConsumer<Object, Object> packetHandler = (BiConsumer<Object, Object>) finalDef
-                                            .handler();
-                                    packetHandler.accept(packet, client);
-                                } catch (Exception e) {
-                                    LOGGER.error("Error handling client packet {}", packetName, e);
-                                    e.printStackTrace();
-                                }
-                            });
-
-                            LOGGER.debug("Registered client packet: {}", packetName);
-                        } catch (Exception e) {
-                            LOGGER.error("Error registering client packet {}", packetName, e);
-                            e.printStackTrace();
-                        }
-                    });
-                } catch (Exception e) {
-                    LOGGER.error("Error registering client packet {}", packetName, e);
-                    e.printStackTrace();
-                }
-            }
-
-            LOGGER.info("Fabric client packet handlers registered successfully ({} packets)", CLIENT_PACKET_IDS.length);
-        } catch (Exception e) {
-            LOGGER.error("Error registering client packet handlers", e);
-            e.printStackTrace();
+    private record FabricPacketContext(
+            ServerPlayer sender,
+            PacketDescriptor.Direction direction,
+            Executor mainThreadExecutor
+    ) implements PacketContext {
+        @Override
+        public void enqueueWork(Runnable work) {
+            mainThreadExecutor.execute(work);
         }
-    }
-
-    /**
-     * Get packet name from packet class
-     */
-    private static String getPacketName(Class<?> packetClass) {
-        String simpleName = packetClass.getSimpleName();
-        // Convert CamelCase to snake_case
-        return simpleName.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase();
     }
 }

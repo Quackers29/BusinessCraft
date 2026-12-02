@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.network.packets;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.client.ClientGlobalMarket;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.town.viewmodel.MarketViewModel;
 import net.minecraft.network.FriendlyByteBuf;
 import org.slf4j.Logger;
@@ -27,7 +28,7 @@ import org.slf4j.LoggerFactory;
  * - ClientGlobalMarket is a singleton on the client
  * - This packet syncs the global market state to all connected clients
  */
-public class MarketViewModelSyncPacket {
+public class MarketViewModelSyncPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(MarketViewModelSyncPacket.class);
 
     private final MarketViewModel marketViewModel;
@@ -66,8 +67,8 @@ public class MarketViewModelSyncPacket {
      * Handles packet on client side - PURE DISPLAY LOGIC ONLY
      * No calculations, no business logic, just updating the global market cache
      */
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             DebugConfig.debug(LOGGER, DebugConfig.GLOBAL_MARKET, "[CLIENT] MarketViewModelSyncPacket received");
 
             // Update the global client market cache with pre-calculated view-model
@@ -79,6 +80,5 @@ public class MarketViewModelSyncPacket {
                 marketViewModel.getTotalPricedItems(),
                 marketViewModel.getMarketStatus());
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

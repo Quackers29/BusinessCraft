@@ -4,30 +4,25 @@ import com.quackers29.businesscraft.api.NetworkMessages;
 import com.quackers29.businesscraft.fabric.FabricModMessages;
 
 /**
- * Fabric implementation of NetworkMessages
- * Delegates to FabricModMessages for actual networking
+ * Fabric implementation of {@link NetworkMessages}.
  */
 public class FabricNetworkMessages implements NetworkMessages {
-    // @Override - temporarily removed due to classpath issue with common module
-    // interfaces
+    @Override
     public void sendToPlayer(Object message, Object player) {
         FabricModMessages.sendToPlayer(message, player);
     }
 
-    // @Override - temporarily removed due to classpath issue with common module
-    // interfaces
+    @Override
     public void sendToAllPlayers(Object message) {
         FabricModMessages.sendToAllPlayers(message);
     }
 
-    // @Override - temporarily removed due to classpath issue with common module
-    // interfaces
+    @Override
     public void sendToAllTrackingChunk(Object message, Object level, Object pos) {
         FabricModMessages.sendToAllTrackingChunk(message, level, pos);
     }
 
-    // @Override - temporarily removed due to classpath issue with common module
-    // interfaces
+    @Override
     public void sendToServer(Object message) {
         FabricModMessages.sendToServer(message);
     }

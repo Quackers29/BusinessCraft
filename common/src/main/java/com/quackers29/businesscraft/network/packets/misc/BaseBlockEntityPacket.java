@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.misc;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -20,7 +22,7 @@ import java.util.function.BiConsumer;
  * Base class for packets that interact with a TownInterfaceEntity
  * Reduces code duplication between similar packets
  */
-public abstract class BaseBlockEntityPacket {
+public abstract class BaseBlockEntityPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(BaseBlockEntityPacket.class);
     protected final BlockPos pos;
 
@@ -40,9 +42,9 @@ public abstract class BaseBlockEntityPacket {
      * Handle the packet by finding the block entity and applying an action
      * Platform-agnostic: uses PlatformAccess to get sender from context
      */
-    protected void handlePacket(Object context, BiConsumer<ServerPlayer, TownInterfaceEntity> handler) {
-        Object senderObj = PlatformAccess.getNetwork().getSender(context);
-        if (senderObj instanceof ServerPlayer player) {
+    protected void handlePacket(PacketContext context, BiConsumer<ServerPlayer, TownInterfaceEntity> handler) {
+        ServerPlayer player = context.sender();
+        if (player != null) {
             Level level = player.level();
 
             // First check if there's a TownInterfaceEntity at this position
@@ -75,9 +77,9 @@ public abstract class BaseBlockEntityPacket {
      * Same as {@link #handlePacket}, for packets that change the town or open one of
      * its screens: the sender must be within reach of a loaded Town Centre.
      */
-    protected void handlePacketInReach(Object context, BiConsumer<ServerPlayer, TownInterfaceEntity> handler) {
-        Object senderObj = PlatformAccess.getNetwork().getSender(context);
-        if (senderObj instanceof ServerPlayer player) {
+    protected void handlePacketInReach(PacketContext context, BiConsumer<ServerPlayer, TownInterfaceEntity> handler) {
+        ServerPlayer player = context.sender();
+        if (player != null) {
             TownInterfaceEntity townInterface = LoadedTownAccess.getIfLoadedInReach(player, pos);
             if (townInterface != null) {
                 handler.accept(player, townInterface);

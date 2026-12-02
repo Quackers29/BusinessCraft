@@ -1,79 +1,89 @@
 package com.quackers29.businesscraft.forge.network;
 
-import com.quackers29.businesscraft.forge.platform.ForgeNetworkHelper;
-import com.quackers29.businesscraft.network.PacketRegistry;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.CommonPackets;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.PacketDescriptor;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
- * Forge-specific network message registration and handling
+ * Forge adapter that registers every packet from {@link CommonPackets#ALL}
+ * on a single {@link SimpleChannel} and dispatches typed {@link PacketContext}s.
  */
-public class ForgeModMessages {
-    private static int packetId = 0;
+public final class ForgeModMessages {
+    private static final String PROTOCOL_VERSION = "2";
+    private static final ResourceLocation CHANNEL_NAME = new ResourceLocation(CommonPackets.MOD_ID, "main");
 
-    private static int id() {
-        return packetId++;
+    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            CHANNEL_NAME,
+            () -> PROTOCOL_VERSION,
+            PROTOCOL_VERSION::equals,
+            PROTOCOL_VERSION::equals);
+
+    private static int nextPacketId = 0;
+
+    private ForgeModMessages() {
     }
 
     public static void register() {
-        ForgeNetworkHelper networkHelper = (ForgeNetworkHelper) com.quackers29.businesscraft.forge.BusinessCraftForge.NETWORK;
-        SimpleChannel net = networkHelper.getChannel();
-
-        for (PacketRegistry.PacketDefinition<?> packet : PacketRegistry.getPackets()) {
-            registerPacket(net, packet);
+        for (PacketDescriptor<?> descriptor : CommonPackets.ALL) {
+            registerPacket(descriptor);
         }
     }
 
-    private static <MSG> void registerPacket(SimpleChannel net, PacketRegistry.PacketDefinition<MSG> packetDef) {
-        NetworkDirection direction = packetDef.direction() == PacketRegistry.NetworkDirection.PLAY_TO_SERVER
+    private static <T extends BCPacket> void registerPacket(PacketDescriptor<T> descriptor) {
+        NetworkDirection forgeDirection = descriptor.direction() == PacketDescriptor.Direction.C2S
                 ? NetworkDirection.PLAY_TO_SERVER
                 : NetworkDirection.PLAY_TO_CLIENT;
 
-        net.messageBuilder(packetDef.packetClass(), id(), direction)
-                .decoder(packetDef.decoder())
-                .encoder(packetDef.encoder())
+        CHANNEL.messageBuilder(descriptor.type(), nextPacketId++, forgeDirection)
+                .encoder(descriptor.encoder())
+                .decoder(descriptor.decoder())
                 .consumerMainThread((msg, ctxSupplier) -> {
-                    // Adapt the handler to match Forge's expectation
-                    // We need to pass the context as an Object because our common handler expects
-                    // Object
-                    // In the common handler, we'll need to cast it back if we need it,
-                    // but most handlers just use the player which we can get here.
-
-                    NetworkEvent.Context ctx = ctxSupplier.get();
-                    ServerPlayer sender = ctx.getSender(); // Null for client-bound packets
-
-                    // For client-bound packets, we might need a way to get the client player or
-                    // context
-                    // But our common handler signature is (MSG, Object context)
-
-                    packetDef.handler().accept(msg, ctx);
-
-                    // Mark packet as handled
-                    ctx.setPacketHandled(true);
+                    NetworkEvent.Context forgeCtx = ctxSupplier.get();
+                    PacketContext context = new ForgePacketContext(forgeCtx, descriptor.direction());
+                    descriptor.handler().accept(msg, context);
+                    forgeCtx.setPacketHandled(true);
                 })
                 .add();
     }
 
     public static void sendToServer(Object message) {
-        ForgeNetworkHelper networkHelper = (ForgeNetworkHelper) com.quackers29.businesscraft.forge.BusinessCraftForge.NETWORK;
-        networkHelper.sendToServer(message);
+        CHANNEL.sendToServer(message);
     }
 
     public static void sendToPlayer(Object message, ServerPlayer player) {
-        ForgeNetworkHelper networkHelper = (ForgeNetworkHelper) com.quackers29.businesscraft.forge.BusinessCraftForge.NETWORK;
-        networkHelper.sendToPlayer(message, player);
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), message);
     }
 
     public static void sendToAllPlayers(Object message) {
-        ForgeNetworkHelper networkHelper = (ForgeNetworkHelper) com.quackers29.businesscraft.forge.BusinessCraftForge.NETWORK;
-        networkHelper.sendToAllPlayers(message);
+        CHANNEL.send(PacketDistributor.ALL.noArg(), message);
     }
 
-    public static void sendToAllTrackingChunk(Object message, net.minecraft.world.level.Level level,
-            net.minecraft.core.BlockPos pos) {
-        ForgeNetworkHelper networkHelper = (ForgeNetworkHelper) com.quackers29.businesscraft.forge.BusinessCraftForge.NETWORK;
-        networkHelper.sendToAllTrackingChunk(message, level, pos);
+    public static void sendToAllTrackingChunk(Object message, Level level, BlockPos pos) {
+        CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(pos)), message);
+    }
+
+    private record ForgePacketContext(
+            NetworkEvent.Context delegate,
+            PacketDescriptor.Direction direction
+    ) implements PacketContext {
+        @Override
+        public ServerPlayer sender() {
+            return direction == PacketDescriptor.Direction.C2S ? delegate.getSender() : null;
+        }
+
+        @Override
+        public void enqueueWork(Runnable work) {
+            delegate.enqueueWork(work);
+        }
     }
 }

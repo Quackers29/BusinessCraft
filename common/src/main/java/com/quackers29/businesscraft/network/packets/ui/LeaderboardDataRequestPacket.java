@@ -6,6 +6,8 @@ import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.data.TownLeaderboardData;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
@@ -17,7 +19,7 @@ import java.util.UUID;
 /**
  * Client → Server: Request leaderboard data for all towns.
  */
-public class LeaderboardDataRequestPacket {
+public class LeaderboardDataRequestPacket implements BCPacket {
     private final String currentTownName;
 
     public LeaderboardDataRequestPacket(String currentTownName) {
@@ -44,10 +46,10 @@ public class LeaderboardDataRequestPacket {
         return currentTownName;
     }
 
-    public static void handle(LeaderboardDataRequestPacket packet, Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) return;
+    public static void handle(LeaderboardDataRequestPacket packet, PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) return;
 
             // Get all towns from the server
             TownManager townManager = TownManager.get(player.serverLevel());
@@ -78,6 +80,5 @@ public class LeaderboardDataRequestPacket {
             );
             PlatformAccess.getNetworkMessages().sendToPlayer(responsePacket, player);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

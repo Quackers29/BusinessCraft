@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import java.util.Map;
  * Packet to sync paginated contract summaries from server to client.
  * Replaces ContractSyncPacket for list view with lightweight summaries.
  */
-public class ContractListSyncPacket {
+public class ContractListSyncPacket implements BCPacket {
 
     private final String tab; // "auction", "active", "history"
     private final List<ContractSummaryViewModel> contracts;
@@ -113,13 +114,12 @@ public class ContractListSyncPacket {
         return new ContractListSyncPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             com.quackers29.businesscraft.ui.managers.TownDataCacheManager
                     .updateContractList(tab, contracts, page, pageSize, totalCount, hasMore, serverCurrentTime);
             com.quackers29.businesscraft.client.ClientGlobalMarket.get().setPrices(marketPrices);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     // Getters for client-side access

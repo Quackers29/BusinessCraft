@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -18,7 +20,7 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 /**
  * Packet for opening the destinations UI for a platform
  */
-public class OpenDestinationsUIPacket {
+public class OpenDestinationsUIPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(OpenDestinationsUIPacket.class);
     private final BlockPos blockPos;
     private final UUID platformId;
@@ -37,10 +39,10 @@ public class OpenDestinationsUIPacket {
         return new OpenDestinationsUIPacket(buf.readBlockPos(), buf.readUUID());
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) {
                 return;
             }
 
@@ -56,6 +58,5 @@ public class OpenDestinationsUIPacket {
                 }
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

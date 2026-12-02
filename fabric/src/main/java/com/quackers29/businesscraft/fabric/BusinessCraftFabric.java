@@ -108,32 +108,8 @@ public class BusinessCraftFabric implements ModInitializer {
             LOGGER.error("Failed to register menu types", e);
         }
 
-        // Initialize networking
+        // Initialize networking (S2C receivers are registered in FabricClientSetup)
         FabricModMessages.register();
-
-        // Register client packets if we're on the client side
-        // This is a workaround since FabricClientSetup may not be running
-        try {
-            net.fabricmc.loader.api.FabricLoader fabricLoader = net.fabricmc.loader.api.FabricLoader.getInstance();
-            if (fabricLoader.getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT) {
-                DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                        "Registering client packets from main mod initializer");
-                FabricModMessages.registerClientPackets();
-            }
-        } catch (Exception e) {
-            LOGGER.warn("Could not register client packets from main initializer", e);
-        }
-
-        // Add to packet registration (find ModMessages or
-        // PlatformAccess.getNetworkMessages().registerS2C)
-        // Remove this invalid line - registration handled by
-        // FabricModMessages.register()
-        /*
-         * PlatformAccess.getNetworkMessages().registerS2C(new
-         * ResourceLocation("businesscraft", "resource_sync"),
-         * ResourceSyncPacket::decode, ResourceSyncPacket::handle);
-         * LOGGER.info("Registered ResourceSyncPacket for Fabric resource sync");
-         */
 
         // Initialize common event handlers
         com.quackers29.businesscraft.event.PlayerBoundaryTracker.initialize();

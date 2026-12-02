@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.platform;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -18,7 +20,7 @@ import org.apache.logging.log4j.Logger;
 
 import java.util.UUID;
 
-public class SetPlatformDestinationModePacket {
+public class SetPlatformDestinationModePacket implements BCPacket {
     private static final Logger LOGGER = LogManager.getLogger();
     private final BlockPos townCentrePos;
     private final UUID platformId;
@@ -43,10 +45,10 @@ public class SetPlatformDestinationModePacket {
         buf.writeUtf(mode.toConfigValue());
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) {
                 return;
             }
             Level level = player.level();
@@ -65,6 +67,5 @@ public class SetPlatformDestinationModePacket {
                     player.getName().getString(), platformId, mode, townCentrePos);
             RefreshDestinationsPacket.sendForPlatform(player, townCentrePos, platformId, townInterface, platform);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

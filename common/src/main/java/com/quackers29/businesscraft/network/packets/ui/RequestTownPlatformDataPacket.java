@@ -7,6 +7,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -20,7 +22,7 @@ import java.util.List;
  * specific town.
  * This is sent when the user clicks on a town in the map view.
  */
-public class RequestTownPlatformDataPacket {
+public class RequestTownPlatformDataPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(RequestTownPlatformDataPacket.class);
 
     private final UUID townId;
@@ -38,11 +40,11 @@ public class RequestTownPlatformDataPacket {
         return new RequestTownPlatformDataPacket(townId);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             try {
-                Object senderObj = PlatformAccess.getNetwork().getSender(context);
-                if (!(senderObj instanceof ServerPlayer player)) {
+                ServerPlayer player = context.sender();
+                if (player == null) {
                     DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                             "Received RequestTownPlatformDataPacket with null sender");
                     return;
@@ -98,6 +100,5 @@ public class RequestTownPlatformDataPacket {
                 LOGGER.error("Error handling RequestTownPlatformDataPacket", e);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

@@ -5,6 +5,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.client.TownDebugOverlay;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import org.slf4j.Logger;
@@ -18,7 +20,7 @@ import java.util.UUID;
 /**
  * Request packet for town debug data (client -> server)
  */
-public class RequestTownDataPacket {
+public class RequestTownDataPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(RequestTownDataPacket.class);
 
     public RequestTownDataPacket() {
@@ -32,10 +34,10 @@ public class RequestTownDataPacket {
         // No data to encode - empty packet
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) {
                 LOGGER.warn("RequestTownDataPacket received from null player");
                 return;
             }
@@ -67,6 +69,5 @@ public class RequestTownDataPacket {
             TownDataResponsePacket responsePacket = new TownDataResponsePacket(townDataList);
             PlatformAccess.getNetworkMessages().sendToPlayer(responsePacket, player);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

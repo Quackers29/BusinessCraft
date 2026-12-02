@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.platform;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -19,7 +21,7 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 /**
  * Packet for setting a platform's path
  */
-public class SetPlatformPathPacket {
+public class SetPlatformPathPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(SetPlatformPathPacket.class);
     private final BlockPos blockPos;
     private final UUID platformId;
@@ -68,11 +70,11 @@ public class SetPlatformPathPacket {
     /**
      * Handle the packet on the receiving side
      */
-    public boolean handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             // Get player and world from context
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) return;
+            ServerPlayer player = context.sender();
+            if (player == null) return;
             
             Level level = player.level();
             
@@ -94,7 +96,5 @@ public class SetPlatformPathPacket {
                 }
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
-        return true;
     }
 } 

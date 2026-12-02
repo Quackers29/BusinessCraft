@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.network.packets.misc.PaymentResultPacket;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -69,11 +70,11 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
         return new TradeResourcePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             // Get the player who sent the packet
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player))
+            ServerPlayer player = context.sender();
+            if (player == null)
                 return;
 
             if (!ConfigLoader.tradingEnabled)
@@ -230,7 +231,6 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
             townManager.markDirty();
 
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     /**

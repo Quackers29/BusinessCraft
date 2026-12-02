@@ -1,13 +1,15 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.HashMap;
 import java.util.Map;
 
-public class TownOverviewSyncPacket {
+public class TownOverviewSyncPacket implements BCPacket {
     private final float happiness;
     private final String biome;
     private final String biomeVariant;
@@ -114,8 +116,8 @@ public class TownOverviewSyncPacket {
         return new TownOverviewSyncPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
             if (clientHelper != null) {
                 clientHelper.updateTownOverviewData(happiness, biome, biomeVariant, currentResearch, researchProgress,
@@ -124,6 +126,5 @@ public class TownOverviewSyncPacket {
                         totalTouristDistance, borderRadius, aiScores);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

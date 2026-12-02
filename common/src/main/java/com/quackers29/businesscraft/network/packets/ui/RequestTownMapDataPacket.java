@@ -12,12 +12,14 @@ import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 
 /**
  * Packet for requesting town map data from the server.
  * This is sent by the client when opening the town map modal.
  */
-public class RequestTownMapDataPacket {
+public class RequestTownMapDataPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(RequestTownMapDataPacket.class);
     
     public RequestTownMapDataPacket() {
@@ -30,11 +32,11 @@ public class RequestTownMapDataPacket {
         return new RequestTownMapDataPacket();
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             try {
-                Object senderObj = PlatformAccess.getNetwork().getSender(context);
-                if (!(senderObj instanceof ServerPlayer player)) {
+                ServerPlayer player = context.sender();
+                if (player == null) {
                     DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "Received RequestTownMapDataPacket from null player");
                     return;
                 }
@@ -72,6 +74,5 @@ public class RequestTownMapDataPacket {
                 LOGGER.error("Error handling RequestTownMapDataPacket", e);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

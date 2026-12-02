@@ -3,6 +3,8 @@ package com.quackers29.businesscraft.network.packets.ui;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformLearnedRoutes;
@@ -24,7 +26,7 @@ import java.util.UUID;
 /**
  * Packet sent from server to client to refresh the destinations UI
  */
-public class RefreshDestinationsPacket {
+public class RefreshDestinationsPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(RefreshDestinationsPacket.class);
     private final BlockPos pos;
     private final UUID platformId;
@@ -167,8 +169,8 @@ public class RefreshDestinationsPacket {
         PlatformAccess.getNetworkMessages().sendToPlayer(responsePacket, player);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
             if (clientHelper == null) {
                 LOGGER.warn("ClientHelper not available (server side?)");
@@ -203,7 +205,6 @@ public class RefreshDestinationsPacket {
                 }
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     private static String calculateDirection(double dx, double dz) {

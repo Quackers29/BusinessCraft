@@ -5,6 +5,8 @@ import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
@@ -12,7 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
 
-public class BidContractPacket {
+public class BidContractPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(BidContractPacket.class);
 
     private final UUID contractId;
@@ -41,10 +43,10 @@ public class BidContractPacket {
         return new BidContractPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (senderObj instanceof ServerPlayer player) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player != null) {
                 if (!ConfigLoader.contractsEnabled)
                     return;
 
@@ -84,7 +86,6 @@ public class BidContractPacket {
                         new ContractSyncPacket(board.getContracts(), board.getAllMarketPrices()), player);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }
 

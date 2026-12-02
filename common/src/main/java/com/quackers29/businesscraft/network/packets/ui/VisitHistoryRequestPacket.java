@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.network.packets.ui;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
@@ -46,10 +47,10 @@ public class VisitHistoryRequestPacket extends BaseBlockEntityPacket {
         return new VisitHistoryRequestPacket(buf);
     }
 
-    public static void handle(VisitHistoryRequestPacket packet, Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) {
+    public static void handle(VisitHistoryRequestPacket packet, PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) {
                 return;
             }
             if (!(player.level() instanceof ServerLevel serverLevel)) {
@@ -96,6 +97,5 @@ public class VisitHistoryRequestPacket extends BaseBlockEntityPacket {
             PlatformAccess.getNetworkMessages().sendToPlayer(
                     new VisitHistoryResponsePacket(packet.getPos(), entries), player);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

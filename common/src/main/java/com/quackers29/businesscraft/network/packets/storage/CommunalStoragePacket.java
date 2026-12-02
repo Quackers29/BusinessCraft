@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.network.packets.storage.CommunalStorageResponsePacket;
@@ -69,11 +70,11 @@ public class CommunalStoragePacket extends BaseBlockEntityPacket {
         return new CommunalStoragePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             // Get the player who sent the packet
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) return;
+            ServerPlayer player = context.sender();
+            if (player == null) return;
             
             // If position is null, we can't process the operation
             if (pos == null) {
@@ -180,6 +181,5 @@ public class CommunalStoragePacket extends BaseBlockEntityPacket {
                 PlatformAccess.getNetworkMessages().sendToPlayer(new CommunalStorageResponsePacket(town.getAllCommunalStorageItems()), player);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 } 

@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.platform;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import java.util.UUID;
 import java.util.Map;
@@ -23,7 +25,7 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 /**
  * Packet sent from client to server to set a destination for a platform
  */
-public class SetPlatformDestinationPacket {
+public class SetPlatformDestinationPacket implements BCPacket {
     private static final Logger LOGGER = LogManager.getLogger();
     private final BlockPos pos;
     private final UUID platformId;
@@ -66,11 +68,11 @@ public class SetPlatformDestinationPacket {
         return new SetPlatformDestinationPacket(buf);
     }
     
-    public boolean handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             try {
-                Object senderObj = PlatformAccess.getNetwork().getSender(context);
-                if (!(senderObj instanceof ServerPlayer player)) {
+                ServerPlayer player = context.sender();
+                if (player == null) {
                     DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, "SetPlatformDestinationPacket: No player sender");
                     return;
                 }
@@ -169,8 +171,6 @@ public class SetPlatformDestinationPacket {
                 // Don't crash the server, but log the error
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
-        return true;
     }
     
     /**

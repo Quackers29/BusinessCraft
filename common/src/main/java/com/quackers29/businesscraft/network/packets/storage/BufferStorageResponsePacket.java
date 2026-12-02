@@ -3,6 +3,9 @@ package com.quackers29.businesscraft.network.packets.storage;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.Item;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.ClientPacketDispatcher;
+import com.quackers29.businesscraft.network.PacketContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -13,7 +16,7 @@ import java.util.Map;
 /**
  * Client-bound packet that sends the current state of buffer storage to the client.
  */
-public class BufferStorageResponsePacket {
+public class BufferStorageResponsePacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(BufferStorageResponsePacket.class);
     private final Map<Item, Long> bufferItems;
 
@@ -69,10 +72,8 @@ public class BufferStorageResponsePacket {
         return new BufferStorageResponsePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () ->
-                com.quackers29.businesscraft.network.ClientPacketDispatcher.dispatch(this));
-        PlatformAccess.getNetwork().setPacketHandled(context);
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> ClientPacketDispatcher.dispatch(this));
     }
     
     /**

@@ -1,7 +1,8 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
+import com.quackers29.businesscraft.network.PacketContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -12,7 +13,7 @@ import java.util.UUID;
 /**
  * Server → Client: Visit history rows for a town interface block.
  */
-public class VisitHistoryResponsePacket {
+public class VisitHistoryResponsePacket implements BCPacket {
 
     public record Entry(long timestamp, UUID originTownId, String originTownName, int count, BlockPos originPos) {
     }
@@ -65,9 +66,8 @@ public class VisitHistoryResponsePacket {
         return new VisitHistoryResponsePacket(buf);
     }
 
-    public static void handle(VisitHistoryResponsePacket packet, Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> ClientPacketDispatcher.dispatch(packet));
-        PlatformAccess.getNetwork().setPacketHandled(context);
+    public static void handle(VisitHistoryResponsePacket packet, PacketContext context) {
+        context.enqueueWork(() -> ClientPacketDispatcher.dispatch(packet));
     }
 
     public BlockPos getBlockPos() {

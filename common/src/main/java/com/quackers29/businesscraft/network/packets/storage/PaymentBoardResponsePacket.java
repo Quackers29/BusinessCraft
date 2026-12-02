@@ -4,7 +4,9 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.ClientPacketDispatcher;
+import com.quackers29.businesscraft.network.PacketContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -16,7 +18,7 @@ import com.quackers29.businesscraft.town.data.ClaimStatus;
 /**
  * Client-bound packet that sends the current state of payment board rewards to the client.
  */
-public class PaymentBoardResponsePacket {
+public class PaymentBoardResponsePacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(PaymentBoardResponsePacket.class);
     private final List<RewardEntry> rewards;
 
@@ -109,10 +111,8 @@ public class PaymentBoardResponsePacket {
         return new PaymentBoardResponsePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () ->
-                com.quackers29.businesscraft.network.ClientPacketDispatcher.dispatch(this));
-        PlatformAccess.getNetwork().setPacketHandled(context);
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> ClientPacketDispatcher.dispatch(this));
     }
 
     /**

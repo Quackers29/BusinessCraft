@@ -2,7 +2,7 @@ package com.quackers29.businesscraft.network.packets.ui;
 
 import com.quackers29.businesscraft.client.render.world.ClientTownIndicatorCache;
 import com.quackers29.businesscraft.debug.DebugConfig;
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -41,14 +41,13 @@ public class BoundarySyncResponsePacket extends BaseBlockEntityPacket {
         return new BoundarySyncResponsePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             ClientTownIndicatorCache.get().updateBoundaryRadius(pos, boundaryRadius);
             
             DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, 
                 "Boundary sync response for town at {}: updated to boundary radius={}", pos, boundaryRadius);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }
 

@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.network.packets;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
 import net.minecraft.network.FriendlyByteBuf;
@@ -13,7 +14,7 @@ import java.util.function.Consumer;
 /**
  * Packet to sync TradingViewModel from server to client.
  */
-public class TradingViewModelSyncPacket {
+public class TradingViewModelSyncPacket implements BCPacket {
 
     private final TradingViewModel viewModel;
 
@@ -81,10 +82,9 @@ public class TradingViewModelSyncPacket {
         return new TradingViewModelSyncPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             TownDataCacheManager.updateTradingViewModel(viewModel);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

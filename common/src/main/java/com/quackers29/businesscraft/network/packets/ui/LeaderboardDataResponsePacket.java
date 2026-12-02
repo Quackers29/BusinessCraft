@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
 import com.quackers29.businesscraft.town.data.TownLeaderboardData;
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
+import com.quackers29.businesscraft.network.PacketContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import java.util.ArrayList;
@@ -12,7 +13,7 @@ import java.util.UUID;
 /**
  * Server → Client: Send leaderboard data for all towns.
  */
-public class LeaderboardDataResponsePacket {
+public class LeaderboardDataResponsePacket implements BCPacket {
     private final List<TownLeaderboardData> towns;
     private final String currentTownName;
 
@@ -64,9 +65,8 @@ public class LeaderboardDataResponsePacket {
         return new LeaderboardDataResponsePacket(buf);
     }
 
-    public static void handle(LeaderboardDataResponsePacket packet, Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> ClientPacketDispatcher.dispatch(packet));
-        PlatformAccess.getNetwork().setPacketHandled(context);
+    public static void handle(LeaderboardDataResponsePacket packet, PacketContext context) {
+        context.enqueueWork(() -> ClientPacketDispatcher.dispatch(packet));
     }
 
     public String getCurrentTownName() {

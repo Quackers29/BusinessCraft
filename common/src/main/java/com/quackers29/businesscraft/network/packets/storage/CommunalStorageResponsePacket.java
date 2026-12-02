@@ -5,6 +5,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.ClientPacketDispatcher;
+import com.quackers29.businesscraft.network.PacketContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -15,7 +18,7 @@ import java.util.Map;
 /**
  * Client-bound packet that sends the current state of communal storage to the client.
  */
-public class CommunalStorageResponsePacket {
+public class CommunalStorageResponsePacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(CommunalStorageResponsePacket.class);
     private final Map<Item, Long> storageItems;
 
@@ -70,10 +73,8 @@ public class CommunalStorageResponsePacket {
         return new CommunalStorageResponsePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () ->
-                com.quackers29.businesscraft.network.ClientPacketDispatcher.dispatch(this));
-        PlatformAccess.getNetwork().setPacketHandled(context);
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> ClientPacketDispatcher.dispatch(this));
     }
     
     /**

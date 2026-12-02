@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.network.packets.debug;
 
 import net.minecraft.network.FriendlyByteBuf;
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.client.TownDebugOverlay;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +11,7 @@ import java.util.List;
 /**
  * Response packet for town debug data (server -> client)
  */
-public class TownDataResponsePacket {
+public class TownDataResponsePacket implements BCPacket {
     private final List<TownDebugOverlay.TownDebugData> townData;
 
     public TownDataResponsePacket(List<TownDebugOverlay.TownDebugData> townData) {
@@ -65,12 +66,11 @@ public class TownDataResponsePacket {
         return new TownDataResponsePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             // Update the overlay with the received data
             TownDebugOverlay.setTownData(townData);
             // No notification message - silently update the data
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

@@ -4,6 +4,8 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
@@ -13,7 +15,7 @@ import org.slf4j.LoggerFactory;
  * Client-to-server packet requesting a paginated list of contracts for a specific tab.
  * Server responds with ContractListSyncPacket.
  */
-public class RequestContractListPacket {
+public class RequestContractListPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(RequestContractListPacket.class);
     private final String tab; // "auction", "active", "history"
     private final int page;
@@ -53,10 +55,10 @@ public class RequestContractListPacket {
         return new RequestContractListPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (senderObj instanceof ServerPlayer player) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player != null) {
                 net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) player.level();
                 ContractBoard board = ContractBoard.get(level);
 
@@ -96,7 +98,6 @@ public class RequestContractListPacket {
                 PlatformAccess.getNetworkMessages().sendToPlayer(response, player);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     private static ContractSummaryViewModelBuilder.Tab parseTab(String tab) {

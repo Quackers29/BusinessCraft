@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.platform;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -22,7 +24,7 @@ import java.util.UUID;
  * Sets one platform's search radius and spread. The server clamps both, and spread cannot
  * exceed the radius.
  */
-public class SetPlatformAreaPacket {
+public class SetPlatformAreaPacket implements BCPacket {
     private static final Logger LOGGER = LogManager.getLogger();
     private final BlockPos blockPos;
     private final UUID platformId;
@@ -51,10 +53,10 @@ public class SetPlatformAreaPacket {
         return new SetPlatformAreaPacket(buf.readBlockPos(), buf.readUUID(), buf.readInt(), buf.readInt());
     }
 
-    public boolean handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) {
                 return;
             }
             Level level = player.level();
@@ -78,7 +80,5 @@ public class SetPlatformAreaPacket {
             PlatformAccess.getNetworkMessages().sendToAllTrackingChunk(
                     new RefreshPlatformsPacket(blockPos), level, blockPos);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
-        return true;
     }
 }
