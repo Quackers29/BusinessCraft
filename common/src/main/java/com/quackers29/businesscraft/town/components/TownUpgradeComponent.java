@@ -287,7 +287,7 @@ public class TownUpgradeComponent implements TownComponent {
      * reach into a neighbouring town is withheld; the rest of the upgrade applies.
      */
     public void unlockNode(String nodeId) {
-        raiseLevel(nodeId);
+        raiseLevel(nodeId, new HashSet<>());
         if (!town.isLoading()) {
             withholdBlockedBorderGrowth();
         }
@@ -324,7 +324,9 @@ public class TownUpgradeComponent implements TownComponent {
         return Collections.emptyList();
     }
 
-    private void raiseLevel(String nodeId) {
+    /** @param chain the nodes currently being raised, so a cyclic upgrades.csv cannot recurse forever */
+    private void raiseLevel(String nodeId, Set<String> chain) {
+        chain.add(nodeId);
         int lvl = upgradeLevels.getOrDefault(nodeId, 0);
 
         upgradeLevels.put(nodeId, lvl + 1);
@@ -338,18 +340,13 @@ public class TownUpgradeComponent implements TownComponent {
         if (node != null) {
             for (Effect effect : node.getEffects()) {
                 String target = effect.getTarget();
-                // If the effect name matches an existing Upgrade Node, unlock it recursively
-                // Avoid unlocking self to prevent direct loops (though indirect loops A->B->A
-                // still possible)
-                if (!target.equals(nodeId) && UpgradeRegistry.get(target) != null) {
-                    // Chained unlocks trigger a level up for that node too?
-                    // Or typically just "unlock level 1".
-                    // The 'unlockNode' function bumps the level.
-                    // Let's assume chained unlocks bump level.
-                    raiseLevel(target);
+                // An effect naming another upgrade node raises that node too
+                if (!chain.contains(target) && UpgradeRegistry.get(target) != null) {
+                    raiseLevel(target, chain);
                 }
             }
         }
+        chain.remove(nodeId);
     }
 
     private final Map<String, Float> flatModifiers = new HashMap<>(); // Permanent modifiers (e.g. from Biome)

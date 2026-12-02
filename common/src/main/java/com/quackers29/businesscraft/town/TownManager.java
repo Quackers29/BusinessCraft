@@ -67,6 +67,20 @@ public class TownManager {
         return INSTANCES.computeIfAbsent(level, key -> new TownManager(level));
     }
 
+    /** Finds a town in whichever of {@code levels} holds it, or null. */
+    public static <L> Town findTown(Iterable<L> levels, java.util.function.Function<L, TownManager> managers, UUID id) {
+        if (id == null) {
+            return null;
+        }
+        for (L level : levels) {
+            Town town = managers.apply(level).getTown(id);
+            if (town != null) {
+                return town;
+            }
+        }
+        return null;
+    }
+
     /** Test and simulation manager that is not attached to a world. */
     TownManager(TownSavedData savedData) {
         this.level = null;
@@ -367,6 +381,9 @@ public class TownManager {
     }
 
     public void onServerStopping() {
+        if (level != null) {
+            com.quackers29.businesscraft.block.entity.TownInterfaceEntity.flushPendingVisits(level);
+        }
         if (savedData != null) {
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Server stopping, marking {} towns as dirty",
                     savedData.getTowns().size());

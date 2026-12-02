@@ -4,6 +4,7 @@ package com.quackers29.businesscraft.town.data;
 // Minecraft types will be abstracted through platform helpers
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.SlotBasedStorageAccess;
+import com.quackers29.businesscraft.network.PlayerItemExchange;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 import net.minecraft.nbt.CompoundTag;
@@ -188,10 +189,12 @@ public class SlotBasedStorage implements SlotBasedStorageAccess {
     }
     
     /**
-     * Remove a specific amount of an item from storage
+     * Remove a specific amount of an item from storage. Only plain stacks (see
+     * {@link PlayerItemExchange#isPlainStackOf}) take part: a request by item type must never
+     * consume enchanted, named, damaged or contract stacks. Use {@link #removeFromSlot} to take those.
      * @param item Item type to remove
      * @param amount Amount to remove
-     * @return ItemStack containing the removed items, or empty if not enough available
+     * @return Copy of the first stack removed from, holding the removed count; empty if nothing matched
      */
     public ItemStack removeItem(Item item, int amount) {
         if (amount <= 0) {
@@ -204,13 +207,14 @@ public class SlotBasedStorage implements SlotBasedStorageAccess {
         // Remove from slots, starting from first occurrence
         for (int i = 0; i < slotCount && totalRemoved < amount; i++) {
             ItemStack slotStack = slots[i];
-            if (!slotStack.isEmpty() && slotStack.getItem() == item) {
+            if (PlayerItemExchange.isPlainStackOf(slotStack, item)) {
                 int toRemove = Math.min(slotStack.getCount(), amount - totalRemoved);
                 
                 if (result.isEmpty()) {
-                    result = new ItemStack(item, toRemove);
+                    result = slotStack.copy();
+                    result.setCount(toRemove);
                 } else {
-                    result.setCount(result.getCount() + toRemove);
+                    result.grow(toRemove);
                 }
                 
                 slotStack.shrink(toRemove);
@@ -223,6 +227,37 @@ public class SlotBasedStorage implements SlotBasedStorageAccess {
         }
         
         return result;
+    }
+
+    /**
+     * Takes {@code expected.getCount()} items out of one slot, only if the slot still holds that
+     * item with the same tags and at least that many.
+     * @return Full copy (tags preserved) of what was removed, or empty if the slot did not match
+     */
+    public ItemStack removeFromSlot(int index, ItemStack expected) {
+        if (index < 0 || index >= slotCount || expected.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack slotStack = slots[index];
+        if (!ItemStack.isSameItemSameTags(slotStack, expected) || slotStack.getCount() < expected.getCount()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack result = slotStack.split(expected.getCount());
+        if (slotStack.isEmpty()) {
+            slots[index] = ItemStack.EMPTY;
+        }
+        return result;
+    }
+
+    /** Count of {@code item} held in plain stacks, i.e. what {@link #removeItem} can take. */
+    public int getPlainCount(Item item) {
+        int total = 0;
+        for (int i = 0; i < slotCount; i++) {
+            if (PlayerItemExchange.isPlainStackOf(slots[i], item)) {
+                total += slots[i].getCount();
+            }
+        }
+        return total;
     }
     
     /**

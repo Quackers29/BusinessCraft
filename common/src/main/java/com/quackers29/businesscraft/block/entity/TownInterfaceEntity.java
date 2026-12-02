@@ -76,6 +76,7 @@ import com.google.gson.JsonObject;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.ArrayList;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.world.phys.Vec3;
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
 import com.quackers29.businesscraft.platform.Platform;
@@ -148,6 +149,8 @@ public class TownInterfaceEntity extends BlockEntity
     private final TouristVehicleManager touristVehicleManager = new TouristVehicleManager();
 
     private final VisitBuffer visitBuffer = new VisitBuffer();
+    /** Server-side entities holding arrivals that have not been paid out yet. */
+    private static final Set<TownInterfaceEntity> PENDING_VISITS = ConcurrentHashMap.newKeySet();
 
     private final ClientSyncHelper clientSyncHelper = new ClientSyncHelper();
 
@@ -587,7 +590,7 @@ public ViewModelCache getVmCache() {
     @Override
     public void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
-        if (!level.isClientSide()) {
+        if (level != null && !level.isClientSide()) {
             updateFromTownProvider();
         }
         nbtDataHelper.saveToNBT(tag, itemHandler, townId, name, platformManager);
@@ -691,6 +694,11 @@ public ViewModelCache getVmCache() {
                                 visitBuffer,
                                 name,
                                 this::setChanged);
+                        if (visitBuffer.getVisitorCount() > 0) {
+                            PENDING_VISITS.add(this);
+                        } else {
+                            PENDING_VISITS.remove(this);
+                        }
                     }
                 }
             }
@@ -722,7 +730,7 @@ public ViewModelCache getVmCache() {
 
     public String getTownName() {
         if (townId != null) {
-            if (level.isClientSide && name != null) {
+            if ((level == null || level.isClientSide) && name != null) {
                 return name;
             }
             if (level instanceof ServerLevel sLevel1) {
@@ -1036,8 +1044,27 @@ public ViewModelCache getVmCache() {
         }
     }
 
+    /** Pays out every buffered arrival in {@code serverLevel}. Run while the server is stopping. */
+    public static void flushPendingVisits(ServerLevel serverLevel) {
+        for (TownInterfaceEntity entity : new ArrayList<>(PENDING_VISITS)) {
+            if (entity.level == serverLevel) {
+                entity.flushVisitBuffer();
+            }
+        }
+    }
+
+    private void flushVisitBuffer() {
+        PENDING_VISITS.remove(this);
+        if (visitBuffer.getVisitorCount() > 0 && townId != null && level instanceof ServerLevel serverLevel) {
+            visitorProcessingHelper.flushVisitBuffer(visitBuffer, TownManager.get(serverLevel).getTown(townId),
+                    serverLevel, worldPosition);
+        }
+    }
+
     @Override
     public void setRemoved() {
+        // Covers chunk unload; breaking the block removes the town first, so nothing is paid then
+        flushVisitBuffer();
         super.setRemoved();
         touristVehicleManager.clearTrackedVehicles();
         visitorProcessingHelper.clearAll();

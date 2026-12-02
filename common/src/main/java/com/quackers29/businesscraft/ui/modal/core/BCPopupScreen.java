@@ -252,8 +252,11 @@ public class BCPopupScreen extends BCPanel {
                     resultCallback.accept(PopupResult.confirmed(currentInputValue));
                     break;
                 case NUMERIC_INPUT:
-                    int numericValue = currentInputValue.isEmpty() ? 0 : Integer.parseInt(currentInputValue);
-                    resultCallback.accept(PopupResult.confirmed(numericValue));
+                    java.util.OptionalInt numericValue = NumericInput.parse(currentInputValue);
+                    // Out of range or malformed input cancels rather than acting on a different number
+                    resultCallback.accept(numericValue.isPresent()
+                            ? PopupResult.confirmed(numericValue.getAsInt())
+                            : PopupResult.cancelled());
                     break;
                 case CONFIRMATION:
                     resultCallback.accept(PopupResult.confirmed(""));

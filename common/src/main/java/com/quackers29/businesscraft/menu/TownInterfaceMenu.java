@@ -39,7 +39,7 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
     private final Player player;
     private Town town;
     private UUID townId;
-    private boolean needsImmediateSync = true;
+    private final OverviewSyncSchedule overviewSync = new OverviewSyncSchedule();
 
     // Add ContainerData field for syncing values between server and client
     private static final int DATA_TOURIST_COUNT = 1;
@@ -70,7 +70,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
 
     // Settings
     private boolean taxesEnabled = false;
-    private long lastUpdateTick = 0;
 
     /**
      * Constructor for server-side menu creation
@@ -166,8 +165,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
                                     "TownInterfaceMenu: Synced market prices to {}", inv.player.getName().getString());
                         }
                         // --------------------------------------------------------
-
-                        broadcastChanges();
                     }
                 }
             }
@@ -198,8 +195,11 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
 
     @Override
     public void broadcastChanges() {
-        // Force immediate data sync on first broadcast to eliminate initial delay
-        if (needsImmediateSync && level != null && !level.isClientSide()) {
+        if (level instanceof ServerLevel serverLevel) {
+            // Re-resolve every time: the town can be removed while the menu is open
+            town = townId == null ? null : TownManager.get(serverLevel).getTown(townId);
+        }
+        if (level != null && !level.isClientSide() && overviewSync.takeDue(town != null, level.getGameTime())) {
             updateDataSlots();
 
             // Send Town Overview Sync Packet (moved from constructor to avoid race
@@ -240,10 +240,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
             if (this.player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
                 PlatformAccess.getNetworkMessages().sendToPlayer(syncPacket, serverPlayer);
             }
-        }
-        if (level != null && !level.isClientSide() && level.getGameTime() - lastUpdateTick >= 20) {
-            updateDataSlots();
-            lastUpdateTick = level.getGameTime();
         }
         super.broadcastChanges();
     }

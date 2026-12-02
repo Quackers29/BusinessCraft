@@ -670,6 +670,7 @@ public class TouristEntity extends Villager {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        TouristOfferStore.write(tag, customOffers);
         tag.putInt("ExpiryTicks", expiryTicks);
         tag.putBoolean("HasNotifiedOrigin", hasNotifiedOriginTown);
         tag.putLong("SpawnTime", spawnTime);
@@ -803,6 +804,8 @@ public class TouristEntity extends Villager {
 
         syncSkinTierFromLevel();
         refreshSyncedLabels();
+        // Last, so nothing above can leave freshly stocked deals behind
+        this.customOffers = TouristOfferStore.read(tag);
     }
 
     @Nullable

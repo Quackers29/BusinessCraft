@@ -244,7 +244,9 @@ public class ForgeItemHandlerHelper implements ItemHandlerHelper {
                 // Empty slot - can insert
                 int maxInsert = Math.min(stack.getMaxStackSize(), stack.getCount());
                 if (!simulate) {
-                    storage.setSlot(slot, new ItemStack(stack.getItem(), maxInsert));
+                    ItemStack placed = stack.copy();
+                    placed.setCount(maxInsert);
+                    storage.setSlot(slot, placed);
                     onContentsChanged(slot);
                 }
                 
@@ -294,7 +296,8 @@ public class ForgeItemHandlerHelper implements ItemHandlerHelper {
             }
             
             int extractCount = Math.min(amount, slotStack.getCount());
-            ItemStack extracted = new ItemStack(slotStack.getItem(), extractCount);
+            ItemStack extracted = slotStack.copy();
+            extracted.setCount(extractCount);
             
             if (!simulate) {
                 ItemStack remaining = slotStack.copy();

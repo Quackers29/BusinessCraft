@@ -75,6 +75,13 @@ public abstract class Contract {
 
     protected Map<UUID, String> bidderNames = new HashMap<>();
 
+    public void removeBid(UUID bidder) {
+        bids.remove(bidder);
+        if (bidderNames != null) {
+            bidderNames.remove(bidder);
+        }
+    }
+
     public void addBid(UUID bidder, String name, float amount) {
         bids.put(bidder, Math.max(bids.getOrDefault(bidder, 0f), amount));
         if (name != null) {

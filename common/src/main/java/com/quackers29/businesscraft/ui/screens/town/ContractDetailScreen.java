@@ -220,7 +220,7 @@ public class ContractDetailScreen extends Screen {
         // Type
         String contractType = hasDetail ? detailViewModel.getContractType() : "sell";
         g.drawString(font, "Type:", x + 10, textY, labelColor);
-        g.drawString(font, contractType.substring(0, 1).toUpperCase() + contractType.substring(1), x + 80, textY, valueColor);
+        g.drawString(font, ContractDisplayText.capitalise(contractType), x + 80, textY, valueColor);
         textY += 15;
 
         // Resource & Quantity
@@ -347,8 +347,7 @@ public class ContractDetailScreen extends Screen {
                 if (detailViewModel.getDeliveryProgressDisplay() != null) {
                     g.drawString(font, "Progress:", x + 20, textY, labelColor);
                     String progress = detailViewModel.getDeliveryProgressDisplay();
-                    int progressColor = progress.contains("/") && progress.split("/")[0].trim().equals(progress.split("/")[1].trim())
-                            ? UiTheme.ON_BG : UiTheme.GOLD;
+                    int progressColor = ContractDisplayText.isProgressComplete(progress) ? UiTheme.ON_BG : UiTheme.GOLD;
                     g.drawString(font, progress, x + 90, textY, progressColor);
                 }
             } else {

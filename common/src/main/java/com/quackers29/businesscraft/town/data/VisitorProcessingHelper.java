@@ -126,6 +126,21 @@ public class VisitorProcessingHelper {
     }
 
     /**
+     * Pays out buffered arrivals now, without waiting for the batching timeout. Their tourists are
+     * already gone, so this must run before the buffer is lost on unload or shutdown.
+     *
+     * @param serverLevel null when there is no world to notify (tests)
+     */
+    public void flushVisitBuffer(VisitBuffer visitBuffer, Town thisTown, ServerLevel serverLevel,
+            BlockPos townBlockPos) {
+        if (thisTown == null || visitBuffer.getVisitorCount() == 0) {
+            return;
+        }
+        // No change callback: the block entity may be unloading and must not push block updates
+        processVisitBuffer(visitBuffer, thisTown, thisTown, serverLevel, townBlockPos, thisTown.getName(), null);
+    }
+
+    /**
      * Processes an individual visitor villager
      * 
      * @param villager     The villager to process
@@ -335,7 +350,7 @@ public class VisitorProcessingHelper {
                 }
 
                 // Send grouped notification with payment and milestone information
-                if (ConfigLoader.notifyOnTouristDeparture) {
+                if (serverLevel != null && ConfigLoader.notifyOnTouristDeparture) {
                     String progress = JourneyProgress.arrivalDetail(
                             averageDistance,
                             ConfigLoader.touristLevelDistances,
@@ -363,7 +378,7 @@ public class VisitorProcessingHelper {
         }
 
         // Ensure data is saved
-        TownManager.get(serverLevel).markDirty();
+        thisTown.markDirty();
     }
 
     /**
@@ -531,7 +546,7 @@ public class VisitorProcessingHelper {
     }
 
     private String resolveTownName(ServerLevel serverLevel, UUID townId) {
-        if (townId == null)
+        if (townId == null || serverLevel == null)
             return "Unknown";
 
         Town town = TownManager.get(serverLevel).getTown(townId);
