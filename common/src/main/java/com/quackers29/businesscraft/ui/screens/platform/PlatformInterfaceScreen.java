@@ -266,7 +266,7 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
         String dest = destinationChipLabel(platform);
         int chipY = panelY + (tight ? 22 : 32);
         int chipX = panelX + 4 + backSize() + 6;
-        String state = enabled ? "Enabled" : "Disabled";
+        String state = toggleLabel(enabled);
         if (panelW < 360) {
             chip(graphics, chipX, chipY, state, enabled ? ON_FG : OFF_FG, enabled ? ON_BG : OFF_BG);
             String rest = (path ? "Path set" : "No path") + "  ·  " + dest;
@@ -274,11 +274,16 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
             graphics.drawString(this.font, fit(rest, panelW - (chipX - panelX) - stateW - 8),
                     chipX + stateW, chipY + 4, MUTED, false);
         } else {
-            chip(graphics, chipX, chipY, enabled ? "Enabled" : "Disabled",
+            chip(graphics, chipX, chipY, state,
                     enabled ? ON_FG : OFF_FG, enabled ? ON_BG : OFF_BG);
             chip(graphics, panelX + 110, chipY, path ? "Path set" : "No path", path ? GREEN : GOLD, SECTION);
             chip(graphics, panelX + 200, chipY, dest, GOLD, SECTION);
         }
+    }
+
+    /** Toggles name the current state, matching their colour. */
+    private static String toggleLabel(boolean enabled) {
+        return enabled ? "Enabled" : "Disabled";
     }
 
     private int countAllowed() {
@@ -323,7 +328,7 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
         int gap = tight ? 4 : 14;
         y = sectionTitle(graphics, x, y, "Platform");
         boolean on = platform.isEnabled();
-        control(graphics, "toggle", on ? "Disable platform" : "Enable platform",
+        control(graphics, "toggle", toggleLabel(on),
                 x, y, Math.min(180, inner), buttonH, mouseX, mouseY, true,
                 on ? ON_BG : OFF_BG, on ? ON_FG : OFF_FG);
         y += buttonH + gap;

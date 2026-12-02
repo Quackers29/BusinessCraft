@@ -271,15 +271,9 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
 
         int buttonWidth = tradeButtonWidth();
         int buttonHeight = tradeButtonHeight();
-        int buttonColor = !hasItemsToTrade
-                ? com.quackers29.businesscraft.ui.theme.UiTheme.BUTTON
-                : (isHovered ? com.quackers29.businesscraft.ui.theme.UiTheme.BUTTON_HOVER
-                        : com.quackers29.businesscraft.ui.theme.UiTheme.ON_BG);
-        int labelColor = !hasItemsToTrade
-                ? com.quackers29.businesscraft.ui.theme.UiTheme.MUTED
-                : com.quackers29.businesscraft.ui.theme.UiTheme.ON_FG;
+        TradeButtonStyle style = TradeButtonStyle.of(hasItemsToTrade, isHovered);
 
-        guiGraphics.fill(x, y, x + buttonWidth, y + buttonHeight, buttonColor);
+        guiGraphics.fill(x, y, x + buttonWidth, y + buttonHeight, style.fill());
         InventoryRenderer.drawBorder(guiGraphics, x, y, buttonWidth, buttonHeight,
                 com.quackers29.businesscraft.ui.theme.UiTheme.LINE, 1);
 
@@ -287,7 +281,7 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
         int textWidth = this.font.width(buttonText);
         int textX = x + (buttonWidth - textWidth) / 2;
         int textY = y + (buttonHeight - 8) / 2;
-        guiGraphics.drawString(this.font, buttonText, textX, textY, labelColor, false);
+        guiGraphics.drawString(this.font, buttonText, textX, textY, style.label(), false);
     }
 
     private int tradeButtonWidth() {
