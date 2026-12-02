@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.network.packets.ui;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -32,7 +33,7 @@ public class VisitHistoryResponsePacket implements BCPacket {
 
     public VisitHistoryResponsePacket(FriendlyByteBuf buf) {
         this.blockPos = buf.readBlockPos();
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
         List<Entry> loaded = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
             long timestamp = buf.readLong();

@@ -1,4 +1,5 @@
 package com.quackers29.businesscraft.town.viewmodel;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.town.viewmodel.IViewModel;
 
 import net.minecraft.network.FriendlyByteBuf;
@@ -187,8 +188,8 @@ public class UpgradeStatusViewModel implements IViewModel {
 
     public UpgradeStatusViewModel(FriendlyByteBuf buf) {
         // Read upgrade info
-        int count = buf.readInt();
-        this.upgradeInfo = new HashMap<>();
+        int count = ServerPacketGuards.readBoundedSize(buf);
+        this.upgradeInfo = new HashMap<>(count);
 
         for (int i = 0; i < count; i++) {
             UpgradeDisplayInfo info = new UpgradeDisplayInfo(buf);
@@ -196,20 +197,20 @@ public class UpgradeStatusViewModel implements IViewModel {
         }
 
         // Read sorted lists
-        int unlockedCount = buf.readInt();
-        this.unlockedUpgradeIds = new ArrayList<>();
+        int unlockedCount = ServerPacketGuards.readBoundedSize(buf);
+        this.unlockedUpgradeIds = new ArrayList<>(unlockedCount);
         for (int i = 0; i < unlockedCount; i++) {
             this.unlockedUpgradeIds.add(buf.readUtf());
         }
 
-        int researchableCount = buf.readInt();
-        this.researchableUpgradeIds = new ArrayList<>();
+        int researchableCount = ServerPacketGuards.readBoundedSize(buf);
+        this.researchableUpgradeIds = new ArrayList<>(researchableCount);
         for (int i = 0; i < researchableCount; i++) {
             this.researchableUpgradeIds.add(buf.readUtf());
         }
 
-        int lockedCount = buf.readInt();
-        this.lockedUpgradeIds = new ArrayList<>();
+        int lockedCount = ServerPacketGuards.readBoundedSize(buf);
+        this.lockedUpgradeIds = new ArrayList<>(lockedCount);
         for (int i = 0; i < lockedCount; i++) {
             this.lockedUpgradeIds.add(buf.readUtf());
         }

@@ -87,5 +87,7 @@ public class OpenContractBoardPacket implements BCPacket {
             }
         });
     }
+
+    public BlockPos getBlockPos() { return blockPos; }
 }
 

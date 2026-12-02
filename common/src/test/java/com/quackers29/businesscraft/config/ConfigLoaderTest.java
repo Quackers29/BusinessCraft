@@ -61,6 +61,12 @@ class ConfigLoaderTest {
     private List<String> savedTownNames;
     private Map<Integer, List<String>> savedMilestoneRewards;
 
+    private double savedMaxInteractionReach;
+    private int savedAdminPermissionLevel, savedMaxTownNameLength, savedMaxPlatformNameLength;
+    private int savedMaxPacketStringLength, savedMaxContractPageSize, savedMaxContractPageIndex;
+    private int savedMaxStorageSlotIndex, savedMaxItemTransferCount, savedMaxPacketCollectionSize;
+    private float savedMaxBidAmount;
+
     private Path tempDir;
     private Path configFile; // businesscraft.toml inside tempDir
 
@@ -119,6 +125,18 @@ class ConfigLoaderTest {
 
         savedDisplayTimezone = ConfigLoader.displayTimezone;
         savedResearchEnabled = ConfigLoader.researchEnabled;
+
+        savedMaxInteractionReach = ConfigLoader.maxInteractionReach;
+        savedAdminPermissionLevel = ConfigLoader.adminPermissionLevel;
+        savedMaxTownNameLength = ConfigLoader.maxTownNameLength;
+        savedMaxPlatformNameLength = ConfigLoader.maxPlatformNameLength;
+        savedMaxPacketStringLength = ConfigLoader.maxPacketStringLength;
+        savedMaxContractPageSize = ConfigLoader.maxContractPageSize;
+        savedMaxContractPageIndex = ConfigLoader.maxContractPageIndex;
+        savedMaxStorageSlotIndex = ConfigLoader.maxStorageSlotIndex;
+        savedMaxItemTransferCount = ConfigLoader.maxItemTransferCount;
+        savedMaxBidAmount = ConfigLoader.maxBidAmount;
+        savedMaxPacketCollectionSize = ConfigLoader.maxPacketCollectionSize;
 
         // Fresh temp dir for this test (platform will point here)
         tempDir = Files.createTempDirectory("bc-config-test-");
@@ -185,6 +203,18 @@ class ConfigLoaderTest {
 
         ConfigLoader.displayTimezone = savedDisplayTimezone;
         ConfigLoader.researchEnabled = savedResearchEnabled;
+
+        ConfigLoader.maxInteractionReach = savedMaxInteractionReach;
+        ConfigLoader.adminPermissionLevel = savedAdminPermissionLevel;
+        ConfigLoader.maxTownNameLength = savedMaxTownNameLength;
+        ConfigLoader.maxPlatformNameLength = savedMaxPlatformNameLength;
+        ConfigLoader.maxPacketStringLength = savedMaxPacketStringLength;
+        ConfigLoader.maxContractPageSize = savedMaxContractPageSize;
+        ConfigLoader.maxContractPageIndex = savedMaxContractPageIndex;
+        ConfigLoader.maxStorageSlotIndex = savedMaxStorageSlotIndex;
+        ConfigLoader.maxItemTransferCount = savedMaxItemTransferCount;
+        ConfigLoader.maxBidAmount = savedMaxBidAmount;
+        ConfigLoader.maxPacketCollectionSize = savedMaxPacketCollectionSize;
 
         // Best-effort cleanup of temp test dir
         try {
@@ -290,6 +320,18 @@ class ConfigLoaderTest {
         assertEquals("UTC", ConfigLoader.displayTimezone);
         assertFalse(ConfigLoader.researchEnabled);
         assertTrue(ConfigLoader.touristSystemEnabled);
+
+        assertEquals(8.0, ConfigLoader.maxInteractionReach, 1e-9);
+        assertEquals(2, ConfigLoader.adminPermissionLevel);
+        assertEquals(30, ConfigLoader.maxTownNameLength);
+        assertEquals(32, ConfigLoader.maxPlatformNameLength);
+        assertEquals(128, ConfigLoader.maxPacketStringLength);
+        assertEquals(100, ConfigLoader.maxContractPageSize);
+        assertEquals(10000, ConfigLoader.maxContractPageIndex);
+        assertEquals(64, ConfigLoader.maxStorageSlotIndex);
+        assertEquals(64, ConfigLoader.maxItemTransferCount);
+        assertEquals(1_000_000.0f, ConfigLoader.maxBidAmount, 1e-3f);
+        assertEquals(4096, ConfigLoader.maxPacketCollectionSize);
     }
 
     @Test
@@ -598,6 +640,36 @@ class ConfigLoaderTest {
         assertEquals(0.35, ConfigLoader.touristAutoRandomness, 1e-9);
         assertEquals(0.75, ConfigLoader.touristAutoDistanceBias, 1e-9);
         assertEquals(4, ConfigLoader.touristAutoRideOnMaxSkips);
+    }
+
+    @Test
+    void loadConfig_networkSettings_overrideAndClampInvalidValues() throws IOException {
+        writeToml("""
+            [network]
+            maxInteractionReach = 12.5
+            adminPermissionLevel = 3
+            maxTownNameLength = 40
+            maxPlatformNameLength = 48
+            maxPacketStringLength = 256
+            maxContractPageSize = 50
+            maxContractPageIndex = 500
+            maxStorageSlotIndex = 36
+            maxItemTransferCount = 32
+            maxBidAmount = 250000.0
+            maxPacketCollectionSize = 1024
+            """);
+        ConfigLoader.loadConfig();
+        assertEquals(12.5, ConfigLoader.maxInteractionReach, 1e-9);
+        assertEquals(3, ConfigLoader.adminPermissionLevel);
+        assertEquals(40, ConfigLoader.maxTownNameLength);
+        assertEquals(48, ConfigLoader.maxPlatformNameLength);
+        assertEquals(256, ConfigLoader.maxPacketStringLength);
+        assertEquals(50, ConfigLoader.maxContractPageSize);
+        assertEquals(500, ConfigLoader.maxContractPageIndex);
+        assertEquals(36, ConfigLoader.maxStorageSlotIndex);
+        assertEquals(32, ConfigLoader.maxItemTransferCount);
+        assertEquals(250_000.0f, ConfigLoader.maxBidAmount, 1e-3f);
+        assertEquals(1024, ConfigLoader.maxPacketCollectionSize);
     }
 
     @Test

@@ -71,5 +71,7 @@ public class OpenTownInterfacePacket implements BCPacket {
             }
         });
     }
+
+    public BlockPos getBlockPos() { return blockPos; }
 }
 

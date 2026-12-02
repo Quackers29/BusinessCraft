@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.network.packets.ui;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -56,7 +57,7 @@ public class TownOverviewSyncPacket implements BCPacket {
         this.totalTouristDistance = buf.readDouble();
         this.borderRadius = buf.readFloat();
 
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
         this.activeProductions = new HashMap<>(size);
         for (int i = 0; i < size; i++) {
             String key = buf.readUtf();
@@ -64,7 +65,7 @@ public class TownOverviewSyncPacket implements BCPacket {
             this.activeProductions.put(key, val);
         }
 
-        int upgradesSize = buf.readInt();
+        int upgradesSize = ServerPacketGuards.readBoundedSize(buf);
         this.upgradeLevels = new HashMap<>(upgradesSize);
         for (int i = 0; i < upgradesSize; i++) {
             String key = buf.readUtf();
@@ -72,7 +73,7 @@ public class TownOverviewSyncPacket implements BCPacket {
             this.upgradeLevels.put(key, lvl);
         }
 
-        int scoresSize = buf.readInt();
+        int scoresSize = ServerPacketGuards.readBoundedSize(buf);
         this.aiScores = new HashMap<>(scoresSize);
         for (int i = 0; i < scoresSize; i++) {
             String key = buf.readUtf();
@@ -127,4 +128,18 @@ public class TownOverviewSyncPacket implements BCPacket {
             }
         });
     }
+
+    public float getHappiness() { return happiness; }
+    public String getBiome() { return biome; }
+    public String getBiomeVariant() { return biomeVariant; }
+    public String getCurrentResearch() { return currentResearch; }
+    public float getResearchProgress() { return researchProgress; }
+    public int getDailyTickInterval() { return dailyTickInterval; }
+    public Map<String, Float> getActiveProductions() { return activeProductions; }
+    public Map<String, Integer> getUpgradeLevels() { return upgradeLevels; }
+    public float getPopulationCap() { return populationCap; }
+    public long getTotalTouristsArrived() { return totalTouristsArrived; }
+    public double getTotalTouristDistance() { return totalTouristDistance; }
+    public float getBorderRadius() { return borderRadius; }
+    public Map<String, Float> getAiScores() { return aiScores; }
 }

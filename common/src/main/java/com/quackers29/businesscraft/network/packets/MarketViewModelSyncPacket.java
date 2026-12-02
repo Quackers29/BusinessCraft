@@ -81,4 +81,8 @@ public class MarketViewModelSyncPacket implements BCPacket {
                 marketViewModel.getMarketStatus());
         });
     }
+
+    public MarketViewModel getMarketViewModel() {
+        return marketViewModel;
+    }
 }

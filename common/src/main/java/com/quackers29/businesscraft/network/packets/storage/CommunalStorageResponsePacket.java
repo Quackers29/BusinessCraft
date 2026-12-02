@@ -8,11 +8,14 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,18 +30,16 @@ public class CommunalStorageResponsePacket implements BCPacket {
     }
 
     public CommunalStorageResponsePacket(FriendlyByteBuf buf) {
-        this.storageItems = new HashMap<>();
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
+        this.storageItems = new HashMap<>(size);
         for (int i = 0; i < size; i++) {
             String itemId = buf.readUtf();
             long count = buf.readLong();
             try {
                 ResourceLocation resourceLocation = new ResourceLocation(itemId);
                 Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
-                if (itemObj instanceof net.minecraft.world.item.Item item) {
-                    if (item != null) {
-                        storageItems.put(item, count);
-                    }
+                if (itemObj instanceof Item item) {
+                    storageItems.put(item, count);
                 }
             } catch (Exception e) {
                 LOGGER.error("Error decoding item: {}", itemId, e);
@@ -47,16 +48,18 @@ public class CommunalStorageResponsePacket implements BCPacket {
     }
 
     public void toBytes(FriendlyByteBuf buf) {
-        buf.writeInt(storageItems.size());
-        storageItems.forEach((item, count) -> {
-            Object itemIdObj = PlatformAccess.getRegistry().getItemKey(item);
-            if (itemIdObj instanceof net.minecraft.resources.ResourceLocation itemId) {
-                if (itemId != null) {
-                    buf.writeUtf(itemId.toString());
-                    buf.writeLong(count);
-                }
+        List<Map.Entry<String, Long>> entries = new ArrayList<>(storageItems.size());
+        for (Map.Entry<Item, Long> entry : storageItems.entrySet()) {
+            Object itemIdObj = PlatformAccess.getRegistry().getItemKey(entry.getKey());
+            if (itemIdObj instanceof ResourceLocation itemId) {
+                entries.add(Map.entry(itemId.toString(), entry.getValue()));
             }
-        });
+        }
+        buf.writeInt(entries.size());
+        for (Map.Entry<String, Long> entry : entries) {
+            buf.writeUtf(entry.getKey());
+            buf.writeLong(entry.getValue());
+        }
     }
     
     /**

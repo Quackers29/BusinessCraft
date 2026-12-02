@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 
 import java.util.UUID;
 import java.util.Set;
@@ -108,7 +109,7 @@ public class TownPlatformDataResponsePacket implements BCPacket {
             packet.setTownInfo(townName, population, touristCount, boundaryRadius);
         }
 
-        int platformCount = buf.readInt();
+        int platformCount = ServerPacketGuards.readBoundedSize(buf);
         for (int i = 0; i < platformCount; i++) {
             UUID platformId = buf.readUUID();
             String name = buf.readUtf(MAX_STRING_LENGTH);
@@ -120,8 +121,8 @@ public class TownPlatformDataResponsePacket implements BCPacket {
             boolean hasEndPos = buf.readBoolean();
             BlockPos endPos = hasEndPos ? buf.readBlockPos() : null;
 
-            int destCount = buf.readInt();
-            Set<UUID> enabledDestinations = new java.util.HashSet<>();
+            int destCount = ServerPacketGuards.readBoundedSize(buf);
+            Set<UUID> enabledDestinations = new java.util.HashSet<>(destCount);
             for (int j = 0; j < destCount; j++) {
                 enabledDestinations.add(buf.readUUID());
             }

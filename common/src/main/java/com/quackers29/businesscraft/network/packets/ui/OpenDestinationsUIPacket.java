@@ -59,4 +59,7 @@ public class OpenDestinationsUIPacket implements BCPacket {
             }
         });
     }
+
+    public BlockPos getBlockPos() { return blockPos; }
+    public UUID getPlatformId() { return platformId; }
 }

@@ -49,5 +49,7 @@ public class BoundarySyncResponsePacket extends BaseBlockEntityPacket {
                 "Boundary sync response for town at {}: updated to boundary radius={}", pos, boundaryRadius);
         });
     }
+
+    public int getBoundaryRadius() { return boundaryRadius; }
 }
 

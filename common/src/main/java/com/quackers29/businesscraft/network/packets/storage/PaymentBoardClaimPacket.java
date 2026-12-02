@@ -185,4 +185,8 @@ public class PaymentBoardClaimPacket implements BCPacket {
                     "§cError: Failed to process claim request"));
         }
     }
+
+    public BlockPos getTownBlockPos() { return townBlockPos; }
+    public UUID getRewardId() { return rewardId; }
+    public boolean isToBuffer() { return toBuffer; }
 }

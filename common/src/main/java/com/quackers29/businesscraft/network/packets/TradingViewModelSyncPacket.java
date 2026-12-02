@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.network.packets;
 
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
 import net.minecraft.network.FriendlyByteBuf;
@@ -27,9 +28,9 @@ public class TradingViewModelSyncPacket implements BCPacket {
         String currencyName = buf.readUtf();
         String lastUpdated = buf.readUtf();
 
-        // Read map size
-        int size = buf.readInt();
-        Map<String, TradingViewModel.TradingResourceInfo> map = new HashMap<>();
+        // Read map size (bounded)
+        int size = ServerPacketGuards.readBoundedSize(buf);
+        Map<String, TradingViewModel.TradingResourceInfo> map = new HashMap<>(size);
 
         for (int i = 0; i < size; i++) {
             String id = buf.readUtf();
@@ -86,5 +87,9 @@ public class TradingViewModelSyncPacket implements BCPacket {
         context.enqueueWork(() -> {
             TownDataCacheManager.updateTradingViewModel(viewModel);
         });
+    }
+
+    public TradingViewModel getViewModel() {
+        return viewModel;
     }
 }

@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.town.data.TownLeaderboardData;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import java.util.ArrayList;
@@ -24,7 +25,7 @@ public class LeaderboardDataResponsePacket implements BCPacket {
 
     public LeaderboardDataResponsePacket(FriendlyByteBuf buf) {
         this.currentTownName = buf.readUtf();
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
         this.towns = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
             UUID townId = buf.readUUID();

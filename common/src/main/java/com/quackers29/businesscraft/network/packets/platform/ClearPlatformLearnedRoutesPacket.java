@@ -61,4 +61,7 @@ public class ClearPlatformLearnedRoutesPacket implements BCPacket {
             RefreshDestinationsPacket.sendForPlatform(player, townCentrePos, platformId, townInterface, platform);
         });
     }
+
+    public BlockPos getTownCentrePos() { return townCentrePos; }
+    public UUID getPlatformId() { return platformId; }
 }

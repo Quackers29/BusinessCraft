@@ -51,5 +51,7 @@ public class OpenPaymentBoardPacket implements BCPacket {
             }
         });
     }
+
+    public BlockPos getPos() { return pos; }
 }
 

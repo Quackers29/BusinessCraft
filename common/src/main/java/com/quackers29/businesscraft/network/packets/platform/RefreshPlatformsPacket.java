@@ -114,4 +114,6 @@ public class RefreshPlatformsPacket implements BCPacket {
             // Don't crash the client, but log the error
         }
     }
+
+    public BlockPos getPos() { return pos; }
 }

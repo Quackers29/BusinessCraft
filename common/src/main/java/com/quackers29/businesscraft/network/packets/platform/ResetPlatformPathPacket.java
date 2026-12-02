@@ -87,4 +87,7 @@ public class ResetPlatformPathPacket implements BCPacket {
             }
         });
     }
+
+    public BlockPos getTownInterfacePos() { return townInterfacePos; }
+    public UUID getPlatformId() { return platformId; }
 } 

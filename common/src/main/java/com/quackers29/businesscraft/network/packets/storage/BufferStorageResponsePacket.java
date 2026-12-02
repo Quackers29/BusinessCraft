@@ -6,11 +6,15 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
+import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -25,21 +29,19 @@ public class BufferStorageResponsePacket implements BCPacket {
     }
 
     public BufferStorageResponsePacket(FriendlyByteBuf buf) {
-        this.bufferItems = new HashMap<>();
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
+        this.bufferItems = new HashMap<>(size);
         for (int i = 0; i < size; i++) {
             String itemName = buf.readUtf();
             long count = buf.readLong();
-            
+
             // Get the item from the registry
             try {
-                Object itemObj = PlatformAccess.getRegistry().getItem(new net.minecraft.resources.ResourceLocation(itemName));
-                if (itemObj instanceof net.minecraft.world.item.Item item) {
-                    if (item != null) {
-                        bufferItems.put(item, count);
-                    } else {
-                        LOGGER.warn("Failed to find item {} in registry", itemName);
-                    }
+                Object itemObj = PlatformAccess.getRegistry().getItem(new ResourceLocation(itemName));
+                if (itemObj instanceof Item item) {
+                    bufferItems.put(item, count);
+                } else {
+                    LOGGER.warn("Failed to find item {} in registry", itemName);
                 }
             } catch (Exception e) {
                 LOGGER.error("Error decoding item: {}", itemName, e);
@@ -48,12 +50,16 @@ public class BufferStorageResponsePacket implements BCPacket {
     }
 
     public void toBytes(FriendlyByteBuf buf) {
-        buf.writeInt(bufferItems.size());
+        List<Map.Entry<String, Long>> entries = new ArrayList<>(bufferItems.size());
         for (Map.Entry<Item, Long> entry : bufferItems.entrySet()) {
             Object itemIdObj = PlatformAccess.getRegistry().getItemKey(entry.getKey());
-            if (itemIdObj instanceof net.minecraft.resources.ResourceLocation itemId) {
-                buf.writeUtf(itemId.toString());
+            if (itemIdObj instanceof ResourceLocation itemId) {
+                entries.add(Map.entry(itemId.toString(), entry.getValue()));
             }
+        }
+        buf.writeInt(entries.size());
+        for (Map.Entry<String, Long> entry : entries) {
+            buf.writeUtf(entry.getKey());
             buf.writeLong(entry.getValue());
         }
     }

@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.town.data.SlotBasedStorage;
 
 /**
@@ -22,8 +23,8 @@ public class BufferSlotStorageResponsePacket implements BCPacket {
     }
 
     public BufferSlotStorageResponsePacket(FriendlyByteBuf buf) {
-        // Read slot count first
-        int slotCount = buf.readInt();
+        // Read slot count first (bounded)
+        int slotCount = ServerPacketGuards.readBoundedSize(buf);
         this.slotStorage = new SlotBasedStorage(slotCount);
         
         // Read NBT data and deserialize

@@ -5,6 +5,7 @@ import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformLearnedRoutes;
@@ -50,7 +51,7 @@ public class RefreshDestinationsPacket implements BCPacket {
         this.platformId = buf.readUUID();
         this.destinationMode = DestinationMode.fromConfig(buf.readUtf(), DestinationMode.AUTO);
 
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
         for (int i = 0; i < size; i++) {
             UUID id = buf.readUUID();
             String name = buf.readUtf();
@@ -63,7 +64,7 @@ public class RefreshDestinationsPacket implements BCPacket {
             townDirections.put(id, direction);
         }
 
-        int learnedSize = buf.readInt();
+        int learnedSize = ServerPacketGuards.readBoundedSize(buf);
         for (int i = 0; i < learnedSize; i++) {
             learnedRoutes.add(new LearnedRouteEntry(buf.readUUID(), buf.readUtf(), buf.readFloat()));
         }
@@ -238,4 +239,13 @@ public class RefreshDestinationsPacket implements BCPacket {
         }
         return "NE";
     }
+
+    public BlockPos getPos() { return pos; }
+    public UUID getPlatformId() { return platformId; }
+    public Map<UUID, String> getTownNames() { return townNames; }
+    public Map<UUID, Boolean> getEnabledState() { return enabledState; }
+    public Map<UUID, Integer> getTownDistances() { return townDistances; }
+    public Map<UUID, String> getTownDirections() { return townDirections; }
+    public DestinationMode getDestinationMode() { return destinationMode; }
+    public List<LearnedRouteEntry> getLearnedRoutes() { return learnedRoutes; }
 }

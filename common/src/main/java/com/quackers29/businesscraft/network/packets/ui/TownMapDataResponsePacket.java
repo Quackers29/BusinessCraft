@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 
 /**
  * Packet containing town map data sent from server to client.
@@ -47,7 +48,7 @@ public class TownMapDataResponsePacket implements BCPacket {
     public static TownMapDataResponsePacket decode(FriendlyByteBuf buf) {
         TownMapDataResponsePacket packet = new TownMapDataResponsePacket();
         
-        int townCount = buf.readInt();
+        int townCount = ServerPacketGuards.readBoundedSize(buf);
         for (int i = 0; i < townCount; i++) {
             UUID id = buf.readUUID();
             String name = buf.readUtf(MAX_STRING_LENGTH);

@@ -4,6 +4,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import com.quackers29.businesscraft.client.TownDebugOverlay;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,7 +20,7 @@ public class TownDataResponsePacket implements BCPacket {
     }
 
     public TownDataResponsePacket(FriendlyByteBuf buf) {
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
         townData = new ArrayList<>(size);
 
         for (int i = 0; i < size; i++) {
@@ -72,5 +73,9 @@ public class TownDataResponsePacket implements BCPacket {
             TownDebugOverlay.setTownData(townData);
             // No notification message - silently update the data
         });
+    }
+
+    public List<TownDebugOverlay.TownDebugData> getTownData() {
+        return townData;
     }
 }
