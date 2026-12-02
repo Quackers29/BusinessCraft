@@ -218,7 +218,7 @@ public class TownPaymentBoard {
     public boolean removeFromBuffer(Item item, long count) {
         if (count <= 0) return true;
 
-        long available = getBufferStorage().getOrDefault(item, 0L);
+        long available = bufferStorage.getPlainCount(item);
         if (available < count) {
             return false;
         }

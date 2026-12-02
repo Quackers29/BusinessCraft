@@ -19,6 +19,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `tourists.arrivalDwellTicks` (default 40) and `tourists.arrivalStillThreshold` (default 0.001): how long, and how still, a tourist must stand on a platform before the arrival is paid. Arrivals are checked every 40 ticks, so the dwell rounds up to that.
 
 ### Fixed
+- Data loss, duplication and crash fixes (v1.0 follow-up Phase 1):
+  - Payment buffer changes made by the storage packets are mirrored into the hopper handler at once, and the handler now follows any town-side change even when it holds items, so a hopper pull can no longer write stale slots back (duplicating withdrawals or wiping deposits). Removing items by type only takes plain stacks, so contract, enchanted and named stacks are never consumed or returned stripped. The Forge storage wrapper keeps tags on insert and extract.
 - Network security & codec robustness (Phase 4):
   - Enforced configurable reach and loaded-chunk checks on previously unguarded C2S packets (`TradeResourcePacket`, `PaymentBoardRequestPacket`, `PersonalStorageRequestPacket`, `PlayerExitUIPacket`, `VisitHistoryRequestPacket`) and prevented unloaded-chunk force-loading in `BoundarySyncRequestPacket`, `RequestTownPlatformDataPacket`, and `SetPlatformEnabledPacket`; removed unguarded `BaseBlockEntityPacket.handlePacket`.
   - Required configured OP permission level (`network.adminPermissionLevel`, default 2) on `RequestTownDataPacket`.
