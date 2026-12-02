@@ -297,7 +297,7 @@ public class ContractBoard {
                 sc.getWinningTownId() == null ? courierId.toString() : sc.getWinningTownId().toString(),
                 destTown == null ? destTownName : destTown.getName());
 
-        // Cargo is split into valid stacks: a single stack above 127 would not survive saving.
+        // Cargo is split into stacks of at most the item's max stack size.
         java.util.List<net.minecraft.world.item.ItemStack> rewards = com.quackers29.businesscraft.util.ContractItemHelper
                 .createContractItems(
                         sc.getResourceId(),

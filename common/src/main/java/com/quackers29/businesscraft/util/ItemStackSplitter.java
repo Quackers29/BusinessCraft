@@ -6,17 +6,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Splits oversized item counts into valid stacks.
- * Vanilla {@code ItemStack.save} writes {@code Count} as a signed byte, so a stack above
- * {@link Byte#MAX_VALUE} is corrupted on save/load (128-255 go negative and vanish, 256+ wrap).
+ * Splits oversized item counts into stacks of at most the item's own
+ * {@link ItemStack#getMaxStackSize()}. Vanilla {@code ItemStack.save} writes {@code Count}
+ * as a signed byte, so a single stack above 127 is also corrupted on save/load; splitting
+ * by max stack size (64 for most vanilla items) keeps counts safely persistable.
  */
 public final class ItemStackSplitter {
     private ItemStackSplitter() {
     }
 
-    /** Largest count that survives a save/load round trip for this stack. */
+    /** Largest count that can be stored in one stack of this item. */
     public static int maxPersistableCount(ItemStack template) {
-        return Math.max(1, Math.min(template.getMaxStackSize(), Byte.MAX_VALUE));
+        return Math.max(1, template.getMaxStackSize());
     }
 
     /** Splits {@code count} copies of {@code template} (tags kept) into stacks that persist safely. */

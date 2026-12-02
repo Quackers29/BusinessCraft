@@ -63,7 +63,7 @@ public class ContractItemHelper {
 
     /**
      * Creates the cargo for a contract as one or more stacks, each within the persistable
-     * stack size (a single stack above 127 would be corrupted by the signed-byte Count).
+     * {@link ItemStack#getMaxStackSize()} (a single oversized stack would also be corrupted by the signed-byte Count).
      * Every stack carries the same contract data; each item delivers one unit.
      */
     public static List<ItemStack> createContractItems(String resourceType, long quantity,

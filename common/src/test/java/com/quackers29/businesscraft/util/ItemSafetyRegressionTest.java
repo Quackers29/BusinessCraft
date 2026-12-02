@@ -54,9 +54,11 @@ class ItemSafetyRegressionTest {
         List<ItemStack> stacks = ItemStackSplitter.split(new ItemStack(Items.EMERALD), 320);
 
         assertEquals(320, total(stacks));
+        assertEquals(64, stacks.get(0).getMaxStackSize());
         for (ItemStack s : stacks) {
             assertTrue(s.getCount() <= s.getMaxStackSize());
         }
+        assertEquals(5, stacks.size());
     }
 
     @Test
