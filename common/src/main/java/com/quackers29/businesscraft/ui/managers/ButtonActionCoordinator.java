@@ -53,10 +53,7 @@ public class ButtonActionCoordinator {
     public void handleTradeResources() {
         try {
             DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Handling trade resources action");
-            modalCoordinator.showTradeModal("resources", result -> {
-                // Additional refresh if needed
-                refreshScreenData();
-            });
+            modalCoordinator.showTradeModal();
         } catch (Exception e) {
             LOGGER.error("Failed to handle trade resources action", e);
             screen.sendChatMessage("Unable to open trade interface");

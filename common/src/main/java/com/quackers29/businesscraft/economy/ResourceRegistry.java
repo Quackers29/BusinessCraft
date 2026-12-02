@@ -10,16 +10,18 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.IOException;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
 public class ResourceRegistry {
     private static final Logger LOGGER = LoggerFactory.getLogger(ResourceRegistry.class);
-    private static final Map<String, ResourceType> RESOURCES = new HashMap<>();
+    /** Immutable snapshot; a reload publishes a new map, so readers never see a partial one. */
+    private static volatile Map<String, ResourceType> RESOURCES = Map.of();
     private static final String CONFIG_FILE_NAME = "items.csv";
 
     public static void load() {
-        RESOURCES.clear();
+        Map<String, ResourceType> loaded = new HashMap<>();
         File configFile = CsvConfig.ensureInstalled(PlatformAccess.platform.getConfigDirectory(), CONFIG_FILE_NAME);
 
         try {
@@ -37,7 +39,7 @@ public class ResourceRegistry {
                     ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(), "empty item_id or mc_item_id; row skipped");
                     continue;
                 }
-                if (RESOURCES.containsKey(id)) {
+                if (loaded.containsKey(id)) {
                     ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
                             "duplicate item_id '" + id + "'; later row replaces the earlier one");
                 }
@@ -53,7 +55,7 @@ public class ResourceRegistry {
                                     "invalid base price '" + parts[3] + "' for " + id + "; using 1.0");
                         }
                     }
-                    RESOURCES.put(id, new ResourceType(id, itemId, basePrice));
+                    loaded.put(id, new ResourceType(id, itemId, basePrice));
                 } catch (Exception e) {
                     ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
                             "invalid mc_item_id '" + mcItemIdStr + "'");
@@ -63,9 +65,10 @@ public class ResourceRegistry {
             LOGGER.error("Failed to load {}", CONFIG_FILE_NAME, e);
         }
 
-        for (ResourceType type : RESOURCES.values()) {
+        for (ResourceType type : loaded.values()) {
             type.expand();
         }
+        RESOURCES = Collections.unmodifiableMap(loaded);
     }
 
     public static ResourceType get(String id) {

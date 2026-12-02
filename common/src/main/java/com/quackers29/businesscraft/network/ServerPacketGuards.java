@@ -34,6 +34,11 @@ public final class ServerPacketGuards {
         return dx * dx + dy * dy + dz * dz;
     }
 
+    /** True when a squared distance is within configured interaction reach. */
+    public static boolean withinReachDistanceSqr(double distanceSqr) {
+        return distanceSqr <= maxReachDistanceSqr();
+    }
+
     /** True when the point is within configured interaction reach of {@code pos}. */
     public static boolean withinReach(double x, double y, double z, BlockPos pos) {
         return pos != null && distanceSqrToCentre(x, y, z, pos) <= maxReachDistanceSqr();

@@ -1,49 +1,27 @@
 package com.quackers29.businesscraft.ui.managers;
 
-import com.quackers29.businesscraft.menu.TradeMenu;
-import com.quackers29.businesscraft.ui.modal.factories.BCModalInventoryFactory;
-import com.quackers29.businesscraft.ui.modal.specialized.BCModalInventoryScreen;
+import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
-import java.util.function.Consumer;
 
 /**
- * Manages trade modal creation and handling.
- * Extracted from TownInterfaceScreen to improve code organization.
- * Refactored to use BaseModalManager for common functionality.
+ * Opens the trade screen. The server owns the trade menu, so this only requests it.
  */
 public class TradeModalManager extends BaseModalManager {
-    
+
     /**
-     * Creates and shows a trade resources modal screen.
-     * 
-     * @param parentScreen The parent screen to return to
+     * Asks the server to open the trade screen.
+     *
+     * @param parentScreen The town screen the player came from
      * @param blockPos The position of the town block
-     * @param targetTab The tab to activate when returning
-     * @param onScreenClosed Optional callback when screen is closed
      */
-    public static void showTradeResourcesModal(
-            Screen parentScreen, 
-            BlockPos blockPos,
-            String targetTab,
-            Consumer<BCModalInventoryScreen<TradeMenu>> onScreenClosed) {
-        
-        // Validate inputs
+    public static void showTradeResourcesModal(Screen parentScreen, BlockPos blockPos) {
         validateParentScreen(parentScreen, "parentScreen");
-        
-        // Prepare parent screen for modal display
+
+        // Save the active tab so Back returns to it
         prepareParentScreen(parentScreen);
-        
-        // Create a modal trade screen using the factory with standardized callback
-        BCModalInventoryScreen<TradeMenu> tradeScreen = BCModalInventoryFactory.createTradeScreen(
-            Component.literal("Trade Resources"),
-            parentScreen,
-            blockPos,
-            createStandardCallback(parentScreen, onScreenClosed)
-        );
-        
-        // Show the trade screen as a modal overlay
-        displayModal(tradeScreen);
+
+        PlatformAccess.getNetworkMessages().sendToServer(new OpenTradeMenuPacket(blockPos));
     }
-} 
+}

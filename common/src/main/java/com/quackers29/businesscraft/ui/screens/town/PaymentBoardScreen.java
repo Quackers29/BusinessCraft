@@ -711,6 +711,11 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
 
         ItemStack slotBefore = slot.hasItem() ? slot.getItem().copy() : ItemStack.EMPTY;
 
+        // Number-key swaps and drop-key throws are not withdrawals the buffer accepts
+        if (PaymentBoardMenu.isRejectedBufferClick(slotId, type)) {
+            return;
+        }
+
         // Handle shift-clicking - ALLOW (removal only)
         if (type == ClickType.QUICK_MOVE) {
             if (!slotBefore.isEmpty()) {

@@ -9,10 +9,11 @@
     # Starting boundary radius (blocks) of every town; border upgrades add to it.
     # New-town placement requires defaultBorderRadius + existing town's radius.
     defaultBorderRadius = 10
-    # When false: Town Interface block is nearly indestructible in survival.
-    # Creative players can still place and break it.
-    # When true (default): Block is craftable and can be mined with a diamond pickaxe or better (obsidian difficulty).
+    # When false: the Town Centre crafting recipe is disabled and placed Town Centres are nearly indestructible
+    # in survival (creative players can still break them). The recipe follows a change after /reload or a restart.
     craftableTownInterface = true
+    # Milliseconds of quiet after the last change to this file before it is reloaded
+    configReloadDebounceMillis = 250
     # List of random town names for auto-naming
     townNames = ["Riverside", "Hillcrest", "Meadowbrook", "Oakville", "Stonebridge", "Willowglen", "Sunnyvale", "Cedarwood", "Maplehaven", "Brookside", "Fairview", "Pinehurst", "Elmwood", "Greystone"]
 
@@ -132,6 +133,8 @@
     courierDeliveryMinutesPerMeter = 0.05
     # Snail mail delivery time per meter (minutes)
     snailMailDeliveryMinutesPerMeter = 0.1
+    # Blocks beyond the seller town's boundary within which a courier may accept a job
+    courierPickupMargin = 10
     # Contracts shown per page on the contract board.
     pageSize = 20
     # History rows shown before Show All.
@@ -158,6 +161,8 @@
 [trading]
     # Enable trading system
     enabled = false
+    # Most currency items a town pays for a single manual trade. Overflow past the output slot goes to the player's inventory
+    maxPaymentPerTrade = 2304
     # Ticks between trading cycles
     tickInterval = 60
     # Restock rate multiplier

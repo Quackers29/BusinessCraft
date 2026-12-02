@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,183 +25,196 @@ public class ConfigLoader {
     private static final String DEFAULT_CONFIG_RESOURCE = "/assets/businesscraft/config/businesscraft.toml";
 
     // Vehicle-related config
-    public static boolean enableCreateTrains = true;
-    public static boolean enableMinecarts = true;
-    public static int vehicleSearchRadius = 3;
-    public static double minecartStopThreshold = 0.001;
+    public static volatile boolean enableCreateTrains = true;
+    public static volatile boolean enableMinecarts = true;
+    public static volatile int vehicleSearchRadius = 3;
+    public static volatile double minecartStopThreshold = 0.001;
 
     // Town-related config
-    public static List<String> townNames = new ArrayList<>();
-    public static int minPopForTourists = 5;
-    public static int defaultStartingPopulation = 5;
+    public static volatile List<String> townNames = new ArrayList<>();
+    public static volatile int minPopForTourists = 5;
+    public static volatile int defaultStartingPopulation = 5;
     /** Starting boundary radius (blocks) of every town; {@code border} upgrades add to it. */
-    public static int defaultBorderRadius = 10;
+    public static volatile int defaultBorderRadius = 10;
     /**
      * Highest search radius one platform may use, in blocks. Each platform still starts at 10.
      * Spread cannot exceed that platform's own radius.
      */
-    public static int maxPlatformSearchRadius = 100;
-    public static boolean craftableTownInterface = true;
-    public static int maxTouristsPerTown = 1000;
-    public static int populationPerTourist = 5;
-    public static int maxPopBasedTourists = 20;
+    public static volatile int maxPlatformSearchRadius = 100;
+    public static volatile boolean craftableTownInterface = true;
+    public static volatile int maxTouristsPerTown = 1000;
+    public static volatile int populationPerTourist = 5;
+    public static volatile int maxPopBasedTourists = 20;
 
     // Tourist-related config
-    public static double touristExpiryMinutes = 120.0;
-    public static boolean enableTouristExpiry = true;
+    public static volatile double touristExpiryMinutes = 120.0;
+    public static volatile boolean enableTouristExpiry = true;
     /** Ticks a visitor must stand still in a platform area before the arrival is paid. */
-    public static int touristArrivalDwellTicks = 40;
+    public static volatile int touristArrivalDwellTicks = 40;
     /** Largest movement (blocks) between arrival checks that still counts as standing still. */
-    public static double touristArrivalStillThreshold = 0.001;
-    public static boolean notifyOnTouristDeparture = true;
+    public static volatile double touristArrivalStillThreshold = 0.001;
+    public static volatile boolean notifyOnTouristDeparture = true;
     /**
      * Distance (blocks) required to reach tourist ranks 2, 3, …. Rank 1 is everyone below the first entry.
      * Defaults line up with the linear fare: 500 m ≈ 5 emeralds, 6000 m ≈ 60 emeralds (past the bread milestone).
      */
-    public static int[] touristLevelDistances = JourneyProgress.DEFAULT_TOURIST_LEVELS.clone();
+    public static volatile int[] touristLevelDistances = JourneyProgress.DEFAULT_TOURIST_LEVELS.clone();
     /**
      * Cumulative visitor-blocks required to reach town notoriety tiers 2, 3, ….
      */
-    public static int[] notorietyDistances = JourneyProgress.DEFAULT_TOWN_TIERS.clone();
+    public static volatile int[] notorietyDistances = JourneyProgress.DEFAULT_TOWN_TIERS.clone();
 
     // Tourism economy config
     /** Blocks traveled per emerald (linear curve: exponent = 1). Default 100 → 1 km ≈ 10 emeralds/tourist. */
-    public static int metersPerEmerald = 100;
+    public static volatile int metersPerEmerald = 100;
     // Minimum average travel distance (blocks) for an arrival batch to earn any payment.
     // Blocks the adjacent-town exploit (~55-block spacing farming the 1-emerald floor).
-    public static int minPayoutDistance = 100;
+    public static volatile int minPayoutDistance = 100;
     /** Power exponent for the optional non-linear fare curve (1.0 = linear via metersPerEmerald). */
-    public static double payoutCurveExponent = 1.0;
+    public static volatile double payoutCurveExponent = 1.0;
     /** Reference distance (blocks) when payoutCurveExponent != 1.0. */
-    public static int payoutReferenceBlocks = 1000;
+    public static volatile int payoutReferenceBlocks = 1000;
     /** Emeralds per tourist at payoutReferenceBlocks when using a non-linear exponent. */
-    public static double payoutEmeraldsPerTouristAtReference = 10.0;
+    public static volatile double payoutEmeraldsPerTouristAtReference = 10.0;
 
     // Distance milestone config
-    public static boolean enableMilestones = true;
-    public static Map<Integer, List<String>> milestoneRewards = new HashMap<>();
+    public static volatile boolean enableMilestones = true;
+    /** Immutable snapshot; a reload publishes a new map. */
+    public static volatile Map<Integer, List<String>> milestoneRewards = Map.of();
 
     // Player tracking config
-    public static boolean playerTracking = true;
-    public static boolean townBoundaryMessages = true;
+    public static volatile boolean playerTracking = true;
+    public static volatile boolean townBoundaryMessages = true;
 
     // Trading config
-    public static boolean tradingEnabled = false;
-    public static int tradingTickInterval = 60;
-    public static float tradingRestockRate = 0.5f;
-    public static float tradingDefaultMaxStock = 1000.0f;
-    public static String currencyItem = "minecraft:emerald";
+    public static volatile boolean tradingEnabled = false;
+    public static volatile int tradingMaxPaymentPerTrade = 2304;
+    public static volatile int tradingTickInterval = 60;
+    public static volatile float tradingRestockRate = 0.5f;
+    public static volatile float tradingDefaultMaxStock = 1000.0f;
+    public static volatile String currencyItem = "minecraft:emerald";
 
     // Production config
-    public static boolean productionEnabled = false;
-    public static int dailyTickInterval = 24000;
-    public static int minStockPercent = 60;
-    public static int excessStockPercent = 80;
+    public static volatile boolean productionEnabled = false;
+    public static volatile int dailyTickInterval = 24000;
+    public static volatile int minStockPercent = 60;
+    public static volatile int excessStockPercent = 80;
     /** Writes the production event CSV. Off unless the toml key or a run override turns it on. */
-    public static boolean productionEventLog = false;
+    public static volatile boolean productionEventLog = false;
     /** Empty uses {@code <server run dir>/businesscraft-debug}. */
-    public static String productionEventLogDir = "";
+    public static volatile String productionEventLogDir = "";
 
     // Contract Timing Config
-    public static double contractAuctionDurationMinutes = 1.0;
-    public static double contractCourierAcceptanceMinutes = 2.0;
-    public static double contractCourierDeliveryMinutesPerMeter = 0.05;
-    public static double contractSnailMailDeliveryMinutesPerMeter = 0.1;
-    public static int contractPageSize = 20;
-    public static int contractHistoryLimit = 50;
-    public static int contractMaxStoredHistory = 500;
-    public static int contractVisibleBids = 2;
-    public static int platformRadiusStep = 1;
-    public static int platformRadiusStepFast = 5;
+    public static volatile double contractAuctionDurationMinutes = 1.0;
+    public static volatile double contractCourierAcceptanceMinutes = 2.0;
+    public static volatile double contractCourierDeliveryMinutesPerMeter = 0.05;
+    public static volatile double contractSnailMailDeliveryMinutesPerMeter = 0.1;
+    public static volatile int contractCourierPickupMargin = 10;
+    public static volatile int contractPageSize = 20;
+    public static volatile int contractHistoryLimit = 50;
+    public static volatile int contractMaxStoredHistory = 500;
+    public static volatile int contractVisibleBids = 2;
+    public static volatile int platformRadiusStep = 1;
+    public static volatile int platformRadiusStepFast = 5;
 
     // Display Config
-    public static String displayTimezone = "UTC";
+    public static volatile String displayTimezone = "UTC";
 
     // Phase 11: Global system toggles
-    public static boolean touristSystemEnabled = true;
+    public static volatile boolean touristSystemEnabled = true;
 
     /** Default destination mode for newly placed platforms (any, auto, specific). */
-    public static DestinationMode defaultDestinationMode = DestinationMode.AUTO;
+    public static volatile DestinationMode defaultDestinationMode = DestinationMode.AUTO;
     /** Max fraction of AUTO spawns that use a learned destination once confidence is full (0–1). */
-    public static double touristAutoMaxLearnedShare = 0.7;
+    public static volatile double touristAutoMaxLearnedShare = 0.7;
     /** Score half-life for learned routes, in in-game minutes (converted to ticks at use). */
-    public static double touristAutoScoreHalfLifeMinutes = 10080.0;
-    public static double touristAutoScoreHalfLifeTicks = 10080.0 * 60.0 * 20.0;
-    public static double touristAutoPruneFloor = 0.05;
-    public static int touristAutoMaxLearnedTowns = 12;
+    public static volatile double touristAutoScoreHalfLifeMinutes = 10080.0;
+    public static volatile double touristAutoScoreHalfLifeTicks = 10080.0 * 60.0 * 20.0;
+    public static volatile double touristAutoPruneFloor = 0.05;
+    public static volatile int touristAutoMaxLearnedTowns = 12;
     /** Total learned score required before AUTO prefers learned routes over pure exploration. */
-    public static double touristAutoMinScoreForLearning = 2.0;
+    public static volatile double touristAutoMinScoreForLearning = 2.0;
     /** Score removed when a learned-destination tourist expires without arriving. */
-    public static double touristAutoExpiryPenalty = 1.0;
+    public static volatile double touristAutoExpiryPenalty = 1.0;
     /** Multiplier applied to average trip duration (ticks) when computing per-route score half-life. */
-    public static double touristAutoFadeTripMultiplier = 2.0;
+    public static volatile double touristAutoFadeTripMultiplier = 2.0;
     /** Base probability (0–1) an open-ticket tourist stays on at an intermediate platform stop. */
-    public static double touristAutoRideOnBaseChance = 0.45;
+    public static volatile double touristAutoRideOnBaseChance = 0.45;
     /** Added stay probability per block traveled divided by {@link #touristAutoRideOnDistanceReferenceBlocks}. */
-    public static double touristAutoRideOnDistanceBonusScale = 0.35;
+    public static volatile double touristAutoRideOnDistanceBonusScale = 0.35;
     /** Blocks used to normalize traveled distance for ride-on stay chance. */
-    public static double touristAutoRideOnDistanceReferenceBlocks = 500.0;
+    public static volatile double touristAutoRideOnDistanceReferenceBlocks = 500.0;
     /** Stay probability subtracted per town already skipped on this trip. */
-    public static double touristAutoRideOnSkipPenalty = 0.12;
+    public static volatile double touristAutoRideOnSkipPenalty = 0.12;
     /** Upper cap on stay probability at a single stop. */
-    public static double touristAutoRideOnMaxStayChance = 0.92;
+    public static volatile double touristAutoRideOnMaxStayChance = 0.92;
     /** After this many ride-on skips, the next stop must be an alight. */
-    public static int touristAutoRideOnMaxSkips = 4;
+    public static volatile int touristAutoRideOnMaxSkips = 4;
     /** Fraction of a full arrival credit when a town is passed without alighting. */
-    public static double touristAutoPassReachWeight = 0.35;
+    public static volatile double touristAutoPassReachWeight = 0.35;
     /** Spawn weight multiplier strength for farther learned towns (0 = score-only). */
-    public static double touristAutoDistanceBias = 0.75;
+    public static volatile double touristAutoDistanceBias = 0.75;
     /** Random jitter on spawn weights (0 = none, 1 = up to ±100%). */
-    public static double touristAutoRandomness = 0.35;
+    public static volatile double touristAutoRandomness = 0.35;
 
-    public static boolean contractsEnabled = false;
-    public static boolean researchEnabled = false;
+    public static volatile boolean contractsEnabled = false;
+    public static volatile boolean researchEnabled = false;
 
     // Jade tooltip integration (optional mod; these toggles apply when Jade is installed)
-    public static boolean jadePlatformInterfaceTooltip = true;
-    public static boolean jadeTownInterfaceTooltip = true;
-    public static boolean jadeTouristTooltip = true;
+    public static volatile boolean jadePlatformInterfaceTooltip = true;
+    public static volatile boolean jadeTownInterfaceTooltip = true;
+    public static volatile boolean jadeTouristTooltip = true;
     /** Top learned towns shown on Platform Interface tooltips in AUTO mode. */
-    public static int jadeMaxLearnedRoutesInTooltip = 3;
+    public static volatile int jadeMaxLearnedRoutesInTooltip = 3;
 
     // Network security & validation limits
     /** Maximum reach (blocks) for C2S town/platform/block-entity interactions. */
-    public static double maxInteractionReach = 8.0;
+    public static volatile double maxInteractionReach = 8.0;
     /** Minimum permission level (0-4) required for admin/debug C2S packets. */
-    public static int adminPermissionLevel = 2;
+    public static volatile int adminPermissionLevel = 2;
     /** Maximum allowed length of a town name submitted via network packets. */
-    public static int maxTownNameLength = 30;
+    public static volatile int maxTownNameLength = 30;
     /** Maximum allowed length of a platform name submitted via network packets. */
-    public static int maxPlatformNameLength = 32;
+    public static volatile int maxPlatformNameLength = 32;
     /** Maximum string length accepted when decoding general C2S packet string fields. */
-    public static int maxPacketStringLength = 128;
+    public static volatile int maxPacketStringLength = 128;
     /** Maximum page size accepted in C2S contract list requests. */
-    public static int maxContractPageSize = 100;
+    public static volatile int maxContractPageSize = 100;
     /** Maximum page index accepted in C2S contract list requests. */
-    public static int maxContractPageIndex = 10000;
+    public static volatile int maxContractPageIndex = 10000;
     /** Maximum slot index accepted in C2S storage/trade packets. */
-    public static int maxStorageSlotIndex = 64;
+    public static volatile int maxStorageSlotIndex = 64;
     /** Maximum item stack count accepted in a single C2S storage/trade packet. */
-    public static int maxItemTransferCount = 64;
+    public static volatile int maxItemTransferCount = 64;
     /** Maximum bid amount accepted in C2S contract bid packets. */
-    public static float maxBidAmount = 1_000_000.0f;
+    public static volatile float maxBidAmount = 1_000_000.0f;
+
+    /** Quiet time after the last file event before a changed config is reloaded. */
+    public static volatile int configReloadDebounceMillis = 250;
 
     private static final Executor DIRECT = Runnable::run;
-    /** Where hot reloads run: the server thread while a world is loaded, as registries are not thread-safe. */
+    /** Where hot reloads run: the server thread while a world is loaded, so a tick never sees a half-applied reload. */
     private static volatile Executor reloadExecutor = DIRECT;
 
     public static void setReloadExecutor(Executor executor) {
         reloadExecutor = executor == null ? DIRECT : executor;
     }
 
-    public static final ConfigLoader INSTANCE = new ConfigLoader();
-
     private ConfigLoader() {
+    }
+
+    /** Called once by each loader at startup: loads the config and starts watching it. */
+    public static void initialize() {
         loadConfig();
         registerWithHotReload();
     }
 
-    private void registerWithHotReload() {
+    /** Stops the file watcher. Called when the dedicated server or the client shuts down. */
+    public static void shutdownHotReload() {
+        ConfigurationService.shutdownInstance();
+    }
+
+    private static void registerWithHotReload() {
         try {
             Path configDir = com.quackers29.businesscraft.api.PlatformAccess.platform.getConfigDirectory();
             Path configPath = configDir.resolve(CONFIG_FILE_NAME);
@@ -240,6 +254,7 @@ public class ConfigLoader {
                 defaultStartingPopulation = config.getIntOrElse("general.defaultStartingPopulation", 5);
                 defaultBorderRadius = config.getIntOrElse("general.defaultBorderRadius", 10);
                 craftableTownInterface = config.getOrElse("general.craftableTownInterface", true);
+                configReloadDebounceMillis = readPositiveInt(config, "general.configReloadDebounceMillis", 250);
                 int configuredMaxRadius = config.getIntOrElse("platforms.maxSearchRadius", 100);
                 maxPlatformSearchRadius = Math.max(1, configuredMaxRadius);
                 platformRadiusStep = Math.max(1, config.getIntOrElse("platforms.radiusStep", 1));
@@ -250,14 +265,14 @@ public class ConfigLoader {
                 enableCreateTrains = config.getOrElse("vehicles.enableCreateTrains", true);
                 enableMinecarts = config.getOrElse("vehicles.enableMinecarts", true);
                 vehicleSearchRadius = config.getIntOrElse("vehicles.vehicleSearchRadius", 3);
-                minecartStopThreshold = config.getOrElse("vehicles.minecartStopThreshold", 0.001);
+                minecartStopThreshold = readDouble(config, "vehicles.minecartStopThreshold", 0.001);
 
                 // Tourist settings
                 minPopForTourists = config.getIntOrElse("tourists.minPopForTourists", 5);
                 maxTouristsPerTown = config.getIntOrElse("tourists.maxTouristsPerTown", 1000);
                 populationPerTourist = config.getIntOrElse("tourists.populationPerTourist", 5);
                 maxPopBasedTourists = config.getIntOrElse("tourists.maxPopBasedTourists", 20);
-                touristExpiryMinutes = config.getOrElse("tourists.touristExpiryMinutes", 120.0);
+                touristExpiryMinutes = readDouble(config, "tourists.touristExpiryMinutes", 120.0);
                 enableTouristExpiry = config.getOrElse("tourists.enableTouristExpiry", true);
                 touristArrivalDwellTicks = readPositiveInt(config, "tourists.arrivalDwellTicks", 40);
                 touristArrivalStillThreshold = readPositiveDouble(config, "tourists.arrivalStillThreshold", 0.001);
@@ -291,12 +306,11 @@ public class ConfigLoader {
                         JourneyProgress.DEFAULT_TOWN_TIERS);
 
                 // Economy settings
-                metersPerEmerald = config.getIntOrElse("economy.metersPerEmerald", 100);
+                metersPerEmerald = readPositiveInt(config, "economy.metersPerEmerald", 100);
                 minPayoutDistance = config.getIntOrElse("economy.minPayoutDistance", 100);
-                payoutCurveExponent = config.getOrElse("economy.payoutCurveExponent", 1.0);
+                payoutCurveExponent = readDouble(config, "economy.payoutCurveExponent", 1.0);
                 payoutReferenceBlocks = config.getIntOrElse("economy.payoutReferenceBlocks", 1000);
-                payoutEmeraldsPerTouristAtReference = config
-                        .getOrElse("economy.payoutEmeraldsPerTouristAtReference", 10.0);
+                payoutEmeraldsPerTouristAtReference = readDouble(config, "economy.payoutEmeraldsPerTouristAtReference", 10.0);
                 currencyItem = config.getOrElse("economy.currencyItem", "minecraft:emerald");
 
                 // Milestone settings
@@ -304,10 +318,11 @@ public class ConfigLoader {
                 loadMilestoneRewards(config);
 
                 // Contract settings
-                contractAuctionDurationMinutes = config.getOrElse("contracts.auctionDurationMinutes", 1.0);
-                contractCourierAcceptanceMinutes = config.getOrElse("contracts.courierAcceptanceMinutes", 2.0);
-                contractCourierDeliveryMinutesPerMeter = config.getOrElse("contracts.courierDeliveryMinutesPerMeter", 0.05);
-                contractSnailMailDeliveryMinutesPerMeter = config.getOrElse("contracts.snailMailDeliveryMinutesPerMeter", 0.1);
+                contractAuctionDurationMinutes = readDouble(config, "contracts.auctionDurationMinutes", 1.0);
+                contractCourierAcceptanceMinutes = readDouble(config, "contracts.courierAcceptanceMinutes", 2.0);
+                contractCourierDeliveryMinutesPerMeter = readDouble(config, "contracts.courierDeliveryMinutesPerMeter", 0.05);
+                contractSnailMailDeliveryMinutesPerMeter = readDouble(config, "contracts.snailMailDeliveryMinutesPerMeter", 0.1);
+                contractCourierPickupMargin = Math.max(0, config.getIntOrElse("contracts.courierPickupMargin", 10));
                 contractsEnabled = config.getOrElse("contracts.enabled", false);
                 contractPageSize = Math.max(1, config.getIntOrElse("contracts.pageSize", 20));
                 contractHistoryLimit = Math.max(1, config.getIntOrElse("contracts.historyLimit", 50));
@@ -316,7 +331,7 @@ public class ConfigLoader {
 
                 // Production settings
                 productionEnabled = config.getOrElse("production.enabled", false);
-                dailyTickInterval = config.getIntOrElse("production.dailyTickInterval", 24000);
+                dailyTickInterval = readPositiveInt(config, "production.dailyTickInterval", 24000);
                 minStockPercent = config.getIntOrElse("production.minStockPercent", 60);
                 excessStockPercent = config.getIntOrElse("production.excessStockPercent", 80);
                 researchEnabled = config.getOrElse("research.enabled", false);
@@ -325,6 +340,7 @@ public class ConfigLoader {
 
                 // Trading settings
                 tradingEnabled = config.getOrElse("trading.enabled", false);
+                tradingMaxPaymentPerTrade = readPositiveInt(config, "trading.maxPaymentPerTrade", 2304);
                 tradingTickInterval = config.getIntOrElse("trading.tickInterval", 60);
                 tradingRestockRate = config.<Number>getOrElse("trading.restockRate", 0.5).floatValue();
                 tradingDefaultMaxStock = config.<Number>getOrElse("trading.defaultMaxStock", 1000.0).floatValue();
@@ -406,23 +422,23 @@ public class ConfigLoader {
     }
 
     private static void loadMilestoneRewards(CommentedFileConfig config) {
-        milestoneRewards.clear();
+        Map<Integer, List<String>> loaded = new HashMap<>();
 
         List<CommentedConfig> rewards = config.getOrElse("milestones.rewards", new ArrayList<>());
         if (rewards.isEmpty()) {
             // Tourism-only beta defaults: 1000m apple, 5000m bread
-            milestoneRewards.put(1000, new ArrayList<>(List.of("minecraft:apple:1")));
-            milestoneRewards.put(5000, new ArrayList<>(List.of("minecraft:bread:1")));
-            return;
+            loaded.put(1000, List.of("minecraft:apple:1"));
+            loaded.put(5000, List.of("minecraft:bread:1"));
         }
 
         for (CommentedConfig reward : rewards) {
             int distance = reward.<Number>getOrElse("distance", 0).intValue();
             List<String> items = reward.getOrElse("items", new ArrayList<>());
             if (distance > 0 && !items.isEmpty()) {
-                milestoneRewards.put(distance, new ArrayList<>(items));
+                loaded.put(distance, List.copyOf(items));
             }
         }
+        milestoneRewards = Collections.unmodifiableMap(loaded);
     }
 
     private static void loadRegistries() {
@@ -460,7 +476,10 @@ public class ConfigLoader {
                 config.set("general.defaultBorderRadius", defaultBorderRadius);
                 config.setComment("general.defaultBorderRadius", " Starting boundary radius in blocks of every town; border upgrades add to it. A new town must be at least this plus the existing town's radius away.");
                 config.set("general.craftableTownInterface", craftableTownInterface);
-                config.setComment("general.craftableTownInterface", " When false: Town Centre is nearly indestructible in survival. Creative players can still break it. When true (default): block is craftable and breakable.");
+                config.setComment("general.craftableTownInterface", " When false: the Town Centre crafting recipe is disabled and placed Town Centres are nearly indestructible in survival (creative players can still break them). When true (default): craftable and breakable. The recipe follows a change after /reload or a restart.");
+                config.set("general.configReloadDebounceMillis", configReloadDebounceMillis);
+                config.setComment("general.configReloadDebounceMillis",
+                        " Milliseconds of quiet after the last change to this file before it is reloaded");
                 config.set("general.townNames", townNames);
                 config.setComment("general.townNames", " List of random town names for auto-naming");
 
@@ -602,6 +621,9 @@ public class ConfigLoader {
                 config.setComment("contracts.courierAcceptanceMinutes", " Courier acceptance window in minutes");
                 config.set("contracts.courierDeliveryMinutesPerMeter", contractCourierDeliveryMinutesPerMeter);
                 config.setComment("contracts.courierDeliveryMinutesPerMeter", " Courier delivery time per meter (minutes)");
+                config.set("contracts.courierPickupMargin", contractCourierPickupMargin);
+                config.setComment("contracts.courierPickupMargin",
+                        " Blocks beyond the seller town's boundary within which a courier may accept a job");
                 config.set("contracts.snailMailDeliveryMinutesPerMeter", contractSnailMailDeliveryMinutesPerMeter);
                 config.setComment("contracts.snailMailDeliveryMinutesPerMeter", " Snail mail delivery time per meter (minutes)");
                 config.set("contracts.enabled", contractsEnabled);
@@ -631,6 +653,9 @@ public class ConfigLoader {
                 // Trading settings
                 config.set("trading.enabled", tradingEnabled);
                 config.setComment("trading.enabled", " Enable trading system");
+                config.set("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade);
+                config.setComment("trading.maxPaymentPerTrade",
+                        " Most currency items a town pays for a single manual trade. Overflow past the output slot goes to the player's inventory");
                 config.set("trading.tickInterval", tradingTickInterval);
                 config.setComment("trading.tickInterval", " Ticks between trading cycles");
                 config.set("trading.restockRate", (double) tradingRestockRate);

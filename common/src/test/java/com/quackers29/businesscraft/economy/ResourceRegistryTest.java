@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.economy;
 
+import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.api.RegistryHelper;
@@ -17,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
@@ -56,11 +56,7 @@ class ResourceRegistryTest {
         savedPlatform = PlatformAccess.platform;
 
         // Snapshot the private static map so we can restore after load/expand side effects
-        Field f = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        f.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ResourceType> cur = (Map<String, ResourceType>) f.get(null);
-        savedResources = new HashMap<>(cur);
+        savedResources = RegistryFields.get(ResourceRegistry.class, "RESOURCES");
 
         // Install doubles (registry must be set before any expand or getFor in this test)
         PlatformAccess.registry = new TestRegistryHelper();
@@ -73,15 +69,8 @@ class ResourceRegistryTest {
         PlatformAccess.registry = savedRegistry;
         PlatformAccess.platform = savedPlatform;
 
-        // Restore the resources map exactly (clear + putAll) so other tests see clean state
-        Field f = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        f.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ResourceType> cur = (Map<String, ResourceType>) f.get(null);
-        cur.clear();
-        if (savedResources != null) {
-            cur.putAll(savedResources);
-        }
+        // Restore the exact prior snapshot so other tests see clean state
+        RegistryFields.set(ResourceRegistry.class, "RESOURCES", savedResources);
     }
 
     // --- test doubles (pattern from T-007 / T-013 / T-002) ---
@@ -149,11 +138,8 @@ class ResourceRegistryTest {
 
     // --- reflection helper to force a controlled RESOURCES state (for isolation + some direct tests) ---
 
-    @SuppressWarnings("unchecked")
     private Map<String, ResourceType> getResourcesMap() throws Exception {
-        Field f = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        f.setAccessible(true);
-        return (Map<String, ResourceType>) f.get(null);
+        return RegistryFields.mutableMap(ResourceRegistry.class, "RESOURCES");
     }
 
     private void clearResourcesMap() throws Exception {

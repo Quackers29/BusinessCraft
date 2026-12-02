@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.api.RegistryHelper;
@@ -194,25 +195,18 @@ class ToggleHonestyTest {
         ResourceLocation rl = BuiltInRegistries.ITEM.getKey(item);
         ResourceType rt = new ResourceType(id, rl);
         rt.getEquivalents().put(rl, 1.0f);
-        Field f = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        f.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        Map<String, ResourceType> map = (Map<String, ResourceType>) f.get(null);
+        Map<String, ResourceType> map = RegistryFields.mutableMap(ResourceRegistry.class, "RESOURCES");
         map.put(id, rt);
     }
 
     @SuppressWarnings("unchecked")
     private Map<String, UpgradeNode> snapshotUpgradeNodes() throws Exception {
-        Field f = UpgradeRegistry.class.getDeclaredField("NODES");
-        f.setAccessible(true);
-        return new HashMap<>((Map<String, UpgradeNode>) f.get(null));
+        return RegistryFields.mutableMap(UpgradeRegistry.class, "NODES");
     }
 
     @SuppressWarnings("unchecked")
     private void restoreUpgradeNodes(Map<String, UpgradeNode> snapshot) throws Exception {
-        Field f = UpgradeRegistry.class.getDeclaredField("NODES");
-        f.setAccessible(true);
-        Map<String, UpgradeNode> cur = (Map<String, UpgradeNode>) f.get(null);
+        Map<String, UpgradeNode> cur = RegistryFields.mutableMap(UpgradeRegistry.class, "NODES");
         cur.clear();
         if (snapshot != null) {
             cur.putAll(snapshot);
@@ -221,16 +215,12 @@ class ToggleHonestyTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, ResourceType> snapshotResources() throws Exception {
-        Field f = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        f.setAccessible(true);
-        return new HashMap<>((Map<String, ResourceType>) f.get(null));
+        return RegistryFields.mutableMap(ResourceRegistry.class, "RESOURCES");
     }
 
     @SuppressWarnings("unchecked")
     private void restoreResources(Map<String, ResourceType> snapshot) throws Exception {
-        Field f = ResourceRegistry.class.getDeclaredField("RESOURCES");
-        f.setAccessible(true);
-        Map<String, ResourceType> cur = (Map<String, ResourceType>) f.get(null);
+        Map<String, ResourceType> cur = RegistryFields.mutableMap(ResourceRegistry.class, "RESOURCES");
         cur.clear();
         if (snapshot != null) {
             cur.putAll(snapshot);

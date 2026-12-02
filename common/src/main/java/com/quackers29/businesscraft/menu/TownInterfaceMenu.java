@@ -189,7 +189,7 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < 64;
+        return MenuGuards.blockMenuValid(level, player, pos, TownInterfaceEntity.class);
     }
 
     public BlockEntity getBlockEntity() {

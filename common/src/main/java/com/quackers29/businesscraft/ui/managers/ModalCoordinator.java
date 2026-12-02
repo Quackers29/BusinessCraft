@@ -35,30 +35,17 @@ public class ModalCoordinator {
     }
     
     /**
-     * Shows the trade resources modal screen with input and output slots.
-     * 
-     * @param targetTab The tab to return to when modal closes
-     * @param onClose Optional callback when modal is closed
+     * Shows the trade resources screen with input and output slots.
      */
-    public void showTradeModal(String targetTab, Consumer<Void> onClose) {
+    public void showTradeModal() {
         try {
-            TradeModalManager.showTradeResourcesModal(
-                screen,
-                blockPos,
-                targetTab,
-                modalScreen -> {
-                    DebugConfig.debug(LOGGER, DebugConfig.MODAL_MANAGERS, "Trade modal closed, returning to tab: {}", targetTab);
-                    if (onClose != null) {
-                        onClose.accept(null);
-                    }
-                }
-            );
+            TradeModalManager.showTradeResourcesModal(screen, blockPos);
         } catch (Exception e) {
             LOGGER.error("Failed to show trade modal", e);
             screen.sendChatMessage("Unable to open trade interface");
         }
     }
-    
+
     /**
      * Shows the storage modal screen with chest-like storage interface.
      * 

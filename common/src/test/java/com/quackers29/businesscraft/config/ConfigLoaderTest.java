@@ -146,7 +146,7 @@ class ConfigLoaderTest {
 
         // Ensure clean slate for milestone map in tests that care (loadConfig will
         // populate from file or default logic; we still restore in tearDown).
-        ConfigLoader.milestoneRewards.clear();
+        ConfigLoader.milestoneRewards = new HashMap<>();
     }
 
     @AfterEach
@@ -178,8 +178,7 @@ class ConfigLoaderTest {
         ConfigLoader.currencyItem = savedCurrencyItem;
 
         ConfigLoader.enableMilestones = savedEnableMilestones;
-        ConfigLoader.milestoneRewards.clear();
-        ConfigLoader.milestoneRewards.putAll(savedMilestoneRewards);
+        ConfigLoader.milestoneRewards = savedMilestoneRewards;
 
         ConfigLoader.playerTracking = savedPlayerTracking;
         ConfigLoader.townBoundaryMessages = savedTownBoundaryMessages;
@@ -569,7 +568,7 @@ class ConfigLoaderTest {
         ConfigLoader.maxPlatformSearchRadius = 60;
         ConfigLoader.contractPageSize = 12;
         ConfigLoader.platformRadiusStepFast = 8;
-        ConfigLoader.milestoneRewards.clear();
+        ConfigLoader.milestoneRewards = new HashMap<>();
         ConfigLoader.milestoneRewards.put(25, List.of("minecraft:emerald:3"));
 
         ConfigLoader.saveConfig();
@@ -582,7 +581,7 @@ class ConfigLoaderTest {
         ConfigLoader.maxPlatformSearchRadius = 1;
         ConfigLoader.contractPageSize = 1;
         ConfigLoader.platformRadiusStepFast = 1;
-        ConfigLoader.milestoneRewards.clear();
+        ConfigLoader.milestoneRewards = new HashMap<>();
 
         ConfigLoader.loadConfig();
 
@@ -700,5 +699,67 @@ class ConfigLoaderTest {
         Result<Void, BCError.ConfigError> unreg = svc.unregisterConfiguration(name);
         assertTrue(unreg.isSuccess());
         assertFalse(svc.isConfigurationRegistered(name));
+    }
+
+    // --- Phase 2: integer values for double keys, positive-only divisors ---
+
+    @Test
+    void integerTomlValuesAreAcceptedForDoubleKeys() throws IOException {
+        Files.writeString(configFile, """
+                [vehicles]
+                minecartStopThreshold = 1
+                [tourists]
+                touristExpiryMinutes = 60
+                [economy]
+                payoutCurveExponent = 2
+                payoutEmeraldsPerTouristAtReference = 12
+                [contracts]
+                auctionDurationMinutes = 3
+                courierAcceptanceMinutes = 4
+                courierDeliveryMinutesPerMeter = 5
+                snailMailDeliveryMinutesPerMeter = 6
+                [network]
+                maxItemTransferCount = 33
+                """);
+
+        ConfigLoader.loadConfig();
+
+        assertEquals(1.0, ConfigLoader.minecartStopThreshold);
+        assertEquals(60.0, ConfigLoader.touristExpiryMinutes);
+        assertEquals(2.0, ConfigLoader.payoutCurveExponent);
+        assertEquals(12.0, ConfigLoader.payoutEmeraldsPerTouristAtReference);
+        assertEquals(3.0, ConfigLoader.contractAuctionDurationMinutes);
+        assertEquals(4.0, ConfigLoader.contractCourierAcceptanceMinutes);
+        assertEquals(5.0, ConfigLoader.contractCourierDeliveryMinutesPerMeter);
+        assertEquals(6.0, ConfigLoader.contractSnailMailDeliveryMinutesPerMeter);
+        assertEquals(33, ConfigLoader.maxItemTransferCount, "keys after the doubles are still read");
+    }
+
+    @Test
+    void nonPositiveDivisorsAreRejected() throws IOException {
+        for (int bad : new int[] { 0, -5 }) {
+            Files.writeString(configFile, "[economy]\nmetersPerEmerald = " + bad
+                    + "\n[production]\ndailyTickInterval = " + bad + "\n");
+
+            ConfigLoader.loadConfig();
+
+            assertEquals(100, ConfigLoader.metersPerEmerald);
+            assertEquals(24000, ConfigLoader.dailyTickInterval);
+        }
+    }
+
+    @Test
+    void reloadPublishesNewImmutableMilestoneSnapshot() throws IOException {
+        Files.writeString(configFile, "[[milestones.rewards]]\ndistance = 10\nitems = [\"minecraft:bread:1\"]\n");
+        ConfigLoader.loadConfig();
+        Map<Integer, List<String>> first = ConfigLoader.milestoneRewards;
+        assertThrows(UnsupportedOperationException.class, () -> first.put(1, List.of()));
+        assertThrows(UnsupportedOperationException.class, () -> first.get(10).add("x"));
+
+        Files.writeString(configFile, "[[milestones.rewards]]\ndistance = 20\nitems = [\"minecraft:apple:1\"]\n");
+        ConfigLoader.loadConfig();
+
+        assertTrue(first.containsKey(10), "an old snapshot is never mutated");
+        assertEquals(java.util.Set.of(20), ConfigLoader.milestoneRewards.keySet());
     }
 }

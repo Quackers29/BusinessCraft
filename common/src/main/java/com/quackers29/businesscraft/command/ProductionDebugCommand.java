@@ -3,13 +3,14 @@ package com.quackers29.businesscraft.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.debug.production.ProductionEventLog;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 
 /**
- * Op-only: {@code /bc debug production [town]} writes one state-snapshot row
+ * Admin only ({@code network.adminPermissionLevel}): {@code /bc debug production [town]} writes one state-snapshot row
  * per town into the open production event log.
  */
 public final class ProductionDebugCommand {
@@ -20,7 +21,7 @@ public final class ProductionDebugCommand {
         dispatcher.register(Commands.literal("bc")
                 .then(Commands.literal("debug")
                         .then(Commands.literal("production")
-                                .requires(source -> source.hasPermission(2))
+                                .requires(source -> source.hasPermission(ServerPacketGuards.adminPermissionLevel()))
                                 .executes(ctx -> snapshot(ctx, ""))
                                 .then(Commands.argument("town", StringArgumentType.greedyString())
                                         .executes(ctx -> snapshot(ctx,

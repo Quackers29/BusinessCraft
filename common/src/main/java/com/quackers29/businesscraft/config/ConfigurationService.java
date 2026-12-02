@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -42,6 +43,14 @@ public class ConfigurationService {
         }
     }
     
+    /** Shuts down the shared service, if one was started. A later {@link #getInstance()} starts a fresh one. */
+    public static synchronized void shutdownInstance() {
+        if (instance != null) {
+            instance.shutdown();
+            instance = null;
+        }
+    }
+
     public static synchronized ConfigurationService getInstance() {
         if (instance == null) {
             instance = new ConfigurationService();
@@ -84,7 +93,7 @@ public class ConfigurationService {
                 LOGGER.info("Registered file watcher for directory: {}", parentDir);
             }
             
-            ConfigEntry entry = new ConfigEntry(filePath, reloadCallback, 0L);
+            ConfigEntry entry = new ConfigEntry(filePath, reloadCallback);
             configurations.put(configName, entry);
             
             LOGGER.info("Registered configuration '{}' for hot-reloading: {}", configName, filePath);
@@ -120,7 +129,6 @@ public class ConfigurationService {
         try {
             LOGGER.info("Manually reloading configuration: {}", configName);
             entry.reloadCallback.accept(entry.filePath);
-            entry.lastModified = System.currentTimeMillis();
             return Result.success(null);
             
         } catch (Exception e) {
@@ -225,26 +233,33 @@ public class ConfigurationService {
             ConfigEntry config = entry.getValue();
             
             if (config.filePath.equals(fullPath)) {
-                long now = System.currentTimeMillis();
-                if (now - config.lastModified < 1000) {
-                    continue;
-                }
-                
-                LOGGER.info("Configuration file changed: {} ({})", entry.getKey(), kind);
-                
-                executorService.schedule(() -> {
-                    try {
-                        config.reloadCallback.accept(config.filePath);
-                        config.lastModified = System.currentTimeMillis();
-                        LOGGER.info("Successfully reloaded configuration: {}", entry.getKey());
-                    } catch (Exception e) {
-                        LOGGER.error("Failed to reload configuration '{}': {}", entry.getKey(), e.getMessage(), e);
-                    }
-                }, 250, TimeUnit.MILLISECONDS);
-                
+                LOGGER.debug("Configuration file changed: {} ({})", entry.getKey(), kind);
+                scheduleReload(entry.getKey());
                 break;
             }
         }
+    }
+
+    /**
+     * Debounced reload: every change restarts the quiet period, so a burst of writes reloads
+     * once, after the last of them.
+     */
+    synchronized void scheduleReload(String configName) {
+        ConfigEntry config = configurations.get(configName);
+        if (config == null || executorService.isShutdown()) {
+            return;
+        }
+        if (config.pending != null) {
+            config.pending.cancel(false);
+        }
+        config.pending = executorService.schedule(() -> {
+            try {
+                config.reloadCallback.accept(config.filePath);
+                LOGGER.info("Successfully reloaded configuration: {}", configName);
+            } catch (Exception e) {
+                LOGGER.error("Failed to reload configuration '{}': {}", configName, e.getMessage(), e);
+            }
+        }, Math.max(1, ConfigLoader.configReloadDebounceMillis), TimeUnit.MILLISECONDS);
     }
     
     public int getRegisteredConfigurationCount() {
@@ -287,12 +302,12 @@ public class ConfigurationService {
     private static class ConfigEntry {
         final Path filePath;
         final Consumer<Path> reloadCallback;
-        volatile long lastModified;
+        /** Reload waiting out the debounce period. Guarded by the service monitor. */
+        ScheduledFuture<?> pending;
         
-        ConfigEntry(Path filePath, Consumer<Path> reloadCallback, long lastModified) {
+        ConfigEntry(Path filePath, Consumer<Path> reloadCallback) {
             this.filePath = filePath;
             this.reloadCallback = reloadCallback;
-            this.lastModified = lastModified;
         }
     }
 }

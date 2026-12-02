@@ -14,10 +14,11 @@ import java.util.*;
 
 public class BiomeRegistry {
     private static final Logger LOGGER = LoggerFactory.getLogger(BiomeRegistry.class);
+    // Immutable snapshots; a reload publishes new collections, so readers never see a partial one.
     // Map of BiomeID -> List of Variants
-    private static final Map<String, List<BiomeKit>> GEN_KITS = new HashMap<>();
+    private static volatile Map<String, List<BiomeKit>> GEN_KITS = Map.of();
     // Global variants applied to all biomes
-    private static final List<BiomeKit> GLOBAL_KITS = new ArrayList<>();
+    private static volatile List<BiomeKit> GLOBAL_KITS = List.of();
 
     private static final String CONFIG_FILE_NAME = "biomes.csv";
 
@@ -43,8 +44,8 @@ public class BiomeRegistry {
     }
 
     public static void load() {
-        GEN_KITS.clear();
-        GLOBAL_KITS.clear();
+        Map<String, List<BiomeKit>> byBiome = new HashMap<>();
+        List<BiomeKit> global = new ArrayList<>();
 
         File configFile = CsvConfig.ensureInstalled(PlatformAccess.platform.getConfigDirectory(), CONFIG_FILE_NAME);
 
@@ -91,11 +92,11 @@ public class BiomeRegistry {
                         desc);
 
                 if (biomeIds.contains("*")) {
-                    GLOBAL_KITS.add(kit);
+                    global.add(kit);
                     LOGGER.info("Registered GLOBAL variant: {} ({})", variantId, variantName);
                 } else {
                     for (String bid : biomeIds) {
-                        GEN_KITS.computeIfAbsent(bid, k -> new ArrayList<>()).add(kit);
+                        byBiome.computeIfAbsent(bid, k -> new ArrayList<>()).add(kit);
                     }
                     LOGGER.info("Registered variant {} for biomes: {}", variantId, biomeIds);
                 }
@@ -103,6 +104,9 @@ public class BiomeRegistry {
         } catch (IOException e) {
             LOGGER.error("Failed to load {}", CONFIG_FILE_NAME, e);
         }
+        byBiome.replaceAll((biome, kits) -> List.copyOf(kits));
+        GEN_KITS = Collections.unmodifiableMap(byBiome);
+        GLOBAL_KITS = List.copyOf(global);
     }
 
     /** Every loaded kit once: biome-specific kits first, then the global ones. */

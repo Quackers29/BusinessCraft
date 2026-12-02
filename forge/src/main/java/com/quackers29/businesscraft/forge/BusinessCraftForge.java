@@ -119,6 +119,9 @@ public class BusinessCraftForge {
         MinecraftForge.EVENT_BUS.addListener(this::onServerStopping);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
 
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.GameShuttingDownEvent event) -> ConfigLoader.shutdownHotReload());
+
         // Register the world unload event listener
         MinecraftForge.EVENT_BUS.addListener(this::onLevelUnload);
 
@@ -128,9 +131,9 @@ public class BusinessCraftForge {
     private void commonSetup(final FMLCommonSetupEvent event) {
         LOGGER.info("BusinessCraft Forge common setup starting");
 
-        ConfigLoader.loadConfig();
-        com.quackers29.businesscraft.economy.ResourceRegistry.load();
-        com.quackers29.businesscraft.production.UpgradeRegistry.load();
+        // Loads the config and CSV registries once, and starts watching the config file
+        ConfigLoader.initialize();
+        event.enqueueWork(com.quackers29.businesscraft.forge.init.ForgeRecipeConditions::register);
 
         // Report active debug logging configuration
         DebugConfig.logActiveDebuggers();
@@ -176,6 +179,11 @@ public class BusinessCraftForge {
 
         // Clear ContractBoard instances
         com.quackers29.businesscraft.contract.ContractBoard.clearInstances();
+
+        // An integrated server's client keeps watching until the game closes
+        if (event.getServer().isDedicatedServer()) {
+            ConfigLoader.shutdownHotReload();
+        }
     }
 
     private void onServerStarted(ServerStartedEvent event) {
