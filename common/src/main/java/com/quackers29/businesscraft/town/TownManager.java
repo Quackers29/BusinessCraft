@@ -147,33 +147,28 @@ public class TownManager {
                 townId, name, pos);
         Town town = new Town(townId, pos, name);
         savedData.getTowns().put(townId, town);
+        com.quackers29.businesscraft.world.BiomeRegistry.BiomeKit kit = null;
         if (level != null) {
             com.quackers29.businesscraft.debug.production.ProductionEventContext.setGameTick(level.getGameTime());
-        }
-        com.quackers29.businesscraft.debug.production.ProductionEvents.townCreated(town);
-
-        if (level != null) {
+            // Read the block biome before town_created, so the row is not the Town default.
             String biomeIdString = level.getBiome(pos).unwrapKey().map(k -> k.location().toString())
                     .orElse("minecraft:plains");
-
             town.setBiome(biomeIdString);
 
-            com.quackers29.businesscraft.world.BiomeRegistry.BiomeKit kit = com.quackers29.businesscraft.world.BiomeRegistry
-                    .get(biomeIdString);
-
+            kit = com.quackers29.businesscraft.world.BiomeRegistry.get(biomeIdString);
             if (kit == null) {
                 LOGGER.warn("TownManager: No BiomeKit found for '{}'. Defaulting to plains.", biomeIdString);
                 kit = com.quackers29.businesscraft.world.BiomeRegistry.get("minecraft:plains");
             }
-
             if (kit == null) {
                 LOGGER.error("TownManager: Failed to load 'minecraft:plains' kit! BiomeRegistry might be empty.");
-            }
-
-            if (kit != null) {
+            } else {
                 town.setBiomeVariant(kit.variantName);
-                applyBiomeKit(town, kit);
             }
+        }
+        com.quackers29.businesscraft.debug.production.ProductionEvents.townCreated(town);
+        if (kit != null) {
+            applyBiomeKit(town, kit);
         }
 
         savedData.setDirty();

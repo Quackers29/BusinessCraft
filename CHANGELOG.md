@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- `town_created` records the biome at the town block. The row was written before that id was stored, so a live world logged `biome=Unknown`.
 - A `biomes.csv` that still uses the old column order (`weight` before `description`) is reported by the config validator and is not read as a second format. The only supported header is `biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values`. `bash tools/showcase-play.sh start --production` already replaces that server's CSV with the bundled file.
 
 ### Added

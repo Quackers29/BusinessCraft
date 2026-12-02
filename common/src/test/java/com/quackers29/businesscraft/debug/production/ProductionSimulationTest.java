@@ -37,8 +37,10 @@ class ProductionSimulationTest {
         assertFalse(rows.isEmpty(), "events csv has data rows");
         for (ShowcaseProductionLayout.TownSpec spec : ShowcaseProductionLayout.TOWNS) {
             assertTrue(rows.stream().anyMatch(row -> spec.name().equals(row.get(2))
-                    && ProductionEvent.TOWN_CREATED.equals(row.get(4))), spec.name());
+                    && ProductionEvent.TOWN_CREATED.equals(row.get(4))
+                    && row.get(7).contains("biome=minecraft:plains")), spec.name());
         }
+        assertFalse(rows.stream().anyMatch(row -> row.get(7).contains("biome=Unknown")));
         assertTrue(rows.stream().anyMatch(row -> ProductionEvent.RECIPE_COMPLETED.equals(row.get(4))));
         assertNoDuplicateTickRows(rows);
         assertSummaryMatches(rows, summary);

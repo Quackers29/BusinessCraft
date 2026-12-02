@@ -42,6 +42,7 @@ The headless run uses the same listener and the same town tick. It seeds `Showca
 - Contract rows use the issuer for listed, expired, and cancelled, the bidder for a bid, the winner for won and delivered, and the issuer for courier dispatched. Snail mail's counterpart name is `snail_mail`.
 - The summary counts `research_bought` from `research_started` rows and sums `outputs`, `inputs`, and `cost` from the detail field.
 - The simulation clock is 50 ms per tick from a fixed zero. Contract and research randomness use `BcRandom` after `reseed`. Town ids are `UUID.nameUUIDFromBytes("businesscraft:showcase:" + name)`. Towns are ticked in layout order. The default seed is 29.
+- `town_created` `biome` is the resource location stored on the town. A live town reads it from the block before the row is written. The headless run sets `minecraft:plains` before the row. The kit name stays on the town as the variant and is not that field.
 - Live servers keep wall-clock time and `UUID.randomUUID()` for contract ids. The production world's biome kit is still the random kit for that chunk; the simulation always applies Farming Village and then `ShowcaseProductionSeed`.
 - The four production towns are 20 blocks apart. Snail mail can finish inside `productionSim`'s 6000 ticks because that distance is short. The tour world (Oakvale, Hillcrest, Rivertown, Pinewood) is a different scenario and is not what `--production` builds.
 
