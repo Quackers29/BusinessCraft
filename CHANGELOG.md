@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Forge/Fabric parity, persistence and cleanup (V1 follow-up Phase 3)
+- A freshly placed Town Centre now works with hoppers and pipes at once on both loaders (it previously needed a chunk reload on Forge).
+- The Town Centre input slot only takes plain town resources (`items.csv` entries and their equivalents) and contract cargo. Other, enchanted, damaged or renamed items are refused instead of being destroyed.
+- The payment buffer refuses insertion on Fabric as it already did on Forge.
+- Fabric right-click opens the Town Centre once, and dimension travel clears per-world render state. Forge now runs login setup again on respawn, and both loaders run right-click handling for the server-side main hand only.
+- Forge no longer loads a chunk to send a tracking packet, and opening a screen sends the same payload on both loaders.
+- Learned routes, town name, population, happiness, visitor counts, the tourist spawning toggle, research progress, trading stock and courier cargo now reliably survive a restart. A reloaded tourist shows its travelled distance.
+- Fractional recipe amounts accumulate instead of being truncated to zero, and upgrade costs in `wu` are paid from work units.
+- Stale contract data can no longer overwrite global market prices.
+- Server-side state is released when a server stops or a dimension unloads, so nothing carries into the next world. New settings `vehicles.positionRetentionSeconds` (default 60) and `vehicles.maxTrackedVehicles` (default 256) bound remembered vehicle positions.
+
 ### Security
 - Manual trading is server-authoritative. The server opens the trade menu, sells only plain items actually in its input slot, pays real currency into its output slot (overflow to the inventory), and returns leftover slot items when the screen closes. Before, a crafted packet could credit a town with items and drain its currency without giving anything, and real items could be voided. New `trading.maxPaymentPerTrade` (default 2304) caps one trade's payment.
 - Every menu now closes when the player changes dimension, moves beyond `network.maxInteractionReach` (tourist screen previously allowed 64 blocks), the chunk unloads, or the block or tourist is gone. Payment Board buffer slots refuse swap and throw clicks.

@@ -91,15 +91,22 @@ Ordered by priority: **P0** (data loss, duplication, crashes, security) → **P1
 - **Cross-world / dimension static leaks:** `BusinessCraftForge.java:163-179` and `BusinessCraftFabric.java:148-157` never clear `PlatformPathSessions`, `PlayerBoundaryTracker`, `TouristAllocationTracker` (`19`), or `GlobalMarket` (`13,22-28`, retains `MarketSavedData` callback); `TouristVehicleManager.java:33,122,152` never prunes `lastVehiclePositions`; `TownManager.java:34` and `ContractBoard.java:19` never evict unloaded dynamic dimensions.
 
 **Fix:**
-- [ ] Delegate `TownInterfaceBlock.newBlockEntity` to `PlatformAccess.getBlockEntities().getTownInterfaceEntityType().create(pos, state)` and bridge `TownInterfaceEntity` `WorldlyContainer` buffer access through `ItemHandlerHelper` on both loaders.
-- [ ] Remove the duplicate `UseBlockCallback` from `FabricClientEventHooks.java:68-77`; add client dimension-change reset on Fabric, `PlayerRespawnEvent` on Forge, and unify right-click hand filtering.
-- [ ] Align `FabricItemHandlerHelper` insertion restriction / `deserializeNBT` / `extractItem`, remove `getChunkAt` from `ForgeModMessages.sendToAllTrackingChunk`, isolate client networking registration in `FabricModMessages` without double-enqueue, and align `FabricClientSetup` and `ForgeNetworkHelper`.
-- [ ] Add missing `setChanged()`/`markDirty()` calls across `TouristDestinationLearning`, `Town`, `ContractBoard`, `TownInterfaceEntity`, `TownTradingComponent`, and `TownUpgradeComponent`; restrict slot 0 to valid plain resources or contract cargo; handle `"wu"` in `TownTradingComponent` and fractional accumulation/rounding in `TownProductionComponent`; sync `DATA_DISTANCE_TRAVELED` on `TouristEntity` load; remove `ContractSavedData` legacy `marketPrices` overwrite.
-- [ ] Register a unified server-stop / dimension-unload reset clearing `PlatformPathSessions`, `PlayerBoundaryTracker`, `TouristAllocationTracker`, `GlobalMarket`, `TownManager`/`ContractBoard` unloaded levels, and bounded pruning in `TouristVehicleManager.lastVehiclePositions`.
+- [x] Delegate `TownInterfaceBlock.newBlockEntity` to `PlatformAccess.getBlockEntities().getTownInterfaceEntityType().create(pos, state)` and bridge `TownInterfaceEntity` `WorldlyContainer` buffer access through `ItemHandlerHelper` on both loaders.
+- [x] Remove the duplicate `UseBlockCallback` from `FabricClientEventHooks.java:68-77`; add client dimension-change reset on Fabric, `PlayerRespawnEvent` on Forge, and unify right-click hand filtering.
+- [x] Align `FabricItemHandlerHelper` insertion restriction / `deserializeNBT` / `extractItem`, remove `getChunkAt` from `ForgeModMessages.sendToAllTrackingChunk`, isolate client networking registration in `FabricModMessages` without double-enqueue, and align `FabricClientSetup` and `ForgeNetworkHelper`.
+- [x] Add missing `setChanged()`/`markDirty()` calls across `TouristDestinationLearning`, `Town`, `ContractBoard`, `TownInterfaceEntity`, `TownTradingComponent`, and `TownUpgradeComponent`; restrict slot 0 to valid plain resources or contract cargo; handle `"wu"` in `TownTradingComponent` and fractional accumulation/rounding in `TownProductionComponent`; sync `DATA_DISTANCE_TRAVELED` on `TouristEntity` load; remove `ContractSavedData` legacy `marketPrices` overwrite.
+- [x] Register a unified server-stop / dimension-unload reset clearing `PlatformPathSessions`, `PlayerBoundaryTracker`, `TouristAllocationTracker`, `GlobalMarket`, `TownManager`/`ContractBoard` unloaded levels, and bounded pruning in `TouristVehicleManager.lastVehiclePositions`.
 
 **Acceptance criteria:**
-- [ ] Newly placed Town Centre supports hopper/pipe extraction immediately on both Forge and Fabric without chunk reload.
-- [ ] Fabric right-click opens Town Centre once; dimension travel clears client render state on both loaders; learned routes and town mutations survive restart.
+- [x] Newly placed Town Centre supports hopper/pipe extraction immediately on both Forge and Fabric without chunk reload.
+- [x] Fabric right-click opens Town Centre once; dimension travel clears client render state on both loaders; learned routes and town mutations survive restart.
+
+**Implementation notes:**
+- Acceptance criteria are covered in code and unit tests; hopper extraction on a freshly placed block, single right-click open, dimension travel and save/reload are confirmed in game by the server smoke run, not by unit tests.
+- Fabric API has no client level change event, so dimension changes are reported by a `Minecraft#setLevel` mixin.
+- `ContractSavedData`'s `marketPrices` field was never saved, so the field and its loader were removed outright; `GlobalMarket` persists through `MarketSavedData` only.
+- The unused Forge `TOURIST_VEHICLE_MANAGER` static was removed. Each Town Centre's own vehicle manager is bounded by `vehicles.positionRetentionSeconds` and `vehicles.maxTrackedVehicles`.
+- The static reset runs on server *stopped*, after the save: clearing `GlobalMarket` on *stopping* would write empty prices.
 
 ---
 
