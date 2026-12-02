@@ -2,6 +2,8 @@
 
 > **UNVERIFIED DOCUMENT — AI REVIEW DRAFT**
 > Written by an AI review (Gemini Neon high) from `origin/main` at `0.9.0-alpha19`. Every item in this document—including the entire **Purpose & aims** section—is **unverified**. Gareth reviews and confirms items one by one; confirmed items move (keeping their IDs and text) to [`docs/VERIFIED_MASTER_PLAN.md`](VERIFIED_MASTER_PLAN.md).
+>
+> **Verification progress:** the **Purpose & aims** section (P items) has been reviewed by Gareth and is now in [`docs/VERIFIED_MASTER_PLAN.md`](VERIFIED_MASTER_PLAN.md). Each P item below is marked **VERIFIED**, **AMENDED** (verified in the amended wording) or **DROPPED**. Milestones, open questions and the Dropped list are still unverified.
 
 **Baseline:** `main` commit `3d876222`, version `0.9.0-alpha19` (Minecraft `1.20.1`, Forge + Fabric).
 
@@ -9,55 +11,57 @@
 
 ## Purpose & aims
 
-> _All `P` items below are unverified drafts awaiting confirmation._
+> _Reviewed by Gareth on 2 Dec 2026. **VERIFIED** = confirmed as written; **AMENDED** = confirmed in the amended wording shown; **DROPPED** = removed (strikethrough text kept for the ID history). Transport means any vehicle on a set route (rail, Create trains, boats, planes, air balloons on automated routes), not only rail._
 
 ### Purpose
 
-- **P1** BusinessCraft exists to give Minecraft transport networks—especially minecarts and Create trains—a living economic reason to exist. _(source: docs/ARCHITECTURE.md)_
-- **P2** Moving passengers and goods across real world distance is the core value-creating act of the mod. _(source: docs/ARCHITECTURE.md, vault/Mod Overview.md)_
-- **P3** Towns act as living economic nodes that attract tourists, produce goods, and trade so player-built infrastructure feels purposeful. _(source: docs/ARCHITECTURE.md, vault/Town/Town Overview.md)_
-- **P4** The mod targets survival and multiplayer servers where transport routes, stations, and logistics are the main player fantasy. _(source: tasks/ROADMAP_v0.9.md, inferred)_
+- **P1** BusinessCraft exists to give player-built transport networks (any vehicle on a set route: rail, Create trains, boats, planes, air balloons on automated routes) a living economic reason to exist. **[VERIFIED, transport wording generalised]**
+- **P2** Moving passengers and goods across real world distance is the core value-creating act of the mod. **[VERIFIED]**
+- **P3** Towns act as living economic nodes that attract tourists, produce goods, and trade so player-built infrastructure feels purposeful. **[VERIFIED]**
+- **P4** The mod targets survival and multiplayer servers where building transport routes, stations, and logistics is the main player fantasy. **[VERIFIED]**
 
 ### Aims
 
-- **P5** Deliver an immediately understandable tourism transport loop within a player's first 10 to 15 minutes. _(source: docs/ARCHITECTURE.md)_
-- **P6** Let towns run their own production, research, upgrades, and sell contracts autonomously without requiring player micromanagement. _(source: PR #47 decision 4, vault/Town/Decisions/Town Centre and Platform Decisions.md)_
-- **P7** Position the player primarily as a transport operator and courier connecting towns, not as a town mayor or manager. _(source: PR #47 decision 4)_
-- **P8** Make the full economy configurable by server owners and modpack authors via TOML settings and editable CSV data files. _(source: vault/Config/Config Overview.md, PR #40)_
-- **P9** Maintain feature and behaviour parity across supported mod loaders from one shared common codebase. _(source: docs/ARCHITECTURE.md, docs/V1_FOLLOWUP_PLAN.md)_
-- **P10** Keep every UI, tooltip, and status screen honest—no fake success states, hidden calculations, or misleading controls. _(source: tasks/ROADMAP_v0.9.md, docs/UI_STYLE.md)_
+- **P5** ~~Deliver an immediately understandable tourism transport loop within a player's first 10 to 15 minutes.~~ **[DROPPED]** No time-frame requirement. Getting tourism sorted first is only the order the milestones are planned in (M1 to M3), not a stated aim.
+- **P6** Let towns run their own production, research, upgrades, and sell contracts autonomously without requiring player micromanagement. **[VERIFIED]**
+- **P7** By default the player is a transport operator and courier connecting towns, not a town mayor or manager. Later, a player can buy a town outright (with reputation or money) and become its mayor with control, and a config option can allow full player-only control. **[AMENDED]**
+- **P8** Make the full economy configurable by server owners and modpack authors via TOML settings and editable CSV data files. **[VERIFIED]**
+- **P9** Maintain feature and behaviour parity across supported mod loaders from one shared common codebase. **[VERIFIED]**
+- **P10** Keep every UI, tooltip, and status screen honest: no fake success states, hidden calculations, or misleading controls. **[VERIFIED]**
 
 ### Design pillars
 
-- **P11** Server-authoritative architecture: the server owns all simulation, validation, and view-model formatting; the client renders views. _(source: docs/archive/plans/server_client_sync.md, vault/Core/Core Overview.md)_
-- **P12** Real-world geometry matters: fares, milestones, courier fees, and placement spacing derive from actual world distance and boundaries. _(source: vault/Economy/Economy Overview.md, vault/Town/Town Overview.md)_
-- **P13** Physical block-driven setup: one unowned Town Centre defines a town and placed Platform Interface blocks define its platforms. _(source: vault/Town/Decisions/Town Centre and Platform Decisions.md)_
-- **P14** Tourists depend on player transport rather than walking between towns on foot. _(source: vault/Town/Decisions/Town Centre and Platform Decisions.md)_
-- **P15** Zero hardcoded gameplay, network, or UI limits—all caps, intervals, and thresholds live in configuration. _(source: docs/V1_FOLLOWUP_PLAN.md, vault/Config/Config Overview.md)_
-- **P16** Research costs are paid exclusively from a town's own stored stock, never from player inventories. _(source: PR #47 decision 3)_
-- **P17** Pre-alpha discipline: ship clean designs without legacy compatibility shims or old-world migration code until save guarantees are declared. _(source: PR #47 decision 7, vault/Town/Decisions/Town Centre and Platform Decisions.md)_
-- **P18** Optional mod integrations (Create, Jade) enhance play when present while the mod stays fully playable standalone. _(source: docs/JADE_INTEGRATION.md, CreateTrainAdapter)_
-- **P19** Consistent visual rules: `UiTheme` tokens, light green On / light red Off toggles, and clean tourist anatomy (no umbrella, parts in body regions, items in fist). _(source: docs/UI_STYLE.md, docs/TOURIST_MODELS.md)_
+- **P11** Server-authoritative architecture: the server owns all simulation, validation, and view-model formatting; the client renders views. **[VERIFIED]**
+- **P12** Real-world geometry matters: fares, milestones, courier fees, and placement spacing derive from actual world distance and boundaries. **[VERIFIED]**
+- **P13** A Town Centre block defines a town and placed Platform Interface blocks define its platforms. Towns are unowned by default, but config or later progression can allow player-owned towns. Platforms handle tourists now, and in future also handle resource input and output from transport, rather than everything going through the Town Centre. **[AMENDED]**
+- **P14** Tourists depend on player-provided transport (any vehicle on a set route) rather than walking between towns on foot. **[VERIFIED, transport wording generalised]**
+- **P15** Limits that players or server owners would realistically want to change (caps, fares, intervals, costs) live in config. Internal technical values may stay hardcoded so the config does not get bloated. **[AMENDED]**
+- **P16** ~~Research costs are paid exclusively from a town's own stored stock, never from player inventories.~~ **[DROPPED]** Limits future development.
+- **P17** ~~Pre-alpha discipline: ship clean designs without legacy compatibility shims or old-world migration code until save guarantees are declared.~~ **[DROPPED]** Limits future development. (The pre-alpha no-legacy rule still applies as a working rule in the project instructions; it is just not a product purpose.)
+- **P18** Optional mod integrations (Create, Jade) enhance play when present while the mod stays fully playable standalone. **[VERIFIED]**
+- **P19** Consistent visual rules: `UiTheme` tokens, light green On / light red Off toggles, and clean tourist anatomy (no umbrella, parts in body regions, items in fist). **[VERIFIED]**
 
 ### Target player experience
 
-- **P20** First session: place a Town Centre and Platform Interface, build a rail or Create line, carry tourists, and claim emerald fares. _(source: docs/ARCHITECTURE.md, README.md)_
-- **P21** Mid-game: expand a multi-town rail network with AUTO route learning, recurring tourist contracts, and courier deliveries between autonomous towns. _(source: docs/TOURIST_DESTINATIONS.md, tasks/ROADMAP_v1.md, inferred)_
-- **P22** Late-game: chase town tiers and "First to City" prestige, climb player contribution leaderboards, and build transport companies. _(source: tasks/ROADMAP_v1.md, tasks/ROADMAP_v2.md)_
-- **P23** Server play: compete or cooperate on shared routes and world-discovered towns with predictable rules and low server overhead. _(source: tasks/ROADMAP_v1.md, inferred)_
+- **P20** First session: place a Town Centre and Platform Interface, set up a transport route (a rail or Create line, boat, plane, air balloon, or any other vehicle on a set route), carry tourists, and claim emerald fares. **[VERIFIED, any-vehicle wording]**
+- **P21** Mid-game: expand a multi-town transport network of automated routes with AUTO route learning, recurring tourist contracts, and courier deliveries between autonomous towns. **[VERIFIED, transport wording generalised]**
+- **P22** Late-game: chase town tiers and "First to City" prestige, climb player contribution leaderboards, and build transport companies. **[VERIFIED]**
+- **P23** Server play: compete or cooperate on shared routes and world-discovered towns with predictable rules and low server overhead. **[VERIFIED]**
 
 ### What it is NOT
 
-- **P24** Not a city-builder or colonist micro-management mod like MineColonies where players assign jobs or construct town buildings. _(source: vault/Town/Decisions/Town Centre and Platform Decisions.md, inferred)_
-- **P25** Not a player-driven tech tree where players click to choose or manually fund town research. _(source: PR #47 decision 4)_
-- **P26** Not a teleportation or magic fast-travel economy that bypasses physical vehicle travel in single-server play. _(source: docs/ARCHITECTURE.md, inferred)_
-- **P27** Not a mod requiring an in-game manual or custom in-game config editor UI—clear UI labels, tooltips, and wiki docs suffice. _(source: tasks/ROADMAP_v1.md, PR #40)_
+> _Gareth: no "what it is NOT" limits, so later development stays open. Only P26 stays._
+
+- **P24** ~~Not a city-builder or colonist micro-management mod like MineColonies where players assign jobs or construct town buildings.~~ **[DROPPED]** No limits for later development (see D9: revisit, not ruled out).
+- **P25** ~~Not a player-driven tech tree where players click to choose or manually fund town research.~~ **[DROPPED]** No limits for later development (see D1: revisit, not ruled out).
+- **P26** Not a teleportation or magic fast-travel economy that bypasses physical vehicle travel in single-server play. **[VERIFIED]**
+- **P27** ~~Not a mod requiring an in-game manual or custom in-game config editor UI.~~ **[DROPPED]** Gareth wants an in-game manual later (M7.14, was D7); a config editor is "maybe later, unlikely" (D5).
 
 ---
 
 ## Vision
 
-BusinessCraft turns Minecraft rail and Create train builds into a living transport economy. Ship the already-stabilized `0.9.0` tourism beta on `1.20.1` first to gather real player feedback; next make the autonomous town economy (production, research, contracts, AI) genuinely playable at real-minute speeds; then complete `v1.0` on `1.20.1` with Tourist Transport Contracts, Prestige, and Worldgen. Only after `v1.0` gameplay is stable should we take on the high-churn `:core` extraction, Stonecutter setup, and `1.21.1` NeoForge/Fabric port, followed by `v2.0` single-server depth (reputation, VIPs, companies, trading takeover) and an achievable `v3.0` federation MVP.
+BusinessCraft turns player-built transport routes (rail and Create trains today; boats, planes and air balloons on automated routes too) into a living transport economy. Ship the already-stabilized `0.9.0` tourism beta on `1.20.1` first to gather real player feedback; next make the autonomous town economy (production, research, contracts, AI) genuinely playable at real-minute speeds; then complete `v1.0` on `1.20.1` with Tourist Transport Contracts, Prestige, and Worldgen. Only after `v1.0` gameplay is stable should we take on the high-churn `:core` extraction, Stonecutter setup, and `1.21.1` NeoForge/Fabric port, followed by `v2.0` single-server depth (reputation, VIPs, companies, trading takeover) and an achievable `v3.0` federation MVP.
 
 ---
 
@@ -111,13 +115,13 @@ BusinessCraft turns Minecraft rail and Create train builds into a living transpo
 - **M1.1** Retire the no-op `TownOverviewSyncPacket`, `ClientHelper.updateTownOverviewData`, `OverviewSyncSchedule`, and `general.overviewRefreshTicks`. _(source: docs/V1_FOLLOWUP_PLAN.md Phase 5 note, serves P10)_
 - **M1.2** Verify `fabric/src/main/resources/businesscraft.accesswidener` is unused and delete it if no Fabric class needs it. _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, serves P9)_
 - **M1.3** Fix `FabricRenderHelper` stage lookup and verify boundary/platform outlines render cleanly under Sodium/Iris on Fabric and Forge. _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, serves P9)_
-- **M1.4** Run a manual in-game Option C trace confirming tourism generation works with production disabled, including Oasis starting population 5. _(source: tasks/todo.md Step 4, serves P5)_
-- **M1.5** Complete a full survival singleplayer playtest on both Forge and Fabric `1.20.1` covering Town Centre, platforms, minecarts, and Payment Board. _(source: tasks/ROADMAP_v0.9.md, serves P5, P9)_
+- **M1.4** Run a manual in-game Option C trace confirming tourism generation works with production disabled, including Oasis starting population 5. _(source: tasks/todo.md Step 4)_
+- **M1.5** Complete a full survival singleplayer playtest on both Forge and Fabric `1.20.1` covering Town Centre, platforms, minecarts, and Payment Board. _(source: tasks/ROADMAP_v0.9.md, serves P9)_
 - **M1.6** Run a live Create train boarding pass on Forge `1.20.1` and either verify Create Fabric `1.20.1` or document Create as Forge-only. _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, tasks/todo.md, serves P1, P18)_
 - **M1.7** Get owner in-game visual sign-off on all 32 layered tourist looks, names, ranks, and Conductor's Clipboard overlay. _(source: tasks/todo.md, docs/TOURIST_MODELS.md, serves P19)_
 - **M1.8** Profile live multiplayer tourist entity sync across chunk boundaries and server tick cost with 5+ towns and 50+ active tourists. _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, tasks/toImprove.md, serves P23)_
-- **M1.9** Add the beta save-compatibility caveat and "tourists do not walk" quickstart note to `README.md` and release listings. _(source: tasks/ROADMAP_v0.9.md, serves P14, P17)_
-- **M1.10** Publish starter player wiki pages from `vault/` covering town founding, Platform Interfaces, AUTO routes, and Payment Board payouts. _(source: tasks/ROADMAP_v0.9.md, serves P5, P27)_
+- **M1.9** Add the beta save-compatibility caveat and "tourists do not walk" quickstart note to `README.md` and release listings. _(source: tasks/ROADMAP_v0.9.md, serves P14)_
+- **M1.10** Publish starter player wiki pages from `vault/` covering town founding, Platform Interfaces, AUTO routes, and Payment Board payouts. _(source: tasks/ROADMAP_v0.9.md)_
 - **M1.11** Tag and publish `0.9.0-beta` Forge and Fabric JARs to Modrinth and CurseForge with GitHub Issues feedback links. _(source: tasks/ROADMAP_v0.9.md, serves P4)_
 
 ### M2 - Autonomous Economy Retune, Production UI & Town AI
@@ -153,7 +157,7 @@ BusinessCraft turns Minecraft rail and Create train builds into a living transpo
 - **M3.1** Add a Tourist Transport Contract type to `ContractBoard` following the existing town-negotiated auction-to-player-delivery flow. _(source: tasks/ROADMAP_v1.md Pillar 1, serves P2, P7)_
 - **M3.2** Allow towns issuing Tourist Transport Contracts to target a specific departure Platform Interface block. _(source: tasks/ROADMAP_v1.md Pillar 1, serves P13)_
 - **M3.3** Support recurring Tourist Transport Contracts where the player configures repeat cadence to run regular passenger services. _(source: tasks/ROADMAP_v1.md Pillar 1, serves P21)_
-- **M3.4** Add a ~1-second tourist walk-toward-seat animation before boarding minecarts or Create seats while keeping tourists unable to walk between towns. _(source: tasks/ROADMAP_v1.md Pillar 1, serves P14)_
+- **M3.4** Add a ~1-second tourist walk-toward-seat animation before boarding any supported vehicle (minecart, Create seat, boat, and so on) while keeping tourists unable to walk between towns. _(source: tasks/ROADMAP_v1.md Pillar 1, serves P14)_
 - **M3.5** Add optional client-side tourist name-tag coloring by destination town with a config toggle and keybind to disable it. _(source: tasks/ROADMAP_v1.md Pillar 1, serves P21)_
 - **M3.6** Implement configurable dual-metric town prestige tiers (requiring both tourist count and cumulative distance, unifying with existing notoriety) topped by "City". _(source: tasks/ROADMAP_v1.md Pillar 2, serves P15, P22)_
 - **M3.7** Track and announce the server-wide "First to City" milestone when a town first reaches the maximum configured tier. _(source: tasks/ROADMAP_v1.md Pillar 2, serves P22, P23)_
@@ -170,7 +174,7 @@ BusinessCraft turns Minecraft rail and Create train builds into a living transpo
 - **M4.1** Add `enableTownInterfaceWorldgen` (default `true`), `townInterfaceWorldgenVillages` (default `true`), `townInterfaceWorldgenRandom` (default `false`), and random rarity settings to `businesscraft.toml`. _(source: tasks/v1_worldgen.md, serves P8, P15)_
 - **M4.2** Add a platform-agnostic structure registration abstraction in `api/` with Forge and Fabric implementations keeping `common` loader-free. _(source: tasks/v1_worldgen.md, serves P9)_
 - **M4.3** Author town-square structure templates containing a centred Town Centre and placed Platform Interface block(s) under `data/businesscraft/worldgen/`. _(source: tasks/v1_worldgen.md, serves P13)_
-- **M4.4** Implement Villages mode by injecting the town-square jigsaw piece into vanilla village template pools on newly generated chunks only. _(source: tasks/v1_worldgen.md, serves P17, P23)_
+- **M4.4** Implement Villages mode by injecting the town-square jigsaw piece into vanilla village template pools on newly generated chunks only. _(source: tasks/v1_worldgen.md, serves P23)_
 - **M4.5** Implement optional Random mode via `random_spread` plus a lightweight custom `StructurePlacement` enforcing live `TownBoundaryService` spacing. _(source: tasks/v1_worldgen.md, serves P12)_
 - **M4.6** Route worldgen town founding through the standard registration, biome-kit, and naming pipeline, merging `townNames` entries (`a-b`, `a-b-c`) when the pool exhausts. _(source: tasks/v1_worldgen.md, serves P11, P13)_
 - **M4.7** Add a `DebugConfig` flag and logging for worldgen town placement attempts, rejections, and chunk-generation timing. _(source: tasks/v1_worldgen.md, serves P23)_
@@ -188,7 +192,7 @@ BusinessCraft turns Minecraft rail and Create train builds into a living transpo
 - **M5.5** Add optional configurable first-delivery and tourist-volume milestone types alongside existing distance milestones. _(source: tasks/ROADMAP_v1.md Supporting work, serves P8, P20)_
 - **M5.6** Add a `/bc help` / version command and display the mod version in the F4 town debug overlay. _(source: tasks/toImprove.md item 8, serves P10)_
 - **M5.7** Add an automated save/reload smoke check verifying `DestinationMode`, `learnedRoutes`, contracts, and prestige survive a server restart. _(source: test_review.md improvement 5, serves P11)_
-- **M5.8** Add a survival-mode loop check to the showcase testbed (craft/place Town Centre, minecart boarding, payment arrival). _(source: test_review.md improvement 6, serves P5)_
+- **M5.8** Add a survival-mode loop check to the showcase testbed (craft/place Town Centre, minecart boarding, payment arrival). _(source: test_review.md improvement 6)_
 - **M5.9** Add a multiplayer smoke stage where a distant client sends town/platform packets beyond reach and asserts server rejection. _(source: test_review.md improvement 4, serves P11)_
 - **M5.10** Flip `production.enabled`, `research.enabled`, and `contracts.enabled` defaults to `true` for `v1.0` while keeping `trading.enabled = false`. _(source: tasks/ROADMAP_v1.md, vault/Town/Decisions/Town Centre and Platform Decisions.md, serves P6)_
 - **M5.11** Complete Forge + Fabric multiplayer playtests, update `README.md`, `CHANGELOG.md`, and `vault/` wiki, and publish `v1.0.0` for `1.20.1`. _(source: tasks/ROADMAP_v1.md, serves P4, P9)_
@@ -214,17 +218,21 @@ BusinessCraft turns Minecraft rail and Create train builds into a living transpo
 **Source:** `tasks/ROADMAP_v2.md`, `tasks/toImprove.md`, `vault/Town/Decisions/Town Centre and Platform Decisions.md`, `vault/Tourists/Future Tourism Ideas.md`.
 
 - **M7.1** Implement a persistent Reputation system for players and towns driven by reliable contract completion and delivery timeliness. _(source: tasks/ROADMAP_v2.md, serves P22)_
-- **M7.2** Add VIP Tourist Contracts requiring dedicated premium/VIP train seats and paying higher reputation and emerald rewards. _(source: tasks/ROADMAP_v2.md, tasks/toImprove.md, serves P1, P22)_
+- **M7.2** Add VIP Tourist Contracts requiring dedicated premium/VIP vehicle seats and paying higher reputation and emerald rewards. _(source: tasks/ROADMAP_v2.md, tasks/toImprove.md, serves P1, P22)_
 - **M7.3** Add Create train-name fuzzy filtering and route-validation hooks for Tourist and VIP contracts. _(source: tasks/ROADMAP_v2.md, tasks/toImprove.md, serves P1, P18)_
-- **M7.4** Add smart contract generation and route-network discovery that proposes contracts from existing platforms and learned rail routes. _(source: tasks/ROADMAP_v2.md, serves P21)_
+- **M7.4** Add smart contract generation and route-network discovery that proposes contracts from existing platforms and learned routes. _(source: tasks/ROADMAP_v2.md, serves P21)_
 - **M7.5** Implement Player Companies supporting multiple players, shared reputation, registered company trains, capacity scaling, and company-restricted contracts. _(source: tasks/ROADMAP_v2.md, serves P22, P23)_
 - **M7.6** Add town specialization path-dependency incentives so towns diverge along biome/upgrade tracks instead of converging on one meta tree. _(source: tasks/ROADMAP_v2.md, serves P3)_
 - **M7.7** Allow towns to unlock higher per-town platform caps via upgrades funded by tourism progress and emeralds. _(source: tasks/ROADMAP_v2.md, tasks/toImprove.md, serves P15, P21)_
-- **M7.8** Overhaul manual player trading and implement Town Influence (`0%` to `100%` company takeover) and player-owned competing production sites. _(source: tasks/ROADMAP_v2.md, vault/Town/Decisions/Town Centre and Platform Decisions.md, serves P22)_
+- **M7.8** Overhaul manual player trading and let a player buy a town outright (with reputation or money) to become its mayor with control, via Town Influence (`0%` to `100%` takeover) and player-owned competing production sites. _(source: tasks/ROADMAP_v2.md, vault/Town/Decisions/Town Centre and Platform Decisions.md, Gareth t226u, serves P7, P13, P22)_ **[amended after P7/P13 verification]**
 - **M7.9** Add optional configurable elevation-aware tourist payout or milestone bonuses for mountain and vertical routes. _(source: vault/Tourists/Future Tourism Ideas.md, serves P2, P8)_
 - **M7.10** Add optional extreme-speed tourist delivery bonuses with anti-cheat bounds for legs faster than Create train speeds. _(source: vault/Tourists/Future Tourism Ideas.md, serves P2, P8)_
 - **M7.11** Add journey and altitude advancements (such as "Flying High" for high-altitude tourist deliveries). _(source: vault/Tourists/Future Tourism Ideas.md, serves P20)_
 - **M7.12** Add a Minecraft GameTest harness for the remaining `NEEDS-MC` live-world orchestration paths (`TownContractComponent`, `TouristSpawningHelper`, `TouristEntity`). _(source: tasks/toImprove.md Testing Infrastructure, serves P11)_
+- **M7.13** Let Platform Interface blocks handle resource input and output from transport (loading and unloading goods at the platform), instead of all goods going through the Town Centre. _(source: Gareth t226u, P13)_
+- **M7.14** Add an in-game manual (guide book or help screen) explaining towns, platforms, routes, contracts and payouts. _(source: tasks/toImprove.md item 1, Gareth t226u; un-dropped D7)_
+- **M7.15** Add a config option that allows full player-only control of towns, instead of autonomous towns by default. _(source: Gareth t226u, P7, P13)_
+- **M7.16** Support boats, planes and air balloons on automated routes as tourist and cargo transport, alongside rail and Create trains. _(source: Gareth t226u, P1, P14, P20)_
 
 ### M8 - v3.0 Multi-Server Federation (MVP)
 
@@ -232,7 +240,7 @@ BusinessCraft turns Minecraft rail and Create train builds into a living transpo
 **Source:** `tasks/ROADMAP_v3.md`.
 
 - **M8.1** Design and specify a secure, proxy-aware (Velocity/BungeeCord) federation protocol for cross-server identity, anti-duplication, and market sync. _(source: tasks/ROADMAP_v3.md, serves P11, P23)_
-- **M8.2** Implement a named "Teleport Station" block that detects seated tourists and players on a stopped Create train and transfers them to a linked server. _(source: tasks/ROADMAP_v3.md Method 1, serves P1, P23)_
+- **M8.2** Implement a named "Teleport Station" block that detects seated tourists and players on a stopped vehicle (for example a Create train) and transfers them to a linked server. _(source: tasks/ROADMAP_v3.md Method 1, serves P1, P23)_
 - **M8.3** Publish cross-server marketplace listings and enable inter-server resource trade between participating BusinessCraft servers. _(source: tasks/ROADMAP_v3.md, serves P3, P23)_
 - **M8.4** Persist cross-server tourist history, preferences, and company/player reputation across linked servers. _(source: tasks/ROADMAP_v3.md, serves P22, P23)_
 - **M8.5** Expose shared global scoreboards and leaderboards across federated servers for top towns, networks, and transport operators. _(source: tasks/ROADMAP_v3.md, serves P22, P23)_
@@ -250,23 +258,24 @@ BusinessCraft turns Minecraft rail and Create train builds into a living transpo
 - **Q7** Should `pop_cap_upgrade` (`M2.17`) be repriced to remove its `tourism:2` requirement entirely, or only skipped by `TownResearchAI` when arrivals cannot happen? _(source: PR #47 step 5)_
 - **Q8** When `M4` worldgen ships in `v1.0`, should `general.craftableTownInterface` stay `true` by default or flip to `false` so discovery replaces crafting? _(source: tasks/v1_worldgen.md, tasks/ROADMAP_v1.md)_
 - **Q9** Are live visual tourist flow lines / contract route lines in the world worth building for `v1.0`, or should they be deferred to `v2.0`? _(source: tasks/ROADMAP_v1.md Supporting work)_
-- **Q10** Should `M7.8` (manual Player Trading + `0%`–`100%` Town Influence takeover) remain on the `v2.0` roadmap, or does it conflict with keeping players strictly as couriers (`P7`)? _(source: vault/Town/Decisions/Town Centre and Platform Decisions.md vs PR #47 decision 4)_
+- **Q10** ~~Should `M7.8` (manual Player Trading + `0%`–`100%` Town Influence takeover) remain on the `v2.0` roadmap, or does it conflict with keeping players strictly as couriers (`P7`)?~~ **[RESOLVED by Gareth, t226u]** Player town ownership and takeover is a wanted future direction, not a conflict: couriers by default (P7), buying a town to become mayor later (M7.8), and a config option for full player-only control (M7.15). _(source: vault/Town/Decisions/Town Centre and Platform Decisions.md vs PR #47 decision 4)_
 - **Q11** Do you want GitHub Actions (`build.yml`) to stay manual `workflow_dispatch`-only long term, or run unit tests automatically on pull requests? _(source: vault/Town/Decisions/Town Centre and Platform Decisions.md)_
 - **Q12** Should `M5.1` (`Component.translatable` sweep) cover server-built view-model tooltips too (requiring key-based payloads), or only client UI/chat/lore strings in `v1.0`? _(source: tasks/ROADMAP_v1.md Localization, PR #41 Section 4)_
+- **Q13** Which non-rail vehicle should be supported first for automated routes (`M7.16`): boats, planes, or air balloons? _(source: Gareth t226u, P20)_
 
 ---
 
 ## Dropped
 
-- **D1** Player-chosen research mode (`PR #40 Option F` / `docs/archive/plans/manual_production_and_upgrades.md`) — Contradicts Gareth's PR #47 decision that towns run themselves and players are couriers only.
+- **D1** Player-chosen research mode (`PR #40 Option F` / `docs/archive/plans/manual_production_and_upgrades.md`) — Originally dropped because towns run themselves and players are couriers (PR #47). **Revisit; not ruled out:** Gareth dropped P25 (no 'not a tech tree' limit), so it stays dropped for now but may return.
 - **D2** Quilt loader module (`tasks/ROADMAP_v1.md`) — Minimal `1.20.1`/`1.21.1` adoption and Fabric already covers that ecosystem; not worth maintaining a fourth loader shim.
 - **D3** Moving the 4 CSV configs to JSON/datapacks (`PR #40 Option C`) — Heavy multi-loader refactor for ~21 rows that replaces per-server hot-reload with per-world datapacks.
 - **D4** Hardcoding production recipes and upgrades in Java (`PR #40 Option B` data) — Removes pack-maker tunability for negligible simplification once CSV loading is typed and validated.
-- **D5** In-game config editor UI (`PR #40 Option E`) — High UI/permission/sync cost for admin work better served by `/bc validate` and `/bc reload`.
+- **D5** In-game config editor UI (`PR #40 Option E`) — High UI/permission/sync cost for admin work better served by `/bc validate` and `/bc reload`. **Maybe later, unlikely** (Gareth, t226u).
 - **D6** Replacing the recipe expression evaluator with a general parser library (`PR #40 Option G`) — Multiplication-only expressions plus load-time token validation already cover all recipes.
-- **D7** In-game handbook and "tutorial mode" (`tasks/toImprove.md` item 1) — Explicitly cut in `ROADMAP_v0.9.md` and `ROADMAP_v1.md` in favour of wiki docs, README, and honest UI tooltips.
+- **D7** ~~In-game handbook and "tutorial mode" (`tasks/toImprove.md` item 1)~~ **[UN-DROPPED by Gareth, t226u]** He wants an in-game manual later. Moved to **M7.14**. (Previously cut in `ROADMAP_v0.9.md` and `ROADMAP_v1.md` in favour of wiki docs, README, and tooltips.)
 - **D8** Create Aeronautics transport integration (`vault/Tourists/Future Tourism Ideas.md`, `tasks/todo.md`) — Dependent mod is unreleased with no stable `1.20.1`/`1.21.1` API; revisit only if it ships.
-- **D9** Job assignment / `PopulationTab` villager management (`tasks/toImprove.md`, `tasks/todo.md`) — Dead remnant that conflicts with autonomous towns and courier-focused gameplay.
+- **D9** Job assignment / `PopulationTab` villager management (`tasks/toImprove.md`, `tasks/todo.md`) — Dead remnant that conflicts with autonomous towns. **Revisit; not ruled out:** Gareth dropped P24 (no 'not a city-builder' limit), so it stays dropped for now but may return alongside player-owned towns.
 - **D10** "Phantom Train" live-moving inter-server portal (`tasks/ROADMAP_v3.md` Method 2) — Extreme timing/seating complexity before even a basic `v3.0` Teleport Station MVP exists.
 - **D11** Pre-alpha save migration shims (`tasks/ROADMAP_v2.md`) — Violates pre-alpha no-migration rule; `long` storage is shipped and legacy loaders were deleted in Phase 5.
 - **D12** Centralized `ViewModelSyncManager` rewrite (`tasks/ROADMAP_v2.md` Technical foundations) — Explicitly marked YAGNI; existing `ViewModelCache` + `ViewModelPushGate` already solves idle rebuild overhead.
