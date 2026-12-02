@@ -161,6 +161,8 @@ public class ConfigLoader {
 
     public static volatile boolean contractsEnabled = false;
     public static volatile boolean researchEnabled = false;
+    /** Ticks between recalculations of what a town wants for its next upgrade. */
+    public static volatile int researchWantsIntervalTicks = 100;
 
     // Jade tooltip integration (optional mod; these toggles apply when Jade is installed)
     public static volatile boolean jadePlatformInterfaceTooltip = true;
@@ -338,6 +340,7 @@ public class ConfigLoader {
                 minStockPercent = config.getIntOrElse("production.minStockPercent", 60);
                 excessStockPercent = config.getIntOrElse("production.excessStockPercent", 80);
                 researchEnabled = config.getOrElse("research.enabled", false);
+                researchWantsIntervalTicks = readPositiveInt(config, "research.wantsIntervalTicks", 100);
                 productionEventLog = config.getOrElse("debug.productionEventLog", false);
                 productionEventLogDir = config.getOrElse("debug.productionEventLogDir", "");
 
@@ -679,6 +682,9 @@ public class ConfigLoader {
                 config.set("player.townBoundaryMessages", townBoundaryMessages);
                 config.setComment("player.townBoundaryMessages", " Show town boundary entry/exit messages");
 
+                config.set("research.wantsIntervalTicks", researchWantsIntervalTicks);
+                config.setComment("research.wantsIntervalTicks",
+                        " Ticks between recalculations of what each town wants for its next upgrade");
                 config.set("research.enabled", researchEnabled);
                 config.setComment("research.enabled", " Let towns research upgrades from upgrades.csv automatically (research is chosen by the town AI, not by players)");
 

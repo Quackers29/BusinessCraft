@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town.components;
 
 import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.data.parsers.AmountExpression;
 import com.quackers29.businesscraft.data.parsers.Condition;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -10,6 +11,7 @@ import com.quackers29.businesscraft.town.Town;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.Item;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,61 +34,40 @@ public class TownProductionComponent implements TownComponent {
 
     public TownProductionComponent(Town town) {
         this.town = town;
+        this.inTransit = new PassMemo<>(town::getInTransitResourceCount);
     }
 
     private record ResolvedResource(String id, float amount) {
     }
 
-    private ResolvedResource resolveDynamicAmount(String rawId, String expression) {
-        String finalId = rawId;
-        String finalExpr = expression;
-
-        // Backward compatibility for pop* prefix in ID
-        if (finalId.startsWith("pop*")) {
-            finalId = finalId.substring(4);
-            finalExpr = finalExpr + "*pop";
-        } else if (finalId.endsWith("*pop")) {
-            finalId = finalId.substring(0, finalId.length() - 4);
-            finalExpr = finalExpr + "*pop";
+    private final AmountExpression.Variables variables = new AmountExpression.Variables() {
+        @Override
+        public float population() {
+            return town.getPopulation();
         }
 
-        float value = evaluateExpression(finalExpr);
-        return new ResolvedResource(finalId, value);
-    }
-
-    private float evaluateExpression(String expr) {
-        if (expr == null || expr.isEmpty())
-            return 0f;
-
-        float result = 1.0f;
-        String[] parts = expr.split("\\*");
-
-        for (String part : parts) {
-            part = part.trim();
-            if (part.isEmpty())
-                continue;
-
-            if (part.equalsIgnoreCase("pop")) {
-                result *= town.getPopulation();
-            } else if (part.equalsIgnoreCase("happiness")) {
-                result *= town.getHappiness();
-            } else {
-                try {
-                    result *= Float.parseFloat(part);
-                } catch (NumberFormatException e) {
-                    if (part.equalsIgnoreCase("wu")) {
-                        result *= town.getWorkUnits();
-                    } else {
-                        // Try as upgrade modifier (e.g. storage_cap_all)
-                        float mod = town.getUpgrades().getModifier(part);
-                        // If modifier not found, getModifier returns 0.
-                        // This is acceptable behavior for unknown variables (multiplier becomes 0).
-                        result *= mod;
-                    }
-                }
-            }
+        @Override
+        public float happiness() {
+            return town.getHappiness();
         }
-        return result;
+
+        @Override
+        public float workUnits() {
+            return town.getWorkUnits();
+        }
+
+        @Override
+        public float modifier(String name) {
+            // An unknown name has modifier 0, which zeroes the amount
+            return town.getUpgrades().getModifier(name);
+        }
+    };
+
+    /** In-transit counts scan every contract, so each item is counted once per pass. */
+    private final PassMemo<Item> inTransit;
+
+    private ResolvedResource resolveDynamicAmount(ResourceAmount amount) {
+        return new ResolvedResource(amount.parsed.resourceId(), amount.parsed.evaluate(variables));
     }
 
     private int tickCounter = 0;
@@ -98,6 +79,7 @@ public class TownProductionComponent implements TownComponent {
         // Iterate all registered recipes
         // ... comments ...
 
+        inTransit.clear();
         tickCounter++;
         boolean shouldLog = (tickCounter % 100 == 0);
 
@@ -149,6 +131,7 @@ public class TownProductionComponent implements TownComponent {
         if (town.getUpgrades().getModifier(TOURISM_RECIPE_ID) <= 0) {
             return;
         }
+        inTransit.clear();
         processRecipe(recipe);
     }
 
@@ -191,7 +174,7 @@ public class TownProductionComponent implements TownComponent {
         boolean hasInputs = true;
         String missingInput = null;
         for (ResourceAmount input : recipe.getInputs()) {
-            ResolvedResource resolved = resolveDynamicAmount(input.resourceId, input.amountExpression);
+            ResolvedResource resolved = resolveDynamicAmount(input);
             String resourceId = resolved.id();
             float required = resolved.amount();
 
@@ -275,7 +258,7 @@ public class TownProductionComponent implements TownComponent {
 
                     // Partial Consumption Logic
                     for (ResourceAmount input : recipe.getInputs()) {
-                        ResolvedResource resolved = resolveDynamicAmount(input.resourceId, input.amountExpression);
+                        ResolvedResource resolved = resolveDynamicAmount(input);
                         String resourceId = resolved.id();
                         com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
                                 .get(resourceId);
@@ -349,7 +332,7 @@ public class TownProductionComponent implements TownComponent {
         Map<String, Long> produced = new java.util.LinkedHashMap<>();
         // Consume Inputs
         for (ResourceAmount input : recipe.getInputs()) {
-            ResolvedResource resolved = resolveDynamicAmount(input.resourceId, input.amountExpression);
+            ResolvedResource resolved = resolveDynamicAmount(input);
             String resourceId = resolved.id();
             float amount = resolved.amount();
 
@@ -386,7 +369,7 @@ public class TownProductionComponent implements TownComponent {
         // Produce Outputs
         long outputUnits = 0L;
         for (ResourceAmount output : recipe.getOutputs()) {
-            ResolvedResource resolved = resolveDynamicAmount(output.resourceId, output.amountExpression);
+            ResolvedResource resolved = resolveDynamicAmount(output);
             String resId = resolved.id();
             float amount = resolved.amount();
             long applied = (long) amount;
@@ -585,11 +568,10 @@ public class TownProductionComponent implements TownComponent {
 
             // Check outputs for resource
             for (ResourceAmount output : recipe.getOutputs()) {
-                ResolvedResource resolvedIndex = resolveDynamicAmount(output.resourceId, "0"); // Only ID matters here
-                if (resolvedIndex.id().equals(resourceId)) {
+                if (output.parsed.resourceId().equals(resourceId)) {
                     float cycleTime = getEffectiveCycleTime(recipe);
                     if (cycleTime > 0) {
-                        ResolvedResource resolvedAmt = resolveDynamicAmount(output.resourceId, output.amountExpression);
+                        ResolvedResource resolvedAmt = resolveDynamicAmount(output);
                         totalPerDay += (resolvedAmt.amount() / cycleTime);
                     }
                 }
@@ -609,7 +591,7 @@ public class TownProductionComponent implements TownComponent {
             for (ResourceAmount input : recipe.getInputs()) {
                 float amount = 0f;
                 // Resolve dynamic input
-                ResolvedResource resolved = resolveDynamicAmount(input.resourceId, input.amountExpression);
+                ResolvedResource resolved = resolveDynamicAmount(input);
 
                 // Check direct match
                 if (resolved.id().equals(resourceId)) {
@@ -726,7 +708,7 @@ public class TownProductionComponent implements TownComponent {
      */
     private String outputBlockReason(ProductionRecipe recipe) {
         for (ResourceAmount output : recipe.getOutputs()) {
-            ResolvedResource resolved = resolveDynamicAmount(output.resourceId, output.amountExpression);
+            ResolvedResource resolved = resolveDynamicAmount(output);
             String resId = resolved.id();
             float amount = resolved.amount();
 
@@ -769,7 +751,7 @@ public class TownProductionComponent implements TownComponent {
                 net.minecraft.world.item.Item item = com.quackers29.businesscraft.api.PlatformAccess.getRegistry()
                         .getItem(type.getMcItemId());
                 if (item != null) {
-                    current = town.getTotalResourceCount(item) + town.getInTransitResourceCount(item);
+                    current = town.getTotalResourceCount(item) + inTransit.get(item);
                 }
                 cap = town.getTrading().getStorageCap(resId);
             }
@@ -807,7 +789,7 @@ public class TownProductionComponent implements TownComponent {
                     ? recipe.getOutputs()
                     : recipe.getInputs();
             for (com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount amount : amounts) {
-                ResolvedResource resolved = resolveDynamicAmount(amount.resourceId, amount.amountExpression);
+                ResolvedResource resolved = resolveDynamicAmount(amount);
                 if (!resolved.id().equals(resourceId) || resolved.amount() <= 0f) {
                     continue;
                 }

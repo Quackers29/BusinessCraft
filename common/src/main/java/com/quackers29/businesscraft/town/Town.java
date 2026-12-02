@@ -204,7 +204,8 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     }
 
     private final Map<Item, Long> wantedResources = new HashMap<>();
-    private int wantCalculationCooldown = 0;
+    private final com.quackers29.businesscraft.town.ai.WantsSchedule wantsSchedule =
+            new com.quackers29.businesscraft.town.ai.WantsSchedule();
 
     public void tick() {
         economy.tick();
@@ -221,8 +222,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         if (ConfigLoader.contractsEnabled) contracts.tick(); // Phase 11 global toggle
         if (ConfigLoader.researchEnabled) upgrades.tick(); // Phase 11 global toggle
 
-        if (wantCalculationCooldown-- <= 0) {
-            wantCalculationCooldown = 20; // Check every 1 second
+        if (wantsSchedule.takeDue(upgrades.getCurrentResearchNode(), ConfigLoader.researchWantsIntervalTicks)) {
             calculateWants();
         }
     }

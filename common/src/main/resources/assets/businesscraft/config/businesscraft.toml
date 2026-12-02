@@ -187,6 +187,8 @@
     # Let towns research upgrades from upgrades.csv automatically (research is chosen by the town
     # AI, not by players)
     enabled = false
+    # Ticks between recalculations of what each town wants for its next upgrade
+    wantsIntervalTicks = 100
 
 [jade]
     # Jade (WAILA-style) tooltips — only apply when the Jade mod is installed
