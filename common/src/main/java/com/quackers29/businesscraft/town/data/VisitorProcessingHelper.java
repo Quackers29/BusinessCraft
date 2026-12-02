@@ -20,7 +20,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -40,7 +39,6 @@ public class VisitorProcessingHelper {
     private static final Logger LOGGER = LoggerFactory.getLogger(VisitorProcessingHelper.class);
 
     // Constants
-    private static final double VISITOR_POSITION_CHANGE_THRESHOLD = 0.001;
     private static final UUID ANY_TOWN_DESTINATION = new UUID(0, 0);
 
     /**
@@ -51,8 +49,7 @@ public class VisitorProcessingHelper {
      */
     public static final double MAX_TRAVELED_DISTANCE_MULTIPLIER = 2.0;
 
-    // Position tracking for visitor movement detection
-    private final Map<UUID, Vec3> lastVisitorPositions = new HashMap<>();
+    private final VisitorDwellTracker dwellTracker = new VisitorDwellTracker();
 
     /**
      * Processes visitors for a town across all enabled platforms
@@ -108,11 +105,14 @@ public class VisitorProcessingHelper {
             allNearbyVillagers.addAll(platformVillagers);
         }
 
-        // Clean up positions of villagers that are no longer present
-        cleanupVisitorPositions(allNearbyVillagers);
+        // Overlapping platform areas report the same villager more than once
+        List<Villager> visitors = VisitorDwellTracker.distinctPresent(
+                allNearbyVillagers, Entity::getUUID, Entity::isRemoved);
 
-        // Process visitors that are stationary
-        for (Villager villager : allNearbyVillagers) {
+        dwellTracker.retainOnly(visitors.stream().map(Entity::getUUID).collect(Collectors.toSet()));
+
+        // Process visitors that have been standing still long enough
+        for (Villager villager : visitors) {
             if (processIndividualVisitor(villager, townBlockPos, townId, visitBuffer, serverLevel)) {
                 if (changeCallback != null) {
                     changeCallback.run();
@@ -139,25 +139,24 @@ public class VisitorProcessingHelper {
     private boolean processIndividualVisitor(Villager villager, BlockPos townBlockPos, UUID townId,
             VisitBuffer visitBuffer, ServerLevel serverLevel) {
 
-        Vec3 currentPos = villager.position();
-        Vec3 lastPos = lastVisitorPositions.get(villager.getUUID());
-
-        // Store current position for next check
-        lastVisitorPositions.put(villager.getUUID(), currentPos);
-
-        // Skip if this is the first time we've seen this villager
-        if (lastPos == null)
+        if (villager.isRemoved()) {
             return false;
+        }
 
-        // Calculate position change
-        double positionChange = currentPos.distanceTo(lastPos);
+        VisitorDwellTracker.Observation observation = dwellTracker.observe(
+                villager.getUUID(),
+                villager.position(),
+                serverLevel.getGameTime(),
+                ConfigLoader.touristArrivalDwellTicks,
+                ConfigLoader.touristArrivalStillThreshold);
 
-        if (villager instanceof TouristEntity movingTourist && positionChange > VISITOR_POSITION_CHANGE_THRESHOLD) {
+        if (observation == VisitorDwellTracker.Observation.MOVED
+                && villager instanceof TouristEntity movingTourist) {
             movingTourist.clearRideThroughTownId();
         }
 
-        // Skip if villager has moved too much (likely on transport)
-        if (positionChange > VISITOR_POSITION_CHANGE_THRESHOLD) {
+        // Moving (likely on transport) or not yet at rest for the dwell time
+        if (observation != VisitorDwellTracker.Observation.ARRIVED) {
             return false;
         }
 
@@ -554,45 +553,10 @@ public class VisitorProcessingHelper {
     }
 
     /**
-     * Cleans up the lastVisitorPositions map by removing entries for villagers
-     * that no longer exist in the current list of nearby villagers.
-     * This prevents memory leaks from accumulating over time.
-     */
-    private void cleanupVisitorPositions(List<Villager> currentVillagers) {
-        // Skip if empty to avoid unnecessary work
-        if (lastVisitorPositions.isEmpty())
-            return;
-
-        // Create a set of current villager UUIDs for efficient lookups
-        Set<UUID> currentVillagerIds = currentVillagers.stream()
-                .map(Entity::getUUID)
-                .collect(Collectors.toSet());
-
-        // Keep track of how many entries we're removing for logging
-        int removedCount = 0;
-
-        // Remove entries that don't correspond to current villagers
-        Iterator<UUID> iterator = lastVisitorPositions.keySet().iterator();
-        while (iterator.hasNext()) {
-            UUID id = iterator.next();
-            if (!currentVillagerIds.contains(id)) {
-                iterator.remove();
-                removedCount++;
-            }
-        }
-
-        // Log only if we actually removed something and at debug level only
-        if (removedCount > 0 && LOGGER.isDebugEnabled()) {
-            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Cleaned up {} stale visitor position entries",
-                    removedCount);
-        }
-    }
-
-    /**
      * Clears all visitor tracking state (useful for cleanup)
      */
     public void clearAll() {
-        lastVisitorPositions.clear();
+        dwellTracker.clear();
     }
 
     /**
@@ -601,6 +565,6 @@ public class VisitorProcessingHelper {
      * @return The count of tracked visitors
      */
     public int getTrackedVisitorCount() {
-        return lastVisitorPositions.size();
+        return dwellTracker.size();
     }
 }

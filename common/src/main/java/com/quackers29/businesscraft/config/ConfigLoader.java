@@ -47,6 +47,10 @@ public class ConfigLoader {
     // Tourist-related config
     public static double touristExpiryMinutes = 120.0;
     public static boolean enableTouristExpiry = true;
+    /** Ticks a visitor must stand still in a platform area before the arrival is paid. */
+    public static int touristArrivalDwellTicks = 40;
+    /** Largest movement (blocks) between arrival checks that still counts as standing still. */
+    public static double touristArrivalStillThreshold = 0.001;
     public static boolean notifyOnTouristDeparture = true;
     /**
      * Distance (blocks) required to reach tourist ranks 2, 3, …. Rank 1 is everyone below the first entry.
@@ -223,6 +227,8 @@ public class ConfigLoader {
                 maxPopBasedTourists = config.getIntOrElse("tourists.maxPopBasedTourists", 20);
                 touristExpiryMinutes = config.getOrElse("tourists.touristExpiryMinutes", 120.0);
                 enableTouristExpiry = config.getOrElse("tourists.enableTouristExpiry", true);
+                touristArrivalDwellTicks = readPositiveInt(config, "tourists.arrivalDwellTicks", 40);
+                touristArrivalStillThreshold = readPositiveDouble(config, "tourists.arrivalStillThreshold", 0.001);
                 notifyOnTouristDeparture = config.getOrElse("tourists.notifyOnTouristDeparture", true);
                 touristSystemEnabled = config.getOrElse("tourists.enabled", true);
                 defaultDestinationMode = readDestinationMode(config, "tourists.defaultDestinationMode",
@@ -447,6 +453,12 @@ public class ConfigLoader {
                 config.setComment("tourists.touristExpiryMinutes", " Tourist expiry time in minutes (0 = never expire)");
                 config.set("tourists.enableTouristExpiry", enableTouristExpiry);
                 config.setComment("tourists.enableTouristExpiry", " Enable tourist expiry system");
+                config.set("tourists.arrivalDwellTicks", touristArrivalDwellTicks);
+                config.setComment("tourists.arrivalDwellTicks",
+                        " Ticks a tourist must stand still on a platform before the arrival is paid (checked every 40 ticks)");
+                config.set("tourists.arrivalStillThreshold", touristArrivalStillThreshold);
+                config.setComment("tourists.arrivalStillThreshold",
+                        " Largest movement in blocks between arrival checks that still counts as standing still");
                 config.set("tourists.notifyOnTouristDeparture", notifyOnTouristDeparture);
                 config.setComment("tourists.notifyOnTouristDeparture", " Notify origin town when tourist departs");
                 config.set("tourists.enabled", touristSystemEnabled);

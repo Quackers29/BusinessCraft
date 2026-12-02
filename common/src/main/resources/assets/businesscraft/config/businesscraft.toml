@@ -51,6 +51,10 @@
     touristExpiryMinutes = 120.0
     # Enable tourist expiry system
     enableTouristExpiry = true
+    # Ticks a tourist must stand still on a platform before the arrival is paid (checked every 40 ticks)
+    arrivalDwellTicks = 40
+    # Largest movement in blocks between arrival checks that still counts as standing still
+    arrivalStillThreshold = 0.001
     # Notify origin town when tourist departs
     notifyOnTouristDeparture = true
     # Blocks traveled to reach tourist ranks 2, 3, 4, 5 (rank 1 is below the first number).
