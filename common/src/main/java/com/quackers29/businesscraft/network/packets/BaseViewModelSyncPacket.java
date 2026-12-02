@@ -1,12 +1,13 @@
 package com.quackers29.businesscraft.network.packets;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
+import com.quackers29.businesscraft.network.PacketContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import com.quackers29.businesscraft.town.viewmodel.IViewModel;
 
-public abstract class BaseViewModelSyncPacket<T extends IViewModel> {
+public abstract class BaseViewModelSyncPacket<T extends IViewModel> implements BCPacket {
     protected final BlockPos pos;
     protected final T viewModel;
 
@@ -43,8 +44,7 @@ public abstract class BaseViewModelSyncPacket<T extends IViewModel> {
         return viewModel;
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> ClientPacketDispatcher.dispatch(this));
-        PlatformAccess.getNetwork().setPacketHandled(context);
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> ClientPacketDispatcher.dispatch(this));
     }
 }

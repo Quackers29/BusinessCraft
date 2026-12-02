@@ -9,13 +9,15 @@ import org.apache.logging.log4j.Logger;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.ui.ClientTownMapCache;
 import com.quackers29.businesscraft.debug.DebugConfig;
 
 /**
  * Packet sent from server to client to refresh platform data
  */
-public class RefreshPlatformsPacket {
+public class RefreshPlatformsPacket implements BCPacket {
     private static final Logger LOGGER = LogManager.getLogger();
     private final BlockPos pos;
 
@@ -43,13 +45,11 @@ public class RefreshPlatformsPacket {
         return new RefreshPlatformsPacket(buf);
     }
 
-    public boolean handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             // This code runs on the client
             handleClient();
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
-        return true;
     }
 
     private void handleClient() {
@@ -114,4 +114,6 @@ public class RefreshPlatformsPacket {
             // Don't crash the client, but log the error
         }
     }
+
+    public BlockPos getPos() { return pos; }
 }

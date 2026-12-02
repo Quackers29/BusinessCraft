@@ -8,7 +8,7 @@ package com.quackers29.businesscraft.network;
 public final class ClientPacketDispatcher {
     @FunctionalInterface
     public interface Handler {
-        void handle(Object packet);
+        void handle(BCPacket packet);
     }
 
     private static volatile Handler handler;
@@ -20,7 +20,7 @@ public final class ClientPacketDispatcher {
         ClientPacketDispatcher.handler = handler;
     }
 
-    public static void dispatch(Object packet) {
+    public static void dispatch(BCPacket packet) {
         Handler current = handler;
         if (current != null && packet != null) {
             current.handle(packet);

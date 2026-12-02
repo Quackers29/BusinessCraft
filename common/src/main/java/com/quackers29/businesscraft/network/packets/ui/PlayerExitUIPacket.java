@@ -10,6 +10,8 @@ import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformPathSync;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -42,15 +44,22 @@ public class PlayerExitUIPacket extends BaseBlockEntityPacket {
         return new PlayerExitUIPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player))
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null)
                 return;
 
             Level level = player.level();
-            if (level == null)
+            if (level == null || pos == null)
                 return;
+
+            // Require loaded chunk and configured interaction reach
+            if (!level.hasChunkAt(pos) || !ServerPacketGuards.withinReach(player, pos)) {
+                LOGGER.debug("Rejected PlayerExitUIPacket from {}: unloaded or out of reach at {}",
+                        player.getName().getString(), pos);
+                return;
+            }
 
             // First try to handle as a TownInterfaceEntity (original behavior)
             BlockEntity be = level.getBlockEntity(pos);
@@ -63,14 +72,14 @@ public class PlayerExitUIPacket extends BaseBlockEntityPacket {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                         "Player {} exited Platform Interface UI at {}", player.getUUID(), pos);
                 BlockPos townPos = platformInterface.getTownCentre();
-                if (townPos != null && level.getBlockEntity(townPos) instanceof TownInterfaceEntity townInterface) {
+                if (townPos != null && level.hasChunkAt(townPos)
+                        && level.getBlockEntity(townPos) instanceof TownInterfaceEntity townInterface) {
                     sendPlatformData(player, level, townInterface);
                     Platform platform = townInterface.getPlatform(platformInterface.getPlatformId());
                     PlatformPathSync.show(player, townInterface, platform);
                 }
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     private static void sendPlatformData(ServerPlayer player, Level level, TownInterfaceEntity townInterface) {

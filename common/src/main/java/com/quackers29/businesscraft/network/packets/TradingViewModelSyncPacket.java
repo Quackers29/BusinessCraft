@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
 import net.minecraft.network.FriendlyByteBuf;
@@ -13,7 +15,7 @@ import java.util.function.Consumer;
 /**
  * Packet to sync TradingViewModel from server to client.
  */
-public class TradingViewModelSyncPacket {
+public class TradingViewModelSyncPacket implements BCPacket {
 
     private final TradingViewModel viewModel;
 
@@ -26,9 +28,9 @@ public class TradingViewModelSyncPacket {
         String currencyName = buf.readUtf();
         String lastUpdated = buf.readUtf();
 
-        // Read map size
-        int size = buf.readInt();
-        Map<String, TradingViewModel.TradingResourceInfo> map = new HashMap<>();
+        // Read map size (bounded)
+        int size = ServerPacketGuards.readBoundedSize(buf);
+        Map<String, TradingViewModel.TradingResourceInfo> map = new HashMap<>(size);
 
         for (int i = 0; i < size; i++) {
             String id = buf.readUtf();
@@ -81,10 +83,13 @@ public class TradingViewModelSyncPacket {
         return new TradingViewModelSyncPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             TownDataCacheManager.updateTradingViewModel(viewModel);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
+    }
+
+    public TradingViewModel getViewModel() {
+        return viewModel;
     }
 }

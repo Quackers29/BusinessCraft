@@ -4,9 +4,12 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.town.viewmodel.IViewModel;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -69,8 +72,8 @@ public class TownResourceViewModel implements IViewModel {
             this.isCapacityFull = buf.readBoolean();
 
             // Read active effects list
-            int effectsCount = buf.readInt();
-            this.activeEffects = new java.util.ArrayList<>();
+            int effectsCount = ServerPacketGuards.readBoundedSize(buf);
+            this.activeEffects = new java.util.ArrayList<>(effectsCount);
             for (int i = 0; i < effectsCount; i++) {
                 this.activeEffects.add(buf.readUtf());
             }
@@ -171,15 +174,15 @@ public class TownResourceViewModel implements IViewModel {
     }
 
     public TownResourceViewModel(FriendlyByteBuf buf) {
-        // Read resource display data
-        int resourceCount = buf.readInt();
-        this.resourceDisplayData = new HashMap<>();
+        // Read resource display data — ALWAYS read ResourceDisplayInfo to keep stream aligned even if item is unknown
+        int resourceCount = ServerPacketGuards.readBoundedSize(buf);
+        this.resourceDisplayData = new HashMap<>(resourceCount);
 
         for (int i = 0; i < resourceCount; i++) {
             var resourceLocation = buf.readResourceLocation();
+            var displayInfo = new ResourceDisplayInfo(buf);
             var item = (Item) PlatformAccess.getRegistry().getItem(resourceLocation);
             if (item != null) {
-                var displayInfo = new ResourceDisplayInfo(buf);
                 this.resourceDisplayData.put(item, displayInfo);
             }
         }
@@ -196,19 +199,25 @@ public class TownResourceViewModel implements IViewModel {
     }
 
     public void toBytes(FriendlyByteBuf buf) {
-        // Write resource display data
-        buf.writeInt(resourceDisplayData.size());
+        // Pre-filter entries with valid registry keys so count always matches written records
+        List<Map.Entry<ResourceLocation, ResourceDisplayInfo>> entries = new ArrayList<>(resourceDisplayData.size());
+        for (Map.Entry<Item, ResourceDisplayInfo> entry : resourceDisplayData.entrySet()) {
+            var key = (ResourceLocation) PlatformAccess.getRegistry().getItemKey(entry.getKey());
+            if (key != null && entry.getValue() != null) {
+                entries.add(Map.entry(key, entry.getValue()));
+            }
+        }
 
-        resourceDisplayData.forEach((item, displayInfo) -> {
-            var key = (ResourceLocation) PlatformAccess.getRegistry().getItemKey(item);
-            buf.writeResourceLocation(key);
-            displayInfo.toBytes(buf);
-        });
+        buf.writeInt(entries.size());
+        for (Map.Entry<ResourceLocation, ResourceDisplayInfo> entry : entries) {
+            buf.writeResourceLocation(entry.getKey());
+            entry.getValue().toBytes(buf);
+        }
 
         // Write summary data
-        buf.writeUtf(totalResourcesDisplay);
-        buf.writeUtf(overallStatus);
-        buf.writeUtf(economicTrend);
+        buf.writeUtf(totalResourcesDisplay != null ? totalResourcesDisplay : "");
+        buf.writeUtf(overallStatus != null ? overallStatus : "");
+        buf.writeUtf(economicTrend != null ? economicTrend : "");
 
         // Write overview stats
         buf.writeLong(population);

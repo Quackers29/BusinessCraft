@@ -1,13 +1,16 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.HashMap;
 import java.util.Map;
 
-public class TownOverviewSyncPacket {
+public class TownOverviewSyncPacket implements BCPacket {
     private final float happiness;
     private final String biome;
     private final String biomeVariant;
@@ -54,7 +57,7 @@ public class TownOverviewSyncPacket {
         this.totalTouristDistance = buf.readDouble();
         this.borderRadius = buf.readFloat();
 
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
         this.activeProductions = new HashMap<>(size);
         for (int i = 0; i < size; i++) {
             String key = buf.readUtf();
@@ -62,7 +65,7 @@ public class TownOverviewSyncPacket {
             this.activeProductions.put(key, val);
         }
 
-        int upgradesSize = buf.readInt();
+        int upgradesSize = ServerPacketGuards.readBoundedSize(buf);
         this.upgradeLevels = new HashMap<>(upgradesSize);
         for (int i = 0; i < upgradesSize; i++) {
             String key = buf.readUtf();
@@ -70,7 +73,7 @@ public class TownOverviewSyncPacket {
             this.upgradeLevels.put(key, lvl);
         }
 
-        int scoresSize = buf.readInt();
+        int scoresSize = ServerPacketGuards.readBoundedSize(buf);
         this.aiScores = new HashMap<>(scoresSize);
         for (int i = 0; i < scoresSize; i++) {
             String key = buf.readUtf();
@@ -114,8 +117,8 @@ public class TownOverviewSyncPacket {
         return new TownOverviewSyncPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
             if (clientHelper != null) {
                 clientHelper.updateTownOverviewData(happiness, biome, biomeVariant, currentResearch, researchProgress,
@@ -124,6 +127,19 @@ public class TownOverviewSyncPacket {
                         totalTouristDistance, borderRadius, aiScores);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
+
+    public float getHappiness() { return happiness; }
+    public String getBiome() { return biome; }
+    public String getBiomeVariant() { return biomeVariant; }
+    public String getCurrentResearch() { return currentResearch; }
+    public float getResearchProgress() { return researchProgress; }
+    public int getDailyTickInterval() { return dailyTickInterval; }
+    public Map<String, Float> getActiveProductions() { return activeProductions; }
+    public Map<String, Integer> getUpgradeLevels() { return upgradeLevels; }
+    public float getPopulationCap() { return populationCap; }
+    public long getTotalTouristsArrived() { return totalTouristsArrived; }
+    public double getTotalTouristDistance() { return totalTouristDistance; }
+    public float getBorderRadius() { return borderRadius; }
+    public Map<String, Float> getAiScores() { return aiScores; }
 }

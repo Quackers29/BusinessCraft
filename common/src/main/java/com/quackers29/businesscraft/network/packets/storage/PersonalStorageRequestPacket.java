@@ -10,6 +10,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.network.packets.storage.PersonalStorageResponsePacket;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -56,11 +58,11 @@ public class PersonalStorageRequestPacket extends BaseBlockEntityPacket {
         return new PersonalStorageRequestPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             // Get the player who sent the packet
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) return;
+            ServerPlayer player = context.sender();
+            if (player == null) return;
             
             // Verify player ID matches sender (security check)
             if (!player.getUUID().equals(playerId)) {
@@ -82,10 +84,9 @@ public class PersonalStorageRequestPacket extends BaseBlockEntityPacket {
                 return;
             }
             
-            // Get the town block entity at the position
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            if (!(blockEntity instanceof TownInterfaceEntity townInterfaceEntity)) {
-                LOGGER.warn("No town block entity found at position {} for player {}", pos, player.getName().getString());
+            // Resolve loaded TownInterfaceEntity within interaction reach (never force-loads chunks)
+            TownInterfaceEntity townInterfaceEntity = LoadedTownAccess.getIfLoadedInReach(player, pos);
+            if (townInterfaceEntity == null) {
                 return;
             }
             
@@ -111,6 +112,7 @@ public class PersonalStorageRequestPacket extends BaseBlockEntityPacket {
                 "Sending personal storage data to player {} for town {}", player.getName().getString(), townId);
             PlatformAccess.getNetworkMessages().sendToPlayer(new PersonalStorageResponsePacket(town.getPersonalStorageItems(playerId)), player);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
+
+    public UUID getPlayerId() { return playerId; }
 } 

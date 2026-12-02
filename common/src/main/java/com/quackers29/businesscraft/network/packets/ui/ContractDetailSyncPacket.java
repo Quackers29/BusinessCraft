@@ -1,7 +1,8 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -9,7 +10,7 @@ import net.minecraft.network.FriendlyByteBuf;
  * Server-to-client packet containing full contract details.
  * Sent in response to RequestContractDetailPacket.
  */
-public class ContractDetailSyncPacket {
+public class ContractDetailSyncPacket implements BCPacket {
 
     private final ContractDetailViewModel detail;
     private final long serverCurrentTime;
@@ -37,11 +38,10 @@ public class ContractDetailSyncPacket {
         return new ContractDetailSyncPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             TownDataCacheManager.updateContractDetail(detail, serverCurrentTime);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     // Getters

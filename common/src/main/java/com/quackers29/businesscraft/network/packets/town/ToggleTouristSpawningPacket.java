@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.network.packets.town;
 
 import com.quackers29.businesscraft.api.ITownDataProvider;
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -25,8 +25,8 @@ public class ToggleTouristSpawningPacket extends BaseBlockEntityPacket {
         super.toBytes(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             handlePacketInReach(context, (player, townBlock) -> {
                 ITownDataProvider provider = townBlock.getTownDataProvider();
                 if (provider != null) {
@@ -42,6 +42,5 @@ public class ToggleTouristSpawningPacket extends BaseBlockEntityPacket {
                 }
             });
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 } 

@@ -1,11 +1,14 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -72,15 +75,15 @@ public class MarketViewModel {
     }
 
     public MarketViewModel(FriendlyByteBuf buf) {
-        // Read item prices
-        int count = buf.readInt();
-        this.itemPrices = new HashMap<>();
+        // Read item prices — ALWAYS read MarketPriceInfo to keep stream aligned even if item is unknown
+        int count = ServerPacketGuards.readBoundedSize(buf);
+        this.itemPrices = new HashMap<>(count);
 
         for (int i = 0; i < count; i++) {
             var resourceLocation = buf.readResourceLocation();
+            var priceInfo = new MarketPriceInfo(buf);
             var item = (Item) PlatformAccess.getRegistry().getItem(resourceLocation);
             if (item != null) {
-                var priceInfo = new MarketPriceInfo(buf);
                 this.itemPrices.put(item, priceInfo);
             }
         }
@@ -91,17 +94,23 @@ public class MarketViewModel {
     }
 
     public void toBytes(FriendlyByteBuf buf) {
-        // Write item prices
-        buf.writeInt(itemPrices.size());
+        // Pre-filter entries with valid registry keys so count always matches written records
+        List<Map.Entry<ResourceLocation, MarketPriceInfo>> entries = new ArrayList<>(itemPrices.size());
+        for (Map.Entry<Item, MarketPriceInfo> entry : itemPrices.entrySet()) {
+            var key = (ResourceLocation) PlatformAccess.getRegistry().getItemKey(entry.getKey());
+            if (key != null && entry.getValue() != null) {
+                entries.add(Map.entry(key, entry.getValue()));
+            }
+        }
 
-        itemPrices.forEach((item, priceInfo) -> {
-            var key = (ResourceLocation) PlatformAccess.getRegistry().getItemKey(item);
-            buf.writeResourceLocation(key);
-            priceInfo.toBytes(buf);
-        });
+        buf.writeInt(entries.size());
+        for (Map.Entry<ResourceLocation, MarketPriceInfo> entry : entries) {
+            buf.writeResourceLocation(entry.getKey());
+            entry.getValue().toBytes(buf);
+        }
 
         // Write summary data
-        buf.writeUtf(marketStatus);
+        buf.writeUtf(marketStatus != null ? marketStatus : "");
         buf.writeInt(totalPricedItems);
     }
 

@@ -14,7 +14,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.network.packets.storage.PersonalStorageResponsePacket;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -73,11 +75,11 @@ public class PersonalStoragePacket extends BaseBlockEntityPacket {
         return new PersonalStoragePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             // Get the player who sent the packet
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) return;
+            ServerPlayer player = context.sender();
+            if (player == null) return;
             
             // Verify player ID matches sender (security check)
             if (!player.getUUID().equals(playerId)) {
@@ -123,8 +125,16 @@ public class PersonalStoragePacket extends BaseBlockEntityPacket {
                 return;
             }
             
+            if (!ServerPacketGuards.isValidStorageSlot(slotId, false)) {
+                LOGGER.debug("Rejected PersonalStoragePacket from {}: invalid slotId {}",
+                        player.getName().getString(), slotId);
+                return;
+            }
+
             int itemCount = itemStack.getCount();
-            if (itemCount <= 0) {
+            if (!ServerPacketGuards.isValidItemCount(itemCount)) {
+                LOGGER.debug("Rejected PersonalStoragePacket from {}: invalid item count {}",
+                        player.getName().getString(), itemCount);
                 return;
             }
             Item item = itemStack.getItem();
@@ -177,6 +187,10 @@ public class PersonalStoragePacket extends BaseBlockEntityPacket {
                 PlatformAccess.getNetworkMessages().sendToPlayer(new PersonalStorageResponsePacket(town.getPersonalStorageItems(playerId)), player);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
+
+    public ItemStack getItemStack() { return itemStack; }
+    public int getSlotId() { return slotId; }
+    public boolean isAddOperation() { return isAddOperation; }
+    public UUID getPlayerId() { return playerId; }
 } 

@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.client.render.world.PlatformVisualizationRen
 import com.quackers29.businesscraft.client.render.world.TownBoundaryVisualizationRenderer;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -56,8 +57,8 @@ public class PlatformVisualizationPacket extends BaseBlockEntityPacket {
         return new PlatformVisualizationPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
             if (clientHelper == null) return;
 
@@ -76,7 +77,6 @@ public class PlatformVisualizationPacket extends BaseBlockEntityPacket {
                         "Client received platform visualization enable for town at {}, requested immediate boundary sync", pos);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }
 

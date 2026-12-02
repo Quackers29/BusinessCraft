@@ -1,4 +1,5 @@
 package com.quackers29.businesscraft.town.viewmodel;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.town.viewmodel.IViewModel;
 
 import net.minecraft.network.FriendlyByteBuf;
@@ -113,8 +114,8 @@ public class ProductionStatusViewModel implements IViewModel {
 
     public ProductionStatusViewModel(FriendlyByteBuf buf) {
         // Read production info
-        int count = buf.readInt();
-        this.productionInfo = new HashMap<>();
+        int count = ServerPacketGuards.readBoundedSize(buf);
+        this.productionInfo = new HashMap<>(count);
 
         for (int i = 0; i < count; i++) {
             ProductionRecipeInfo info = new ProductionRecipeInfo(buf);

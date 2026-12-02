@@ -1,6 +1,9 @@
 package com.quackers29.businesscraft.network.packets.platform;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -18,7 +21,7 @@ import org.apache.logging.log4j.Logger;
 
 import java.util.UUID;
 
-public class SetPlatformDestinationModePacket {
+public class SetPlatformDestinationModePacket implements BCPacket {
     private static final Logger LOGGER = LogManager.getLogger();
     private final BlockPos townCentrePos;
     private final UUID platformId;
@@ -33,20 +36,30 @@ public class SetPlatformDestinationModePacket {
     public static SetPlatformDestinationModePacket decode(FriendlyByteBuf buf) {
         BlockPos pos = buf.readBlockPos();
         UUID platformId = buf.readUUID();
-        DestinationMode mode = DestinationMode.fromConfig(buf.readUtf(), DestinationMode.AUTO);
+        String rawMode = buf.readUtf(ServerPacketGuards.maxPacketStringLength());
+        DestinationMode mode = DestinationMode.fromConfig(rawMode, null);
         return new SetPlatformDestinationModePacket(pos, platformId, mode);
     }
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeBlockPos(townCentrePos);
         buf.writeUUID(platformId);
-        buf.writeUtf(mode.toConfigValue());
+        buf.writeUtf(mode != null ? mode.toConfigValue() : "", ServerPacketGuards.maxPacketStringLength());
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) {
+    public BlockPos getTownCentrePos() { return townCentrePos; }
+    public UUID getPlatformId() { return platformId; }
+    public DestinationMode getMode() { return mode; }
+
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) {
+                return;
+            }
+            if (mode == null) {
+                LOGGER.debug("Rejected SetPlatformDestinationModePacket from {}: invalid mode",
+                        player.getName().getString());
                 return;
             }
             Level level = player.level();
@@ -65,6 +78,5 @@ public class SetPlatformDestinationModePacket {
                     player.getName().getString(), platformId, mode, townCentrePos);
             RefreshDestinationsPacket.sendForPlatform(player, townCentrePos, platformId, townInterface, platform);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }

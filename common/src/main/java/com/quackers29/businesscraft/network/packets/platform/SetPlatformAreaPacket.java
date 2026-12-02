@@ -1,11 +1,14 @@
 package com.quackers29.businesscraft.network.packets.platform;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.platform.Platform;
+import com.quackers29.businesscraft.platform.PlatformSpawn;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -22,7 +25,7 @@ import java.util.UUID;
  * Sets one platform's search radius and spread. The server clamps both, and spread cannot
  * exceed the radius.
  */
-public class SetPlatformAreaPacket {
+public class SetPlatformAreaPacket implements BCPacket {
     private static final Logger LOGGER = LogManager.getLogger();
     private final BlockPos blockPos;
     private final UUID platformId;
@@ -51,10 +54,10 @@ public class SetPlatformAreaPacket {
         return new SetPlatformAreaPacket(buf.readBlockPos(), buf.readUUID(), buf.readInt(), buf.readInt());
     }
 
-    public boolean handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) {
                 return;
             }
             Level level = player.level();
@@ -68,8 +71,14 @@ public class SetPlatformAreaPacket {
                         "SetPlatformAreaPacket: platform {} missing at {}", platformId, blockPos);
                 return;
             }
-            platform.setSearchRadius(searchRadius);
-            platform.setSpread(spread);
+            int clampedRadius = PlatformSpawn.clampRadius(searchRadius);
+            int clampedSpread = PlatformSpawn.clampSpread(spread, clampedRadius);
+            if (clampedRadius != searchRadius || clampedSpread != spread) {
+                LOGGER.debug("Clamped SetPlatformAreaPacket from {}: radius {}->{}, spread {}->{}",
+                        player.getName().getString(), searchRadius, clampedRadius, spread, clampedSpread);
+            }
+            platform.setSearchRadius(clampedRadius);
+            platform.setSpread(clampedSpread);
             townInterface.setChanged();
             if (level instanceof ServerLevel) {
                 player.connection.send(ClientboundBlockEntityDataPacket.create(townInterface));
@@ -78,7 +87,10 @@ public class SetPlatformAreaPacket {
             PlatformAccess.getNetworkMessages().sendToAllTrackingChunk(
                     new RefreshPlatformsPacket(blockPos), level, blockPos);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
-        return true;
     }
+
+    public BlockPos getBlockPos() { return blockPos; }
+    public UUID getPlatformId() { return platformId; }
+    public int getSearchRadius() { return searchRadius; }
+    public int getSpread() { return spread; }
 }

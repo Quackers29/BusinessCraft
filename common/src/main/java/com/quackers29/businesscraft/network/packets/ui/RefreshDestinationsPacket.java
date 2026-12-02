@@ -3,6 +3,9 @@ package com.quackers29.businesscraft.network.packets.ui;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformLearnedRoutes;
@@ -24,7 +27,7 @@ import java.util.UUID;
 /**
  * Packet sent from server to client to refresh the destinations UI
  */
-public class RefreshDestinationsPacket {
+public class RefreshDestinationsPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(RefreshDestinationsPacket.class);
     private final BlockPos pos;
     private final UUID platformId;
@@ -48,7 +51,7 @@ public class RefreshDestinationsPacket {
         this.platformId = buf.readUUID();
         this.destinationMode = DestinationMode.fromConfig(buf.readUtf(), DestinationMode.AUTO);
 
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
         for (int i = 0; i < size; i++) {
             UUID id = buf.readUUID();
             String name = buf.readUtf();
@@ -61,7 +64,7 @@ public class RefreshDestinationsPacket {
             townDirections.put(id, direction);
         }
 
-        int learnedSize = buf.readInt();
+        int learnedSize = ServerPacketGuards.readBoundedSize(buf);
         for (int i = 0; i < learnedSize; i++) {
             learnedRoutes.add(new LearnedRouteEntry(buf.readUUID(), buf.readUtf(), buf.readFloat()));
         }
@@ -167,8 +170,8 @@ public class RefreshDestinationsPacket {
         PlatformAccess.getNetworkMessages().sendToPlayer(responsePacket, player);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
             if (clientHelper == null) {
                 LOGGER.warn("ClientHelper not available (server side?)");
@@ -203,7 +206,6 @@ public class RefreshDestinationsPacket {
                 }
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     private static String calculateDirection(double dx, double dz) {
@@ -237,4 +239,13 @@ public class RefreshDestinationsPacket {
         }
         return "NE";
     }
+
+    public BlockPos getPos() { return pos; }
+    public UUID getPlatformId() { return platformId; }
+    public Map<UUID, String> getTownNames() { return townNames; }
+    public Map<UUID, Boolean> getEnabledState() { return enabledState; }
+    public Map<UUID, Integer> getTownDistances() { return townDistances; }
+    public Map<UUID, String> getTownDirections() { return townDirections; }
+    public DestinationMode getDestinationMode() { return destinationMode; }
+    public List<LearnedRouteEntry> getLearnedRoutes() { return learnedRoutes; }
 }

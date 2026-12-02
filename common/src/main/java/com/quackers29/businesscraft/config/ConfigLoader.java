@@ -163,6 +163,28 @@ public class ConfigLoader {
     /** Top learned towns shown on Platform Interface tooltips in AUTO mode. */
     public static int jadeMaxLearnedRoutesInTooltip = 3;
 
+    // Network security & validation limits
+    /** Maximum reach (blocks) for C2S town/platform/block-entity interactions. */
+    public static double maxInteractionReach = 8.0;
+    /** Minimum permission level (0-4) required for admin/debug C2S packets. */
+    public static int adminPermissionLevel = 2;
+    /** Maximum allowed length of a town name submitted via network packets. */
+    public static int maxTownNameLength = 30;
+    /** Maximum allowed length of a platform name submitted via network packets. */
+    public static int maxPlatformNameLength = 32;
+    /** Maximum string length accepted when decoding general C2S packet string fields. */
+    public static int maxPacketStringLength = 128;
+    /** Maximum page size accepted in C2S contract list requests. */
+    public static int maxContractPageSize = 100;
+    /** Maximum page index accepted in C2S contract list requests. */
+    public static int maxContractPageIndex = 10000;
+    /** Maximum slot index accepted in C2S storage/trade packets. */
+    public static int maxStorageSlotIndex = 64;
+    /** Maximum item stack count accepted in a single C2S storage/trade packet. */
+    public static int maxItemTransferCount = 64;
+    /** Maximum bid amount accepted in C2S contract bid packets. */
+    public static float maxBidAmount = 1_000_000.0f;
+
     private static final Executor DIRECT = Runnable::run;
     /** Where hot reloads run: the server thread while a world is loaded, as registries are not thread-safe. */
     private static volatile Executor reloadExecutor = DIRECT;
@@ -321,6 +343,19 @@ public class ConfigLoader {
                 jadeTouristTooltip = config.getOrElse("jade.tourist", true);
                 jadeMaxLearnedRoutesInTooltip = Math.max(1,
                         config.getIntOrElse("jade.maxLearnedRoutesInTooltip", 3));
+
+                // Network security & validation limits
+                maxInteractionReach = readPositiveDouble(config, "network.maxInteractionReach", 8.0);
+                adminPermissionLevel = Math.max(0, Math.min(4,
+                        config.getIntOrElse("network.adminPermissionLevel", 2)));
+                maxTownNameLength = readPositiveInt(config, "network.maxTownNameLength", 30);
+                maxPlatformNameLength = readPositiveInt(config, "network.maxPlatformNameLength", 32);
+                maxPacketStringLength = readPositiveInt(config, "network.maxPacketStringLength", 128);
+                maxContractPageSize = readPositiveInt(config, "network.maxContractPageSize", 100);
+                maxContractPageIndex = Math.max(0, config.getIntOrElse("network.maxContractPageIndex", 10000));
+                maxStorageSlotIndex = Math.max(0, config.getIntOrElse("network.maxStorageSlotIndex", 64));
+                maxItemTransferCount = readPositiveInt(config, "network.maxItemTransferCount", 64);
+                maxBidAmount = (float) readPositiveDouble(config, "network.maxBidAmount", 1_000_000.0);
             }
 
             // Load registries after config
@@ -633,6 +668,38 @@ public class ConfigLoader {
                 config.set("jade.maxLearnedRoutesInTooltip", jadeMaxLearnedRoutesInTooltip);
                 config.setComment("jade.maxLearnedRoutesInTooltip",
                         " Top learned towns listed on Platform Interface tooltips in AUTO mode");
+
+                // Network security & validation limits
+                config.set("network.maxInteractionReach", maxInteractionReach);
+                config.setComment("network.maxInteractionReach",
+                        " Maximum interaction reach in blocks for C2S town/platform/block-entity packets");
+                config.set("network.adminPermissionLevel", adminPermissionLevel);
+                config.setComment("network.adminPermissionLevel",
+                        " Minimum permission level (0-4) required for admin/debug packets");
+                config.set("network.maxTownNameLength", maxTownNameLength);
+                config.setComment("network.maxTownNameLength",
+                        " Maximum character length of a town name");
+                config.set("network.maxPlatformNameLength", maxPlatformNameLength);
+                config.setComment("network.maxPlatformNameLength",
+                        " Maximum character length of a platform name");
+                config.set("network.maxPacketStringLength", maxPacketStringLength);
+                config.setComment("network.maxPacketStringLength",
+                        " Maximum character length for general C2S packet strings");
+                config.set("network.maxContractPageSize", maxContractPageSize);
+                config.setComment("network.maxContractPageSize",
+                        " Maximum page size a client may request from the contract board");
+                config.set("network.maxContractPageIndex", maxContractPageIndex);
+                config.setComment("network.maxContractPageIndex",
+                        " Maximum page index a client may request from the contract board");
+                config.set("network.maxStorageSlotIndex", maxStorageSlotIndex);
+                config.setComment("network.maxStorageSlotIndex",
+                        " Maximum slot index accepted in C2S storage and trade packets");
+                config.set("network.maxItemTransferCount", maxItemTransferCount);
+                config.setComment("network.maxItemTransferCount",
+                        " Maximum item stack count accepted in a single C2S storage/trade packet");
+                config.set("network.maxBidAmount", (double) maxBidAmount);
+                config.setComment("network.maxBidAmount",
+                        " Maximum bid amount accepted in C2S contract bid packets");
 
                 config.save();
             }

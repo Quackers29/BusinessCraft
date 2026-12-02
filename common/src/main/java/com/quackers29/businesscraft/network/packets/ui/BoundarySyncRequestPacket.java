@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.network.packets.ui;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
@@ -44,15 +45,22 @@ public class BoundarySyncRequestPacket extends BaseBlockEntityPacket {
         return new BoundarySyncRequestPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) return;
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) return;
 
             Level level = player.level();
             if (!(level instanceof ServerLevel serverLevel)) return;
 
-            BlockEntity be = level.getBlockEntity(pos);
+            // Never force-load chunks from a client-supplied BlockPos
+            if (pos == null || !serverLevel.hasChunkAt(pos)) {
+                LOGGER.debug("Rejected BoundarySyncRequestPacket from {}: unloaded chunk at {}",
+                        player.getName().getString(), pos);
+                return;
+            }
+
+            BlockEntity be = serverLevel.getBlockEntity(pos);
             if (be instanceof TownInterfaceEntity townInterface) {
                 UUID townId = townInterface.getTownId();
                 if (townId != null) {
@@ -69,7 +77,6 @@ public class BoundarySyncRequestPacket extends BaseBlockEntityPacket {
                 }
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 }
 

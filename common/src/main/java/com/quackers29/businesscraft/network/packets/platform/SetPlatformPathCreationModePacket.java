@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.platform;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -20,7 +22,7 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 /**
  * Packet sent from client to server to set platform path creation mode
  */
-public class SetPlatformPathCreationModePacket {
+public class SetPlatformPathCreationModePacket implements BCPacket {
     private static final Logger LOGGER = LogManager.getLogger();
     private final BlockPos pos;
     private final UUID platformId;
@@ -58,10 +60,10 @@ public class SetPlatformPathCreationModePacket {
         return new SetPlatformPathCreationModePacket(buf);
     }
     
-    public boolean handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) return;
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) return;
             
             if (!mode) {
                 // Leaving path mode only clears this player's own session, so it needs no reach.
@@ -74,8 +76,12 @@ public class SetPlatformPathCreationModePacket {
                     "Player {} is setting platform {} path creation mode to {} at {}", 
                     player.getName().getString(), platformId, mode, pos);
                 
-                PlatformPathSessions.begin(player.getUUID(), pos, platformId);
                 Platform platform = townInterface.getPlatform(platformId);
+                if (platform == null) {
+                    LOGGER.debug("Rejected SetPlatformPathCreationModePacket: unknown platform {} at {}", platformId, pos);
+                    return;
+                }
+                PlatformPathSessions.begin(player.getUUID(), pos, platformId);
                 PlatformPathSync.show(player, townInterface, platform);
                 
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, 
@@ -83,7 +89,9 @@ public class SetPlatformPathCreationModePacket {
                     platformId, mode, pos);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
-        return true;
     }
+
+    public BlockPos getPos() { return pos; }
+    public UUID getPlatformId() { return platformId; }
+    public boolean getMode() { return mode; }
 } 

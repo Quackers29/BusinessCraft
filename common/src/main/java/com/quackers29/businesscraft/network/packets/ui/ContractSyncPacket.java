@@ -4,6 +4,9 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.menu.ContractBoardMenu;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -17,7 +20,7 @@ import java.util.List;
 /**
  * Packet to sync active contracts from server to client.
  */
-public class ContractSyncPacket {
+public class ContractSyncPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(ContractSyncPacket.class);
 
     private final List<Contract> contracts;
@@ -29,14 +32,14 @@ public class ContractSyncPacket {
     }
 
     public ContractSyncPacket(FriendlyByteBuf buf) {
-        this.contracts = new ArrayList<>();
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
+        this.contracts = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
             String type = buf.readUtf();
             CompoundTag tag = buf.readNbt();
             Contract contract = null;
 
-            if ("sell".equals(type)) {
+            if ("sell".equals(type) && tag != null) {
                 contract = new SellContract(tag);
             }
 
@@ -45,8 +48,8 @@ public class ContractSyncPacket {
             }
         }
 
-        this.marketPrices = new java.util.HashMap<>();
-        int mapSize = buf.readInt();
+        int mapSize = ServerPacketGuards.readBoundedSize(buf);
+        this.marketPrices = new java.util.HashMap<>(mapSize);
         for (int i = 0; i < mapSize; i++) {
             this.marketPrices.put(buf.readUtf(), buf.readFloat());
         }
@@ -77,15 +80,17 @@ public class ContractSyncPacket {
         return new ContractSyncPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             Player player = (Player) PlatformAccess.getClient().getPlayer();
             if (player != null && player.containerMenu instanceof ContractBoardMenu menu) {
                 menu.setContracts(contracts);
             }
             com.quackers29.businesscraft.client.ClientGlobalMarket.get().setPrices(marketPrices);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
+
+    public List<Contract> getContracts() { return contracts; }
+    public java.util.Map<String, Float> getMarketPrices() { return marketPrices; }
 }
 

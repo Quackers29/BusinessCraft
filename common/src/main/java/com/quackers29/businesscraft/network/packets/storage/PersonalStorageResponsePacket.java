@@ -4,17 +4,23 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.ClientPacketDispatcher;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Client-bound packet that sends the current state of a player's personal storage to the client.
  */
-public class PersonalStorageResponsePacket {
+public class PersonalStorageResponsePacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(PersonalStorageResponsePacket.class);
     private final Map<Item, Long> storageItems;
 
@@ -23,18 +29,16 @@ public class PersonalStorageResponsePacket {
     }
 
     public PersonalStorageResponsePacket(FriendlyByteBuf buf) {
-        this.storageItems = new HashMap<>();
-        int size = buf.readInt();
+        int size = ServerPacketGuards.readBoundedSize(buf);
+        this.storageItems = new HashMap<>(size);
         for (int i = 0; i < size; i++) {
             String itemId = buf.readUtf();
             long count = buf.readLong();
             try {
                 ResourceLocation resourceLocation = new ResourceLocation(itemId);
                 Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
-                if (itemObj instanceof net.minecraft.world.item.Item item) {
-                    if (item != null) {
-                        storageItems.put(item, count);
-                    }
+                if (itemObj instanceof Item item) {
+                    storageItems.put(item, count);
                 }
             } catch (Exception e) {
                 LOGGER.error("Error decoding item: {}", itemId, e);
@@ -43,16 +47,18 @@ public class PersonalStorageResponsePacket {
     }
 
     public void toBytes(FriendlyByteBuf buf) {
-        buf.writeInt(storageItems.size());
-        storageItems.forEach((item, count) -> {
-            Object itemIdObj = PlatformAccess.getRegistry().getItemKey(item);
-            if (itemIdObj instanceof net.minecraft.resources.ResourceLocation itemId) {
-                if (itemId != null) {
-                    buf.writeUtf(itemId.toString());
-                    buf.writeLong(count);
-                }
+        List<Map.Entry<String, Long>> entries = new ArrayList<>(storageItems.size());
+        for (Map.Entry<Item, Long> entry : storageItems.entrySet()) {
+            Object itemIdObj = PlatformAccess.getRegistry().getItemKey(entry.getKey());
+            if (itemIdObj instanceof ResourceLocation itemId) {
+                entries.add(Map.entry(itemId.toString(), entry.getValue()));
             }
-        });
+        }
+        buf.writeInt(entries.size());
+        for (Map.Entry<String, Long> entry : entries) {
+            buf.writeUtf(entry.getKey());
+            buf.writeLong(entry.getValue());
+        }
     }
     
     /**
@@ -69,10 +75,8 @@ public class PersonalStorageResponsePacket {
         return new PersonalStorageResponsePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () ->
-                com.quackers29.businesscraft.network.ClientPacketDispatcher.dispatch(this));
-        PlatformAccess.getNetwork().setPacketHandled(context);
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> ClientPacketDispatcher.dispatch(this));
     }
     
     /**

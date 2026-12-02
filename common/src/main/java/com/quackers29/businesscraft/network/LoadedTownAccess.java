@@ -16,12 +16,11 @@ import java.util.UUID;
  * Resolves a town interface for a player action without loading chunks and
  * without accepting clicks from across the world.
  * <p>
- * Reach matches {@code TownInterfaceMenu.stillValid}: 8 blocks (distance squared 64).
- * Platform actions are also accepted from that platform's kiosk, which uses the
- * same reach in {@code PlatformInterfaceMenu.stillValid}.
+ * Reach is configured via {@code network.maxInteractionReach} and enforced through
+ * {@link ServerPacketGuards}. Platform actions are also accepted from that platform's
+ * kiosk using the same reach rule.
  */
 public final class LoadedTownAccess {
-    public static final double REACH_DISTANCE_SQR = 64.0D;
     /** Start of the server log line written for every refused action. */
     public static final String REJECT_MARKER = "BC_REACH_REJECT";
 
@@ -30,17 +29,19 @@ public final class LoadedTownAccess {
     private LoadedTownAccess() {
     }
 
-    /** Squared distance from a point to the centre of a block. */
-    public static double distanceSqrToCentre(double x, double y, double z, BlockPos pos) {
-        double dx = x - (pos.getX() + 0.5D);
-        double dy = y - (pos.getY() + 0.5D);
-        double dz = z - (pos.getZ() + 0.5D);
-        return dx * dx + dy * dy + dz * dz;
+    /** Configured squared interaction reach in blocks^2. */
+    public static double reachDistanceSqr() {
+        return ServerPacketGuards.maxReachDistanceSqr();
     }
 
-    /** True when the point is at most 8 blocks from the centre of {@code pos}. */
+    /** Squared distance from a point to the centre of a block. */
+    public static double distanceSqrToCentre(double x, double y, double z, BlockPos pos) {
+        return ServerPacketGuards.distanceSqrToCentre(x, y, z, pos);
+    }
+
+    /** True when the point is within configured interaction reach of the centre of {@code pos}. */
     public static boolean withinReach(double x, double y, double z, BlockPos pos) {
-        return pos != null && distanceSqrToCentre(x, y, z, pos) <= REACH_DISTANCE_SQR;
+        return ServerPacketGuards.withinReach(x, y, z, pos);
     }
 
     /**
@@ -48,7 +49,7 @@ public final class LoadedTownAccess {
      * or of the platform's kiosk. A platform without a kiosk has a null kiosk position.
      */
     public static boolean withinPlatformReach(double x, double y, double z, BlockPos townPos, BlockPos kioskPos) {
-        return withinReach(x, y, z, townPos) || withinReach(x, y, z, kioskPos);
+        return ServerPacketGuards.withinPlatformReach(x, y, z, townPos, kioskPos);
     }
 
     public static TownInterfaceEntity getIfLoadedInReach(ServerPlayer player, BlockPos pos) {
@@ -59,7 +60,7 @@ public final class LoadedTownAccess {
         if (town == null) {
             return null;
         }
-        if (!withinReach(player.getX(), player.getY(), player.getZ(), pos)) {
+        if (!ServerPacketGuards.withinReach(player, pos)) {
             reject(player, pos, "out of reach of the Town Centre");
             return null;
         }
@@ -80,7 +81,7 @@ public final class LoadedTownAccess {
         }
         Platform platform = platformId == null ? null : town.getPlatform(platformId);
         BlockPos kioskPos = platform == null ? null : platform.getInterfacePos();
-        if (!withinPlatformReach(player.getX(), player.getY(), player.getZ(), townPos, kioskPos)) {
+        if (!ServerPacketGuards.withinPlatformReach(player.getX(), player.getY(), player.getZ(), townPos, kioskPos)) {
             reject(player, townPos, "out of reach of the Town Centre and the platform kiosk");
             return null;
         }

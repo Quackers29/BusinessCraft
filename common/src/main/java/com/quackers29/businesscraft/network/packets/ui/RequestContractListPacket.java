@@ -4,6 +4,9 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
@@ -13,7 +16,7 @@ import org.slf4j.LoggerFactory;
  * Client-to-server packet requesting a paginated list of contracts for a specific tab.
  * Server responds with ContractListSyncPacket.
  */
-public class RequestContractListPacket {
+public class RequestContractListPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(RequestContractListPacket.class);
     private final String tab; // "auction", "active", "history"
     private final int page;
@@ -32,14 +35,14 @@ public class RequestContractListPacket {
     }
 
     public RequestContractListPacket(FriendlyByteBuf buf) {
-        this.tab = buf.readUtf();
+        this.tab = buf.readUtf(ServerPacketGuards.maxPacketStringLength());
         this.page = buf.readInt();
         this.pageSize = buf.readInt();
         this.showAll = buf.readBoolean();
     }
 
     private void write(FriendlyByteBuf buf) {
-        buf.writeUtf(tab);
+        buf.writeUtf(tab != null ? tab : "", ServerPacketGuards.maxPacketStringLength());
         buf.writeInt(page);
         buf.writeInt(pageSize);
         buf.writeBoolean(showAll);
@@ -53,10 +56,10 @@ public class RequestContractListPacket {
         return new RequestContractListPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (senderObj instanceof ServerPlayer player) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player != null) {
                 net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) player.level();
                 ContractBoard board = ContractBoard.get(level);
 
@@ -66,9 +69,17 @@ public class RequestContractListPacket {
                     return;
                 }
 
-                // For history tab: default to last 50, or all if showAll=true
+                // Clamp client-supplied paging parameters against configured bounds
+                int clampedPage = ServerPacketGuards.clampPageIndex(page);
+                int clampedPageSize = ServerPacketGuards.clampContractPageSize(pageSize);
+                if (clampedPage != page || clampedPageSize != pageSize) {
+                    LOGGER.debug("Clamped RequestContractListPacket from {}: page {}->{}, pageSize {}->{}",
+                            player.getName().getString(), page, clampedPage, pageSize, clampedPageSize);
+                }
+
+                // For history tab: default to last N, or all if showAll=true
                 long serverTime = System.currentTimeMillis();
-                int effectivePageSize = pageSize;
+                int effectivePageSize = clampedPageSize;
                 if (tabType == ContractSummaryViewModelBuilder.Tab.HISTORY && !showAll) {
                     effectivePageSize = Math.max(1, ConfigLoader.contractHistoryLimit);
                 } else if (tabType == ContractSummaryViewModelBuilder.Tab.HISTORY && showAll) {
@@ -80,7 +91,7 @@ public class RequestContractListPacket {
                         ContractSummaryViewModelBuilder.build(
                                 board.getContracts(),
                                 tabType,
-                                page,
+                                clampedPage,
                                 effectivePageSize,
                                 player,
                                 serverTime
@@ -96,7 +107,6 @@ public class RequestContractListPacket {
                 PlatformAccess.getNetworkMessages().sendToPlayer(response, player);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     private static ContractSummaryViewModelBuilder.Tab parseTab(String tab) {

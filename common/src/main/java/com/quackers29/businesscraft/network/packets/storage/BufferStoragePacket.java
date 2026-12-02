@@ -14,7 +14,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import net.minecraft.world.level.Level;
@@ -69,11 +71,11 @@ public class BufferStoragePacket extends BaseBlockEntityPacket {
         return new BufferStoragePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             // Get the player who sent the packet
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) return;
+            ServerPlayer player = context.sender();
+            if (player == null) return;
 
             // If position is null, we can't process the operation
             if (pos == null) {
@@ -106,6 +108,12 @@ public class BufferStoragePacket extends BaseBlockEntityPacket {
                 return;
             }
 
+            if (!ServerPacketGuards.isValidStorageSlot(slotId, true)) {
+                LOGGER.debug("Rejected BufferStoragePacket from {}: invalid slotId {}",
+                        player.getName().getString(), slotId);
+                return;
+            }
+
             // Special case: If slotId is -1, this is a request for all buffer storage data
             if (slotId == -1) {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
@@ -125,7 +133,9 @@ public class BufferStoragePacket extends BaseBlockEntityPacket {
             }
 
             int itemCount = itemStack.getCount();
-            if (itemCount <= 0) {
+            if (!ServerPacketGuards.isValidItemCount(itemCount)) {
+                LOGGER.debug("Rejected BufferStoragePacket from {}: invalid item count {}",
+                        player.getName().getString(), itemCount);
                 return;
             }
             Item item = itemStack.getItem();
@@ -165,6 +175,9 @@ public class BufferStoragePacket extends BaseBlockEntityPacket {
                 PlatformAccess.getNetworkMessages().sendToPlayer(new BufferSlotStorageResponsePacket(town.getPaymentBoard().getBufferStorageSlots()), player);
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
+
+    public ItemStack getItemStack() { return itemStack; }
+    public int getSlotId() { return slotId; }
+    public boolean isAddOperation() { return isAddOperation; }
 }

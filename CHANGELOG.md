@@ -7,14 +7,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- Unified all 56 concrete network packets (plus 2 abstract base classes) behind `BCPacket`, `PacketDescriptor<T>`, typed `PacketContext`, and a single immutable `CommonPackets.ALL` table consumed by both Forge (`ForgeModMessages`) and Fabric (`FabricModMessages`) adapters (Phase 4). Removed `PacketRegistry`, reflection-based Fabric encoding, CamelCase wire-ID guessing, duplicate client registration arrays, and untyped `NetworkHelper` context methods.
 - `general.defaultBorderRadius` is the only starting radius of a town. Its bundled default is 10, matching the radius new towns actually got from `biomes.csv` `border:10`. A town's radius is that value plus the `border` bonus from upgrades and recipes, and a new town must be at least that value plus the existing town's radius away (20 blocks for two fresh towns). Placement previously mixed the unused default of 50 with the actual radius of 10, so two fresh towns needed 60 blocks. `biomes.csv` no longer sets a starting border; a leftover `border` starting value is ignored and reported by the config validator. Remove it from an existing `biomes.csv`.
 - Tourists ride only the plain minecart, not chest, hopper, TNT, furnace, spawner or command block carts.
 - Create train boarding calls the carriage's own seating methods through an optional adapter and no longer runs server commands. Nothing refers to Create classes when it is not installed.
 
 ### Added
+- `[network]` section in `businesscraft.toml` for server-side packet guards and limits (`maxInteractionReach` default 8.0, `adminPermissionLevel` default 2, `maxTownNameLength` default 30, `maxPlatformNameLength` default 32, `maxPacketStringLength` default 128, `maxContractPageSize` default 100, `maxContractPageIndex` default 10000, `maxStorageSlotIndex` default 64, `maxItemTransferCount` default 64, `maxBidAmount` default 1000000.0), enforced through `ServerPacketGuards`.
+- Parameterized round-trip codec unit tests covering every packet in `CommonPackets.ALL` alongside guard tests for reach, permissions, string bounds, clamping, and collection size bounds.
 - `tourists.arrivalDwellTicks` (default 40) and `tourists.arrivalStillThreshold` (default 0.001): how long, and how still, a tourist must stand on a platform before the arrival is paid. Arrivals are checked every 40 ticks, so the dwell rounds up to that.
 
 ### Fixed
+- Network security & codec robustness (Phase 4):
+  - Enforced configurable reach and loaded-chunk checks on previously unguarded C2S packets (`TradeResourcePacket`, `PaymentBoardRequestPacket`, `PersonalStorageRequestPacket`, `PlayerExitUIPacket`, `VisitHistoryRequestPacket`) and prevented unloaded-chunk force-loading in `BoundarySyncRequestPacket`, `RequestTownPlatformDataPacket`, and `SetPlatformEnabledPacket`; removed unguarded `BaseBlockEntityPacket.handlePacket`.
+  - Required configured OP permission level (`network.adminPermissionLevel`, default 2) on `RequestTownDataPacket`.
+  - Validated and clamped client-supplied fields across C2S packets: town boundary checks on `SetPlatformPathPacket`, finite/bounded bids on `BidContractPacket`, destination town existence on `SetPlatformDestinationPacket`, strict mode parsing on `SetPlatformDestinationModePacket`, slot/count bounds on storage and trade packets, paging bounds on `RequestContractListPacket`, bounded `buf.readUtf(maxLen)` on C2S string reads, and collection sizes on packet decode bounded by the packet's remaining readable bytes.
+  - Fixed stream-alignment bugs in `MarketViewModel` and `TownResourceViewModel` (unknown registry items previously skipped reading the entry payload and corrupted the rest of the buffer) and in `BufferStorageResponsePacket`, `CommunalStorageResponsePacket`, and `PersonalStorageResponsePacket` (null item keys previously mismatched the written count or omitted the key string).
 - Forge/Fabric parity (Phase 3 Group A):
   - Fabric block entity registry IDs now match Forge (`businesscraft:town_interface` and `businesscraft:platform_interface`), enabling world portability across loaders.
   - Fabric mouse scroll and keyboard input now hook into `MouseHandler#onScroll` and `KeyboardHandler#keyPress` via client mixins instead of overwriting GLFW's scroll callback or polling only F4; vanilla scrolling and ESC path-cancellation work on Fabric.

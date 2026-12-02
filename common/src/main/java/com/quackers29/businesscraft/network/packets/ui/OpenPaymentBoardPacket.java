@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import net.minecraft.core.BlockPos;
@@ -9,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class OpenPaymentBoardPacket {
+public class OpenPaymentBoardPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(OpenPaymentBoardPacket.class);
 
     private final BlockPos pos;
@@ -34,10 +36,10 @@ public class OpenPaymentBoardPacket {
         return new OpenPaymentBoardPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (senderObj instanceof ServerPlayer player) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player != null) {
                 var townInterface = LoadedTownAccess.getIfLoadedInReach(player, pos);
                 if (townInterface != null) {
                     // Open the PaymentBoardMenu using the entity's provider method
@@ -48,7 +50,8 @@ public class OpenPaymentBoardPacket {
                 }
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
+
+    public BlockPos getPos() { return pos; }
 }
 

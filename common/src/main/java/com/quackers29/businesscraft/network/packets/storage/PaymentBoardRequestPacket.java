@@ -7,6 +7,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.server.level.ServerLevel;
@@ -14,7 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 /**
  * Server-bound packet requesting payment board data sync
  */
-public class PaymentBoardRequestPacket {
+public class PaymentBoardRequestPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(PaymentBoardRequestPacket.class);
     
     private final BlockPos townBlockPos;
@@ -45,23 +48,22 @@ public class PaymentBoardRequestPacket {
         return new PaymentBoardRequestPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             // Server-side handling
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
+            ServerPlayer player = context.sender();
             DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, 
                 "PaymentBoardRequestPacket.handle() - received packet from player: {}, level: {}", 
-                senderObj != null ? ((ServerPlayer)senderObj).getName().getString() : "null", 
-                senderObj != null ? ((ServerPlayer)senderObj).level().getClass().getSimpleName() : "null");
+                player != null ? player.getName().getString() : "null", 
+                player != null ? player.level().getClass().getSimpleName() : "null");
                 
-            if (senderObj instanceof ServerPlayer player && player.level() instanceof ServerLevel serverLevel) {
+            if (player != null && player.level() instanceof ServerLevel serverLevel) {
                 handleServerSide(player, serverLevel);
             } else {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, 
                     "PaymentBoardRequestPacket.handle() - Invalid player or level state");
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     private void handleServerSide(ServerPlayer player, ServerLevel serverLevel) {
@@ -70,9 +72,9 @@ public class PaymentBoardRequestPacket {
             player.getName().getString(), townBlockPos);
         
         try {
-            // Get the town block entity
-            var blockEntity = serverLevel.getBlockEntity(townBlockPos);
-            if (blockEntity instanceof com.quackers29.businesscraft.block.entity.TownInterfaceEntity townInterfaceEntity) {
+            // Resolve loaded TownInterfaceEntity within configured interaction reach
+            var townInterfaceEntity = LoadedTownAccess.getIfLoadedInReach(player, townBlockPos);
+            if (townInterfaceEntity != null) {
                 // Get the town
                 var townId = townInterfaceEntity.getTownId();
                 if (townId != null) {
@@ -104,4 +106,6 @@ public class PaymentBoardRequestPacket {
                 player.getName().getString(), e);
         }
     }
+
+    public BlockPos getTownBlockPos() { return townBlockPos; }
 }

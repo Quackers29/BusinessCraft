@@ -7,14 +7,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.ClientPacketDispatcher;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 
 /**
  * Packet containing town map data sent from server to client.
  * Contains basic information about all towns for map display.
  */
-public class TownMapDataResponsePacket {
+public class TownMapDataResponsePacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(TownMapDataResponsePacket.class);
     private static final int MAX_STRING_LENGTH = 32767;
     
@@ -46,7 +48,7 @@ public class TownMapDataResponsePacket {
     public static TownMapDataResponsePacket decode(FriendlyByteBuf buf) {
         TownMapDataResponsePacket packet = new TownMapDataResponsePacket();
         
-        int townCount = buf.readInt();
+        int townCount = ServerPacketGuards.readBoundedSize(buf);
         for (int i = 0; i < townCount; i++) {
             UUID id = buf.readUUID();
             String name = buf.readUtf(MAX_STRING_LENGTH);
@@ -60,10 +62,8 @@ public class TownMapDataResponsePacket {
         return packet;
     }
     
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () ->
-                com.quackers29.businesscraft.network.ClientPacketDispatcher.dispatch(this));
-        PlatformAccess.getNetwork().setPacketHandled(context);
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> ClientPacketDispatcher.dispatch(this));
     }
     
     public static class TownMapInfo {

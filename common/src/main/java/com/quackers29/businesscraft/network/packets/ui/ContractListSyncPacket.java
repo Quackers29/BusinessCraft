@@ -1,8 +1,10 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;
@@ -14,7 +16,7 @@ import java.util.Map;
  * Packet to sync paginated contract summaries from server to client.
  * Replaces ContractSyncPacket for list view with lightweight summaries.
  */
-public class ContractListSyncPacket {
+public class ContractListSyncPacket implements BCPacket {
 
     private final String tab; // "auction", "active", "history"
     private final List<ContractSummaryViewModel> contracts;
@@ -72,13 +74,13 @@ public class ContractListSyncPacket {
         this.hasMore = buf.readBoolean();
         this.serverCurrentTime = buf.readLong();
 
-        int contractCount = buf.readInt();
+        int contractCount = ServerPacketGuards.readBoundedSize(buf);
         this.contracts = new ArrayList<>(contractCount);
         for (int i = 0; i < contractCount; i++) {
             this.contracts.add(new ContractSummaryViewModel(buf));
         }
 
-        int priceCount = buf.readInt();
+        int priceCount = ServerPacketGuards.readBoundedSize(buf);
         this.marketPrices = new HashMap<>(priceCount);
         for (int i = 0; i < priceCount; i++) {
             this.marketPrices.put(buf.readUtf(), buf.readFloat());
@@ -113,13 +115,12 @@ public class ContractListSyncPacket {
         return new ContractListSyncPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
             com.quackers29.businesscraft.ui.managers.TownDataCacheManager
                     .updateContractList(tab, contracts, page, pageSize, totalCount, hasMore, serverCurrentTime);
             com.quackers29.businesscraft.client.ClientGlobalMarket.get().setPrices(marketPrices);
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     // Getters for client-side access

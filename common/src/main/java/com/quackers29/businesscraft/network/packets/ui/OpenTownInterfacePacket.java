@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -21,7 +23,7 @@ import com.quackers29.businesscraft.menu.TownInterfaceMenu;
  * Packet to request the server to open the TownInterface menu properly.
  * This ensures proper ContainerData synchronization.
  */
-public class OpenTownInterfacePacket {
+public class OpenTownInterfacePacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(OpenTownInterfacePacket.class);
 
     private final BlockPos blockPos;
@@ -46,10 +48,10 @@ public class OpenTownInterfacePacket {
         return new OpenTownInterfacePacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (senderObj instanceof ServerPlayer player) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player != null) {
                 TownInterfaceEntity townInterface = LoadedTownAccess.getIfLoadedInReach(player, blockPos);
                 if (townInterface != null) {
                     PlatformAccess.getNetwork().openScreen(player, new MenuProvider() {
@@ -68,7 +70,8 @@ public class OpenTownInterfacePacket {
                 }
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
+
+    public BlockPos getBlockPos() { return blockPos; }
 }
 

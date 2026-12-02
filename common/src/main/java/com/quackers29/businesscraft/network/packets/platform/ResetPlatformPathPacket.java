@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.platform;
 
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
+import com.quackers29.businesscraft.network.PacketContext;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -23,7 +25,7 @@ import java.util.UUID;
 /**
  * Packet to reset the path of a platform
  */
-public class ResetPlatformPathPacket {
+public class ResetPlatformPathPacket implements BCPacket {
     private static final Logger LOGGER = LogManager.getLogger(ResetPlatformPathPacket.class);
     private final BlockPos townInterfacePos;
     private final UUID platformId;
@@ -53,10 +55,10 @@ public class ResetPlatformPathPacket {
         );
     }
     
-    public static void handle(ResetPlatformPathPacket msg, Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (!(senderObj instanceof ServerPlayer player)) return;
+    public static void handle(ResetPlatformPathPacket msg, PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player == null) return;
             
             ServerLevel level = player.serverLevel();
             TownInterfaceEntity townInterfaceEntity = LoadedTownAccess.getForPlatform(player, msg.townInterfacePos, msg.platformId);
@@ -84,6 +86,8 @@ public class ResetPlatformPathPacket {
                 }
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
+
+    public BlockPos getTownInterfacePos() { return townInterfacePos; }
+    public UUID getPlatformId() { return platformId; }
 } 

@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.api.ClientHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.menu.TradeMenu;
+import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.packets.BaseViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.misc.PaymentResultPacket;
@@ -45,7 +46,7 @@ public final class ClientPacketHandler {
         ClientPacketDispatcher.setHandler(ClientPacketHandler::handle);
     }
 
-    public static void handle(Object packet) {
+    public static void handle(BCPacket packet) {
         if (packet instanceof LeaderboardDataResponsePacket leaderboard) {
             openLeaderboard(leaderboard);
         } else if (packet instanceof VisitHistoryResponsePacket visitHistory) {

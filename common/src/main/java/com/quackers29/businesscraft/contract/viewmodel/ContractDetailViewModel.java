@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract.viewmodel;
 
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.network.FriendlyByteBuf;
 import java.util.ArrayList;
 import java.util.List;
@@ -130,7 +131,7 @@ public class ContractDetailViewModel {
         this.isDelivered = buf.readBoolean();
         this.isAuctionClosed = buf.readBoolean();
 
-        int bidCount = buf.readInt();
+        int bidCount = ServerPacketGuards.readBoundedSize(buf);
         this.bids = new ArrayList<>(bidCount);
         for (int i = 0; i < bidCount; i++) {
             this.bids.add(new BidDisplayInfo(buf));

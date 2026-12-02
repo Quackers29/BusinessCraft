@@ -5,6 +5,8 @@ import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModelBuilder;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.PacketContext;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
@@ -16,7 +18,7 @@ import java.util.UUID;
  * Client-to-server packet requesting full details for a specific contract.
  * Server responds with ContractDetailSyncPacket.
  */
-public class RequestContractDetailPacket {
+public class RequestContractDetailPacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(RequestContractDetailPacket.class);
 
     private final UUID contractId;
@@ -41,10 +43,10 @@ public class RequestContractDetailPacket {
         return new RequestContractDetailPacket(buf);
     }
 
-    public void handle(Object context) {
-        PlatformAccess.getNetwork().enqueueWork(context, () -> {
-            Object senderObj = PlatformAccess.getNetwork().getSender(context);
-            if (senderObj instanceof ServerPlayer player) {
+    public void handle(PacketContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer player = context.sender();
+            if (player != null) {
                 net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) player.level();
                 ContractBoard board = ContractBoard.get(level);
                 Contract contract = board.getContract(contractId);
@@ -63,7 +65,6 @@ public class RequestContractDetailPacket {
                 }
             }
         });
-        PlatformAccess.getNetwork().setPacketHandled(context);
     }
 
     public UUID getContractId() { return contractId; }
