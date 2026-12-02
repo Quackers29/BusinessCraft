@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.event;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.client.ClientStateReset;
 import com.quackers29.businesscraft.client.render.world.PlatformVisualizationRenderer;
 import com.quackers29.businesscraft.client.render.world.TownBoundaryVisualizationRenderer;
 import com.quackers29.businesscraft.client.render.world.VisualizationManager;
@@ -60,11 +61,13 @@ public class ClientRenderEvents {
     }
     
     /**
-     * Clean up visualization state when the player changes worlds
+     * Clean up per-level render state when the player changes worlds or dimensions.
+     * Session caches stay; the server may not resend them after a dimension change.
      */
     private static void onLevelUnload(Level level) {
         if (level.isClientSide()) {
             VisualizationManager.getInstance().onLevelUnload();
+            ClientStateReset.clearLevelState();
         }
     }
     

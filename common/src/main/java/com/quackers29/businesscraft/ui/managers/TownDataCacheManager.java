@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.ui.managers;
 
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
+import com.quackers29.businesscraft.client.ClientStateReset;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
 import com.quackers29.businesscraft.data.cache.TownDataCache;
@@ -36,6 +37,17 @@ public class TownDataCacheManager {
 
     // Static cache for contract detail view-model (single contract at a time)
     private static ContractDetailCache contractDetailCache = null;
+
+    static {
+        ClientStateReset.register("townData", TownDataCacheManager::clearSharedCaches);
+    }
+
+    /** Drops everything synced from the server that is shared between screens. */
+    public static void clearSharedCaches() {
+        globalTradingViewModel = null;
+        clearContractListCache();
+        clearContractDetailCache();
+    }
 
     /**
      * Cache entry for a contract list tab.

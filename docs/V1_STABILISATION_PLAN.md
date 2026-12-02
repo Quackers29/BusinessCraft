@@ -137,20 +137,20 @@ Every item in Groups A & B below causes silent item loss, item/emerald duplicati
 | **Fabric screen registration** | Standard `enqueueWork` | `FabricClientSetup.java:78` spawns a raw `new Thread(...)` retry loop | Register `MenuScreens` deterministically on client init |
 | **Tourist vehicle sound suppression** | Implemented on Forge | Missing on Fabric | Mirror on Fabric client sound hook |
 
-#### Group B — Idle Performance & Memory/Cache Leaks
-1. **1,378-chunk/frame idle world scan:**
+#### Group B — Idle Performance & Memory/Cache Leaks (DONE)
+1. [x] **1,378-chunk/frame idle world scan:** — **DONE**
    - **Where:** `TownBoundaryVisualizationRenderer` & `PlatformVisualizationRenderer`.
    - **Fix:** Early-return immediately when no visualization is active; when active, render directly from synced town/platform coordinates instead of scanning loaded chunks every frame.
-2. **Singleton `Block` holding per-town/world state:**
+2. [x] **Singleton `Block` holding per-town/world state:** — **DONE**
    - **Where:** `TownInterfaceBlock` indicator maps.
    - **Fix:** Move per-level/per-pos visualization state into a client-side level/render cache cleared on world unload/disconnect.
-3. **Shared static `tickCounter` across all players:**
+3. [x] **Shared static `tickCounter` across all players:** — **DONE**
    - **Where:** `PlayerBoundaryTracker.java` (lines ~25, ~56).
    - **Fix:** Use `player.tickCount % TRACKING_INTERVAL_TICKS == 0` (or per-player tracking) instead of a global static counter.
-4. **Client static caches leaking across servers/worlds:**
+4. [x] **Client static caches leaking across servers/worlds:** — **DONE**
    - **Where:** `ClientGlobalMarket`, `ClientTownMapCache`, `TownDataCacheManager`, `VisitorHistoryManager.pendingOpen`.
    - **Fix:** Central `ClientStateReset.clearAll()` invoked on client disconnect / world unload on both Forge and Fabric.
-5. **Hot-path allocations in `Town.java`:**
+5. [x] **Hot-path allocations in `Town.java`:** — **DONE**
    - **Fix:** Cache/inject `TownService` + `TownValidationService` instead of allocating `new TownService(new TownValidationService())` repeatedly.
 
 ---

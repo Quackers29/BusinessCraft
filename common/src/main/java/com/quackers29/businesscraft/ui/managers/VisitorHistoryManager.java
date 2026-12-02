@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.ui.managers;
 
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.client.ClientStateReset;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryResponsePacket;
 import com.quackers29.businesscraft.ui.modal.factories.BCModalGridFactory;
@@ -37,6 +38,10 @@ public class VisitorHistoryManager extends BaseModalManager {
 
     private static PendingOpen pendingOpen;
 
+    static {
+        ClientStateReset.register("visitorHistory", () -> pendingOpen = null);
+    }
+
     /**
      * Requests fresh visit history from the server, then opens the screen when the response arrives.
      */
@@ -49,8 +54,20 @@ public class VisitorHistoryManager extends BaseModalManager {
         validateParentScreen(parentScreen, "parentScreen");
         prepareParentScreen(parentScreen);
 
-        pendingOpen = new PendingOpen(parentScreen, blockPos, targetTab, onScreenClosed);
+        rememberPendingOpen(parentScreen, blockPos, targetTab, onScreenClosed);
         PlatformAccess.getNetworkMessages().sendToServer(new VisitHistoryRequestPacket(blockPos));
+    }
+
+    static void rememberPendingOpen(
+            Screen parentScreen,
+            BlockPos blockPos,
+            String targetTab,
+            Consumer<BCModalGridScreen<VisitHistoryRecord>> onScreenClosed) {
+        pendingOpen = new PendingOpen(parentScreen, blockPos, targetTab, onScreenClosed);
+    }
+
+    static boolean hasPendingOpen() {
+        return pendingOpen != null;
     }
 
     /**

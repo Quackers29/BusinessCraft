@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.client.render.world;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.client.ClientStateReset;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
@@ -9,6 +10,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class VisualizationManager {
     private static final VisualizationManager INSTANCE = new VisualizationManager();
+
+    static {
+        ClientStateReset.registerLevel("visualizations", () -> INSTANCE.clearAll());
+    }
     
     public static class VisualizationEntry {
         private final String type;
@@ -318,14 +323,5 @@ public class VisualizationManager {
         }
         return System.currentTimeMillis() / 50;
     }
-    
-    @Deprecated
-    public void registerPlayerExitUI(BlockPos townBlockPos, long gameTime) {
-        showVisualization(TYPE_PLATFORM, townBlockPos, null, 600);
-    }
-    
-    @Deprecated
-    public boolean shouldShowVisualization(BlockPos townBlockPos, long currentGameTime) {
-        return shouldShowVisualization(TYPE_PLATFORM, townBlockPos);
-    }
+
 }

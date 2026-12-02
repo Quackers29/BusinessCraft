@@ -111,6 +111,11 @@ public class ForgeEventCallbackHandler {
     @Mod.EventBusSubscriber(modid = "businesscraft", bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static class Client {
         @SubscribeEvent
+        public static void onClientDisconnect(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+            com.quackers29.businesscraft.client.ClientStateReset.clearAll();
+        }
+
+        @SubscribeEvent
         public static void onClientTick(TickEvent.ClientTickEvent event) {
             if (event.phase == TickEvent.Phase.END) {
                 DevShowcaseHooks.get().onClientTick();

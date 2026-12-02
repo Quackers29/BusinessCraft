@@ -5,34 +5,15 @@ import com.quackers29.businesscraft.api.RenderHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
-import java.util.List;
 
 public abstract class WorldVisualizationRenderer {
 
     public static class RenderConfig {
         private int maxRenderDistance = 128;
-        private int chunkRadius = 8;
-        private boolean enableDistanceCulling = true;
-        private boolean enableChunkCulling = true;
         private String renderStage = RenderHelper.RenderStage.AFTER_TRANSLUCENT_BLOCKS;
         
         public RenderConfig maxRenderDistance(int distance) {
             this.maxRenderDistance = distance;
-            return this;
-        }
-        
-        public RenderConfig chunkRadius(int radius) {
-            this.chunkRadius = radius;
-            return this;
-        }
-        
-        public RenderConfig distanceCulling(boolean enable) {
-            this.enableDistanceCulling = enable;
-            return this;
-        }
-        
-        public RenderConfig chunkCulling(boolean enable) {
-            this.enableChunkCulling = enable;
             return this;
         }
         
@@ -42,9 +23,6 @@ public abstract class WorldVisualizationRenderer {
         }
         
         public int getMaxRenderDistance() { return maxRenderDistance; }
-        public int getChunkRadius() { return chunkRadius; }
-        public boolean isDistanceCullingEnabled() { return enableDistanceCulling; }
-        public boolean isChunkCullingEnabled() { return enableChunkCulling; }
         public String getRenderStage() { return renderStage; }
     }
     
@@ -82,17 +60,23 @@ public abstract class WorldVisualizationRenderer {
         this.config = config;
     }
     
+    /**
+     * Per-frame entry point. Does nothing unless a visualization of this type is active, and then
+     * only visits the positions the server sent, never the loaded chunks around the player.
+     */
     public final void render(String renderStage, float partialTick, Object renderEvent) {
+        VisualizationManager manager = VisualizationManager.getInstance();
+        if (manager.getActiveCount(getVisualizationType()) == 0) {
+            return;
+        }
+
         RenderHelper renderHelper = PlatformAccess.getRender();
         if (renderHelper == null) {
             return;
         }
         
         // Check if we should render at this stage
-        String expectedStage = config.getRenderStage();
-        boolean stageMatches = renderHelper.isRenderStage(renderEvent, expectedStage);
-        
-        if (!stageMatches) {
+        if (!renderHelper.isRenderStage(renderEvent, config.getRenderStage())) {
             return;
         }
         
@@ -111,103 +95,38 @@ public abstract class WorldVisualizationRenderer {
         
         net.minecraft.world.entity.player.Player player = (net.minecraft.world.entity.player.Player) playerObj;
         
-        // Pre-render setup
-        if (!shouldRender(level, player.blockPosition())) {
-            return;
-        }
-        
         onPreRender(renderEvent, level);
         
-        // Get visualizations to render
-        List<VisualizationData> visualizations = getVisualizations(level, player.blockPosition());
-        
-        if (visualizations.isEmpty()) {
-            onPostRender(renderEvent, level);
-            return;
-        }
-        
-        // Render each visualization with distance culling
-        BlockPos playerPos = player.blockPosition();
-        int maxDistanceSquared = config.getMaxRenderDistance() * config.getMaxRenderDistance();
-        
-        for (VisualizationData visualization : visualizations) {
-            if (config.isDistanceCullingEnabled()) {
-                if (visualization.getPosition().distSqr(playerPos) > maxDistanceSquared) {
-                    continue;
-                }
-            }
-            
-            if (config.isChunkCullingEnabled()) {
-                if (!isChunkLoaded(level, visualization.getPosition())) {
-                    continue;
-                }
-            }
-            
-            renderVisualization(renderEvent, visualization);
-        }
-        
-        // Post-render cleanup
-        onPostRender(renderEvent, level);
-    }
-
-    protected boolean shouldRender(Level level, BlockPos playerPos) {
-        return true;
+        VisualizationTargets.forEachVisible(
+                manager.getActiveVisualizations(getVisualizationType()),
+                VisualizationManager.VisualizationEntry::getPosition,
+                player.blockPosition(),
+                config.getMaxRenderDistance(),
+                pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4),
+                entry -> {
+                    VisualizationData visualization = createVisualization(level, entry);
+                    if (visualization != null) {
+                        renderVisualization(renderEvent, visualization);
+                    }
+                });
     }
 
     protected void onPreRender(Object renderEvent, Level level) {
     }
 
-    protected void onPostRender(Object renderEvent, Level level) {
-    }
+    /** The {@link VisualizationManager} type this renderer draws. */
+    protected abstract String getVisualizationType();
 
-    protected abstract List<VisualizationData> getVisualizations(Level level, BlockPos playerPos);
+    /** Builds what to draw for one active entry, or null if there is nothing to draw there. */
+    protected abstract VisualizationData createVisualization(Level level, VisualizationManager.VisualizationEntry entry);
 
     protected abstract void renderVisualization(Object renderEvent, VisualizationData visualization);
 
     public void cleanup() {
     }
 
-    protected boolean isChunkLoaded(Level level, BlockPos pos) {
-        int chunkX = pos.getX() >> 4;
-        int chunkZ = pos.getZ() >> 4;
-        return level.hasChunk(chunkX, chunkZ);
-    }
-    
-    protected void iterateNearbyChunks(Level level, BlockPos playerPos, ChunkProcessor chunkProcessor) {
-        int playerChunkX = playerPos.getX() >> 4;
-        int playerChunkZ = playerPos.getZ() >> 4;
-        
-        for (int chunkX = playerChunkX - config.getChunkRadius(); 
-             chunkX <= playerChunkX + config.getChunkRadius(); chunkX++) {
-            for (int chunkZ = playerChunkZ - config.getChunkRadius(); 
-                 chunkZ <= playerChunkZ + config.getChunkRadius(); chunkZ++) {
-                
-                if (!level.hasChunk(chunkX, chunkZ)) {
-                    continue;
-                }
-                
-                var chunk = level.getChunk(chunkX, chunkZ);
-                chunkProcessor.processChunk(chunk, chunkX, chunkZ);
-            }
-        }
-    }
-    
-    @FunctionalInterface
-    protected interface ChunkProcessor {
-        void processChunk(net.minecraft.world.level.chunk.LevelChunk chunk, int chunkX, int chunkZ);
-    }
-
     public RenderConfig getConfig() {
         return config;
-    }
-
-    protected boolean isWithinRenderDistance(BlockPos pos, BlockPos playerPos) {
-        if (!config.isDistanceCullingEnabled()) {
-            return true;
-        }
-        
-        int maxDistanceSquared = config.getMaxRenderDistance() * config.getMaxRenderDistance();
-        return pos.distSqr(playerPos) <= maxDistanceSquared;
     }
     
 }

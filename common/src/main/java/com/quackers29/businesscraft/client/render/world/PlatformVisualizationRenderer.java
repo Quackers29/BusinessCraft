@@ -12,15 +12,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import com.quackers29.businesscraft.debug.DebugConfig;
 
 /** Renders platform paths and search boundaries for the platform visualization type. */
 public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
-    private static final Logger LOGGER = LoggerFactory.getLogger(PlatformVisualizationRenderer.class);
-
     private static final LineRenderer3D.Color PATH_COLOR = LineRenderer3D.Color.GREEN;
     private static final LineRenderer3D.Color BOUNDARY_COLOR = LineRenderer3D.Color.ORANGE;
 
@@ -50,64 +44,36 @@ public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
     public PlatformVisualizationRenderer() {
         super(new RenderConfig()
                 .maxRenderDistance(128)
-                .chunkRadius(8)
                 .renderStage(RenderHelper.RenderStage.AFTER_TRANSLUCENT_BLOCKS));
     }
 
     @Override
-    protected List<VisualizationData> getVisualizations(Level level, BlockPos playerPos) {
-        List<VisualizationData> visualizations = new ArrayList<>();
+    protected String getVisualizationType() {
+        return VisualizationManager.TYPE_PLATFORM;
+    }
 
-        VisualizationManager manager = VisualizationManager.getInstance();
-        List<VisualizationManager.VisualizationEntry> activeVisualizations = manager
-                .getActiveVisualizations(VisualizationManager.TYPE_PLATFORM);
-
-        long time = System.currentTimeMillis();
-        if (time % 2000 < 50) {
-            DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_VISUALIZATION, "[PLATFORM] Active visualizations: {}", activeVisualizations.size());
+    @Override
+    protected VisualizationData createVisualization(Level level, VisualizationManager.VisualizationEntry entry) {
+        BlockPos pos = entry.getPosition();
+        UUID onlyPlatform = entry.getData(UUID.class);
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (blockEntity instanceof TownInterfaceEntity town) {
+            return platformData(pos, PlatformPathView.select(town.getPlatforms(), onlyPlatform), onlyPlatform != null);
         }
-
-        iterateNearbyChunks(level, playerPos, (chunk, chunkX, chunkZ) -> {
-            chunk.getBlockEntities().forEach((pos, blockEntity) -> {
-                if (!isWithinRenderDistance(pos, playerPos)) {
-                    return;
-                }
-
-                if (!manager.shouldShowVisualization(VisualizationManager.TYPE_PLATFORM, pos)) {
-                    return;
-                }
-                UUID onlyPlatform = filterAt(manager, pos);
-                if (blockEntity instanceof TownInterfaceEntity townInterfaceEntity) {
-                    List<Platform> platforms = PlatformPathView.select(townInterfaceEntity.getPlatforms(), onlyPlatform);
-                    if (time % 2000 < 50) {
-                        DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_VISUALIZATION,
-                                "[PLATFORM] Town at {} has {} platforms", pos, platforms.size());
-                    }
-                    if (!platforms.isEmpty()) {
-                        visualizations.add(new VisualizationData(
-                                VisualizationManager.TYPE_PLATFORM, pos,
-                                new PlatformVisualizationData(platforms, onlyPlatform != null)));
-                    }
-                } else if (blockEntity instanceof PlatformInterfaceEntity link && link.getTownCentre() != null) {
-                    BlockEntity townBe = level.getBlockEntity(link.getTownCentre());
-                    if (townBe instanceof TownInterfaceEntity town) {
-                        UUID platformId = onlyPlatform != null ? onlyPlatform : link.getPlatformId();
-                        List<Platform> platforms = PlatformPathView.select(town.getPlatforms(), platformId);
-                        if (!platforms.isEmpty()) {
-                            visualizations.add(new VisualizationData(
-                                    VisualizationManager.TYPE_PLATFORM, pos,
-                                    new PlatformVisualizationData(platforms, true)));
-                        }
-                    }
-                }
-            });
-        });
-
-        if (time % 2000 < 50) {
-            DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_VISUALIZATION, "[PLATFORM] Returning {} visualizations", visualizations.size());
+        if (blockEntity instanceof PlatformInterfaceEntity link && link.getTownCentre() != null
+                && level.getBlockEntity(link.getTownCentre()) instanceof TownInterfaceEntity town) {
+            UUID platformId = onlyPlatform != null ? onlyPlatform : link.getPlatformId();
+            return platformData(pos, PlatformPathView.select(town.getPlatforms(), platformId), true);
         }
+        return null;
+    }
 
-        return visualizations;
+    private static VisualizationData platformData(BlockPos pos, List<Platform> platforms, boolean showPartial) {
+        if (platforms.isEmpty()) {
+            return null;
+        }
+        return new VisualizationData(VisualizationManager.TYPE_PLATFORM, pos,
+                new PlatformVisualizationData(platforms, showPartial));
     }
 
     @Override
@@ -153,16 +119,6 @@ public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
                 }
             }
         }
-    }
-
-    private static UUID filterAt(VisualizationManager manager, BlockPos pos) {
-        for (VisualizationManager.VisualizationEntry entry : manager
-                .getActiveVisualizations(VisualizationManager.TYPE_PLATFORM)) {
-            if (pos.equals(entry.getPosition()) && entry.getData() instanceof UUID id) {
-                return id;
-            }
-        }
-        return null;
     }
 
     @Override
