@@ -107,8 +107,8 @@ public class TownBoundaryService {
 
     /**
      * Checks whether growing a town's border to {@code proposedBorderRadius} would
-     * overlap another town. Population changes do not call this — production/upgrade
-     * paths that change the border modifier may use it when conflict checks are wired.
+     * overlap another town. {@code TownUpgradeComponent} calls it before any upgrade
+     * or recipe adds to the border bonus.
      */
     public Result<Void, BCError.TownError> checkBorderExpansion(Town expandingTown, int proposedBorderRadius,
             Collection<Town> existingTowns) {

@@ -738,6 +738,13 @@ public class TownProductionComponent implements TownComponent {
                 continue;
             }
 
+            if (resId.equals("border")) {
+                if (!town.getUpgrades().canGrowBorderBy(amount)) {
+                    return "border_blocked";
+                }
+                continue;
+            }
+
             float current = 0f;
             float cap;
 
