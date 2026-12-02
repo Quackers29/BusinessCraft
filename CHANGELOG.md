@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- Docs: added `docs/V1_FOLLOWUP_PLAN.md`, the post-stabilisation review plan (7 phases), and retired `docs/V1_STABILISATION_PLAN.md` now that all four phases are merged (#49-#54).
 - Unified all 56 concrete network packets (plus 2 abstract base classes) behind `BCPacket`, `PacketDescriptor<T>`, typed `PacketContext`, and a single immutable `CommonPackets.ALL` table consumed by both Forge (`ForgeModMessages`) and Fabric (`FabricModMessages`) adapters (Phase 4). Removed `PacketRegistry`, reflection-based Fabric encoding, CamelCase wire-ID guessing, duplicate client registration arrays, and untyped `NetworkHelper` context methods.
 - `general.defaultBorderRadius` is the only starting radius of a town. Its bundled default is 10, matching the radius new towns actually got from `biomes.csv` `border:10`. A town's radius is that value plus the `border` bonus from upgrades and recipes, and a new town must be at least that value plus the existing town's radius away (20 blocks for two fresh towns). Placement previously mixed the unused default of 50 with the actual radius of 10, so two fresh towns needed 60 blocks. `biomes.csv` no longer sets a starting border; a leftover `border` starting value is ignored and reported by the config validator. Remove it from an existing `biomes.csv`.
 - Tourists ride only the plain minecart, not chest, hopper, TNT, furnace, spawner or command block carts.
