@@ -3,7 +3,7 @@
 > **UNVERIFIED DOCUMENT — AI REVIEW DRAFT**
 > Written by an AI review (Gemini Neon high) from `origin/main` at `0.9.0-alpha19`. Every item in this document—including the entire **Purpose & aims** section—is **unverified**. Gareth reviews and confirms items one by one; confirmed items move (keeping their IDs and text) to [`docs/VERIFIED_MASTER_PLAN.md`](VERIFIED_MASTER_PLAN.md).
 >
-> **Verification progress:** the **Purpose & aims** section (P items) has been reviewed by Gareth and is now in [`docs/VERIFIED_MASTER_PLAN.md`](VERIFIED_MASTER_PLAN.md). Each P item below is marked **VERIFIED**, **AMENDED** (verified in the amended wording) or **DROPPED**. Milestones, open questions and the Dropped list are still unverified.
+> **Verification progress:** the **Purpose & aims** section (P items) has been reviewed by Gareth and is now in [`docs/VERIFIED_MASTER_PLAN.md`](VERIFIED_MASTER_PLAN.md). Each P item below is marked **VERIFIED**, **AMENDED** or **DROPPED**. All **Open questions** (Q1–Q13) have been answered (2 Dec 2026); answers are in [`docs/VERIFIED_MASTER_PLAN.md`](VERIFIED_MASTER_PLAN.md) under **Verified decisions**, and each Q item below is marked **ANSWERED**. Milestone items whose meaning changed are flagged **[meaning changed — re-check]**. The remaining M and D items are still unverified.
 
 **Baseline:** `main` commit `3d876222`, version `0.9.0-alpha19` (Minecraft `1.20.1`, Forge + Fabric).
 
@@ -22,7 +22,7 @@
 
 ### Aims
 
-- **P5** ~~Deliver an immediately understandable tourism transport loop within a player's first 10 to 15 minutes.~~ **[DROPPED]** No time-frame requirement. Getting tourism sorted first is only the order the milestones are planned in (M1 to M3), not a stated aim.
+- **P5** ~~Deliver an immediately understandable tourism transport loop within a player's first 10 to 15 minutes.~~ **[DROPPED]** No time-frame requirement. Getting tourism sorted first is planning order only, not a stated aim. The first public beta now also includes the `M2` economy (Q5).
 - **P6** Let towns run their own production, research, upgrades, and sell contracts autonomously without requiring player micromanagement. **[VERIFIED]**
 - **P7** By default the player is a transport operator and courier connecting towns, not a town mayor or manager. Later, a player can buy a town outright (with reputation or money) and become its mayor with control, and a config option can allow full player-only control. **[AMENDED]**
 - **P8** Make the full economy configurable by server owners and modpack authors via TOML settings and editable CSV data files. **[VERIFIED]**
@@ -61,7 +61,7 @@
 
 ## Vision
 
-BusinessCraft turns player-built transport routes (rail and Create trains today; boats, planes and air balloons on automated routes too) into a living transport economy. Ship the already-stabilized `0.9.0` tourism beta on `1.20.1` first to gather real player feedback; next make the autonomous town economy (production, research, contracts, AI) genuinely playable at real-minute speeds; then complete `v1.0` on `1.20.1` with Tourist Transport Contracts, Prestige, and Worldgen. Only after `v1.0` gameplay is stable should we take on the high-churn `:core` extraction, Stonecutter setup, and `1.21.1` NeoForge/Fabric port, followed by `v2.0` single-server depth (reputation, VIPs, companies, trading takeover) and an achievable `v3.0` federation MVP.
+BusinessCraft turns player-built transport routes (rail and Create trains today; boats, planes and air balloons on automated routes too) into a living transport economy. Hold the first public `0.9.0-beta` until tourism plus production, research, contracts and town AI are genuinely playable at real-minute speeds (`M1` leftovers and `M2`). Right after that beta, extract `:core`, adopt Stonecutter, and port to `1.21.1` NeoForge/Fabric (`M6`). Then complete `v1.0` with Tourist Transport Contracts, a single prestige ladder topped by City, worldgen, polish and release (`M3`–`M5`), followed by `v2.0` single-server depth (reputation, VIPs, companies, player town ownership) and an achievable `v3.0` federation MVP.
 
 ---
 
@@ -99,38 +99,47 @@ BusinessCraft turns player-built transport routes (rail and Create trains today;
 - **Phase 5 follow-up:** `TownOverviewSyncPacket` is still sent by `TownInterfaceMenu` while `TownDataCacheManager.updateOverviewData` is an empty no-op.
 - **`V1_FOLLOWUP_PLAN.md` Section 3 (Unverified):** Create Fabric 1.20.1 runtime compatibility, `FabricRenderHelper` stage handling under shaders, unused `businesscraft.accesswidener`, live MP chunk-crossing/scale profile, and `TouristTradeCatalog` externalization.
 - **PR #47 + PR #41 production leftovers:** Bundled CSVs still use debug speeds (0.01–0.6 min) and cap-exceeding costs; `ProductionStatusViewModelBuilder` still divides minutes by 1440 and ignores conditions/expressions; `UpgradeStatusViewModelBuilder` still prints `"Idle - Select Research"` and cumulative totals; storage cap upgrades do not stack; town AI lacks food/cap/pop-cap-softlock/unbid-sell guards.
-- **0.9 release gate:** Manual SP/Create/MP playtests, owner sign-off on the 32 tourist looks, and Modrinth/CurseForge listings remain open.
+- **0.9 release gate:** The first public `0.9.0-beta` waits until production, research and contracts are ready (`M2`), plus manual SP/Create/MP playtests, owner sign-off on the 32 tourist looks, and Modrinth/CurseForge listings. The `:core` / `1.21.1` port (`M6`) follows immediately after the beta.
 
 ---
 
 ## Milestones
 
-> **Sequencing rationale:** Ship the ready `0.9.0` tourism beta first (`M1`) to get player feedback with near-zero code risk. Fix autonomous production/research/AI next (`M2`) so `v1.0` can safely enable them. Build `v1.0` features (`M3`–`M5`) on the proven `1.20.1` codebase where Forge, Fabric, showcase, and multiplayer smoke all work today. Defer the high-churn `:core` + Stonecutter + `1.21.1` NeoForge refactor (`M6`) until `v1.0` gameplay is stable, preventing double work across two Minecraft versions.
+> **Sequencing rationale (updated 2 Dec 2026, Q5 and Q1):** Do not ship a tourism-only beta. Finish leftover `M1` fixes and the `M2` economy work, then publish `0.9.0-beta` with tourism, production, research, contracts and town AI ready. Immediately after that beta, do the `:core` extraction and `1.21.1`/NeoForge port (`M6`). Then build `v1.0` gameplay, worldgen and polish (`M3`–`M5`), then `v2.0` (`M7`) and `v3.0` (`M8`). Milestone headings below stay in ID order (`M1`–`M8`) so IDs are easy to find; follow the execution order list, not the heading order.
+>
+> **Milestone order (execution):**
+> 1. `M1` leftover fixes (except publishing) and `M2` economy retune, UI and town AI, including the CSV-format assessment (`M2.20`).
+> 2. Publish `0.9.0-beta` (`M1.11`) only after `M2` is done.
+> 3. `M6` `:core` extraction, Stonecutter, and the `1.21.1` NeoForge/Fabric port.
+> 4. `M3` Tourist Transport Contracts and the unified prestige ladder, `M4` worldgen, `M5` polish and `v1.0.0` release (on all four loader targets).
+> 5. `M7` `v2.0` single-server economy depth.
+> 6. `M8` `v3.0` federation MVP.
 
-### M1 - Ship 0.9.0 Public Beta (Tourism Core)
+### M1 - 0.9.0 leftover fixes and beta release  **[meaning changed — re-check]**
 
-**Goal:** Clear the tiny post-Phase-7 code leftovers, complete manual verification on `1.20.1` Forge and Fabric, and publish the tourism-only `0.9.0-beta` release.
+**Goal:** Clear the tiny post-Phase-7 code leftovers and complete manual verification on `1.20.1` Forge and Fabric. Publishing `0.9.0-beta` (`M1.11`) waits until `M2` has made production, research and contracts ready (Q5): this is not a tourism-only beta.
 **Source:** `tasks/ROADMAP_v0.9.md`, `tasks/todo.md`, `docs/V1_FOLLOWUP_PLAN.md` (Phase 5 note & Section 3).
 
 - **M1.1** Retire the no-op `TownOverviewSyncPacket`, `ClientHelper.updateTownOverviewData`, `OverviewSyncSchedule`, and `general.overviewRefreshTicks`. _(source: docs/V1_FOLLOWUP_PLAN.md Phase 5 note, serves P10)_
 - **M1.2** Verify `fabric/src/main/resources/businesscraft.accesswidener` is unused and delete it if no Fabric class needs it. _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, serves P9)_
 - **M1.3** Fix `FabricRenderHelper` stage lookup and verify boundary/platform outlines render cleanly under Sodium/Iris on Fabric and Forge. _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, serves P9)_
-- **M1.4** Run a manual in-game Option C trace confirming tourism generation works with production disabled, including Oasis starting population 5. _(source: tasks/todo.md Step 4)_
+- **M1.4** Run a manual in-game Option C trace confirming tourism generation works with production disabled, including Oasis starting population 5. _(source: tasks/todo.md Step 4)_ **[meaning changed — re-check]** Still a useful check, but it is no longer a tourism-only beta gate; the public beta includes production (Q5).
 - **M1.5** Complete a full survival singleplayer playtest on both Forge and Fabric `1.20.1` covering Town Centre, platforms, minecarts, and Payment Board. _(source: tasks/ROADMAP_v0.9.md, serves P9)_
-- **M1.6** Run a live Create train boarding pass on Forge `1.20.1` and either verify Create Fabric `1.20.1` or document Create as Forge-only. _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, tasks/todo.md, serves P1, P18)_
+- **M1.6** Run a live Create train boarding pass on Forge `1.20.1`, verify Create Fabric `1.20.1`, and add a Fabric-specific adapter if `CreateTrainAdapter`'s reflection signatures do not match. _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, tasks/todo.md, Q6, serves P1, P18)_ **[meaning changed — re-check]**
 - **M1.7** Get owner in-game visual sign-off on all 32 layered tourist looks, names, ranks, and Conductor's Clipboard overlay. _(source: tasks/todo.md, docs/TOURIST_MODELS.md, serves P19)_
 - **M1.8** Profile live multiplayer tourist entity sync across chunk boundaries and server tick cost with 5+ towns and 50+ active tourists. _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, tasks/toImprove.md, serves P23)_
 - **M1.9** Add the beta save-compatibility caveat and "tourists do not walk" quickstart note to `README.md` and release listings. _(source: tasks/ROADMAP_v0.9.md, serves P14)_
 - **M1.10** Publish starter player wiki pages from `vault/` covering town founding, Platform Interfaces, AUTO routes, and Payment Board payouts. _(source: tasks/ROADMAP_v0.9.md)_
-- **M1.11** Tag and publish `0.9.0-beta` Forge and Fabric JARs to Modrinth and CurseForge with GitHub Issues feedback links. _(source: tasks/ROADMAP_v0.9.md, serves P4)_
+- **M1.11** After `M2` is complete, tag and publish `0.9.0-beta` Forge and Fabric JARs (tourism plus production, research and contracts) to Modrinth and CurseForge with GitHub Issues feedback links. _(source: tasks/ROADMAP_v0.9.md, Q5, serves P4)_ **[meaning changed — re-check]**
 
 ### M2 - Autonomous Economy Retune, Production UI & Town AI
 
-**Goal:** Make production, upgrades, research, and autonomous town contracts balanced at real-minute speeds, honest in the UI, and free of AI soft locks before enabling them in `v1.0`.
+**Goal:** Make production, upgrades, research, and autonomous town contracts balanced at real-minute speeds, honest in the UI, and free of AI soft locks, and finish this work before publishing `0.9.0-beta` (Q5). **[meaning changed — re-check]**
 **Source:** `PR47_production_retune_plan.md`, `PR41_production_upgrades_review_A1-A4.md` (open items), `PR40_production_overhaul_review.md` (Option D + rules).
 
-- **M2.1** Add a separate `conditions` column to `productions.csv` and explicit effect verbs (`stat:`, `unlock:`, `speed:`, `grant:`) to `upgrades.csv` behind one typed loader. _(source: PR #40 Option D, serves P8)_
-- **M2.2** Replace positional `repeat` syntax in `upgrades.csv` with named parts (`max=`, `cost=`, `benefit=`) and expose one `ValidationReport`. _(source: PR #40 Option D, serves P8)_
+- **M2.20** Before the CSV retune, assess the format options (typed format with a `conditions` column and explicit effect verbs versus the current cell syntax) and, as part of that assessment, decide whether `TouristTradeCatalog` deals stay in Java or move to a CSV or datapack. _(source: Q2, Q4)_
+- **M2.1** Add a separate `conditions` column to `productions.csv` and explicit effect verbs (`stat:`, `unlock:`, `speed:`, `grant:`) to `upgrades.csv` behind one typed loader. _(source: PR #40 Option D, serves P8)_ **[meaning changed — re-check]** Contingent on the `M2.20` assessment choosing the typed format.
+- **M2.2** Replace positional `repeat` syntax in `upgrades.csv` with named parts (`max=`, `cost=`, `benefit=`) and expose one `ValidationReport`. _(source: PR #40 Option D, serves P8)_ **[meaning changed — re-check]** Contingent on the `M2.20` assessment choosing the typed format.
 - **M2.3** Add `/bc validate` and `/bc reload` admin commands gated by `network.adminPermissionLevel` to inspect warnings and reload configs live. _(source: PR #40 Option D, serves P8)_
 - **M2.4** Watch the four CSV config files alongside `businesscraft.toml` and recalculate loaded towns' `activeModifiers` on hot-reload. _(source: PR #41 A6 remaining, serves P8)_
 - **M2.5** Preserve CSV row order across `ProductionRegistry`, `UpgradeRegistry`, and both view-models by switching `HashMap` to `LinkedHashMap`. _(source: PR #41 B5, serves P10)_
@@ -145,7 +154,7 @@ BusinessCraft turns player-built transport routes (rail and Create trains today;
 - **M2.14** Replace `"Idle - Select Research"` with `"Idle - waiting for resources"` and drop unused summary fields from `ProductionStatusViewModel`. _(source: PR #47 step 4, PR #41 C4, serves P7, P10)_
 - **M2.15** Send Production and Upgrade view-models only to active town viewers, refreshing progress on a timer and keeping `aiScores` fresh during active research. _(source: PR #41 D1 & D2, serves P10, P11)_
 - **M2.16** Update `TownResearchAI` to prioritize food and storage caps before border expansion, refusing border upgrades while food is zero or barns are full. _(source: PR #47 step 5, serves P6)_
-- **M2.17** Prevent the `pop_cap_upgrade` soft lock by skipping or repricing its `tourism:2` requirement when no tourist arrivals can occur. _(source: PR #47 step 5, serves P6)_
+- **M2.17** Drop the `tourism:2` requirement from `pop_cap_upgrade` entirely (do not keep it and skip it in the research AI). _(source: PR #47 step 5, Q7, serves P6)_ **[meaning changed — re-check]**
 - **M2.18** Stop `TownResearchAI` from selecting border upgrades when neighbouring town boundaries already block further border growth. _(source: PR #47 step 5, serves P6, P12)_
 - **M2.19** Fix autonomous contract pricing and bidding in `TownContractComponent` so sell contracts do not stall unbid when buyers lack emeralds. _(source: PR #47 step 5, serves P6)_
 
@@ -159,7 +168,7 @@ BusinessCraft turns player-built transport routes (rail and Create trains today;
 - **M3.3** Support recurring Tourist Transport Contracts where the player configures repeat cadence to run regular passenger services. _(source: tasks/ROADMAP_v1.md Pillar 1, serves P21)_
 - **M3.4** Add a ~1-second tourist walk-toward-seat animation before boarding any supported vehicle (minecart, Create seat, boat, and so on) while keeping tourists unable to walk between towns. _(source: tasks/ROADMAP_v1.md Pillar 1, serves P14)_
 - **M3.5** Add optional client-side tourist name-tag coloring by destination town with a config toggle and keybind to disable it. _(source: tasks/ROADMAP_v1.md Pillar 1, serves P21)_
-- **M3.6** Implement configurable dual-metric town prestige tiers (requiring both tourist count and cumulative distance, unifying with existing notoriety) topped by "City". _(source: tasks/ROADMAP_v1.md Pillar 2, serves P15, P22)_
+- **M3.6** Merge the existing `economy.notorietyDistances` ladder (`Wayside`..`Landmark`) and the v1.0 prestige tiers into one unified dual-metric ladder (tourist count and cumulative distance) topped by City. _(source: tasks/ROADMAP_v1.md Pillar 2, Q3, serves P15, P22)_ **[meaning changed — re-check]**
 - **M3.7** Track and announce the server-wide "First to City" milestone when a town first reaches the maximum configured tier. _(source: tasks/ROADMAP_v1.md Pillar 2, serves P22, P23)_
 - **M3.8** Track per-player contracted transport counts, distance, and revenue per town and display player contributions on the leaderboard screens. _(source: tasks/ROADMAP_v1.md Pillar 2, serves P22)_
 - **M3.9** Add a configurable secondary player milestone for cumulative contracted tourist deliveries completed across all towns. _(source: tasks/ROADMAP_v1.md Pillar 2, serves P22)_
@@ -179,13 +188,14 @@ BusinessCraft turns player-built transport routes (rail and Create trains today;
 - **M4.6** Route worldgen town founding through the standard registration, biome-kit, and naming pipeline, merging `townNames` entries (`a-b`, `a-b-c`) when the pool exhausts. _(source: tasks/v1_worldgen.md, serves P11, P13)_
 - **M4.7** Add a `DebugConfig` flag and logging for worldgen town placement attempts, rejections, and chunk-generation timing. _(source: tasks/v1_worldgen.md, serves P23)_
 - **M4.8** Verify all four mode combinations (off, villages, random, both) across default/superflat/modded-worldgen worlds on Forge and Fabric. _(source: tasks/v1_worldgen.md, serves P9)_
+- **M4.9** When worldgen ships, flip `general.craftableTownInterface` to `false` by default so discovery replaces crafting a Town Centre. _(source: tasks/v1_worldgen.md, Q8, serves P13)_
 
 ### M5 - v1.0 Polish, Localization, Testing & Release
 
-**Goal:** Finish `v1.0` UX polish, full translation keys, missing automated smoke coverage, default subsystem flip, and release `v1.0.0` on `1.20.1`.
+**Goal:** Finish `v1.0` UX polish, full translation keys (including server-built tooltips), live route lines, missing automated smoke coverage, and release `v1.0.0` on all four loader targets (the `1.21.1` port already shipped in `M6`).
 **Source:** `tasks/ROADMAP_v1.md`, `tasks/toImprove.md`, `test_review.md`, `vault/Town/Decisions/Town Centre and Platform Decisions.md`.
 
-- **M5.1** Migrate hardcoded `Component.literal` UI, notification, contract-lore, and chat strings (~142 occurrences) to `Component.translatable` keys in `en_us.json`. _(source: tasks/ROADMAP_v1.md Localization, serves P10)_
+- **M5.1** Migrate hardcoded `Component.literal` UI, notification, contract-lore, chat strings (~142 occurrences), and server-built view-model tooltips (key-based payloads) to `Component.translatable` keys in `en_us.json`. _(source: tasks/ROADMAP_v1.md Localization, Q12, serves P10)_ **[meaning changed — re-check]**
 - **M5.2** Resolve actual courier player usernames from UUIDs in `ContractDetailViewModelBuilder` instead of showing truncated UUIDs. _(source: tasks/ROADMAP_v1.md Supporting work, serves P10)_
 - **M5.3** Add average tourist distance, total tourism revenue, and repeat-visitor counts to the Town Overview tab. _(source: tasks/ROADMAP_v1.md Supporting work, serves P10)_
 - **M5.4** Add subtle vanilla arrival particles and sound cues on tourist payout and contract delivery without adding extra chat spam. _(source: tasks/ROADMAP_v1.md Supporting work, serves P20)_
@@ -194,12 +204,13 @@ BusinessCraft turns player-built transport routes (rail and Create trains today;
 - **M5.7** Add an automated save/reload smoke check verifying `DestinationMode`, `learnedRoutes`, contracts, and prestige survive a server restart. _(source: test_review.md improvement 5, serves P11)_
 - **M5.8** Add a survival-mode loop check to the showcase testbed (craft/place Town Centre, minecart boarding, payment arrival). _(source: test_review.md improvement 6)_
 - **M5.9** Add a multiplayer smoke stage where a distant client sends town/platform packets beyond reach and asserts server rejection. _(source: test_review.md improvement 4, serves P11)_
-- **M5.10** Flip `production.enabled`, `research.enabled`, and `contracts.enabled` defaults to `true` for `v1.0` while keeping `trading.enabled = false`. _(source: tasks/ROADMAP_v1.md, vault/Town/Decisions/Town Centre and Platform Decisions.md, serves P6)_
-- **M5.11** Complete Forge + Fabric multiplayer playtests, update `README.md`, `CHANGELOG.md`, and `vault/` wiki, and publish `v1.0.0` for `1.20.1`. _(source: tasks/ROADMAP_v1.md, serves P4, P9)_
+- **M5.10** Flip `production.enabled`, `research.enabled`, and `contracts.enabled` defaults to `true` for the `0.9.0-beta` (with `M2`), while keeping `trading.enabled = false`. _(source: tasks/ROADMAP_v1.md, vault/Town/Decisions/Town Centre and Platform Decisions.md, Q5, serves P6)_ **[meaning changed — re-check]** This default flip now belongs with the beta, not the later `v1.0` release; the ID stays in `M5`.
+- **M5.11** Complete multiplayer playtests on all four targets, update `README.md`, `CHANGELOG.md`, and `vault/` wiki, and publish `v1.0.0` for `1.20.1` Forge/Fabric and `1.21.1` NeoForge/Fabric. _(source: tasks/ROADMAP_v1.md, Q1, serves P4, P9)_ **[meaning changed — re-check]**
+- **M5.12** Add live visual tourist flow lines and contract route lines in the world for `v1.0`. _(source: tasks/ROADMAP_v1.md Supporting work, Q9, serves P10, P21)_
 
 ### M6 - Core Extraction & Multi-Version (`1.21.1`, Stonecutter, NeoForge)
 
-**Goal:** Once `v1.0` gameplay is stable, extract a pure-Java `:core` library, adopt Stonecutter, and ship `1.20.1` (Forge + Fabric) and `1.21.1` (NeoForge + Fabric) from one tree.
+**Goal:** Right after `0.9.0-beta` (and before `v1.0` gameplay in `M3`–`M5`), extract a pure-Java `:core` library, adopt Stonecutter, and ship `1.20.1` (Forge + Fabric) and `1.21.1` (NeoForge + Fabric) from one tree. **[meaning changed — re-check]**
 **Source:** `docs/MULTIVERSION_REFACTOR_PLAN.md`, `tasks/ROADMAP_v1.md` (Platform expansion), `test_review.md` (improvement 13).
 
 - **M6.1** Pin all dynamic Gradle plugin versions (`forge_gradle_version`, `librarian_version`) and replace ForgeGradle in `common/build.gradle` with a loader-neutral vanilla setup. _(source: docs/MULTIVERSION_REFACTOR_PLAN.md Phase A, serves P9)_
@@ -209,8 +220,8 @@ BusinessCraft turns player-built transport routes (rail and Create trains today;
 - **M6.5** Implement the `neoforge/` loader shim (`neoforge.mods.toml`, `DeferredRegister`, `RegisterPayloadHandlersEvent`, `Capabilities.ItemHandler.BLOCK`). _(source: docs/MULTIVERSION_REFACTOR_PLAN.md Phase B, serves P9)_
 - **M6.6** Add centralized `1.21.1` `:common` shims for `ResourceLocation`, `CustomPacketPayload`/`StreamCodec`, `DataComponents`, `HolderLookup.Provider`, and singular data-pack paths. _(source: docs/MULTIVERSION_REFACTOR_PLAN.md Phase B, serves P9)_
 - **M6.7** Update optional Jade and Create adapters for `1.21.1` while preserving standalone operation without either mod installed. _(source: docs/MULTIVERSION_REFACTOR_PLAN.md Phase B, serves P18)_
-- **M6.8** Replace reflective `tools/mp-smoke-run.gradle` hooks if plugin upgrades break them and update `.github/workflows/build.yml` (`workflow_dispatch`) to build and test all 4 JARs. _(source: docs/MULTIVERSION_REFACTOR_PLAN.md Phase B, test_review.md improvement 13, serves P9)_
-- **M6.9** Verify the full `v1.0` gameplay loop in-game on all four targets (`1.20.1` Forge/Fabric and `1.21.1` NeoForge/Fabric) and publish `1.21.1` builds. _(source: docs/MULTIVERSION_REFACTOR_PLAN.md Phase B, serves P4, P9)_
+- **M6.8** Replace reflective `tools/mp-smoke-run.gradle` hooks if plugin upgrades break them and update `.github/workflows/build.yml` to build and test all 4 JARs, keeping the workflow manual `workflow_dispatch`-only (Q11). _(source: docs/MULTIVERSION_REFACTOR_PLAN.md Phase B, test_review.md improvement 13, Q11, serves P9)_
+- **M6.9** Verify the `0.9.0-beta` gameplay loop (tourism plus production, research and contracts) in-game on all four targets (`1.20.1` Forge/Fabric and `1.21.1` NeoForge/Fabric) and publish `1.21.1` builds of the beta. _(source: docs/MULTIVERSION_REFACTOR_PLAN.md Phase B, Q1, Q5, serves P4, P9)_ **[meaning changed — re-check]** The full `v1.0` loop is verified later, in `M5.11`.
 
 ### M7 - v2.0 Single-Server Economy Depth
 
@@ -232,7 +243,8 @@ BusinessCraft turns player-built transport routes (rail and Create trains today;
 - **M7.13** Let Platform Interface blocks handle resource input and output from transport (loading and unloading goods at the platform), instead of all goods going through the Town Centre. _(source: Gareth t226u, P13)_
 - **M7.14** Add an in-game manual (guide book or help screen) explaining towns, platforms, routes, contracts and payouts. _(source: tasks/toImprove.md item 1, Gareth t226u; un-dropped D7)_
 - **M7.15** Add a config option that allows full player-only control of towns, instead of autonomous towns by default. _(source: Gareth t226u, P7, P13)_
-- **M7.16** Support boats, planes and air balloons on automated routes as tourist and cargo transport, alongside rail and Create trains. _(source: Gareth t226u, P1, P14, P20)_
+- **M7.16** Support boats, planes and air balloons on automated routes as tourist and cargo transport, alongside rail and Create trains. Create-built boats, planes and air balloons are expected to work if Create trains work, because the tourist sits on a Create seat; this needs in-game verification. Which non-Create vehicle mod to support first stays undecided (Q13). _(source: Gareth t226u, t227u, P1, P14, P20)_ **[meaning changed — re-check]**
+- **M7.17** In-game, verify that tourists can board and ride Create-built boats, planes and air balloons on automated routes via Create seats, once Create train boarding works. _(source: Gareth t227u, M7.16, P18)_
 
 ### M8 - v3.0 Multi-Server Federation (MVP)
 
@@ -249,19 +261,21 @@ BusinessCraft turns player-built transport routes (rail and Create trains today;
 
 ## Open questions
 
-- **Q1** Should `:core` extraction and `1.21.1`/NeoForge (`M6`) wait until after `v1.0` gameplay ships on `1.20.1` (recommended), or happen right after `0.9.0-beta`? _(source: docs/MULTIVERSION_REFACTOR_PLAN.md vs tasks/ROADMAP_v1.md)_
-- **Q2** Should `M2` adopt the typed CSV format (`conditions` column and explicit effect verbs) alongside the PR #47 retune, or keep current cell syntax? _(source: PR #40 Option D vs PR #47)_
-- **Q3** Should `v1.0` Prestige tiers (`M3.6`) replace/extend the existing `economy.notorietyDistances` ladder (`Wayside`..`Landmark`) into one unified dual-metric ladder, or stay a separate system? _(source: tasks/ROADMAP_v1.md Pillar 2 vs JourneyProgress.java)_
-- **Q4** Should `TouristTradeCatalog` deals be moved out of Java into a CSV or datapack for `v1.0`, or stay in Java code until post-`v1.0`? _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, CHANGELOG.md)_
-- **Q5** Do you want to ship `0.9.0-beta` strictly tourism-only first (`M1`), or hold the first public release until `M2` makes production/research/contracts ready? _(source: tasks/ROADMAP_v0.9.md vs PR #47)_
-- **Q6** For `M1.6`, if Create Fabric `1.20.1` does not match `CreateTrainAdapter`'s reflection signatures, should we document Create support as Forge-only or add a Fabric-specific adapter? _(source: docs/V1_FOLLOWUP_PLAN.md Section 3, tasks/todo.md)_
-- **Q7** Should `pop_cap_upgrade` (`M2.17`) be repriced to remove its `tourism:2` requirement entirely, or only skipped by `TownResearchAI` when arrivals cannot happen? _(source: PR #47 step 5)_
-- **Q8** When `M4` worldgen ships in `v1.0`, should `general.craftableTownInterface` stay `true` by default or flip to `false` so discovery replaces crafting? _(source: tasks/v1_worldgen.md, tasks/ROADMAP_v1.md)_
-- **Q9** Are live visual tourist flow lines / contract route lines in the world worth building for `v1.0`, or should they be deferred to `v2.0`? _(source: tasks/ROADMAP_v1.md Supporting work)_
-- **Q10** ~~Should `M7.8` (manual Player Trading + `0%`–`100%` Town Influence takeover) remain on the `v2.0` roadmap, or does it conflict with keeping players strictly as couriers (`P7`)?~~ **[RESOLVED by Gareth, t226u]** Player town ownership and takeover is a wanted future direction, not a conflict: couriers by default (P7), buying a town to become mayor later (M7.8), and a config option for full player-only control (M7.15). _(source: vault/Town/Decisions/Town Centre and Platform Decisions.md vs PR #47 decision 4)_
-- **Q11** Do you want GitHub Actions (`build.yml`) to stay manual `workflow_dispatch`-only long term, or run unit tests automatically on pull requests? _(source: vault/Town/Decisions/Town Centre and Platform Decisions.md)_
-- **Q12** Should `M5.1` (`Component.translatable` sweep) cover server-built view-model tooltips too (requiring key-based payloads), or only client UI/chat/lore strings in `v1.0`? _(source: tasks/ROADMAP_v1.md Localization, PR #41 Section 4)_
-- **Q13** Which non-rail vehicle should be supported first for automated routes (`M7.16`): boats, planes, or air balloons? _(source: Gareth t226u, P20)_
+> _All Q items were answered by Gareth on 2 Dec 2026. The answers are also listed in [`docs/VERIFIED_MASTER_PLAN.md`](VERIFIED_MASTER_PLAN.md)._
+
+- **Q1** ~~Should `:core` extraction and `1.21.1`/NeoForge (`M6`) wait until after `v1.0` gameplay ships on `1.20.1`, or happen right after `0.9.0-beta`?~~ **[ANSWERED]** It happens right after `0.9.0-beta`, before `v1.0` gameplay (`M3`–`M5`).
+- **Q2** ~~Should `M2` adopt the typed CSV format alongside the PR #47 retune, or keep current cell syntax?~~ **[ANSWERED]** Do not decide yet. Assess the options first (`M2.20`) before the `M2` retune.
+- **Q3** ~~Should `v1.0` Prestige tiers (`M3.6`) merge with the existing `economy.notorietyDistances` ladder, or stay a separate system?~~ **[ANSWERED]** Merge them into one unified dual-metric ladder topped by City.
+- **Q4** ~~Should `TouristTradeCatalog` deals move to a CSV or datapack for `v1.0`, or stay in Java?~~ **[ANSWERED]** Decide this as part of the `M2.20` CSV format assessment.
+- **Q5** ~~Ship a tourism-only `0.9.0-beta` first (`M1`), or hold until `M2` makes production, research and contracts ready?~~ **[ANSWERED]** Hold the first public release until production, research and contracts are ready. Fold `M2` into the beta. Do not ship a tourism-only beta.
+- **Q6** ~~If Create Fabric `1.20.1` does not match `CreateTrainAdapter`, document Create as Forge-only or add a Fabric adapter?~~ **[ANSWERED]** Add a Fabric adapter (`M1.6`).
+- **Q7** ~~Drop the `tourism:2` requirement from `pop_cap_upgrade`, or only skip it in the research AI?~~ **[ANSWERED]** Drop the `tourism:2` requirement entirely (`M2.17`).
+- **Q8** ~~When `M4` worldgen ships, keep `craftableTownInterface` true, or flip it to false?~~ **[ANSWERED]** Flip `general.craftableTownInterface` to `false` (`M4.9`).
+- **Q9** ~~Live tourist flow and contract route lines in `v1.0`, or defer to `v2.0`?~~ **[ANSWERED]** Include them in `v1.0` (`M5.12`).
+- **Q10** ~~Should `M7.8` remain on the `v2.0` roadmap, or does it conflict with players as couriers (`P7`)?~~ **[ANSWERED]** Player town ownership and takeover is a wanted future direction, not a conflict (couriers by default, buy a town later, config for full player-only control). See `M7.8` and `M7.15`.
+- **Q11** ~~Keep GitHub Actions manual `workflow_dispatch`-only, or run unit tests automatically on pull requests?~~ **[ANSWERED]** Keep GitHub Actions manual-only (`M6.8`).
+- **Q12** ~~Should the `M5.1` translatable sweep also cover server-built view-model tooltips?~~ **[ANSWERED]** Yes, include server-built view-model tooltips (`M5.1`).
+- **Q13** ~~Which non-rail vehicle should be supported first for automated routes (`M7.16`): boats, planes, or air balloons?~~ **[ANSWERED]** Create-built boats, planes and air balloons are expected to work via Create seats if Create trains work; that needs in-game verification (`M7.16`, `M7.17`). Which non-Create vehicle mod to support first is to be decided later.
 
 ---
 
