@@ -44,6 +44,35 @@ _Verified by Gareth on 2 Dec 2026. In this plan, "transport" means any vehicle o
 
 _IDs not shown were dropped during verification and are not part of the verified plan: P5, P16, P17, P24, P25, P27. The strikethrough history is in the unverified plan._
 
+## Verified decisions
+
+_Answered by Gareth on 2 Dec 2026._
+
+- **Q1** The `:core` extraction and 1.21.1/NeoForge port (`M6`) comes right after the 0.9.0-beta, not after v1.0.
+- **Q2** Do not choose a CSV format yet. Add a plan item (`M2.20`) to assess the typed format (conditions column and effect verbs) against the current cell syntax before the M2 retune.
+- **Q3** Merge the existing notoriety ladder (`economy.notorietyDistances`, Wayside to Landmark) and the v1.0 prestige tiers into one unified dual-metric ladder topped by City (`M3.6`).
+- **Q4** Decide where tourist trade deals live (Java versus a CSV or datapack) as part of the Q2 / `M2.20` CSV format assessment.
+- **Q5** Do not ship a tourism-only beta. Hold the first public release (0.9.0-beta) until production, research and contracts are ready, which folds the M2 economy work into the beta.
+- **Q6** If Create on Fabric does not match `CreateTrainAdapter`, add a Fabric adapter; do not document Create as Forge-only (`M1.6`).
+- **Q7** Drop the `tourism:2` requirement from `pop_cap_upgrade` entirely (`M2.17`).
+- **Q8** Once M4 worldgen ships, flip `general.craftableTownInterface` to false so discovery replaces crafting a Town Centre (`M4.9`).
+- **Q9** Put live tourist flow lines and contract route lines in the world in v1.0 (`M5.12`).
+- **Q10** Player town ownership and takeover is a wanted future direction, not a conflict with being a courier by default (`M7.8`, `M7.15`).
+- **Q11** Keep GitHub Actions (`build.yml`) manual-only; do not run tests automatically on pull requests (`M6.8`).
+- **Q12** The M5.1 translation sweep also covers server-built view-model tooltips.
+- **Q13** Create-built boats, planes and air balloons are expected to work via Create seats if Create trains work; that needs in-game verification (`M7.16`, `M7.17`). Which non-Create vehicle mod to support first is to be decided later.
+
+## Milestone order
+
+_From Q5 and Q1. IDs are not renumbered._
+
+1. M1 leftover fixes and M2 economy work (including the CSV assessment).
+2. Publish 0.9.0-beta (M1.11) only after M2 is done.
+3. M6 `:core` extraction and the 1.21.1/NeoForge port.
+4. M3, M4 and M5: v1.0 gameplay, worldgen, polish, and the v1.0.0 release on all four targets.
+5. M7 v2.0 single-server economy depth.
+6. M8 v3.0 federation MVP.
+
 ## Verified items
 
-_None yet._
+_None yet. Milestone items are still being checked one by one._
