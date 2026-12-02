@@ -64,10 +64,10 @@ _Answered by Gareth on 2 Dec 2026._
 
 ## Milestone order
 
-_From Q5 and Q1. IDs are not renumbered._
+_From Q5 and Q1. IDs are not renumbered. Note: unverified pre-beta architecture items (`MA.1`–`MA.20`, from the `0.9.0-alpha22` review) are proposed before `M1.11` in [`docs/UNVERIFIED_MASTER_PLAN.md`](UNVERIFIED_MASTER_PLAN.md) and are awaiting verification._
 
 1. M1 leftover fixes and M2 economy work (including the CSV assessment).
-2. Publish 0.9.0-beta (M1.11) only after M2 is done.
+2. Publish 0.9.0-beta (M1.11) only after M2 is done (and after the unverified MA items, if confirmed).
 3. M6 `:core` extraction and the 1.21.1/NeoForge port.
 4. M3, M4 and M5: v1.0 gameplay, worldgen, polish, and the v1.0.0 release on all four targets.
 5. M7 v2.0 single-server economy depth.
