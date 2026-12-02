@@ -143,7 +143,7 @@ public class TouristEntity extends Villager {
         this.spawnTime = level.getGameTime();
 
         // Calculate expiry ticks from config at spawn time (not static to avoid class load order issues)
-        this.expiryTicks = (int) (ConfigLoader.touristExpiryMinutes * 60 * 20);
+        this.expiryTicks = TouristExpiry.initialTicks(ConfigLoader.touristExpiryMinutes);
         this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.000001);
     }
 
@@ -307,7 +307,8 @@ public class TouristEntity extends Villager {
             }
         }
 
-        if (!this.level().isClientSide && ConfigLoader.enableTouristExpiry) {
+        if (!this.level().isClientSide && TouristExpiry.countsDown(
+                ConfigLoader.enableTouristExpiry, ConfigLoader.touristExpiryMinutes, expiryTicks)) {
             if (isCurrentlyStationary) {
                 expiryTicks--;
 
@@ -522,7 +523,9 @@ public class TouristEntity extends Villager {
     public void applyScreenClock(int journeySeconds, int remainingSeconds) {
         long now = this.level().getGameTime();
         this.spawnTime = now - (long) Math.max(0, journeySeconds) * 20L;
-        this.expiryTicks = Math.max(0, remainingSeconds) * 20;
+        this.expiryTicks = remainingSeconds == TouristExpiry.NEVER
+                ? TouristExpiry.NEVER
+                : Math.max(0, remainingSeconds) * 20;
         this.isCurrentlyStationary = true;
     }
 
@@ -861,7 +864,7 @@ public class TouristEntity extends Villager {
             if (entity instanceof AbstractMinecart || entity.getClass().getName().contains("create.content.trains")) {
                 // Recalculate expiry ticks from current config value instead of using static
                 // constant
-                this.expiryTicks = (int) (ConfigLoader.touristExpiryMinutes * 60 * 20);
+                this.expiryTicks = TouristExpiry.initialTicks(ConfigLoader.touristExpiryMinutes);
                 hasReceivedRideExtension = true;
                 DebugConfig.debug(LOGGER, DebugConfig.TOURIST_ENTITY,
                         "Resetting expiry timer for tourist to {} minutes ({})",
@@ -1023,7 +1026,7 @@ public class TouristEntity extends Villager {
                 JourneyProgress.tierName(level),
                 distance,
                 TouristTradeCatalog.formatDuration(getJourneyTicks() / 20),
-                TouristTradeCatalog.formatDuration(Math.max(0, this.expiryTicks) / 20),
+                TouristTradeCatalog.formatRemaining(TouristExpiry.remainingSeconds(this.expiryTicks)),
                 this.isCurrentlyStationary);
         if (showcaseVanillaScreen) {
             return TouristTradeCatalog.offersForVanillaScreenshot(level, context, getLookId());

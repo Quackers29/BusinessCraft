@@ -254,10 +254,6 @@ public class TouristSpawningHelper {
             // Position the tourist
             tourist.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 
-            // Set expiry time based on config (convert minutes to ticks)
-            int expiryTicks = (int) (ConfigLoader.touristExpiryMinutes * 60 * 20);
-            tourist.setExpiryTicks(expiryTicks);
-
             // Spawn the entity into the world
             boolean success = level.addFreshEntity(tourist);
 
