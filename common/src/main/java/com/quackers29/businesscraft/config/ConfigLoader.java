@@ -107,6 +107,7 @@ public class ConfigLoader {
     public static double contractCourierAcceptanceMinutes = 2.0;
     public static double contractCourierDeliveryMinutesPerMeter = 0.05;
     public static double contractSnailMailDeliveryMinutesPerMeter = 0.1;
+    public static int contractCourierPickupMargin = 10;
     public static int contractPageSize = 20;
     public static int contractHistoryLimit = 50;
     public static int contractMaxStoredHistory = 500;
@@ -309,6 +310,7 @@ public class ConfigLoader {
                 contractCourierAcceptanceMinutes = config.getOrElse("contracts.courierAcceptanceMinutes", 2.0);
                 contractCourierDeliveryMinutesPerMeter = config.getOrElse("contracts.courierDeliveryMinutesPerMeter", 0.05);
                 contractSnailMailDeliveryMinutesPerMeter = config.getOrElse("contracts.snailMailDeliveryMinutesPerMeter", 0.1);
+                contractCourierPickupMargin = Math.max(0, config.getIntOrElse("contracts.courierPickupMargin", 10));
                 contractsEnabled = config.getOrElse("contracts.enabled", false);
                 contractPageSize = Math.max(1, config.getIntOrElse("contracts.pageSize", 20));
                 contractHistoryLimit = Math.max(1, config.getIntOrElse("contracts.historyLimit", 50));
@@ -604,6 +606,9 @@ public class ConfigLoader {
                 config.setComment("contracts.courierAcceptanceMinutes", " Courier acceptance window in minutes");
                 config.set("contracts.courierDeliveryMinutesPerMeter", contractCourierDeliveryMinutesPerMeter);
                 config.setComment("contracts.courierDeliveryMinutesPerMeter", " Courier delivery time per meter (minutes)");
+                config.set("contracts.courierPickupMargin", contractCourierPickupMargin);
+                config.setComment("contracts.courierPickupMargin",
+                        " Blocks beyond the seller town's boundary within which a courier may accept a job");
                 config.set("contracts.snailMailDeliveryMinutesPerMeter", contractSnailMailDeliveryMinutesPerMeter);
                 config.setComment("contracts.snailMailDeliveryMinutesPerMeter", " Snail mail delivery time per meter (minutes)");
                 config.set("contracts.enabled", contractsEnabled);

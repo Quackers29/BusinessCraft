@@ -132,6 +132,8 @@
     courierDeliveryMinutesPerMeter = 0.05
     # Snail mail delivery time per meter (minutes)
     snailMailDeliveryMinutesPerMeter = 0.1
+    # Blocks beyond the seller town's boundary within which a courier may accept a job
+    courierPickupMargin = 10
     # Contracts shown per page on the contract board.
     pageSize = 20
     # History rows shown before Show All.

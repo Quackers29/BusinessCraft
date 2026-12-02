@@ -81,7 +81,7 @@ public class SetPlatformPathCreationModePacket implements BCPacket {
                     LOGGER.debug("Rejected SetPlatformPathCreationModePacket: unknown platform {} at {}", platformId, pos);
                     return;
                 }
-                PlatformPathSessions.begin(player.getUUID(), pos, platformId);
+                PlatformPathSessions.begin(player.getUUID(), player.level().dimension(), pos, platformId);
                 PlatformPathSync.show(player, townInterface, platform);
                 
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS, 

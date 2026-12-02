@@ -38,7 +38,7 @@ Every menu's `stillValid` goes through `MenuGuards`: same dimension, within `net
 | `SetPlatformEnabledPacket` | `set_platform_enabled` | `LoadedTownAccess.getForPlatform` | `hasChunkAt(interfacePos)` before lamp sync (no force chunk load) |
 | `SetPlatformPathPacket` | `set_platform_path` | `LoadedTownAccess.getForPlatform` | World bounds check + `withinTownBoundary(startPos/endPos, townPos, boundaryRadius)` |
 | `ResetPlatformPathPacket` | `reset_platform_path` | `LoadedTownAccess.getForPlatform` | Platform existence check |
-| `SetPlatformPathCreationModePacket` | `set_platform_path_creation_mode` | `mode=true`: `LoadedTownAccess.getForPlatform`; `mode=false`: clears own session only | Verifies `platform != null` before starting session |
+| `SetPlatformPathCreationModePacket` | `set_platform_path_creation_mode` | `mode=true`: `LoadedTownAccess.getForPlatform`; `mode=false`: clears own session only | Verifies `platform != null` before starting session; the session records the dimension, and clicks elsewhere or with the town chunk unloaded are ignored |
 | `SetPlatformDestinationPacket` | `set_platform_destination` | `LoadedTownAccess.getForPlatform` | When enabling, verifies target town exists and is not origin town |
 | `SetPlatformDestinationModePacket` | `set_platform_destination_mode` | `LoadedTownAccess.getForPlatform` | Bounded `readUtf(maxPacketStringLength)`; strict `DestinationMode` lookup (drops unknown) |
 | `ClearPlatformLearnedRoutesPacket` | `clear_platform_learned_routes` | `LoadedTownAccess.getForPlatform` | Platform existence check |
@@ -59,8 +59,8 @@ Every menu's `stillValid` goes through `MenuGuards`: same dimension, within `net
 | `OpenPaymentBoardPacket` | `open_payment_board` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null |
 | `OpenContractBoardPacket` | `open_contract_board` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null |
 | `OpenTownInterfacePacket` | `open_town_interface` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null |
-| `BidContractPacket` | `bid_contract` | None (server-authoritative `ContractBoard`) | `ConfigLoader.contractsEnabled` gate; `isValidBidAmount` (finite, `0..maxBidAmount`); contract active/state/solvency checks |
-| `RequestContractListPacket` | `request_contract_list` | None (read-only paginated `ContractBoard`) | Bounded `readUtf(maxPacketStringLength)`; tab allowlist; `clampPageIndex` & `clampContractPageSize` |
+| `BidContractPacket` | `bid_contract` | Open `ContractBoardMenu` passing `stillValid`; courier acceptance also needs the board dimension and seller town boundary + `contracts.courierPickupMargin` | `ConfigLoader.contractsEnabled` gate; `isValidBidAmount` (finite, `0..maxBidAmount`); contract active/state/solvency checks |
+| `RequestContractListPacket` | `request_contract_list` | None (read-only paginated `ContractBoard`) | Bounded `readUtf(maxPacketStringLength)`; tab allowlist; `clampPageIndex` & `clampContractPageSize` (history, including "show all", never exceeds `maxContractPageSize`) |
 | `RequestContractDetailPacket` | `request_contract_detail` | None (read-only `ContractBoard`) | Sender non-null; contract existence check |
 | `LeaderboardDataRequestPacket` | `leaderboard_data_request` | None (read-only dimension leaderboard) | Bounded `readUtf(maxTownNameLength)`; `sanitizeBoundedText` |
 | `VisitHistoryRequestPacket` | `visit_history_request` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null; chunk loaded |

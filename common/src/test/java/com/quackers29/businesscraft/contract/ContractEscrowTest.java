@@ -296,4 +296,45 @@ class ContractEscrowTest {
         assertEquals(0, escrowed(bidderA), "the courier fee leaves escrow when it is paid to the courier");
         assertEquals(1, bidderA.getPaymentBoard().getUnclaimedRewards().size(), "courier fee is paid out once");
     }
+
+    // --- clearAll unwinds escrow ---
+
+    private SellContract listWood() {
+        env.loadBundledItems();
+        SellContract sc = new SellContract(seller.getId(), seller.getName(), 60_000L, "wood", 10, 1f);
+        board.addContract(sc);
+        seller.addEscrowResource(Items.OAK_LOG, 10);
+        return sc;
+    }
+
+    @Test
+    void clearingAnOpenAuctionReturnsCargoAndBidEscrow() {
+        bidderA.addResource(Items.EMERALD, 100);
+        SellContract sc = listWood();
+        board.addBid(sc.getId(), bidderA.getId(), 10f, null);
+
+        assertEquals(1, board.clearAndRefund());
+
+        assertTrue(board.getContracts().isEmpty());
+        assertEquals(10, seller.getResourceCount(Items.OAK_LOG));
+        assertEquals(0, seller.getEscrowResourceCount(Items.OAK_LOG));
+        assertEquals(100, emeralds(bidderA));
+        assertEquals(0, escrowed(bidderA));
+    }
+
+    @Test
+    void clearingASoldContractDeliversTheCargoAndRefundsTheCourierFee() {
+        bidderA.addResource(Items.EMERALD, 100);
+        SellContract sc = listWood();
+        board.addBid(sc.getId(), bidderA.getId(), 10f, null);
+        expireAndTick(sc);
+
+        board.clearAndRefund();
+
+        assertEquals(10, bidderA.getResourceCount(Items.OAK_LOG));
+        assertEquals(0, seller.getResourceCount(Items.OAK_LOG));
+        assertEquals(100 - 10, emeralds(bidderA));
+        assertEquals(0, escrowed(bidderA));
+        assertEquals(10, emeralds(seller));
+    }
 }

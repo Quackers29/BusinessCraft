@@ -77,15 +77,9 @@ public class RequestContractListPacket implements BCPacket {
                             player.getName().getString(), page, clampedPage, pageSize, clampedPageSize);
                 }
 
-                // For history tab: default to last N, or all if showAll=true
                 long serverTime = System.currentTimeMillis();
-                int effectivePageSize = clampedPageSize;
-                if (tabType == ContractSummaryViewModelBuilder.Tab.HISTORY && !showAll) {
-                    effectivePageSize = Math.max(1, ConfigLoader.contractHistoryLimit);
-                } else if (tabType == ContractSummaryViewModelBuilder.Tab.HISTORY && showAll) {
-                    // Fetch all: one page the size of the board (never Integer.MAX_VALUE, which overflows paging).
-                    effectivePageSize = Math.max(1, board.getContracts().size());
-                }
+                int effectivePageSize = effectivePageSize(tabType, showAll, clampedPageSize,
+                        board.getContracts().size());
 
                 ContractSummaryViewModelBuilder.ContractListResult result =
                         ContractSummaryViewModelBuilder.build(
@@ -107,6 +101,18 @@ public class RequestContractListPacket implements BCPacket {
                 PlatformAccess.getNetworkMessages().sendToPlayer(response, player);
             }
         });
+    }
+
+    /**
+     * History defaults to {@code contracts.historyLimit} entries, or the whole board with
+     * showAll. Both stay within {@code network.maxContractPageSize}.
+     */
+    static int effectivePageSize(ContractSummaryViewModelBuilder.Tab tab, boolean showAll,
+            int requestedPageSize, int boardSize) {
+        if (tab != ContractSummaryViewModelBuilder.Tab.HISTORY) {
+            return ServerPacketGuards.clampContractPageSize(requestedPageSize);
+        }
+        return ServerPacketGuards.clampContractPageSize(showAll ? boardSize : ConfigLoader.contractHistoryLimit);
     }
 
     private static ContractSummaryViewModelBuilder.Tab parseTab(String tab) {

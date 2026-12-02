@@ -5,6 +5,7 @@ import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
+import com.quackers29.businesscraft.menu.ContractBoardMenu;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
@@ -50,6 +51,12 @@ public class BidContractPacket implements BCPacket {
             if (player != null) {
                 if (!ConfigLoader.contractsEnabled)
                     return;
+
+                if (!(player.containerMenu instanceof ContractBoardMenu menu) || !menu.stillValid(player)) {
+                    LOGGER.debug("Rejected BidContractPacket from {}: no contract board open in reach",
+                            player.getName().getString());
+                    return;
+                }
 
                 if (!ServerPacketGuards.isValidBidAmount(amount)) {
                     LOGGER.debug("Rejected BidContractPacket from {}: invalid bid amount {}",
