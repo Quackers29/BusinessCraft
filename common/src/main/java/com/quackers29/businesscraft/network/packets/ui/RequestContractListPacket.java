@@ -72,7 +72,8 @@ public class RequestContractListPacket {
                 if (tabType == ContractSummaryViewModelBuilder.Tab.HISTORY && !showAll) {
                     effectivePageSize = Math.max(1, ConfigLoader.contractHistoryLimit);
                 } else if (tabType == ContractSummaryViewModelBuilder.Tab.HISTORY && showAll) {
-                    effectivePageSize = Integer.MAX_VALUE; // Fetch all
+                    // Fetch all: one page the size of the board (never Integer.MAX_VALUE, which overflows paging).
+                    effectivePageSize = Math.max(1, board.getContracts().size());
                 }
 
                 ContractSummaryViewModelBuilder.ContractListResult result =

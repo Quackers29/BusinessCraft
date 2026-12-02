@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.contract;
 
 import net.minecraft.nbt.CompoundTag;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 public class SellContract extends Contract {
@@ -17,6 +19,18 @@ public class SellContract extends Contract {
     private float courierReward;
     private long courierAcceptedTime;
     private long deliveredAmount;
+
+    /** Emeralds a bidder has locked in escrow: the bid itself plus the courier cost. */
+    public record BidEscrow(int bid, int courierCost) {
+        public long total() {
+            return (long) bid + courierCost;
+        }
+    }
+
+    // No initializer: the tag constructor runs load() from the super constructor, before field initializers.
+    private Map<UUID, BidEscrow> bidEscrows;
+    /** Courier cost still held in the winner's escrow after the auction closed. */
+    private int escrowedCourierCost;
 
     public static final UUID SNAIL_MAIL_UUID = UUID.fromString("00000000-0000-0000-0000-000000000000");
 
@@ -41,6 +55,7 @@ public class SellContract extends Contract {
         this.courierReward = 0f;
         this.courierAcceptedTime = 0L;
         this.deliveredAmount = 0;
+        this.bidEscrows = new HashMap<>();
     }
 
     public SellContract(CompoundTag tag) {
@@ -141,6 +156,30 @@ public class SellContract extends Contract {
         this.deliveredAmount += amount;
     }
 
+    public BidEscrow getBidEscrow(UUID bidder) {
+        return bidEscrows.get(bidder);
+    }
+
+    public void setBidEscrow(UUID bidder, BidEscrow escrow) {
+        bidEscrows.put(bidder, escrow);
+    }
+
+    public BidEscrow removeBidEscrow(UUID bidder) {
+        return bidEscrows.remove(bidder);
+    }
+
+    public Map<UUID, BidEscrow> getBidEscrows() {
+        return java.util.Collections.unmodifiableMap(bidEscrows);
+    }
+
+    public int getEscrowedCourierCost() {
+        return escrowedCourierCost;
+    }
+
+    public void setEscrowedCourierCost(int escrowedCourierCost) {
+        this.escrowedCourierCost = Math.max(0, escrowedCourierCost);
+    }
+
     public boolean isCourierAssigned() {
         return courierId != null;
     }
@@ -180,6 +219,17 @@ public class SellContract extends Contract {
         tag.putFloat("courierReward", courierReward);
         tag.putLong("courierAcceptedTime", courierAcceptedTime);
         tag.putLong("deliveredAmount", deliveredAmount);
+
+        net.minecraft.nbt.ListTag escrowList = new net.minecraft.nbt.ListTag();
+        for (Map.Entry<UUID, BidEscrow> entry : bidEscrows.entrySet()) {
+            CompoundTag escrowTag = new CompoundTag();
+            escrowTag.putUUID("bidder", entry.getKey());
+            escrowTag.putInt("bid", entry.getValue().bid());
+            escrowTag.putInt("courierCost", entry.getValue().courierCost());
+            escrowList.add(escrowTag);
+        }
+        tag.put("bidEscrows", escrowList);
+        tag.putInt("escrowedCourierCost", escrowedCourierCost);
     }
 
     @Override
@@ -213,6 +263,17 @@ public class SellContract extends Contract {
         if (tag.contains("deliveredAmount")) {
             deliveredAmount = tag.getLong("deliveredAmount");
         }
+
+        bidEscrows = new HashMap<>();
+        net.minecraft.nbt.ListTag escrowList = tag.getList("bidEscrows", 10);
+        for (int i = 0; i < escrowList.size(); i++) {
+            CompoundTag escrowTag = escrowList.getCompound(i);
+            if (escrowTag.hasUUID("bidder")) {
+                bidEscrows.put(escrowTag.getUUID("bidder"),
+                        new BidEscrow(escrowTag.getInt("bid"), escrowTag.getInt("courierCost")));
+            }
+        }
+        escrowedCourierCost = Math.max(0, tag.getInt("escrowedCourierCost"));
     }
 
     @Override
