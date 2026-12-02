@@ -29,6 +29,14 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// Dev-only showcase / smoke harness sourceSet. Never packaged into release JARs.
+def showcaseSourceSet = sourceSets.create('showcase') {
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+}
+sourceSets.test.compileClasspath += showcaseSourceSet.output
+sourceSets.test.runtimeClasspath += showcaseSourceSet.output
+
 test {
     useJUnitPlatform()
     testLogging {

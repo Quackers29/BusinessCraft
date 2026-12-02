@@ -8,6 +8,7 @@ import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.ui.modal.specialized.BCModalInventoryScreen;
 import com.quackers29.businesscraft.ui.screens.town.TownLeaderboardScreen;
+import com.quackers29.businesscraft.ui.util.UiButtonIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -231,7 +232,7 @@ public final class ShowcaseTwoTowns {
         } else if (verifyTicks == 5) {
             ShowcaseNavigator.runStep(minecraft, active, "set-tab:resources");
         } else if (verifyTicks == 10) {
-            ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + ShowcaseButtonIds.TRADE);
+            ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + UiButtonIds.TRADE);
         } else if (verifyTicks >= 80) {
             boolean tradeOk = minecraft.screen instanceof BCModalInventoryScreen<?>;
             recordStep("verify_trade_ui_town_b", tradeOk, Map.of("screen", String.valueOf(minecraft.screen)));
@@ -253,7 +254,7 @@ public final class ShowcaseTwoTowns {
         } else if (verifyTicks == 5) {
             ShowcaseNavigator.runStep(minecraft, active, "set-tab:overview");
         } else if (verifyTicks == 10) {
-            ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + ShowcaseButtonIds.MAP_VIEW);
+            ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + UiButtonIds.MAP_VIEW);
         } else if (verifyTicks >= 100) {
             int mapCount = ClientTownMapCache.getInstance().getAllTowns().size();
             boolean mapOk = mapCount >= 2;
@@ -283,7 +284,7 @@ public final class ShowcaseTwoTowns {
         } else if (verifyTicks == 25) {
             ShowcaseNavigator.runStep(minecraft, active, "set-tab:overview");
         } else if (verifyTicks == 35) {
-            ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + ShowcaseButtonIds.RANKING);
+            ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + UiButtonIds.RANKING);
         } else if (verifyTicks >= 60) {
             if (minecraft.screen instanceof TownLeaderboardScreen screen) {
                 int count = screen.getTownDataCount();

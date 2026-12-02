@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.ui.managers;
 
-import com.quackers29.businesscraft.client.showcase.ShowcaseButtonIds;
+import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
+import com.quackers29.businesscraft.ui.util.UiButtonIds;
 import net.minecraft.client.gui.GuiGraphics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,7 +16,6 @@ import java.util.function.Consumer;
  */
 public class BottomButtonManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(BottomButtonManager.class);
-    private static final String SHOWCASE_PROPERTY = "businesscraft.showcase";
 
     // Button configuration interface
     public interface ButtonActionHandler {
@@ -116,7 +116,7 @@ public class BottomButtonManager {
     }
 
     private void logBottomLayout(int x, int y, int w, int h) {
-        if (System.getProperty(SHOWCASE_PROPERTY) == null) {
+        if (!DevShowcaseHooks.get().isShowcaseActive()) {
             return;
         }
         LOGGER.info(
@@ -177,10 +177,10 @@ public class BottomButtonManager {
      */
     private void configureProductionButtons() {
         bottomButtonsGrid
-                .addButtonWithTooltip(0, 0, ShowcaseButtonIds.PRODUCTION, "Production",
+                .addButtonWithTooltip(0, 0, UiButtonIds.PRODUCTION, "Production",
                         "View active production processes",
                         v -> actionHandler.onGenericAction("view_active_production"), TownInterfaceTheme.PRIMARY_COLOR)
-                .addButtonWithTooltip(0, 1, ShowcaseButtonIds.UPGRADES, "Upgrades", "View town upgrades and research",
+                .addButtonWithTooltip(0, 1, UiButtonIds.UPGRADES, "Upgrades", "View town upgrades and research",
                         v -> actionHandler.onGenericAction("view_upgrades"), TownInterfaceTheme.SECONDARY_COLOR);
     }
 
@@ -189,9 +189,9 @@ public class BottomButtonManager {
      */
     private void configureOverviewButtons() {
         bottomButtonsGrid
-                .addButtonWithTooltip(0, 0, ShowcaseButtonIds.RANKING, "Ranking", "View town rankings",
+                .addButtonWithTooltip(0, 0, UiButtonIds.RANKING, "Ranking", "View town rankings",
                         v -> actionHandler.onViewLeaderboard(), TownInterfaceTheme.PRIMARY_COLOR)
-                .addButtonWithTooltip(0, 1, ShowcaseButtonIds.MAP_VIEW, "Map View",
+                .addButtonWithTooltip(0, 1, UiButtonIds.MAP_VIEW, "Map View",
                         "View town map with surrounding areas",
                         v -> actionHandler.onManagePlatforms(), TownInterfaceTheme.SECONDARY_COLOR);
     }
@@ -203,11 +203,11 @@ public class BottomButtonManager {
         bottomButtonsGrid = newBottomGrid(3);
 
         bottomButtonsGrid
-                .addButtonWithTooltip(0, 0, ShowcaseButtonIds.TRADE, "Trade", "Trade resources with other towns",
+                .addButtonWithTooltip(0, 0, UiButtonIds.TRADE, "Trade", "Trade resources with other towns",
                         v -> actionHandler.onTradeResources(), TownInterfaceTheme.PRIMARY_COLOR)
-                .addButtonWithTooltip(0, 1, ShowcaseButtonIds.PAYMENT, "Payment", "View payment board and rewards",
+                .addButtonWithTooltip(0, 1, UiButtonIds.PAYMENT, "Payment", "View payment board and rewards",
                         v -> actionHandler.onManageStorage(), TownInterfaceTheme.SECONDARY_COLOR)
-                .addButtonWithTooltip(0, 2, ShowcaseButtonIds.CONTRACTS, "Contracts", "View and manage contracts",
+                .addButtonWithTooltip(0, 2, UiButtonIds.CONTRACTS, "Contracts", "View and manage contracts",
                         v -> actionHandler.onContractBoard(), TownInterfaceTheme.ACCENT_COLOR);
     }
 
@@ -216,10 +216,10 @@ public class BottomButtonManager {
      */
     private void configureSettingsButtons() {
         bottomButtonsGrid
-                .addButtonWithTooltip(0, 0, ShowcaseButtonIds.VIEW_VISITORS, "Visitor History",
+                .addButtonWithTooltip(0, 0, UiButtonIds.VIEW_VISITORS, "Visitor History",
                         "View history of visitors to your town",
                         v -> actionHandler.onViewVisitorHistory(), TownInterfaceTheme.PRIMARY_COLOR)
-                .addButtonWithTooltip(0, 1, ShowcaseButtonIds.EDIT_NAME, "Edit Name", "Edit town name",
+                .addButtonWithTooltip(0, 1, UiButtonIds.EDIT_NAME, "Edit Name", "Edit town name",
                         v -> actionHandler.onEditDetails(), TownInterfaceTheme.PRIMARY_COLOR);
     }
 

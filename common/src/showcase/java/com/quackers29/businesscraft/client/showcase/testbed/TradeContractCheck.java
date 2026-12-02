@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.client.showcase.testbed;
 
 import com.quackers29.businesscraft.client.showcase.Showcase;
-import com.quackers29.businesscraft.client.showcase.ShowcaseButtonIds;
 import com.quackers29.businesscraft.client.showcase.ShowcaseNavigator;
+import com.quackers29.businesscraft.ui.util.UiButtonIds;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.town.Town;
@@ -91,7 +91,7 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
                 } else if (ticks == 8) {
                     ShowcaseNavigator.runStep(minecraft, active, "set-tab:resources");
                 } else if (ticks == 12) {
-                    ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + ShowcaseButtonIds.CONTRACTS);
+                    ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + UiButtonIds.CONTRACTS);
                 } else if (ticks >= 60) {
                     boolean listed = minecraft.screen instanceof ContractBoardScreen board
                             && board.showcaseHasAuctionContracts();
@@ -120,7 +120,7 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
             }
             case OPEN_DETAIL -> {
                 if (ticks == 1) {
-                    ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + ShowcaseButtonIds.CONTRACT_VIEW);
+                    ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + UiButtonIds.CONTRACT_VIEW);
                 } else if (ticks >= 40) {
                     boolean detail = minecraft.screen instanceof ContractDetailScreen;
                     grab(minecraft, "trade_contract_detail");

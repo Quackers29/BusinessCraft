@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens;
 
+import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.entity.TouristTimer;
 import com.quackers29.businesscraft.entity.TouristTradeCatalog;
@@ -53,20 +54,10 @@ public class TouristScreen extends AbstractContainerScreen<TouristMenu> {
     private double dragY;
     private int dragScroll;
 
-    /**
-     * Showcase leaves the cursor in the middle of the window, which lands on the
-     * first trade. While this is set, only an explicit hover request draws a tooltip.
-     */
-    private static boolean showcaseSuppressHover;
-
     public TouristScreen(TouristMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = 420;
         this.imageHeight = 360;
-    }
-
-    public static void showcaseSuppressHover(boolean suppress) {
-        showcaseSuppressHover = suppress;
     }
 
     /** Showcase pins a trade tooltip without needing a real mouse. */
@@ -99,7 +90,7 @@ public class TouristScreen extends AbstractContainerScreen<TouristMenu> {
 
     @Override
     public void removed() {
-        showcaseSuppressHover = false;
+        DevShowcaseHooks.get().onTouristScreenClosed();
         super.removed();
     }
 
@@ -454,7 +445,7 @@ public class TouristScreen extends AbstractContainerScreen<TouristMenu> {
         if (forcedTooltipRow >= 0 && forcedTooltipRow < defs().size() && rowVisible(forcedTooltipRow)) {
             return forcedTooltipRow;
         }
-        if (showcaseSuppressHover) {
+        if (DevShowcaseHooks.get().suppressTouristHover()) {
             return -1;
         }
         return rowAt(mouseX, mouseY);

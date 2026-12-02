@@ -15,7 +15,7 @@ The testbed reuses the **two-town** showcase layout (town A on the pad, town B a
 **Targeted mode.** `tools/showcase-select.py` lists the files that differ from `origin/main` (committed, uncommitted and untracked) and looks each one up in `tools/showcase-targets.json`. A rule adds routes (`route:town/payment`) and scenes (`mode:tourists`). Route tokens are an exact route name or a group: `platform` means every `platform/...` route. The routes run in one client session through `showcase.sh routes <loader> <list>`, which sets `-PshowcaseRoutes` and checks only those routes in the manifest (every selected route must be ok and have its PNG; an unknown route name fails the run).
 
 - A change to shared UI building blocks (theme, components, modals, grid, layout) selects the whole `all-views` walk.
-- A change to the harness itself (`client/showcase/`, the `tools/showcase*`/`mp-smoke`/`ci.sh` scripts, the `build.gradle` run config) selects the regression set.
+- A change to the harness itself (`common/src/showcase/`, `DevShowcaseHooks`, the `tools/showcase*`/`mp-smoke`/`ci.sh` scripts, the `build.gradle` run config) selects the regression set.
 - A code change that no rule covers runs the `town` scene as a sanity check, and the unmapped paths are printed (`# unmapped: ...`). Add a rule for them.
 - Docs, vault notes, tests, tasks and data files select nothing.
 
@@ -80,7 +80,9 @@ Dedicated-server agreement between two clients (Forge, then Fabric) is `bash too
 
 ## Add a new check
 
-1. Implement `ShowcaseTestbedCheck` in `common/.../client/showcase/testbed/`.
+Showcase harness code lives in the dev-only `showcase` sourceSet (`common/src/showcase/java/.../client/showcase/`), wired into Forge/Fabric `runClient`/`runServer` and `:common:test` via the `DevShowcaseHooks` `ServiceLoader` SPI (`common/src/showcase/resources/META-INF/services/com.quackers29.businesscraft.api.DevShowcaseHooks`) and excluded from release JARs.
+
+1. Implement `ShowcaseTestbedCheck` in `common/src/showcase/java/.../client/showcase/testbed/`.
 2. Register it in `ShowcaseTestbedCheckRegistry` static block.
 3. Run: `bash tools/showcase.sh testbed forge your-check-name`
 

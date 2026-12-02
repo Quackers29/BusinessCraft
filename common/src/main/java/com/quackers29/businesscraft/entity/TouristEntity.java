@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.entity;
 
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
 import com.quackers29.businesscraft.config.ConfigLoader;
@@ -122,12 +123,6 @@ public class TouristEntity extends Villager {
 
     // Override merchant offers (Villager already implements Merchant)
     private MerchantOffers customOffers;
-
-    /**
-     * Showcase sets this so one interaction still opens the vanilla merchant
-     * screen. Players never set it. It exists to photograph the old UI.
-     */
-    public static boolean showcaseVanillaScreen = false;
 
     /** Look id saved beside the packed int so reloads stay readable. Not synced. */
     private String lookId = "";
@@ -902,12 +897,12 @@ public class TouristEntity extends Villager {
                 this.playSound(SoundEvents.VILLAGER_YES, 1.0f, 1.0f);
 
                 this.setTradingPlayer(player);
-                if (showcaseVanillaScreen) {
-                    // Old villager window, kept so the showcase can photograph it.
+                if (DevShowcaseHooks.get().useVanillaTouristScreen()) {
+                    // Old villager window, kept so the dev harness can photograph it.
                     this.openTradingScreen(player, this.getDisplayName(), this.getVillagerData().getLevel());
                 } else {
                     this.ensurePersonalName();
-                this.openTouristScreen(player);
+                    this.openTouristScreen(player);
                 }
             }
             return net.minecraft.world.InteractionResult.CONSUME;
@@ -1025,7 +1020,7 @@ public class TouristEntity extends Villager {
                 TouristTradeCatalog.formatDuration(getJourneyTicks() / 20),
                 TouristTradeCatalog.formatDuration(Math.max(0, this.expiryTicks) / 20),
                 this.isCurrentlyStationary);
-        if (showcaseVanillaScreen) {
+        if (DevShowcaseHooks.get().useVanillaTouristScreen()) {
             return TouristTradeCatalog.offersForVanillaScreenshot(level, context, getLookId());
         }
         MerchantOffers offers = TouristTradeCatalog.offersFor(level, context, getLookId());

@@ -251,7 +251,7 @@ public final class ShowcaseNavigator {
         UUID playerId = minecraft.player.getUUID();
         minecraft.setScreen(null);
         // After setScreen, so the closing tourist screen cannot clear the flag.
-        TouristScreen.showcaseSuppressHover(true);
+        ShowcaseDevHooks.setSuppressTouristHover(true);
         server.execute(() -> openTouristOnServer(server, playerId, townPos, legacy, anyTown, destination, distance));
         return null;
     }
@@ -291,11 +291,11 @@ public final class ShowcaseNavigator {
         tourist.applyJourneyForScreen("Brookside", destination, anyTown, type, distance);
         tourist.applyScreenClock(17 * 60 + 31, 60 * 60 + 51 * 60);
         player.teleportTo(level, tourist.getX(), tourist.getY(), tourist.getZ() + 2.0, 180.0f, 0.0f);
-        TouristEntity.showcaseVanillaScreen = legacy;
+        ShowcaseDevHooks.setVanillaTouristScreen(legacy);
         try {
             tourist.mobInteract(player, InteractionHand.MAIN_HAND);
         } finally {
-            TouristEntity.showcaseVanillaScreen = false;
+            ShowcaseDevHooks.setVanillaTouristScreen(false);
         }
     }
 

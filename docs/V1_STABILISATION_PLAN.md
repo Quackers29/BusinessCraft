@@ -33,21 +33,21 @@ These four PRs harden the mod for v1.0 before extracting `:core` and adding MC `
 
 ---
 
-### Phase 1 — Isolate `client/showcase` out of Production JARs
+### Phase 1 — Isolate `client/showcase` out of Production JARs — **DONE**
 **Branch:** `refactor/isolate-showcase`
 
 **Problem:** `client/showcase` is 39 files (6,828 LOC) currently compiled straight into release JARs, contains **8 `System.exit(...)` calls**, runs unconditional client tick hooks on every player's game, and reaches into **18 production files** (`TownInterfaceBlock`, `TouristEntity`, `BaseTownScreen`, `ContractBoardScreen`, `TownInterfaceScreen`, `TownLeaderboardScreen`, `PlatformManagementScreenV2`, `TouristScreen`, `ProductionTab`, `SettingsTab`, `StandardTabContent`, `UIGridBuilder`, `GridElements`, `GridState`, `BottomButtonManager`, `BusinessCraftForge`, `BusinessCraftFabric`, `ForgeEventCallbackHandler`, `FabricClientEventHooks`).
 
 **Plan:**
-1. Introduce a minimal `DevShowcaseHooks` (or `ServiceLoader`-backed SPI) interface in `common` whose default implementation is a pure no-op (JIT-inlined away in production).
-2. Replace direct `client.showcase.*` imports across the 18 production files with the no-op hook interface (deterministic town naming in `TownInterfaceBlock`, screen/button registration hooks, client tick dispatch).
-3. Move `common/src/main/java/com/quackers29/businesscraft/client/showcase/**` (39 files) into a dedicated dev-only sourceSet (`showcase`) or Gradle subproject wired only into dev run tasks (`runClient`, `tools/showcase.sh`) and **excluded** from `jar` / `remapJar` / `shadowJar`.
-4. Verify no `System.exit` or `client.showcase` classes exist inside built Forge or Fabric release JARs (`jar tf`).
+- [x] 1. Introduce a minimal `DevShowcaseHooks` (`ServiceLoader`-backed SPI) interface in `common` whose default implementation is a pure no-op (JIT-inlined away in production).
+- [x] 2. Replace direct `client.showcase.*` imports across production files with `DevShowcaseHooks` (and `UiButtonIds` for stable button IDs; headless `ProductionSimulation` moved to `common/src/test`).
+- [x] 3. Move `common/src/main/java/com/quackers29/businesscraft/client/showcase/**` into a dedicated dev-only sourceSet (`showcase`) wired only into dev run tasks (`runClient`, `runServer`, `tools/showcase.sh`) and `:common:test`, and **excluded** from `jar` / `remapJar`.
+- [x] 4. Verify no `System.exit` or `client.showcase` classes exist inside built Forge or Fabric release JARs (`jar tf` + bytecode check).
 
 **Acceptance criteria:**
-- Zero `client/showcase` imports in `common/src/main`, `forge/src/main`, `fabric/src/main`.
-- `:common:test`, `:forge:build`, `:fabric:build` green; release JARs contain 0 `client/showcase` classes.
-- `tools/showcase.sh` still launches and runs cleanly via the dev sourceSet.
+- [x] Zero `client/showcase` imports in `common/src/main`, `forge/src/main`, `fabric/src/main`.
+- [x] `:common:test`, `:forge:build`, `:fabric:build` green; release JARs contain 0 `client/showcase` classes.
+- [x] `tools/showcase.sh` still launches and runs cleanly via the dev sourceSet.
 
 ---
 

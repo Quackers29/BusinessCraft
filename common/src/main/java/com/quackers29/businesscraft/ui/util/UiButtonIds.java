@@ -1,9 +1,9 @@
-package com.quackers29.businesscraft.client.showcase;
+package com.quackers29.businesscraft.ui.util;
 
 /**
- * Stable IDs for town interface bottom-bar buttons used by the showcase navigator.
+ * Stable element IDs for UI buttons across BusinessCraft screens.
  */
-public final class ShowcaseButtonIds {
+public final class UiButtonIds {
     public static final String RANKING = "town.bottom.ranking";
     public static final String MAP_VIEW = "town.bottom.map";
     public static final String TRADE = "town.bottom.trade";
@@ -17,7 +17,7 @@ public final class ShowcaseButtonIds {
     public static final String PLATFORM_DESTINATIONS = "platform.destinations";
     public static final String CONTRACT_VIEW = "contract.view";
 
-    private ShowcaseButtonIds() {
+    private UiButtonIds() {
     }
 
     public static String platformDestinations(int rowIndex) {

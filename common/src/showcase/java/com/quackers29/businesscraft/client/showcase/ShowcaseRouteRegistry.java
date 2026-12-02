@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.client.showcase;
 
+import com.quackers29.businesscraft.ui.util.UiButtonIds;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -53,7 +55,7 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:production",
                 "wait-tab:production",
-                "press-button:id:" + ShowcaseButtonIds.UPGRADES,
+                "press-button:id:" + UiButtonIds.UPGRADES,
                 "wait-for-production-tooltip:400",
                 "hover-production-tooltip:0")));
     }
@@ -105,7 +107,7 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:overview",
                 "wait-tab:overview",
-                "press-button:id:" + ShowcaseButtonIds.MAP_VIEW,
+                "press-button:id:" + UiButtonIds.MAP_VIEW,
                 "wait-for-screen:TownMapModal:120")));
         routes.add(new ShowcaseRoute("town/ranking", List.of(
                 "setup:world",
@@ -113,7 +115,7 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:overview",
                 "wait-tab:overview",
-                "press-button:id:" + ShowcaseButtonIds.RANKING,
+                "press-button:id:" + UiButtonIds.RANKING,
                 "wait-for-screen:TownLeaderboardScreen:120")));
         routes.add(new ShowcaseRoute("town/town-detail", List.of(
                 "setup:world",
@@ -121,7 +123,7 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:overview",
                 "wait-tab:overview",
-                "press-button:id:" + ShowcaseButtonIds.RANKING,
+                "press-button:id:" + UiButtonIds.RANKING,
                 "wait-for-screen:TownLeaderboardScreen:120",
                 "open-leaderboard-detail:0",
                 "wait-for-screen:TownDetailScreen:80")));
@@ -131,7 +133,7 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:resources",
                 "wait-tab:resources",
-                "press-button:id:" + ShowcaseButtonIds.TRADE,
+                "press-button:id:" + UiButtonIds.TRADE,
                 "wait-for-screen:BCModalInventoryScreen:120")));
         routes.add(new ShowcaseRoute("town/payment", List.of(
                 "setup:world",
@@ -139,7 +141,7 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:resources",
                 "wait-tab:resources",
-                "press-button:id:" + ShowcaseButtonIds.PAYMENT,
+                "press-button:id:" + UiButtonIds.PAYMENT,
                 "wait-for-screen:PaymentBoardScreen:160")));
         routes.add(new ShowcaseRoute("town/contracts", List.of(
                 "setup:world",
@@ -147,7 +149,7 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:resources",
                 "wait-tab:resources",
-                "press-button:id:" + ShowcaseButtonIds.CONTRACTS,
+                "press-button:id:" + UiButtonIds.CONTRACTS,
                 "wait-for-screen:ContractBoardScreen:160")));
         routes.add(new ShowcaseRoute("town/contract-detail", List.of(
                 "setup:world",
@@ -155,10 +157,10 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:resources",
                 "wait-tab:resources",
-                "press-button:id:" + ShowcaseButtonIds.CONTRACTS,
+                "press-button:id:" + UiButtonIds.CONTRACTS,
                 "wait-for-screen:ContractBoardScreen:160",
                 "wait-for-contracts:200",
-                "press-button:id:" + ShowcaseButtonIds.CONTRACT_VIEW,
+                "press-button:id:" + UiButtonIds.CONTRACT_VIEW,
                 "wait-for-screen:ContractDetailScreen:120")));
         routes.add(new ShowcaseRoute("town/edit-name", List.of(
                 "setup:world",
@@ -166,7 +168,7 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:settings",
                 "wait-tab:settings",
-                "press-button:id:" + ShowcaseButtonIds.EDIT_NAME,
+                "press-button:id:" + UiButtonIds.EDIT_NAME,
                 "wait-for-popup:80")));
         routes.add(new ShowcaseRoute("town/visitor-history", List.of(
                 "setup:world",
@@ -174,7 +176,7 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:settings",
                 "wait-tab:settings",
-                "press-button:id:" + ShowcaseButtonIds.VIEW_VISITORS,
+                "press-button:id:" + UiButtonIds.VIEW_VISITORS,
                 "wait-for-screen:BCModalGridScreen:120")));
         routes.add(new ShowcaseRoute("platform/management", List.of(
                 "setup:world",
@@ -182,7 +184,7 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:settings",
                 "wait-tab:settings",
-                "press-button:id:" + ShowcaseButtonIds.SETTINGS_SET_PLATFORMS,
+                "press-button:id:" + UiButtonIds.SETTINGS_SET_PLATFORMS,
                 "wait-for-screen:PlatformManagementScreenV2:160",
                 "wait-for-platforms:120")));
         routes.add(new ShowcaseRoute("platform/interface", List.of(
