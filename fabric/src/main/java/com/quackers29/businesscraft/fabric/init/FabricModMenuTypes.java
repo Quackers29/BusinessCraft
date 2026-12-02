@@ -27,7 +27,6 @@ public class FabricModMenuTypes {
             // Store in FabricMenuTypeHelper for PlatformAccess
             FabricMenuTypeHelper.setTownInterfaceMenuType(CommonModMenuTypes.TOWN_INTERFACE_MENU.get());
             FabricMenuTypeHelper.setTradeMenuType(CommonModMenuTypes.TRADE_MENU.get());
-            FabricMenuTypeHelper.setStorageMenuType(CommonModMenuTypes.STORAGE_MENU.get());
             FabricMenuTypeHelper.setPaymentBoardMenuType(CommonModMenuTypes.PAYMENT_BOARD_MENU.get());
             FabricMenuTypeHelper.setContractBoardMenuType(CommonModMenuTypes.CONTRACT_BOARD_MENU.get());
 

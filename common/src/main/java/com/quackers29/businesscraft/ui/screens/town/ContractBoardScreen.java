@@ -2,24 +2,17 @@ package com.quackers29.businesscraft.ui.screens.town;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.contract.Contract;
-import com.quackers29.businesscraft.contract.SellContract;
-import com.quackers29.businesscraft.contract.CourierContract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
 import com.quackers29.businesscraft.menu.ContractBoardMenu;
-import com.quackers29.businesscraft.network.packets.ui.BidContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.RequestContractListPacket;
 import com.quackers29.businesscraft.client.showcase.ShowcaseButtonIds;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;
 import com.quackers29.businesscraft.ui.util.ScreenNavigationHelper;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -30,7 +23,6 @@ import net.minecraft.sounds.SoundEvents;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.function.Consumer;
 
 public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMenu> {
@@ -68,10 +60,6 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
     private long lastServerRefresh = 0;
     private static final long SERVER_REFRESH_INTERVAL = 3000; // Request fresh data every 3 seconds
 
-    private EditBox bidInput;
-    private UUID biddingContractId = null;
-    private boolean showBidInput = false;
-
     // Colors from PaymentBoardScreen
     private static final int HEADER_COLOR = com.quackers29.businesscraft.ui.theme.UiTheme.GOLD;
     private static final int SECTION_BG_COLOR = com.quackers29.businesscraft.ui.theme.UiTheme.SECTION;
@@ -90,15 +78,8 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
     protected void init() {
         super.init();
         createContractGrid(); // Init grid early
-        initBidInput();
         // Phase 5: Request initial contract list from server
         requestContractList();
-    }
-
-    private void initBidInput() {
-        bidInput = new EditBox(this.font, 0, 0, 100, 20, Component.literal("Bid"));
-        bidInput.setMaxLength(10);
-        bidInput.setValue("10.0");
     }
 
     /**
@@ -344,12 +325,6 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
         return false;
     }
 
-    private boolean isMouseOverBidArea(int mx, int my) {
-        int x = (width - 120) / 2;
-        int y = (height - 60) / 2;
-        return mx >= x && mx < x + 120 && my >= y && my < y + 40;
-    }
-
     private void playDownSound() {
         playClickSound();
     }
@@ -363,22 +338,6 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
         this.onClose();
         ScreenNavigationHelper.returnToTownInterface(this.minecraft, this.minecraft.player,
                 this.menu.getTownBlockPos());
-    }
-
-    private void startBid(UUID id) {
-        biddingContractId = id;
-        showBidInput = true;
-        bidInput.setValue("10.0");
-    }
-
-    private void renderBidInput(GuiGraphics g, int mx, int my) {
-        int x = (width - 120) / 2;
-        int y = (height - 60) / 2;
-        g.fill(x - 2, y - 2, x + 122, y + 62, 0xC0000000);
-        InventoryRenderer.drawBorder(g, x - 2, y - 2, 124, 64, 0xFFFFFFFF, 1);
-        g.drawString(font, "Bid amount:", x, y, 0xFFFFFF);
-        bidInput.render(g, mx, my, 0);
-        g.drawString(font, "Emeralds", x + bidInput.getWidth() + 4, y + 12, 0xFFFFFF);
     }
 
     private void renderCustomTooltips(GuiGraphics g, int mx, int my) {
@@ -402,27 +361,6 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
         }
     }
 
-    /**
-     * @deprecated Use openContractDetails(UUID) instead.
-     * Kept for backwards compatibility.
-     */
-    @Deprecated
-    private void openContractDetails(Contract c) {
-        if (minecraft != null && c != null) {
-            minecraft.setScreen(new ContractDetailScreen(c, this, selectedTab));
-        }
-    }
-
-    private void sendBid() {
-        try {
-            float amount = Float.parseFloat(bidInput.getValue());
-            PlatformAccess.getNetworkMessages().sendToServer(new BidContractPacket(biddingContractId, amount));
-            showBidInput = false;
-        } catch (NumberFormatException ignored) {
-            // Ignore invalid
-        }
-    }
-
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         updateContractData();
@@ -436,8 +374,6 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
             g.pose().popPose();
         }
         renderCustomTooltips(g, mx, my);
-        if (showBidInput)
-            renderBidInput(g, mx, my);
         renderTooltip(g, mx, my);
         if (isMouseOverBackButton(mx, my)) {
             g.renderTooltip(font, Component.literal("Return to Town Interface"), mx, my);
@@ -497,10 +433,6 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
                 returnToTownInterface();
                 return true;
             }
-            if (showBidInput && isMouseOverBidArea((int) mx, (int) my)) {
-                bidInput.mouseClicked(mx, my, btn);
-                return true;
-            }
             if (isMouseOverAnyTab((int) mx, (int) my)) {
                 int tabX = (width - imageWidth) / 2 + 50;
                 int tx = (int) mx - ((width - imageWidth) / 2);
@@ -548,15 +480,5 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
 
     public boolean showcaseHasAuctionContracts() {
         return selectedTab == 0 && currentContracts != null && !currentContracts.isEmpty();
-    }
-
-    @Override
-    public boolean keyPressed(int key, int scan, int mod) {
-        if (showBidInput && bidInput.keyPressed(key, scan, mod)) {
-            if (key == 257 || key == 335)
-                sendBid();
-            return true;
-        }
-        return super.keyPressed(key, scan, mod);
     }
 }

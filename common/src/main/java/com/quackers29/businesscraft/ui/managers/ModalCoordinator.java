@@ -71,13 +71,7 @@ public class ModalCoordinator {
                 screen,
                 blockPos,
                 menu,
-                targetTab,
-                modalScreen -> {
-                    DebugConfig.debug(LOGGER, DebugConfig.MODAL_MANAGERS, "Storage modal closed, returning to tab: {}", targetTab);
-                    if (onClose != null) {
-                        onClose.accept(null);
-                    }
-                }
+                targetTab
             );
         } catch (Exception e) {
             LOGGER.error("Failed to show storage modal", e);

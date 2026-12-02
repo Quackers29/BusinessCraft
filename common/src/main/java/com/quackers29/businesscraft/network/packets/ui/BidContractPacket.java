@@ -4,7 +4,6 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
-import com.quackers29.businesscraft.contract.CourierContract;
 import com.quackers29.businesscraft.contract.SellContract;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -57,11 +56,7 @@ public class BidContractPacket {
                             player.getName().getString());
                     return;
                 }
-                if (contract instanceof CourierContract cc && amount == 0f && cc.getCourierId() == null) {
-                    // Player accepting courier mission - delegate to ContractBoard
-                    board.addBid(contractId, player.getUUID(), amount, level);
-                    // Logging handled in ContractBoard
-                } else if (contract instanceof SellContract sc) {
+                if (contract instanceof SellContract sc) {
                     if (amount > 0f) {
                         // Normal SellContract bid
                         long quantity = sc.getQuantity();

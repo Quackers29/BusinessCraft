@@ -2,7 +2,6 @@ package com.quackers29.businesscraft.network.packets.ui;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.contract.Contract;
-import com.quackers29.businesscraft.contract.CourierContract;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.menu.ContractBoardMenu;
 
@@ -39,8 +38,6 @@ public class ContractSyncPacket {
 
             if ("sell".equals(type)) {
                 contract = new SellContract(tag);
-            } else if ("courier".equals(type)) {
-                contract = new CourierContract(tag);
             }
 
             if (contract != null) {

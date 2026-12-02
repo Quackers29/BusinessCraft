@@ -210,49 +210,6 @@ public class ContractBoard {
                 }
             }
         }
-        else if (contract instanceof CourierContract cc) {
-            cc.addDeliveredAmount(amount);
-            markDirty();
-            broadcastUpdate();
-
-            com.quackers29.businesscraft.town.Town destination = town(cc.getDestinationTownId());
-
-            if (destination != null && cc.getResourceId() != null) {
-                net.minecraft.world.item.Item resourceItem = com.quackers29.businesscraft.util.ContractItemHelper
-                        .getBaseItemForResource(cc.getResourceId());
-                if (resourceItem != net.minecraft.world.item.Items.PAPER) {
-                    destination.addResource(resourceItem, amount);
-                }
-            }
-
-            if (cc.isDelivered()) {
-                cc.complete();
-                markDirty();
-                broadcastUpdate();
-
-                com.quackers29.businesscraft.town.Town destTown = town(cc.getDestinationTownId());
-
-                if (destTown != null && cc.getCourierId() != null) {
-                    int rewardAmount = (int) cc.getReward();
-                    if (rewardAmount > 0) {
-                        net.minecraft.world.item.ItemStack emeralds = new net.minecraft.world.item.ItemStack(
-                                net.minecraft.world.item.Items.EMERALD, rewardAmount);
-                        List<net.minecraft.world.item.ItemStack> rewards = new ArrayList<>();
-                        rewards.add(emeralds);
-
-                        com.quackers29.businesscraft.town.data.RewardSource source = com.quackers29.businesscraft.town.data.RewardSource.COURIER_DELIVERY;
-                        UUID rewardId = destTown.getPaymentBoard().addReward(source, rewards,
-                                cc.getCourierId().toString());
-
-                        if (rewardId != null) {
-                            destTown.getPaymentBoard().getRewardById(rewardId).ifPresent(entry -> {
-                                entry.addMetadata("contractId", contractId.toString());
-                            });
-                        }
-                    }
-                }
-            }
-        }
     }
 
     private void handleCourierAcceptance(SellContract sc, UUID contractId, UUID courierId, ServerLevel level) {
@@ -533,82 +490,6 @@ public class ContractBoard {
                         sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), roundedAmount / Math.max(1L, sc.getQuantity()),
                         sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                         sellerTown == null ? sc.getIssuerTownName() : sellerTown.getName());
-            } else if (contract instanceof CourierContract cc) {
-                if (!cc.isAccepted() && !cc.isExpired()) {
-                    if (level == null) {
-                        return;
-                    }
-                    net.minecraft.server.level.ServerPlayer player = level.getServer().getPlayerList()
-                            .getPlayer(bidder);
-                    if (player == null) {
-                        LOGGER.warn("Cannot accept courier contract: player {} not found", bidder);
-                        return;
-                    }
-
-                    com.quackers29.businesscraft.town.Town sellerTown = town(cc.getIssuerTownId());
-
-                    if (sellerTown == null) {
-                        LOGGER.warn("Cannot accept courier contract: seller town {} not found", cc.getIssuerTownId());
-                        return;
-                    }
-
-                    double distSqr = player.blockPosition().distSqr(sellerTown.getPosition());
-                    double maxDist = sellerTown.getBoundaryRadius() + 10;
-                    if (distSqr > maxDist * maxDist) {
-                        LOGGER.warn("Cannot accept courier contract: player too far from seller town (dist={}, max={})",
-                                Math.sqrt(distSqr), maxDist);
-                        return;
-                    }
-
-                    cc.setCourierId(bidder);
-                    cc.setAcceptedTime(com.quackers29.businesscraft.util.GameClock.millis());
-
-                    double distance = 0;
-                    com.quackers29.businesscraft.town.Town destTown = town(cc.getDestinationTownId());
-                    if (destTown != null) {
-                        distance = Math.sqrt(sellerTown.getPosition().distSqr(destTown.getPosition()));
-                    }
-                    long deliveryDuration = (long) (distance
-                            * com.quackers29.businesscraft.config.ConfigLoader.contractCourierDeliveryMinutesPerMeter
-                            * 60000L);
-
-                    cc.extendExpiry(deliveryDuration);
-
-                    if (cc.getResourceId() != null) {
-                        String destTownName = "Unknown";
-                        if (destTown != null) {
-                            destTownName = destTown.getName();
-                        }
-
-                        net.minecraft.world.item.ItemStack contractItem = com.quackers29.businesscraft.util.ContractItemHelper
-                                .createContractItem(
-                                        cc.getResourceId(),
-                                        (int) cc.getQuantity(),
-                                        contractId,
-                                        cc.getDestinationTownId(),
-                                        destTownName,
-                                        sellerTown.getName());
-
-                        java.util.List<net.minecraft.world.item.ItemStack> rewards = new java.util.ArrayList<>();
-                        rewards.add(contractItem);
-
-                        com.quackers29.businesscraft.town.data.RewardSource source = com.quackers29.businesscraft.town.data.RewardSource.COURIER_PICKUP;
-                        java.util.UUID rewardId = sellerTown.getPaymentBoard().addReward(source, rewards,
-                                bidder.toString());
-
-                        if (rewardId != null) {
-                            sellerTown.getPaymentBoard().getRewardById(rewardId).ifPresent(entry -> {
-                                entry.addMetadata("contractId", contractId.toString());
-                            });
-
-                        } else {
-                            LOGGER.warn("Failed to create courier pickup reward for town {}", sellerTown.getName());
-                        }
-                    }
-
-                    markDirty();
-                    broadcastUpdate();
-                }
             }
         }
     }
