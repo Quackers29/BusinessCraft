@@ -23,6 +23,17 @@ Existing worlds keep their own `items.csv` (blank prices are derived from recipe
 
 #### Removed
 - The old unused production effort estimate.
+### Modular research priorities (master plan M2.16)
+
+#### Added
+- Town AI research priorities are built from small generic rules (`town/ai/priority/`) that work from whatever the CSV files define.
+- Upgrades that make an input an unlocked recipe is waiting for gain priority.
+- Upgrades that only expand the town (bundled: border expansion) count half while a short input or nearly full store could be helped by another upgrade.
+- A slight priority weight for the resource used most by `productions.csv` and `upgrades.csv`.
+
+#### Changed
+- Every `<stat>_cap` upgrade is prioritised by how full that stat is, so work unit cap upgrades now count a full work unit store.
+- Border expansion priority no longer rises with crowding; it applies while the `conditions` of the expansion recipe hold.
 
 ### Slow real-minute retune of the bundled CSVs (master plan M2.7, M2.8, M2.17)
 
