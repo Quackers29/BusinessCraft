@@ -6,6 +6,23 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Town stock by resource id (master plan MA.7, MA.8)
+
+#### Changed
+- Town stock, auction escrow and wants are kept by `items.csv` resource id instead of by item, so equivalent items share one balance. Existing town saves are not converted (pre-alpha): start a new world.
+- Items deposited in the Town Centre slot or sold to a town count at their resource unit value (iron block 9, nugget a ninth, foods by saturation), and manual sales are paid on that value. Fractions are kept until they make a whole unit.
+- Towns no longer bid on an auction whose lot would not fit their storage cap with held, escrowed and incoming stock.
+- A fractional upgrade cost is rounded up instead of truncated to free.
+
+#### Fixed
+- Auctioning spruce logs (or any non-canonical equivalent) no longer strands them in escrow or settles against oak logs, and such stock now counts towards recipes, upgrades and trading.
+- Iron nuggets are worth exactly a ninth of an ingot (was 0.11).
+- The resource list names storage upgrades that raise one resource's cap.
+
+#### Removed
+- The `trading.restockRate` and `trading.defaultMaxStock` settings and the unused virtual trading stock they drove.
+- Internal: `TownTradingComponent`, replaced by `TownStockService`.
+
 ### Dead wrapper cleanup (master plan MA.19)
 
 #### Removed
