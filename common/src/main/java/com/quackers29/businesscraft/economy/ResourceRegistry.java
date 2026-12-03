@@ -40,7 +40,7 @@ public class ResourceRegistry {
                 report.warning(CONFIG_FILE_NAME, row.lineNumber(),
                         "duplicate item_id '" + id + "'; later row replaces the earlier one");
             }
-            ResourceLocation itemId = ResourceLocation.tryParse(mcItemIdStr);
+            ResourceLocation itemId = BCIds.tryParse(mcItemIdStr);
             if (itemId == null) {
                 report.error(CONFIG_FILE_NAME, row.lineNumber(), "invalid mc_item_id '" + mcItemIdStr
                         + "'; it must be one item (tags go in equivalents); row skipped");
@@ -50,7 +50,7 @@ public class ResourceRegistry {
             List<String> equivalents = new ArrayList<>();
             for (String entry : DataParser.tokens(parts[3])) {
                 String name = entry.startsWith("#") ? entry.substring(1) : entry;
-                if (!name.isEmpty() && ResourceLocation.tryParse(name) != null) {
+                if (!name.isEmpty() && BCIds.tryParse(name) != null) {
                     equivalents.add(entry);
                 } else {
                     report.error(CONFIG_FILE_NAME, row.lineNumber(),

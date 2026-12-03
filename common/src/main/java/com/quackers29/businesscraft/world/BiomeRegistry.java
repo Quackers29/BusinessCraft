@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.world;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.CsvConfig;
 import com.quackers29.businesscraft.config.ValidationReport;
@@ -69,7 +70,7 @@ public class BiomeRegistry {
             List<String> biomeIds = new ArrayList<>();
             for (String b : DataParser.tokens(parts[0])) {
                 String id = b.startsWith("#") ? b.substring(1) : b;
-                if (b.equals("*") || ResourceLocation.tryParse(id) != null && !id.isEmpty()) {
+                if (b.equals("*") || BCIds.tryParse(id) != null && !id.isEmpty()) {
                     biomeIds.add(b);
                 } else {
                     report.error(CONFIG_FILE_NAME, row.lineNumber(),
@@ -148,7 +149,7 @@ public class BiomeRegistry {
             return;
         }
         setTagLookup((biomeId, tag) -> {
-            ResourceLocation id = ResourceLocation.tryParse(biomeId);
+            ResourceLocation id = BCIds.tryParse(biomeId);
             return id != null && registries.registry(Registries.BIOME)
                     .flatMap(biomes -> biomes.getHolder(ResourceKey.create(Registries.BIOME, id)))
                     .map(holder -> holder.is(TagKey.create(Registries.BIOME, tag)))
@@ -168,7 +169,7 @@ public class BiomeRegistry {
             for (BiomeKit kit : TAG_KITS) {
                 for (String entry : kit.biomeIds) {
                     if (entry.startsWith("#")
-                            && tagLookup.test(biomeId, ResourceLocation.tryParse(entry.substring(1)))) {
+                            && tagLookup.test(biomeId, BCIds.tryParse(entry.substring(1)))) {
                         kits.add(kit);
                         break;
                     }

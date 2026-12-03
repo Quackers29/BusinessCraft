@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.economy;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -126,10 +127,10 @@ public class ResourceType {
     private void addListedEquivalents() {
         for (String entry : listedEquivalents) {
             if (!entry.startsWith("#")) {
-                equivalents.putIfAbsent(new ResourceLocation(entry), 1.0f);
+                equivalents.putIfAbsent(BCIds.parse(entry), 1.0f);
                 continue;
             }
-            TagKey<Item> tag = TagKey.create(Registries.ITEM, new ResourceLocation(entry.substring(1)));
+            TagKey<Item> tag = TagKey.create(Registries.ITEM, BCIds.parse(entry.substring(1)));
             for (Item item : PlatformAccess.getRegistry().getItems()) {
                 if (item.builtInRegistryHolder().is(tag)) {
                     equivalents.putIfAbsent(PlatformAccess.getRegistry().getItemKey(item), 1.0f);
