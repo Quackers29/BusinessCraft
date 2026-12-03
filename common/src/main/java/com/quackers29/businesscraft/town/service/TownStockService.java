@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.service;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
@@ -59,7 +60,7 @@ public class TownStockService {
         ResourceType type = ResourceRegistry.get(resourceId);
         // Unregistered items are keyed by their namespaced registry name
         ResourceLocation key = type != null ? type.getCanonicalItemId()
-                : resourceId.indexOf(':') >= 0 ? ResourceLocation.tryParse(resourceId) : null;
+                : resourceId.indexOf(':') >= 0 ? BCIds.tryParse(resourceId) : null;
         if (key == null) {
             return null;
         }
