@@ -13,7 +13,6 @@ import java.util.Map;
  * acts as a "dumb terminal" with zero business logic.
  * 
  * Replaces:
- * - TownOverviewSyncPacket (which sent raw data)
  * - ContainerData integer slots in TownInterfaceMenu
  * - Client-side fallback calculations in TownInterfaceMenu
  */

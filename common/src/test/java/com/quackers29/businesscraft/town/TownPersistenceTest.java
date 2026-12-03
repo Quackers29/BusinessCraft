@@ -74,7 +74,7 @@ class TownPersistenceTest {
     void addResource_marksSavedDataDirty() {
         Town town = new Town(TOWN_ID, POS, "Dirty");
         TownSavedData data = TownSavedData.create();
-        data.getTowns().put(town.getId(), town);
+        data.putTown(town);
         TownManager manager = new TownManager(data);
         TownManager.installForTest(manager);
         data.setDirty(false);
