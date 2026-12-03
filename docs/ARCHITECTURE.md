@@ -45,8 +45,8 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - **Movement**: effectively stationary on foot in 0.9 (player transport required)
 
 ### Platform & Transport
-- `Platform.java` data + **Platform Interface** block entity (settings and path on the block)
-- Town Centre block entity holds town state; read-only platform list in UI
+- `Platform.java` data is owned by `Town` (`PlatformManager`) and saved in `TownSavedData`; the **Platform Interface** block entity only remembers which town and platform it edits
+- Town Centre block entity keeps a client copy for the read-only platform list in UI
 - Integration point for Create and minecarts
 
 ### UI & Supporting Systems

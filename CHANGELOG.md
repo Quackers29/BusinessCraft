@@ -6,6 +6,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Platforms live on the town (master plan MA.1)
+
+#### Changed
+- Platforms (settings, interface positions, paths, destination modes and learned routes) are now stored on the town in the town save. The Town Centre block entity keeps only the client copy.
+- Placing, breaking and relinking a Platform Interface, tourist learning results, town removal and the Jade platform tooltip work directly on the town and no longer load the Town Centre chunk.
+- The town map shows platforms for towns whose Town Centre chunk is not loaded.
+- `/bc debug dump` lists platforms inside each town entry and no longer loads Town Centre chunks.
+- Existing worlds: platforms saved on a Town Centre are not carried over (pre-alpha, no migration). A loaded Platform Interface re-registers its platform with default settings; set its path again.
+
+#### Removed
+- The pending learned-route queue (`PendingRouteEvents`) and the `tourists.autoMaxPendingRouteEvents` setting.
+
 ### Dead sync pipelines and duplicate updates (master plan MA.9)
 
 #### Changed
