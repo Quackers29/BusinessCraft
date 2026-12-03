@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.ui.managers;
 
-import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
+import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.ui.modal.core.BCPopupScreen;
 import com.quackers29.businesscraft.ui.components.containers.BCTabPanel;
 import com.quackers29.businesscraft.ui.components.basic.BCPanel;
@@ -48,9 +48,6 @@ public class TownScreenRenderManager {
     private final ScreenLayoutProvider layoutProvider;
     private final ComponentProvider componentProvider;
     
-    // Theme constants
-    private static final int BORDER_COLOR = TownInterfaceTheme.BORDER_COLOR;
-    private static final int TEXT_COLOR = TownInterfaceTheme.TEXT_COLOR;
     
     /**
      * Creates a new render manager.
@@ -149,13 +146,13 @@ public class TownScreenRenderManager {
         int width = layoutProvider.getImageWidth();
         int height = layoutProvider.getImageHeight();
         
-        graphics.fill(leftPos, topPos, leftPos + width, topPos + height, com.quackers29.businesscraft.ui.theme.UiTheme.PANEL);
+        graphics.fill(leftPos, topPos, leftPos + width, topPos + height, UiTheme.PANEL);
         
         // Draw border
-        graphics.hLine(leftPos, leftPos + width - 1, topPos, BORDER_COLOR);
-        graphics.hLine(leftPos, leftPos + width - 1, topPos + height - 1, BORDER_COLOR);
-        graphics.vLine(leftPos, topPos, topPos + height - 1, BORDER_COLOR);
-        graphics.vLine(leftPos + width - 1, topPos, topPos + height - 1, BORDER_COLOR);
+        graphics.hLine(leftPos, leftPos + width - 1, topPos, UiTheme.BORDER);
+        graphics.hLine(leftPos, leftPos + width - 1, topPos + height - 1, UiTheme.BORDER);
+        graphics.vLine(leftPos, topPos, topPos + height - 1, UiTheme.BORDER);
+        graphics.vLine(leftPos + width - 1, topPos, topPos + height - 1, UiTheme.BORDER);
     }
     
     /**
@@ -221,7 +218,7 @@ public class TownScreenRenderManager {
         int titleWidth = font.width(title);
         graphics.drawString(font, title, leftPos + width / 2 - titleWidth / 2,
                 topPos - layoutProvider.getTitleMarginAbove(),
-                com.quackers29.businesscraft.ui.theme.UiTheme.GOLD, false);
+                UiTheme.GOLD, false);
     }
     
     /**

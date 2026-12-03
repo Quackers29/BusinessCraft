@@ -1,10 +1,10 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
+import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.town.data.TownLeaderboardData;
 import com.quackers29.businesscraft.ui.modal.specialized.BCModalGridScreen;
-import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -30,15 +30,15 @@ public class TownDetailScreen extends BCModalGridScreen<TownDetailEntry> {
             .withRowHeight(20)
             .withTitleScale(1.0f)
             .withColors(
-                TownInterfaceTheme.BACKGROUND_COLOR,
-                TownInterfaceTheme.BORDER_COLOR,
-                com.quackers29.businesscraft.ui.theme.UiTheme.GOLD,
-                TownInterfaceTheme.TEXT_HIGHLIGHT,
-                TownInterfaceTheme.TEXT_COLOR
+                UiTheme.PANEL,
+                UiTheme.BORDER,
+                UiTheme.GOLD,
+                UiTheme.AQUA,
+                UiTheme.TEXT
             )
             .withAlternatingRowColors(
-                com.quackers29.businesscraft.ui.theme.UiTheme.ROW,
-                com.quackers29.businesscraft.ui.theme.UiTheme.ROW_ALT)
+                UiTheme.ROW,
+                UiTheme.ROW_ALT)
             .withBackButtonText("Back to Leaderboard");
 
         // Add columns

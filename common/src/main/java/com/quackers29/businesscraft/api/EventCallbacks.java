@@ -44,7 +44,7 @@ public class EventCallbacks {
 
     @FunctionalInterface
     public interface RenderLevelCallback {
-        void onRenderLevel(String renderStage, float partialTick, Object eventObject);
+        void onRenderLevel(RenderHelper.WorldRenderContextRecord context);
     }
 
     @FunctionalInterface

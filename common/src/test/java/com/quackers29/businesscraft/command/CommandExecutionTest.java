@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.command;
 
+import com.quackers29.businesscraft.debug.production.ProductionDebugCommand;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.quackers29.businesscraft.contract.ContractBoard;
