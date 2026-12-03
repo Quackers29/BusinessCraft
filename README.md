@@ -21,9 +21,8 @@
   - Origin town tracking and visitor analytics
   - Persistent data across server restarts with NBT migration support
 
-- **Service Layer Integration**:
-  - Delegates complex business logic to `TownService`
-  - Clean separation between data model and business operations
+- **Town Model**:
+  - `Town` owns its tourist rules (spawn eligibility, `tourist_cap`, count)
 
 ### **Town Centre & Platform Interface blocks**
 **✅ Town Centre (`town_interface`, display name Town Centre) + craftable Platform Interface blocks**
@@ -133,7 +132,6 @@ Server-side checks (reach, permissions, string and collection bounds) live in `S
 - **`TownPaymentBoard`**: claimable rewards with claim tracking and distance milestones (configurable under `[milestones]`; the default two are an apple at 1000 m and bread at 5000 m)
 - **`SlotBasedStorage`**: the 18-slot claim buffer per town
 - **Helpers**: `VisitorProcessingHelper`, `PlatformManager`, `ClientSyncHelper`, `ContainerDataHelper`, `TownBufferManager`, `TouristDestinationLearning`
-- **Error handling**: `Result<T, E>` types
 - **Lifecycle**: server-side state is released when a server stops or a dimension unloads
 
 ---
