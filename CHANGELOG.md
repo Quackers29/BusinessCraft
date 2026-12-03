@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Economy mechanics fixes (master plan M2.5, M2.6, M2.9, M2.10)
+
+#### Fixed
+- Recipes run, and recipes and upgrades are listed, in the row order of `productions.csv` and `upgrades.csv` instead of a random-looking order.
+
 ### Config validate, reload and CSV hot-reload (master plan M2.3, M2.4)
 
 #### Added

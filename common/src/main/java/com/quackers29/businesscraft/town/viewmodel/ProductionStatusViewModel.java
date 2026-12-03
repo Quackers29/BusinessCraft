@@ -4,7 +4,7 @@ import com.quackers29.businesscraft.town.viewmodel.IViewModel;
 
 import net.minecraft.network.FriendlyByteBuf;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -106,7 +106,7 @@ public class ProductionStatusViewModel implements IViewModel {
                                     String totalActiveProductions,
                                     String overallStatus,
                                     String economicOutput) {
-        this.productionInfo = new HashMap<>(productionInfo);
+        this.productionInfo = new LinkedHashMap<>(productionInfo);
         this.totalActiveProductions = totalActiveProductions;
         this.overallStatus = overallStatus;
         this.economicOutput = economicOutput;
@@ -115,7 +115,7 @@ public class ProductionStatusViewModel implements IViewModel {
     public ProductionStatusViewModel(FriendlyByteBuf buf) {
         // Read production info
         int count = ServerPacketGuards.readBoundedSize(buf);
-        this.productionInfo = new HashMap<>(count);
+        this.productionInfo = new LinkedHashMap<>(count);
 
         for (int i = 0; i < count; i++) {
             ProductionRecipeInfo info = new ProductionRecipeInfo(buf);

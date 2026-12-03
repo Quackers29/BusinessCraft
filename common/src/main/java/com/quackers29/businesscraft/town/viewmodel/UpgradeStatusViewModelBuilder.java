@@ -38,7 +38,7 @@ public class UpgradeStatusViewModelBuilder {
         }
 
         TownUpgradeComponent upgrades = town.getUpgrades();
-        Map<String, UpgradeStatusViewModel.UpgradeDisplayInfo> upgradeInfo = new HashMap<>();
+        Map<String, UpgradeStatusViewModel.UpgradeDisplayInfo> upgradeInfo = new LinkedHashMap<>();
         
         List<String> unlockedIds = new ArrayList<>();
         List<String> researchableIds = new ArrayList<>();
@@ -175,7 +175,7 @@ public class UpgradeStatusViewModelBuilder {
 
     private static UpgradeStatusViewModel createEmptyViewModel() {
         return new UpgradeStatusViewModel(
-            new HashMap<>(),
+            new LinkedHashMap<>(),
             new ArrayList<>(),
             new ArrayList<>(),
             new ArrayList<>(),

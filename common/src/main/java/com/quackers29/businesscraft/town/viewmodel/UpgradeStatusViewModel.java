@@ -4,8 +4,8 @@ import com.quackers29.businesscraft.town.viewmodel.IViewModel;
 
 import net.minecraft.network.FriendlyByteBuf;
 
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -175,7 +175,7 @@ public class UpgradeStatusViewModel implements IViewModel {
                                  String researchSpeedText,
                                  String researchSpeedTooltip,
                                  float researchSpeedMultiplier) {
-        this.upgradeInfo = new HashMap<>(upgradeInfo);
+        this.upgradeInfo = new LinkedHashMap<>(upgradeInfo);
         this.unlockedUpgradeIds = new ArrayList<>(unlockedUpgradeIds);
         this.researchableUpgradeIds = new ArrayList<>(researchableUpgradeIds);
         this.lockedUpgradeIds = new ArrayList<>(lockedUpgradeIds);
@@ -189,7 +189,7 @@ public class UpgradeStatusViewModel implements IViewModel {
     public UpgradeStatusViewModel(FriendlyByteBuf buf) {
         // Read upgrade info
         int count = ServerPacketGuards.readBoundedSize(buf);
-        this.upgradeInfo = new HashMap<>(count);
+        this.upgradeInfo = new LinkedHashMap<>(count);
 
         for (int i = 0; i < count; i++) {
             UpgradeDisplayInfo info = new UpgradeDisplayInfo(buf);

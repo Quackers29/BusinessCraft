@@ -5,7 +5,7 @@ import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -35,7 +35,7 @@ public class ProductionStatusViewModelBuilder {
             return createEmptyViewModel();
         }
 
-        Map<String, ProductionStatusViewModel.ProductionRecipeInfo> productionInfo = new HashMap<>();
+        Map<String, ProductionStatusViewModel.ProductionRecipeInfo> productionInfo = new LinkedHashMap<>();
 
         // Get all registered production recipes (SERVER-SIDE CONFIG ACCESS)
         Map<String, Float> townProgress = town.getProduction().getActiveRecipes();
@@ -97,7 +97,7 @@ public class ProductionStatusViewModelBuilder {
 
     private static ProductionStatusViewModel createEmptyViewModel() {
         return new ProductionStatusViewModel(
-                new HashMap<>(),
+                new LinkedHashMap<>(),
                 "No Productions",
                 "Inactive",
                 "No Output");
