@@ -1,12 +1,18 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.data.parsers.Condition;
 import com.quackers29.businesscraft.production.ProductionRecipe;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.components.TownProductionComponent;
+import com.quackers29.businesscraft.town.components.TownProductionComponent.RecipeState;
+import com.quackers29.businesscraft.town.components.TownProductionComponent.RecipeStatus;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * SERVER-SIDE ONLY class that builds ProductionStatusViewModel objects.
@@ -14,8 +20,8 @@ import java.util.Map;
  * This class contains ALL the business logic for:
  * - Loading production recipes from config files
  * - Evaluating production formulas
- * - Calculating production rates and cycle times
- * - Determining production status and requirements
+ * - Quoting cycle times and per-minute rates
+ * - Wording each recipe's status
  *
  * The client NEVER uses this class - it only receives the resulting view-model.
  * This implements the server-authoritative "View-Model" pattern.
@@ -37,8 +43,6 @@ public class ProductionStatusViewModelBuilder {
 
         Map<String, ProductionStatusViewModel.ProductionRecipeInfo> productionInfo = new LinkedHashMap<>();
 
-        // Get all registered production recipes (SERVER-SIDE CONFIG ACCESS)
-        Map<String, Float> townProgress = town.getProduction().getActiveRecipes();
         int activeCount = 0;
         int stalledCount = 0;
 
@@ -47,41 +51,13 @@ public class ProductionStatusViewModelBuilder {
             if (recipe == null)
                 continue;
 
-            String recipeId = recipe.getId();
-
-            // SERVER-SIDE CALCULATIONS (client never sees these)
-            // NOTE: town.getProduction().getActiveRecipes() returns normalized progress
-            // (0.0 to 1.0)
-            float progressPercent = townProgress.getOrDefault(recipeId, 0f);
-            float cycleTimeDays = recipe.getBaseCycleTimeMinutes() / (24f * 60f); // Convert minutes to days
-
-            // Calculate if recipe is active and has requirements met
-            boolean hasRequirements = checkRequirementsMet(town, recipe);
-            boolean isActive = progressPercent > 0 && hasRequirements;
-
-            if (isActive) {
+            ProductionStatusViewModel.ProductionRecipeInfo info = describe(town.getProduction(), recipe);
+            if (info.isActive()) {
                 activeCount++;
-            } else if (!hasRequirements && progressPercent > 0) {
+            } else if (!info.hasRequirements()) {
                 stalledCount++;
             }
-
-            // FORMAT ALL VALUES AS DISPLAY STRINGS (client receives these ready-to-display)
-            String displayName = recipe.getDisplayName(); // From server CSV
-            String statusText = formatStatusText(isActive, hasRequirements, progressPercent);
-            String progressText = formatProgressText(progressPercent);
-            String cycleTimeText = formatCycleTime(cycleTimeDays);
-            String inputsText = formatResourceAmounts(recipe.getInputs());
-            String outputsText = formatResourceAmounts(recipe.getOutputs());
-            String productionRateText = formatProductionRate(town, recipe, cycleTimeDays);
-            float finalProgress = Math.min(Math.max(progressPercent, 0f), 1f);
-
-            // Create display info (all calculations complete)
-            ProductionStatusViewModel.ProductionRecipeInfo info = new ProductionStatusViewModel.ProductionRecipeInfo(
-                    recipeId, displayName, statusText, progressText, cycleTimeText,
-                    inputsText, outputsText, productionRateText, isActive,
-                    hasRequirements, finalProgress);
-
-            productionInfo.put(recipeId, info);
+            productionInfo.put(recipe.getId(), info);
         }
 
         // Calculate overall production status (SERVER-SIDE BUSINESS LOGIC)
@@ -103,119 +79,132 @@ public class ProductionStatusViewModelBuilder {
                 "No Output");
     }
 
-    private static boolean checkRequirementsMet(Town town, ProductionRecipe recipe) {
-        // Simplified check - actual condition evaluation is complex and handled by
-        // TownProductionComponent
-        // For the view-model, we provide a basic assessment
-        // If there are conditions, assume they need to be checked (the town production
-        // component handles this)
+    private static ProductionStatusViewModel.ProductionRecipeInfo describe(TownProductionComponent production,
+            ProductionRecipe recipe) {
+        RecipeStatus status = production.getRecipeStatus(recipe);
+        float cycleMinutes = production.getCycleMinutes(recipe);
+        float progress = status.state() == RecipeState.LOCKED ? 0f
+                : Math.min(Math.max(production.getRecipeProgress().getOrDefault(recipe.getId(), 0f) / cycleMinutes,
+                        0f), 1f);
+        boolean hasRequirements = status.state() == RecipeState.RUNNING || status.state() == RecipeState.NOT_NEEDED;
 
-        // For now, return true as a conservative estimate
-        // The actual production component will handle detailed requirement checking
-        // This view-model is primarily for display purposes
-
-        return true; // Simplified for view-model display
+        return new ProductionStatusViewModel.ProductionRecipeInfo(
+                recipe.getId(), recipe.getDisplayName(), formatStatusText(status), formatListText(status, progress),
+                formatProgressText(progress), ViewModelText.duration(cycleMinutes),
+                formatResourceAmounts(production, recipe.getInputs()),
+                formatResourceAmounts(production, recipe.getOutputs()),
+                formatRate(production, recipe, cycleMinutes, status), status.isAdvancing(), hasRequirements,
+                progress);
     }
 
-    private static String formatStatusText(boolean isActive, boolean hasRequirements, float progress) {
-        if (isActive) {
-            return "Active";
-        } else if (progress > 0 && !hasRequirements) {
-            return "Resource Shortage";
-        } else if (!hasRequirements) {
-            return "Requirements Not Met";
-        } else {
-            return "Ready";
+    private static String formatStatusText(RecipeStatus status) {
+        return switch (status.state()) {
+            case RUNNING -> "Active";
+            case STARVING -> "Starving - not enough food";
+            case LOCKED -> "Locked - needs an upgrade";
+            case NOT_NEEDED -> "Not needed in a town this small";
+            case SWITCHED_OFF -> "Tourists are disabled on this server";
+            case UNMET_CONDITION -> "Waiting - needs " + formatCondition(status.condition());
+            case MISSING_INPUT -> "Missing " + ViewModelText.name(status.detail());
+            case OUTPUT_BLOCKED -> formatBlockReason(status.detail());
+        };
+    }
+
+    /** The one-word state for the narrow list column; a recipe that is advancing shows how far it is. */
+    private static String formatListText(RecipeStatus status, float progress) {
+        return switch (status.state()) {
+            case RUNNING -> percent(progress) + "%";
+            case STARVING -> "Starving";
+            case LOCKED -> "Locked";
+            case NOT_NEEDED -> "Idle";
+            case SWITCHED_OFF -> "Off";
+            case UNMET_CONDITION -> "Waiting";
+            case MISSING_INPUT -> "No input";
+            case OUTPUT_BLOCKED -> "Blocked";
+        };
+    }
+
+    /** Whole percent reached; the margin keeps float drift in summed steps from showing one less. */
+    private static int percent(float progress) {
+        return (int) (progress * 100f + 0.01f);
+    }
+
+    private static String formatBlockReason(String reason) {
+        if ("border_blocked".equals(reason)) {
+            return "Blocked - a neighbouring town is too close";
         }
+        if ("spawning_disabled".equals(reason)) {
+            return "Blocked - tourist spawning is off for this town";
+        }
+        String resource = reason.substring(reason.indexOf(':') + 1);
+        return switch (resource) {
+            case "pop" -> "Blocked - population is at its cap";
+            case "tourist" -> "Blocked - tourist cap reached";
+            case "wu" -> "Blocked - work units are full";
+            default -> "Blocked - " + ViewModelText.name(resource) + " storage is full";
+        };
     }
 
-    private static String formatProgressText(float percentage) {
-        if (percentage <= 0) {
+    private static String formatCondition(Condition condition) {
+        String target = condition.getTarget();
+        String value = condition.getValue();
+        if ("surplus".equals(target)) {
+            return "a surplus of " + ViewModelText.name(value);
+        }
+        String threshold;
+        if (value.equalsIgnoreCase("min")) {
+            threshold = "minimum stock";
+        } else if (value.equalsIgnoreCase("excess")) {
+            threshold = "excess stock";
+        } else if (value.endsWith("pop_cap")) {
+            String share = value.substring(0, value.length() - "pop_cap".length()).trim();
+            threshold = share.isEmpty() ? "Population Cap" : share + " of Population Cap";
+        } else if (value.endsWith("%")) {
+            threshold = value + " of cap";
+        } else {
+            threshold = value;
+        }
+        return ViewModelText.name(target) + " " + condition.getOperator() + " " + threshold;
+    }
+
+    private static String formatProgressText(float progress) {
+        if (progress <= 0) {
             return "Not Started";
         }
 
-        if (percentage >= 1.0f) {
+        if (progress >= 1.0f) {
             return "Completed";
         }
 
-        return String.format("%.0f%% Complete", percentage * 100f);
+        return percent(progress) + "% Complete";
     }
 
-    private static String formatCycleTime(float cycleTimeDays) {
-        if (cycleTimeDays < 1.0f) {
-            float hours = cycleTimeDays * 24f;
-            return String.format("%.1f hours/cycle", hours);
-        } else if (cycleTimeDays == 1.0f) {
-            return "1 day/cycle";
-        } else {
-            return String.format("%.1f days/cycle", cycleTimeDays);
-        }
-    }
-
-    private static String formatResourceAmounts(java.util.List<ResourceAmount> amounts) {
+    private static String formatResourceAmounts(TownProductionComponent production, List<ResourceAmount> amounts) {
         if (amounts == null || amounts.isEmpty()) {
             return "None";
         }
 
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < amounts.size(); i++) {
-            ResourceAmount amount = amounts.get(i);
-            if (i > 0) {
-                sb.append(", ");
-            }
-
-            String resourceName = formatResourceName(amount.resourceId);
-            String amountStr = formatAmount(amount.amount);
-
-            sb.append(resourceName).append(": ").append(amountStr);
-        }
-
-        return sb.toString();
+        return amounts.stream()
+                .map(amount -> ViewModelText.name(amount.parsed.resourceId()) + ": "
+                        + ViewModelText.amount(production.resolveAmount(amount)))
+                .collect(Collectors.joining(", "));
     }
 
-    private static String formatResourceName(String resourceId) {
-        // Convert "iron_ingot" to "Iron Ingot"
-        String[] parts = resourceId.split("_");
-        StringBuilder sb = new StringBuilder();
-        for (String part : parts) {
-            if (sb.length() > 0) {
-                sb.append(" ");
-            }
-            sb.append(part.substring(0, 1).toUpperCase())
-                    .append(part.substring(1).toLowerCase());
-        }
-        return sb.toString();
-    }
-
-    private static String formatAmount(float amount) {
-        if (amount >= 1000) {
-            return String.format("%.1fK", amount / 1000.0f);
-        } else if (amount == (int) amount) {
-            return String.valueOf((int) amount);
-        } else {
-            return String.format("%.1f", amount);
-        }
-    }
-
-    private static String formatProductionRate(Town town, ProductionRecipe recipe, float cycleTime) {
-        if (cycleTime <= 0 || recipe.getOutputs().isEmpty()) {
+    /** Units per minute at the town's current size and speed: what is made, or else what is used up. */
+    private static String formatRate(TownProductionComponent production, ProductionRecipe recipe,
+            float cycleMinutes, RecipeStatus status) {
+        boolean makes = !recipe.getOutputs().isEmpty();
+        List<ResourceAmount> amounts = makes ? recipe.getOutputs() : recipe.getInputs();
+        if (amounts.isEmpty()) {
             return "No Output";
         }
-
-        // Calculate production rate per hour
-        // This is server-side calculation using the actual game configuration
-        float cyclesPerDay = 1.0f / cycleTime;
-        float cyclesPerHour = cyclesPerDay / 24.0f; // Approximation
-
-        // Get first output as representative rate
-        ResourceAmount firstOutput = recipe.getOutputs().get(0);
-        float outputPerCycle = firstOutput.amount;
-        float outputPerHour = outputPerCycle * cyclesPerHour;
-
-        return String.format("+%.1f/hr", outputPerHour);
+        String rate = amounts.stream()
+                .map(amount -> (makes ? "+" : "-")
+                        + ViewModelText.amount(production.resolveAmount(amount) / cycleMinutes) + " "
+                        + ViewModelText.name(amount.parsed.resourceId()) + "/min")
+                .collect(Collectors.joining(", "));
+        return status.isAdvancing() ? rate : rate + " when running";
     }
-
-    // calculateProgressPercentage removed as input is already a percentage
 
     private static String formatTotalProductions(int activeCount) {
         if (activeCount == 0) {

@@ -1,6 +1,5 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
-import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
@@ -22,6 +21,10 @@ import java.util.Map;
  * This implements the server-authoritative "View-Model" pattern.
  */
 public class TownResourceViewModelBuilder {
+    /** One in-game day of real time. */
+    private static final float SHORTAGE_MINUTES = 20f;
+    /** Net units per minute below this are float noise, not a surplus or a decline. */
+    private static final float FLOW_EPSILON = 1.0e-4f;
 
     /**
      * Builds a complete resource view-model for the client.
@@ -38,10 +41,6 @@ public class TownResourceViewModelBuilder {
         Map<ResourceId, TownResourceViewModel.ResourceDisplayInfo> displayData = new HashMap<>();
         Map<String, Long> resources = town.getAllResources();
 
-        // Calculate factor to convert daily rates to per-hour rates (SERVER-SIDE ONLY)
-        // Rate/Day * (72000 ticks/hour / DailyTickInterval)
-        float hourFactor = 72000f / (float) ProductionConfig.get().dailyTickInterval;
-
         int shortageCount = 0;
         int fullCapacityCount = 0;
 
@@ -50,7 +49,7 @@ public class TownResourceViewModelBuilder {
         long workUnitCap = town.getWorkUnitCap();
         if (workUnits > 0 || workUnitCap > 0) {
             displayData.put(ResourceId.AIR, createWorkUnitsDisplayInfo(
-                    (int) workUnits, (int) workUnitCap, hourFactor, town));
+                    (int) workUnits, (int) workUnitCap, town));
             // Note: Work units don't contribute to shortage/fullCapacity counts
         }
 
@@ -64,26 +63,24 @@ public class TownResourceViewModelBuilder {
                 continue;
 
             // SERVER-SIDE CALCULATIONS (client never sees these)
-            float prodPerDay = town.getProduction().getProductionRate(resourceId);
-            float consPerDay = town.getProduction().getConsumptionRate(resourceId);
-            float prodPerHour = prodPerDay * hourFactor;
-            float consPerHour = consPerDay * hourFactor;
+            float prodPerMinute = town.getProduction().getProductionRate(resourceId);
+            float consPerMinute = town.getProduction().getConsumptionRate(resourceId);
             float capacity = town.getStorageCap(resourceId);
             long inTransitAmount = town.getInTransitResourceCount(resourceId);
 
             // FORMAT ALL VALUES AS DISPLAY STRINGS (client receives these ready-to-display)
             String displayName = McIds.translationKey(item);
             String currentAmountStr = formatAmount(currentAmount);
-            String productionRateStr = formatProductionRate(prodPerHour);
-            String consumptionRateStr = formatConsumptionRate(consPerHour);
+            String productionRateStr = formatProductionRate(prodPerMinute);
+            String consumptionRateStr = formatConsumptionRate(consPerMinute);
             String capacityStr = formatCapacity(capacity);
             String capacityPercentageStr = formatCapacityPercentage((int) currentAmount, (int) capacity);
             String inTransitStr = formatInTransit((float) inTransitAmount);
 
             // CALCULATE STATUS INDICATORS (server-side business logic)
-            boolean isShortage = isResourceShortage((int) currentAmount, consPerHour, prodPerHour);
+            boolean isShortage = isResourceShortage((int) currentAmount, consPerMinute, prodPerMinute);
             boolean isCapacityFull = isCapacityFull((int) currentAmount, (int) capacity);
-            String statusIndicator = calculateStatusIndicator(prodPerHour, consPerHour, isShortage, isCapacityFull);
+            String statusIndicator = calculateStatusIndicator(prodPerMinute, consPerMinute, isShortage, isCapacityFull);
 
             // Track overall statistics
             if (isShortage)
@@ -136,27 +133,25 @@ public class TownResourceViewModelBuilder {
      * Creates display info for Work Units (special resource not stored in regular resources map)
      */
     private static TownResourceViewModel.ResourceDisplayInfo createWorkUnitsDisplayInfo(
-            int workUnits, int workUnitCap, float hourFactor, Town town) {
+            int workUnits, int workUnitCap, Town town) {
         
         // Work units are a special resource - get production/consumption rates
-        float prodPerDay = town.getProduction().getProductionRate("wu");
-        float consPerDay = town.getProduction().getConsumptionRate("wu");
-        float prodPerHour = prodPerDay * hourFactor;
-        float consPerHour = consPerDay * hourFactor;
+        float prodPerMinute = town.getProduction().getProductionRate("wu");
+        float consPerMinute = town.getProduction().getConsumptionRate("wu");
         
         // Format display strings
         String displayName = "Work Units";
         String currentAmountStr = formatAmount(workUnits);
-        String productionRateStr = formatProductionRate(prodPerHour);
-        String consumptionRateStr = formatConsumptionRate(consPerHour);
+        String productionRateStr = formatProductionRate(prodPerMinute);
+        String consumptionRateStr = formatConsumptionRate(consPerMinute);
         String capacityStr = formatCapacity(workUnitCap);
         String capacityPercentageStr = formatCapacityPercentage(workUnits, workUnitCap);
         String inTransitStr = ""; // Work units don't have in-transit
         
         // Calculate status
-        boolean isShortage = isResourceShortage(workUnits, consPerHour, prodPerHour);
+        boolean isShortage = isResourceShortage(workUnits, consPerMinute, prodPerMinute);
         boolean isCapacityFull = isCapacityFull(workUnits, workUnitCap);
-        String statusIndicator = calculateStatusIndicator(prodPerHour, consPerHour, isShortage, isCapacityFull);
+        String statusIndicator = calculateStatusIndicator(prodPerMinute, consPerMinute, isShortage, isCapacityFull);
         
         // Work units typically don't have upgrade effects displayed separately
         java.util.List<String> activeEffects = new java.util.ArrayList<>();
@@ -174,24 +169,18 @@ public class TownResourceViewModelBuilder {
         return String.valueOf(amount);
     }
 
-    private static String formatProductionRate(float prodPerHour) {
-        if (prodPerHour <= 0) {
+    private static String formatProductionRate(float prodPerMinute) {
+        if (prodPerMinute <= 0) {
             return "No Production";
         }
-        if (prodPerHour < 1.0f) {
-            return String.format("+%.1f/hr", prodPerHour);
-        }
-        return String.format("+%.0f/hr", prodPerHour);
+        return "+" + ViewModelText.amount(prodPerMinute) + "/min";
     }
 
-    private static String formatConsumptionRate(float consPerHour) {
-        if (consPerHour <= 0) {
+    private static String formatConsumptionRate(float consPerMinute) {
+        if (consPerMinute <= 0) {
             return "No Consumption";
         }
-        if (consPerHour < 1.0f) {
-            return String.format("-%.1f/hr", consPerHour);
-        }
-        return String.format("-%.0f/hr", consPerHour);
+        return "-" + ViewModelText.amount(consPerMinute) + "/min";
     }
 
     private static String formatCapacity(float capacity) {
@@ -226,15 +215,15 @@ public class TownResourceViewModelBuilder {
     }
 
     private static boolean isResourceShortage(int current, float consumption, float production) {
-        // Business logic: shortage if less than 1 hour of consumption remaining
+        // Business logic: shortage if the stock lasts less than an in-game day
         // and consumption exceeds production
         if (consumption <= 0)
             return false;
 
-        float hoursRemaining = current / consumption;
+        float minutesRemaining = current / consumption;
         boolean consumptionExceedsProduction = consumption > production;
 
-        return hoursRemaining < 1.0f && consumptionExceedsProduction;
+        return minutesRemaining < SHORTAGE_MINUTES && consumptionExceedsProduction;
     }
 
     private static boolean isCapacityFull(int current, float capacity) {
@@ -255,9 +244,9 @@ public class TownResourceViewModelBuilder {
         }
 
         float netFlow = production - consumption;
-        if (netFlow > 1.0f) {
+        if (netFlow > FLOW_EPSILON) {
             return "Surplus";
-        } else if (netFlow < -1.0f) {
+        } else if (netFlow < -FLOW_EPSILON) {
             return "Declining";
         } else {
             return "Balanced";
@@ -309,13 +298,11 @@ public class TownResourceViewModelBuilder {
             if (ResourceRegistry.get(resourceId) == null)
                 continue;
 
-            float prodPerDay = town.getProduction().getProductionRate(resourceId);
-            float consPerDay = town.getProduction().getConsumptionRate(resourceId);
-
-            float netFlow = prodPerDay - consPerDay;
-            if (netFlow > 0.5f) {
+            float netFlow = town.getProduction().getProductionRate(resourceId)
+                    - town.getProduction().getConsumptionRate(resourceId);
+            if (netFlow > FLOW_EPSILON) {
                 positiveTrend++;
-            } else if (netFlow < -0.5f) {
+            } else if (netFlow < -FLOW_EPSILON) {
                 negativeTrend++;
             }
         }

@@ -103,9 +103,8 @@ public class ProductionTab extends BaseTownTab {
                         // All display strings come from server view-model
                         names.add(info.getDisplayName());
 
-                        // Column 2: Percentage
-                        int pct = (int) (info.getProgressPercentage() * 100);
-                        progress.add(pct + "%");
+                        // Column 2: progress, or why the recipe is not advancing
+                        progress.add(info.getListText());
 
                         // Tooltip from server string components
                         StringBuilder sb = new StringBuilder();

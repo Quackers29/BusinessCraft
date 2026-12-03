@@ -55,7 +55,7 @@ public final class ProductionConfig implements ConfigDomain {
         out.set("production.starvationPopulationLoss", starvationPopulationLoss,
                 " Villagers a town loses each time it cannot pay a food cycle. Starvation stops at minPopForUpkeep. 0 turns deaths off");
         out.set("production.dailyTickInterval", dailyTickInterval,
-                " Ticks that count as one day. Sets how long the research AI waits for resources before settling for a cheaper upgrade, and the per-hour rates shown in the Resources tab");
+                " Ticks that count as one day. Sets how long the research AI waits for resources before settling for a cheaper upgrade");
         out.set("production.minStockPercent", minStockPercent,
                 " Stock level (percent of storage cap) a town tries to keep. Food at this level gives full base happiness, the min recipe condition tests against it, and contracts treat stock below it as a need");
         out.set("production.excessStockPercent", excessStockPercent,

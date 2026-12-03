@@ -653,8 +653,8 @@ class PacketCodecRoundTripTest {
         addSample(m, ProductionViewModelSyncPacket.class,
                 () -> {
                     var recipe = new ProductionStatusViewModel.ProductionRecipeInfo(
-                            "farming", "Farming", "Active", "50%", "1 day",
-                            "None", "Food: 5", "+5/day", true, true, 0.5f);
+                            "farming", "Farming", "Active", "50%", "50% Complete", "2 min",
+                            "None", "Food: 5", "+2.5 Food/min", true, true, 0.5f);
                     var vm = new ProductionStatusViewModel(
                             Map.of("farming", recipe), "1 active", "All Running", "Normal");
                     return new ProductionViewModelSyncPacket(POS_A, vm);
@@ -670,6 +670,8 @@ class PacketCodecRoundTripTest {
                     var rb = vb.getRecipeInfo("farming");
                     assertNotNull(rb);
                     assertEquals(ra.getDisplayName(), rb.getDisplayName());
+                    assertEquals(ra.getListText(), rb.getListText());
+                    assertEquals(ra.getProductionRateText(), rb.getProductionRateText());
                     assertEquals(ra.getProgressPercentage(), rb.getProgressPercentage(), 1e-6f);
                 });
 

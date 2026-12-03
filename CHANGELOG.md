@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Honest Production, Upgrades and Resources screens (master plan M2.11)
+
+#### Fixed
+- The Production list shows what each recipe is really doing: active, locked, not needed (food upkeep in a small town), starving, waiting on a named condition, missing a named input, or blocked (full storage, population or tourist cap, full work units, neighbouring town, spawning off). The list column shows that state instead of a frozen 0%.
+- Cycle times are the town's real ones in minutes and seconds, upgrades and `production.speedMultiplier` included (they were shown as hours or days of the unmodified recipe).
+- Inputs and outputs such as `1*pop` show the amount for the town's current size, and rates are true units per minute, in the Production and Resources tabs (the Resources tab had treated per-minute rates as per-day and shown them per hour).
+- A resource counts as short when its stock would last less than 20 minutes at the current net loss.
+
 ### Slow real-minute retune of the bundled CSVs (master plan M2.7, M2.8, M2.17)
 
 Existing worlds keep their own CSV files; delete `productions.csv` and `upgrades.csv` from `config/businesscraft/` to get the new defaults.
