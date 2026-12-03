@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Version shims ahead of 1.21.1 (MA.5)
+
+#### Changed
+- Common code now builds resource ids through `util/BCIds` and reads, writes, compares, saves and loads `ItemStack` NBT through `util/ItemStackTags`, so the 1.21.1 port changes two classes instead of every call site. No behaviour or save-format change. A unit test fails if a direct call reappears in `common/src/main/java`.
+
 ### Loader-neutral container and render APIs (M1.3, MA.4)
 
 #### Changed
