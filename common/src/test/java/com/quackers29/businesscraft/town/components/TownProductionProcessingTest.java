@@ -108,7 +108,7 @@ class TownProductionProcessingTest {
 
         tick(5);
         assertEquals(0, count("food"));
-        assertEquals(5f / 1200f / Float.parseFloat(SIX), comp.getActiveRecipes().get("farm"), 1e-3f);
+        assertEquals(5 * CoarseStep.MINUTES / Float.parseFloat(SIX), comp.getActiveRecipes().get("farm"), 1e-3f);
 
         tick(1);
         assertEquals(4, count("food"));

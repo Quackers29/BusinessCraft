@@ -64,7 +64,7 @@ class ProductionFractionTest {
             CompoundTag saved = new CompoundTag();
             TownCodec.writeProduction(town.getProduction(), saved);
             TownCodec.readProduction(town.getProduction(), saved);
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 6 * CoarseStep.TICKS; i++) {
                 town.getProduction().tick();
             }
             assertEquals(3, town.getResourceCount("planks"));
