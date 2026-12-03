@@ -5,8 +5,6 @@ import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.Town;
-import com.quackers29.businesscraft.util.BCError;
-import com.quackers29.businesscraft.util.Result;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -17,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -158,16 +157,16 @@ class TownBoundaryServiceTest {
 
     @Test
     void checkTownPlacement_nullPos_rejectsInvalidPosition() {
-        Result<Void, BCError.TownError> r = service.checkTownPlacement(null, List.of());
-        assertTrue(r.isFailure());
-        assertEquals("INVALID_POSITION", r.getError().getCode());
+        Optional<String> r = service.checkTownPlacement(null, List.of());
+        assertTrue(r.isPresent());
+        assertTrue(r.get().startsWith("Town position cannot be null"), r.get());
     }
 
     @Test
     void checkTownPlacement_noExistingTowns_accepts() {
         BlockPos p = new BlockPos(0, 64, 0);
-        assertTrue(service.checkTownPlacement(p, null).isSuccess());
-        assertTrue(service.checkTownPlacement(p, new ArrayList<>()).isSuccess());
+        assertTrue(service.checkTownPlacement(p, null).isEmpty());
+        assertTrue(service.checkTownPlacement(p, new ArrayList<>()).isEmpty());
     }
 
     // Fresh existing use 50; new-town side uses Config.defaultBorderRadius (50)
@@ -177,31 +176,31 @@ class TownBoundaryServiceTest {
     void checkTownPlacement_realTowns_farEnough_accepts() {
         Town existing = makeTown(0, 64, 0, "Existing");
         BlockPos far = new BlockPos(150, 64, 0); // dist 150 > 100
-        assertTrue(service.checkTownPlacement(far, List.of(existing)).isSuccess());
+        assertTrue(service.checkTownPlacement(far, List.of(existing)).isEmpty());
     }
 
     @Test
     void checkTownPlacement_realTowns_exactlyAtThreshold_accepts() {
         Town existing = makeTown(0, 64, 0, "Existing");
         BlockPos atLimit = new BlockPos(0, 64, 100); // dist=100; 100 < 100? false
-        assertTrue(service.checkTownPlacement(atLimit, List.of(existing)).isSuccess());
+        assertTrue(service.checkTownPlacement(atLimit, List.of(existing)).isEmpty());
     }
 
     @Test
     void checkTownPlacement_realTowns_oneBlockTooClose_conflicts() {
         Town existing = makeTown(0, 64, 0, "Existing");
         BlockPos tooClose = new BlockPos(0, 64, 99); // dist=99 < 100
-        Result<Void, BCError.TownError> r = service.checkTownPlacement(tooClose, List.of(existing));
-        assertTrue(r.isFailure());
-        assertEquals("BOUNDARY_CONFLICT", r.getError().getCode());
+        Optional<String> r = service.checkTownPlacement(tooClose, List.of(existing));
+        assertTrue(r.isPresent());
+        assertTrue(r.get().startsWith("Town too close"), r.get());
     }
 
     @Test
     void checkTownPlacement_realTowns_samePosition_conflicts() {
         Town existing = makeTown(5, 64, 5, "Existing");
-        Result<Void, BCError.TownError> r = service.checkTownPlacement(new BlockPos(5, 64, 5), List.of(existing));
-        assertTrue(r.isFailure());
-        assertEquals("BOUNDARY_CONFLICT", r.getError().getCode());
+        Optional<String> r = service.checkTownPlacement(new BlockPos(5, 64, 5), List.of(existing));
+        assertTrue(r.isPresent());
+        assertTrue(r.get().startsWith("Town too close"), r.get());
     }
 
     @Test
@@ -210,9 +209,9 @@ class TownBoundaryServiceTest {
         Town close = makeTown(0, 64, 0, "Close");
         Town far2 = makeTown(0, 64, 2000, "Far2");
         BlockPos p = new BlockPos(1, 64, 1);
-        Result<Void, BCError.TownError> r = service.checkTownPlacement(p, List.of(far1, close, far2));
-        assertTrue(r.isFailure());
-        assertEquals("BOUNDARY_CONFLICT", r.getError().getCode());
+        Optional<String> r = service.checkTownPlacement(p, List.of(far1, close, far2));
+        assertTrue(r.isPresent());
+        assertTrue(r.get().startsWith("Town too close"), r.get());
     }
 
     @Test
@@ -225,8 +224,8 @@ class TownBoundaryServiceTest {
             Town existing = makeTown(0, 64, 0, "Existing");
             assertEquals(60, existing.getBoundaryRadius());
             // req = 60 + 60 = 120
-            assertTrue(service.checkTownPlacement(new BlockPos(0, 64, 119), List.of(existing)).isFailure());
-            assertTrue(service.checkTownPlacement(new BlockPos(0, 64, 120), List.of(existing)).isSuccess());
+            assertTrue(service.checkTownPlacement(new BlockPos(0, 64, 119), List.of(existing)).isPresent());
+            assertTrue(service.checkTownPlacement(new BlockPos(0, 64, 120), List.of(existing)).isEmpty());
         } finally {
             ConfigLoader.defaultBorderRadius = saved;
         }
@@ -236,17 +235,17 @@ class TownBoundaryServiceTest {
 
     @Test
     void checkBorderExpansion_nullTown_rejects() {
-        Result<Void, BCError.TownError> r = service.checkBorderExpansion(null, 10, List.of());
-        assertTrue(r.isFailure());
-        assertEquals("INVALID_TOWN", r.getError().getCode());
+        Optional<String> r = service.checkBorderExpansion(null, 10, List.of());
+        assertTrue(r.isPresent());
+        assertTrue(r.get().startsWith("Expanding town cannot be null"), r.get());
     }
 
     @Test
     void checkBorderExpansion_noIncrease_noOpSuccess() {
         Town t = makeTown(0, 64, 0, "Static");
         // current border fallback 50
-        assertTrue(service.checkBorderExpansion(t, 50, List.of()).isSuccess());
-        assertTrue(service.checkBorderExpansion(t, 40, List.of()).isSuccess());
+        assertTrue(service.checkBorderExpansion(t, 50, List.of()).isEmpty());
+        assertTrue(service.checkBorderExpansion(t, 40, List.of()).isEmpty());
     }
 
     @Test
@@ -254,7 +253,7 @@ class TownBoundaryServiceTest {
         Town expander = makeTown(0, 64, 0, "Expander");
         Town other = makeTown(0, 64, 200, "Other"); // dist=200
         // propose 60; other 50; req=110; 200 < 110? no
-        assertTrue(service.checkBorderExpansion(expander, 60, List.of(other)).isSuccess());
+        assertTrue(service.checkBorderExpansion(expander, 60, List.of(other)).isEmpty());
     }
 
     @Test
@@ -262,15 +261,15 @@ class TownBoundaryServiceTest {
         Town expander = makeTown(0, 64, 0, "Expander");
         Town other = makeTown(0, 64, 90, "Other"); // dist=90
         // propose 60 + other 50 = 110; 90 < 110 → conflict
-        Result<Void, BCError.TownError> r = service.checkBorderExpansion(expander, 60, List.of(other));
-        assertTrue(r.isFailure());
-        assertEquals("EXPANSION_CONFLICT", r.getError().getCode());
+        Optional<String> r = service.checkBorderExpansion(expander, 60, List.of(other));
+        assertTrue(r.isPresent());
+        assertTrue(r.get().startsWith("Border expansion would conflict"), r.get());
     }
 
     @Test
     void checkBorderExpansion_collectionIncludesSelf_skipsById_noSelfConflict() {
         Town expander = makeTown(10, 64, 10, "Self");
-        assertTrue(service.checkBorderExpansion(expander, 1000, List.of(expander)).isSuccess());
+        assertTrue(service.checkBorderExpansion(expander, 1000, List.of(expander)).isEmpty());
     }
 
     @Test
@@ -278,8 +277,8 @@ class TownBoundaryServiceTest {
         Town expander = makeTown(0, 64, 0, "Home");
         Town neighbor = makeTown(0, 64, 80, "Neighbor"); // dist=80
         // propose 60 + neighbor 50 = 110; 80 < 110 → conflict
-        Result<Void, BCError.TownError> r = service.checkBorderExpansion(expander, 60, List.of(neighbor));
-        assertTrue(r.isFailure());
-        assertEquals("EXPANSION_CONFLICT", r.getError().getCode());
+        Optional<String> r = service.checkBorderExpansion(expander, 60, List.of(neighbor));
+        assertTrue(r.isPresent());
+        assertTrue(r.get().startsWith("Border expansion would conflict"), r.get());
     }
 }

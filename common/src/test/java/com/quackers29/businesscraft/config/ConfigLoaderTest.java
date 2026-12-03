@@ -2,8 +2,6 @@ package com.quackers29.businesscraft.config;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
-import com.quackers29.businesscraft.util.BCError;
-import com.quackers29.businesscraft.util.Result;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import org.junit.jupiter.api.AfterEach;
@@ -14,6 +12,7 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -590,25 +589,22 @@ class ConfigLoaderTest {
     @Test
     void configurationService_register_nullName_returnsInvalidConfigName() {
         ConfigurationService svc = ConfigurationService.getInstance();
-        Result<Void, BCError.ConfigError> r = svc.registerConfiguration(null, configFile, p -> {});
-        assertTrue(r.isFailure());
-        assertEquals("INVALID_CONFIG_NAME", r.getError().getCode());
+        Optional<String> r = svc.registerConfiguration(null, configFile, p -> {});
+        assertTrue(r.orElse("").startsWith("Configuration name"), r.toString());
     }
 
     @Test
     void configurationService_register_emptyName_returnsInvalidConfigName() {
         ConfigurationService svc = ConfigurationService.getInstance();
-        Result<Void, BCError.ConfigError> r = svc.registerConfiguration("   ", configFile, p -> {});
-        assertTrue(r.isFailure());
-        assertEquals("INVALID_CONFIG_NAME", r.getError().getCode());
+        Optional<String> r = svc.registerConfiguration("   ", configFile, p -> {});
+        assertTrue(r.orElse("").startsWith("Configuration name"), r.toString());
     }
 
     @Test
     void configurationService_register_nullPath_returnsInvalidFilePath() {
         ConfigurationService svc = ConfigurationService.getInstance();
-        Result<Void, BCError.ConfigError> r = svc.registerConfiguration("test", null, p -> {});
-        assertTrue(r.isFailure());
-        assertEquals("INVALID_FILE_PATH", r.getError().getCode());
+        Optional<String> r = svc.registerConfiguration("test", null, p -> {});
+        assertTrue(r.orElse("").startsWith("File path"), r.toString());
     }
 
     @Test
@@ -660,18 +656,16 @@ class ConfigLoaderTest {
         // Need a real file that exists for the later existence check, but we fail earlier
         Files.writeString(configFile, "# dummy");
         ConfigurationService svc = ConfigurationService.getInstance();
-        Result<Void, BCError.ConfigError> r = svc.registerConfiguration("test", configFile, null);
-        assertTrue(r.isFailure());
-        assertEquals("INVALID_CALLBACK", r.getError().getCode());
+        Optional<String> r = svc.registerConfiguration("test", configFile, null);
+        assertTrue(r.orElse("").startsWith("Reload callback"), r.toString());
     }
 
     @Test
     void configurationService_register_nonExistentFile_returnsFileNotFound() {
         Path missing = tempDir.resolve("does-not-exist.toml");
         ConfigurationService svc = ConfigurationService.getInstance();
-        Result<Void, BCError.ConfigError> r = svc.registerConfiguration("test", missing, p -> {});
-        assertTrue(r.isFailure());
-        assertEquals("FILE_NOT_FOUND", r.getError().getCode());
+        Optional<String> r = svc.registerConfiguration("test", missing, p -> {});
+        assertTrue(r.orElse("").startsWith("Configuration file does not exist"), r.toString());
     }
 
     @Test
@@ -680,14 +674,13 @@ class ConfigLoaderTest {
         ConfigurationService svc = ConfigurationService.getInstance();
         String name = "config-loader-test-" + System.nanoTime();
 
-        Result<Void, BCError.ConfigError> reg = svc.registerConfiguration(name, configFile, p -> {});
-        assertTrue(reg.isSuccess());
+        assertEquals(Optional.empty(), svc.registerConfiguration(name, configFile, p -> {}));
         assertTrue(svc.isConfigurationRegistered(name));
         assertTrue(svc.getRegisteredConfigurationCount() >= 1);
 
-        Result<Void, BCError.ConfigError> unreg = svc.unregisterConfiguration(name);
-        assertTrue(unreg.isSuccess());
+        assertTrue(svc.unregisterConfiguration(name));
         assertFalse(svc.isConfigurationRegistered(name));
+        assertFalse(svc.unregisterConfiguration(name));
     }
 
     // --- Phase 2: integer values for double keys, positive-only divisors ---

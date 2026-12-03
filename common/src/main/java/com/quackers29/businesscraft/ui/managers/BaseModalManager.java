@@ -3,8 +3,6 @@ package com.quackers29.businesscraft.ui.managers;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.ui.screens.BaseTownScreen;
-import com.quackers29.businesscraft.util.Result;
-import com.quackers29.businesscraft.util.BCError;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import org.slf4j.Logger;
@@ -87,39 +85,6 @@ public abstract class BaseModalManager {
                 mc.setScreen(modalScreen);
                 DebugConfig.debug(LOGGER, DebugConfig.UI_MANAGERS, "Displayed modal screen: {}", modalScreen.getClass().getSimpleName());
             }
-        }
-    }
-    
-    /**
-     * Validates that required parameters are not null.
-     * 
-     * @param parentScreen The parent screen
-     * @param parameterName The name of the parameter for error messages
-     * @return Success if valid, or ValidationError if invalid
-     */
-    protected static Result<Void, BCError.ValidationError> validateParentScreen(Screen parentScreen, String parameterName) {
-        if (parentScreen == null) {
-            return Result.failure(BCError.ValidationError.required(parameterName));
-        }
-        return Result.success(null);
-    }
-    
-    /**
-     * Safely displays a modal screen with error handling.
-     * 
-     * @param modalScreen The modal screen to display
-     * @param <T> The type of modal screen
-     * @return Success if displayed, or UIError if failed
-     */
-    protected static <T extends Screen> Result<Void, BCError.UIError> safeDisplayModal(T modalScreen) {
-        try {
-            displayModal(modalScreen);
-            return Result.success(null);
-        } catch (Exception e) {
-            return Result.failure(BCError.UIError.modalCreationFailed(
-                modalScreen.getClass().getSimpleName(), 
-                e.getMessage()
-            ));
         }
     }
 }

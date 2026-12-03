@@ -1,7 +1,5 @@
 package com.quackers29.businesscraft.town;
 
-import com.quackers29.businesscraft.town.service.TownService;
-import com.quackers29.businesscraft.town.service.TownValidationService;
 import net.minecraft.core.BlockPos;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -99,12 +97,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     // Payment board system - replaces communal storage
     private final TownPaymentBoard paymentBoard = new TownPaymentBoard();
 
-    // Personal storage - individual storage for each player (UUID -> items)
-    private final Map<UUID, Map<Item, Long>> personalStorage = new HashMap<>();
-
-    // ITownState specific fields
-    private String biomeNamespace = "minecraft:plains"; // Default biome for ITownState
-
     // Escrow storage - resources locked in auctions
     private final Map<Item, Long> escrowedResources = new HashMap<>();
 
@@ -113,14 +105,8 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     private final TownProductionComponent production;
     private final TownUpgradeComponent upgrades;
     private final TownContractComponent contracts;
-    private final TownService townService;
 
     public Town(UUID id, BlockPos pos, String name) {
-        this(id, pos, name, new TownService(new TownValidationService()));
-    }
-
-    public Town(UUID id, BlockPos pos, String name, TownService townService) {
-        this.townService = townService;
         this.id = id;
         this.position = pos;
         this.name = name;
@@ -140,7 +126,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     // Stats
     private float happiness = 50.0f; // 0-100
-    private float happinessModifier = 0f; // Calculated from upgrades
     private boolean loading;
     private final PlatformManager platformManager = new PlatformManager();
 
@@ -424,81 +409,40 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         return minDistance;
     }
 
-    /**
-     * @deprecated Use TownService.canSpawnTourists() instead
-     */
-    @Deprecated
+    /** True while spawning is enabled and the population has reached {@link ConfigLoader#minPopForTourists}. */
+    @Override
     public boolean canSpawnTourists() {
-        // Delegate to service layer for business logic
-        return townService.canSpawnTourists(this).getOrElse(false);
+        return touristSpawningEnabled && getPopulation() >= ConfigLoader.minPopForTourists;
     }
 
-    /**
-     * Checks if the town can support additional tourists based on current count and
-     * max limits
-     * 
-     * @return true if more tourists can be spawned, false otherwise
-     */
+    /** True if spawning is allowed and the count is below both the global and the town cap. */
+    @Override
     public boolean canAddMoreTourists() {
-        // First check if tourist spawning is enabled at all
-        if (!canSpawnTourists()) {
-            return false;
-        }
-
-        // Check if we're already at the fixed maximum
-        if (touristCount >= ConfigLoader.maxTouristsPerTown) {
-            return false;
-        }
-
-        // Check population-based limit
-        int populationBasedLimit = calculateMaxTouristsFromPopulation();
-        return touristCount < populationBasedLimit;
+        return canSpawnTourists()
+                && touristCount < ConfigLoader.maxTouristsPerTown
+                && touristCount < getMaxTourists();
     }
 
-    /**
-     * @deprecated Use TownService.calculateMaxTourists() instead
-     */
-    @Deprecated
-    public int calculateMaxTouristsFromPopulation() {
-        // Delegate to service layer
-        return townService.calculateMaxTourists(this).getOrElse(0);
-    }
-
-    /**
-     * @deprecated Use TownService.calculateMaxTourists() instead
-     */
-    @Deprecated
+    /** The town's tourist cap: the {@code tourist_cap} upgrade modifier, truncated. */
+    @Override
     public long getMaxTourists() {
-        return calculateMaxTouristsFromPopulation();
+        return (int) upgrades.getModifier("tourist_cap");
     }
 
-    /**
-     * @deprecated Use TownService.addTourist() instead
-     */
-    @Deprecated
+    /** Counts one more tourist; ignored if the town cannot spawn tourists or is at its cap. */
     public void addTourist() {
-        // Delegate to service layer for business logic
-        com.quackers29.businesscraft.util.Result<Void, com.quackers29.businesscraft.util.BCError.TownError> result = townService
-                .addTourist(this);
-
-        if (result.isFailure()) {
-            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Cannot add tourist to town {}: {}", name,
-                    result.getError().getMessage());
+        if (!canSpawnTourists() || touristCount >= getMaxTourists()) {
+            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Cannot add tourist to town {}: {}/{}", name,
+                    touristCount, getMaxTourists());
+            return;
         }
+        setTouristCount(touristCount + 1);
     }
 
-    /**
-     * @deprecated Use TownService.removeTourist() instead
-     */
-    @Deprecated
+    /** Counts one tourist fewer; ignored when there are none. */
     public void removeTourist() {
-        // Delegate to service layer for business logic
-        com.quackers29.businesscraft.util.Result<Void, com.quackers29.businesscraft.util.BCError.TownError> result = townService
-                .removeTourist(this);
-
-        if (result.isFailure()) {
-            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Cannot remove tourist from town {}: {}", name,
-                    result.getError().getMessage());
+        if (touristCount > 0) {
+            setTouristCount(touristCount - 1);
         }
     }
 
@@ -507,7 +451,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     }
 
     /**
-     * Sets the tourist count directly. Used by TownService.
+     * Sets the tourist count directly, without the cap checks.
      * 
      * @param count The new tourist count
      */
@@ -591,31 +535,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
         // Save payment board (replaces communal storage)
         tag.put("paymentBoard", paymentBoard.toNBT());
-
-        // Save personal storage
-        if (!personalStorage.isEmpty()) {
-            CompoundTag personalTag = new CompoundTag();
-
-            personalStorage.forEach((playerId, itemMap) -> {
-                // Skip empty player inventories
-                if (itemMap.isEmpty())
-                    return;
-
-                // Create tag for this player's items
-                CompoundTag playerTag = new CompoundTag();
-
-                // Save each item
-                itemMap.forEach((item, count) -> {
-                    String itemKey = PlatformAccess.getRegistry().getItemKey(item).toString();
-                    playerTag.putLong(itemKey, count);
-                });
-
-                // Add to main personal storage tag with player UUID as key
-                personalTag.put(playerId.toString(), playerTag);
-            });
-
-            tag.put("personalStorage", personalTag);
-        }
 
         // Save wanted resources
         if (!wantedResources.isEmpty()) {
@@ -738,49 +657,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             town.paymentBoard.fromNBT(tag.getCompound("paymentBoard"));
         }
 
-        // Load personal storage
-        if (tag.contains("personalStorage")) {
-            CompoundTag personalTag = tag.getCompound("personalStorage");
-
-            // Iterate through each player's data
-            personalTag.getAllKeys().forEach(playerKey -> {
-                try {
-                    // Parse player UUID
-                    UUID playerId = UUID.fromString(playerKey);
-
-                    // Get player's items
-                    CompoundTag playerTag = personalTag.getCompound(playerKey);
-                    Map<Item, Long> playerItems = new HashMap<>();
-
-                    // Load each item
-                    playerTag.getAllKeys().forEach(itemKey -> {
-                        try {
-                            net.minecraft.resources.ResourceLocation itemId = new net.minecraft.resources.ResourceLocation(
-                                    itemKey);
-                            Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
-                            if (itemObj instanceof net.minecraft.world.item.Item item) {
-                                if (item != null) {
-                                    long count = playerTag.getLong(itemKey);
-                                    if (count > 0) {
-                                        playerItems.put(item, count);
-                                    }
-                                }
-                            }
-                        } catch (Exception e) {
-                            LOGGER.error("Error loading personal storage item for player {}: {}", playerKey, itemKey,
-                                    e);
-                        }
-                    });
-
-                    // Add to town's personal storage if not empty
-                    if (!playerItems.isEmpty()) {
-                        town.personalStorage.put(playerId, playerItems);
-                    }
-                } catch (Exception e) {
-                    LOGGER.error("Error parsing player UUID for personal storage: {}", playerKey, e);
-                }
-            });
-        }
         if (tag.contains("wantedResources")) {
             CompoundTag wantsTag = tag.getCompound("wantedResources");
             wantsTag.getAllKeys().forEach(key -> {
@@ -1008,45 +884,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     }
 
     /**
-     * Add items to the payment buffer (replaces communal storage for direct item
-     * management)
-     * 
-     * @param item  The item to add
-     * @param count The amount to add (can be negative to remove)
-     * @return true if successful, false if there aren't enough items to remove
-     */
-    public boolean addToCommunalStorage(Item item, long count) {
-        if (count == 0)
-            return true;
-
-        DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                "BUFFER UPDATE - Town '{}' - Attempting to add {} {} to payment buffer",
-                this.name, count, item.getDescription().getString());
-
-        if (count > 0) {
-            // Adding items to buffer
-            boolean success = paymentBoard.addToBuffer(item, count);
-            if (success) {
-                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                        "BUFFER UPDATE - Town '{}' - Added {} {} to payment buffer",
-                        this.name, count, item.getDescription().getString());
-                markDirty();
-            }
-            return success;
-        } else {
-            // Removing items from buffer
-            boolean success = paymentBoard.removeFromBuffer(item, Math.abs(count));
-            if (success) {
-                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                        "BUFFER UPDATE - Town '{}' - Removed {} {} from payment buffer",
-                        this.name, Math.abs(count), item.getDescription().getString());
-                markDirty();
-            }
-            return success;
-        }
-    }
-
-    /**
      * Get the count of a specific item in the payment buffer
      *
      * @param item The item to check
@@ -1072,89 +909,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
      */
     public TownPaymentBoard getPaymentBoard() {
         return paymentBoard;
-    }
-
-    /**
-     * Add a resource to a player's personal storage
-     * 
-     * @param playerId The UUID of the player
-     * @param item     The item to add
-     * @param count    The amount to add (can be negative to remove)
-     * @return true if successful, false if there aren't enough items to remove
-     */
-    public boolean addToPersonalStorage(UUID playerId, Item item, long count) {
-        if (count == 0 || playerId == null)
-            return true;
-
-        // Get or create the player's storage map
-        Map<Item, Long> playerStorage = personalStorage.computeIfAbsent(playerId, k -> new HashMap<>());
-
-        // Get current amount
-        long currentAmount = playerStorage.getOrDefault(item, 0L);
-        long newAmount = currentAmount + count;
-
-        // Check if removing more than available
-        if (newAmount < 0) {
-            LOGGER.warn("Attempted to remove {} {} from personal storage of player {} but only {} available",
-                    Math.abs(count), item.getDescription().getString(), playerId, currentAmount);
-            return false;
-        }
-
-        // Update storage
-        if (newAmount > 0) {
-            playerStorage.put(item, newAmount);
-            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                    "Updated personal storage for player {}: {} {} (now {})",
-                    playerId,
-                    count > 0 ? "Added" : "Removed",
-                    Math.abs(count) + " " + item.getDescription().getString(),
-                    newAmount);
-        } else {
-            // Remove the entry if amount is zero
-            playerStorage.remove(item);
-            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                    "Removed {} from personal storage of player {} (empty)", item.getDescription().getString(),
-                    playerId);
-        }
-
-        // Mark town as dirty to save changes
-        markDirty();
-        return true;
-    }
-
-    /**
-     * Get the count of a specific item in a player's personal storage
-     *
-     * @param playerId The UUID of the player
-     * @param item     The item to check
-     * @return The amount stored
-     */
-    public long getPersonalStorageCount(UUID playerId, Item item) {
-        if (playerId == null)
-            return 0;
-
-        Map<Item, Long> playerStorage = personalStorage.get(playerId);
-        if (playerStorage == null)
-            return 0;
-
-        return playerStorage.getOrDefault(item, 0L);
-    }
-
-    /**
-     * Get all items in a player's personal storage
-     *
-     * @param playerId The UUID of the player
-     * @return Map of all items and their counts
-     */
-    public Map<Item, Long> getPersonalStorageItems(UUID playerId) {
-        if (playerId == null)
-            return Collections.emptyMap();
-
-        Map<Item, Long> playerStorage = personalStorage.get(playerId);
-        if (playerStorage == null)
-            return Collections.emptyMap();
-
-        return Collections.unmodifiableMap(playerStorage);
     }
 
     public com.quackers29.businesscraft.town.components.TownTradingComponent getTrading() {

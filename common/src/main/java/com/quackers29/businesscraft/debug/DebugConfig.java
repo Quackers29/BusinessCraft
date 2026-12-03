@@ -31,7 +31,6 @@ public class DebugConfig {
 
     // Town & Data Systems (Milestone 3)
     public static final boolean TOWN_DATA_SYSTEMS = false;
-    public static final boolean TOWN_SERVICE = false;
     public static final boolean TOWN_MANAGER = false;
     public static final boolean NBT_DATA_HELPER = false;
     public static final boolean SYNC_HELPERS = false;
@@ -143,10 +142,6 @@ public class DebugConfig {
             enabledSystems.append("  - TOWN_DATA_SYSTEMS\n");
             anyEnabled = true;
         }
-        if (TOWN_SERVICE) {
-            enabledSystems.append("  - TOWN_SERVICE\n");
-            anyEnabled = true;
-        }
         if (TOWN_MANAGER) {
             enabledSystems.append("  - TOWN_MANAGER\n");
             anyEnabled = true;
@@ -250,8 +245,6 @@ public class DebugConfig {
         if (TOWN_SCREEN_DEPENDENCIES)
             count++;
         if (TOWN_DATA_SYSTEMS)
-            count++;
-        if (TOWN_SERVICE)
             count++;
         if (TOWN_MANAGER)
             count++;
