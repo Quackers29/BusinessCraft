@@ -92,7 +92,6 @@ class TownInterfaceSyncTest {
         savedTrading = ConfigLoader.tradingEnabled;
         PlatformAccess.itemHandlers = new SimpleItemHandlers() {
             @Override
-            @Override
             public Object serializeNBT(Object handler) {
                 return new CompoundTag();
             }
