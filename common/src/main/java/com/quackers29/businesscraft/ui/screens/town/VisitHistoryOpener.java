@@ -1,4 +1,4 @@
-package com.quackers29.businesscraft.ui.managers;
+package com.quackers29.businesscraft.ui.screens.town;
 
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -7,6 +7,7 @@ import com.quackers29.businesscraft.network.packets.ui.VisitHistoryRequestPacket
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryResponsePacket;
 import com.quackers29.businesscraft.ui.modal.factories.BCModalGridFactory;
 import com.quackers29.businesscraft.ui.modal.specialized.BCModalGridScreen;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -18,22 +19,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Manages visitor history modal creation and handling.
- * Extracted from TownInterfaceScreen to improve code organization.
- * Refactored to use BaseModalManager for common functionality.
+ * Opens the visitor history list once the server has answered with fresh entries.
  */
-public class VisitorHistoryManager extends BaseModalManager {
-    private static final Logger LOGGER = LoggerFactory.getLogger(VisitorHistoryManager.class);
+public class VisitHistoryOpener {
+    private static final Logger LOGGER = LoggerFactory.getLogger(VisitHistoryOpener.class);
 
-    private record PendingOpen(
-            Screen parentScreen,
-            BlockPos blockPos,
-            String targetTab,
-            Consumer<BCModalGridScreen<VisitHistoryRecord>> onScreenClosed) {
+    private record PendingOpen(Screen parentScreen, BlockPos blockPos) {
     }
 
     private static PendingOpen pendingOpen;
@@ -45,24 +39,13 @@ public class VisitorHistoryManager extends BaseModalManager {
     /**
      * Requests fresh visit history from the server, then opens the screen when the response arrives.
      */
-    public static void showVisitorHistoryScreen(
-            Screen parentScreen,
-            BlockPos blockPos,
-            String targetTab,
-            Consumer<BCModalGridScreen<VisitHistoryRecord>> onScreenClosed) {
-
-        prepareParentScreen(parentScreen);
-
-        rememberPendingOpen(parentScreen, blockPos, targetTab, onScreenClosed);
+    static void request(Screen parentScreen, BlockPos blockPos) {
+        rememberPendingOpen(parentScreen, blockPos);
         PlatformAccess.getNetworkMessages().sendToServer(new VisitHistoryRequestPacket(blockPos));
     }
 
-    static void rememberPendingOpen(
-            Screen parentScreen,
-            BlockPos blockPos,
-            String targetTab,
-            Consumer<BCModalGridScreen<VisitHistoryRecord>> onScreenClosed) {
-        pendingOpen = new PendingOpen(parentScreen, blockPos, targetTab, onScreenClosed);
+    static void rememberPendingOpen(Screen parentScreen, BlockPos blockPos) {
+        pendingOpen = new PendingOpen(parentScreen, blockPos);
     }
 
     static boolean hasPendingOpen() {
@@ -108,33 +91,23 @@ public class VisitorHistoryManager extends BaseModalManager {
             return "Town-" + townId.toString().substring(0, 8);
         };
 
-        openVisitorHistoryScreen(
-                pending.parentScreen(),
-                visitHistory,
-                townNameLookup,
-                pending.blockPos(),
-                pending.onScreenClosed());
-    }
-
-    private static void openVisitorHistoryScreen(
-            Screen parentScreen,
-            List<VisitHistoryRecord> visitHistory,
-            Function<UUID, String> townNameLookup,
-            BlockPos townPos,
-            Consumer<BCModalGridScreen<VisitHistoryRecord>> onScreenClosed) {
-
         BCModalGridScreen<VisitHistoryRecord> visitorScreen = BCModalGridFactory.createVisitorHistoryScreen(
                 Component.literal("Town Visitor History"),
-                parentScreen,
+                pending.parentScreen(),
                 visitHistory,
-                createStandardCallback(parentScreen, onScreenClosed),
+                closed -> {
+                    // Tab data arrives through the normal sync; nothing to refresh on close.
+                },
                 townNameLookup,
-                townPos);
+                pending.blockPos());
 
         visitorScreen.withBackButtonText("Back")
                 .withTitleScale(1.0f)
                 .withRowHeight(20);
 
-        displayModal(visitorScreen);
+        if (PlatformAccess.getClient() != null
+                && PlatformAccess.getClient().getMinecraft() instanceof Minecraft minecraft) {
+            minecraft.setScreen(visitorScreen);
+        }
     }
 }

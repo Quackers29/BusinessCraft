@@ -9,7 +9,7 @@ import com.quackers29.businesscraft.entity.tourist.TouristLooks;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
 import com.quackers29.businesscraft.ui.screens.TouristScreen;
-import com.quackers29.businesscraft.ui.managers.BottomButtonManager;
+import com.quackers29.businesscraft.ui.screens.town.TownBottomBar;
 import com.quackers29.businesscraft.ui.screens.BaseTownScreen;
 import com.quackers29.businesscraft.ui.screens.platform.PlatformManagementScreenV2;
 import com.quackers29.businesscraft.ui.screens.town.ContractBoardScreen;
@@ -66,8 +66,8 @@ public final class ShowcaseNavigator {
                 return "town screen not open for set-tab";
             }
             screen.getTabPanel().setActiveTab(tab);
-            if (screen.getButtonManager() != null) {
-                screen.getButtonManager().updateBottomButtons(tab);
+            if (screen.getBottomBar() != null) {
+                screen.getBottomBar().updateBottomButtons(tab);
             }
             return null;
         }
@@ -226,7 +226,7 @@ public final class ShowcaseNavigator {
                     return true;
                 }
             }
-            BottomButtonManager manager = townScreen.getButtonManager();
+            TownBottomBar manager = townScreen.getBottomBar();
             if (manager == null) {
                 return false;
             }

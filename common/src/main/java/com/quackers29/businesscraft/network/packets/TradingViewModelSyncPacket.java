@@ -4,7 +4,7 @@ import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
-import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
+import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 

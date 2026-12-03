@@ -23,8 +23,6 @@ public class DebugConfig {
     // UI Management Systems (Milestone 3)
     public static final boolean UI_MANAGERS = false;
     public static final boolean SEARCH_RADIUS_MANAGER = false;
-    public static final boolean MODAL_MANAGERS = false;
-    public static final boolean TOWN_SCREEN_DEPENDENCIES = false;
     public static final boolean UI_RESOURCES_TAB = false;
     public static final boolean UI_GRID_BUILDER = false;
     public static final boolean UI_STANDARD_TAB_CONTENT = false;
@@ -129,14 +127,6 @@ public class DebugConfig {
             enabledSystems.append("  - SEARCH_RADIUS_MANAGER\n");
             anyEnabled = true;
         }
-        if (MODAL_MANAGERS) {
-            enabledSystems.append("  - MODAL_MANAGERS\n");
-            anyEnabled = true;
-        }
-        if (TOWN_SCREEN_DEPENDENCIES) {
-            enabledSystems.append("  - TOWN_SCREEN_DEPENDENCIES\n");
-            anyEnabled = true;
-        }
         if (TOWN_DATA_SYSTEMS) {
             enabledSystems.append("  - TOWN_DATA_SYSTEMS\n");
             anyEnabled = true;
@@ -238,10 +228,6 @@ public class DebugConfig {
         if (UI_MANAGERS)
             count++;
         if (SEARCH_RADIUS_MANAGER)
-            count++;
-        if (MODAL_MANAGERS)
-            count++;
-        if (TOWN_SCREEN_DEPENDENCIES)
             count++;
         if (TOWN_DATA_SYSTEMS)
             count++;

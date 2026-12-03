@@ -1,4 +1,4 @@
-package com.quackers29.businesscraft.ui.managers;
+package com.quackers29.businesscraft.data.cache;
 
 import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.api.ITownDataProvider;
@@ -6,7 +6,6 @@ import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
 import com.quackers29.businesscraft.client.ClientStateReset;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
-import com.quackers29.businesscraft.data.cache.TownDataCache;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import net.minecraft.world.item.Item;
@@ -19,7 +18,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Manages town data caching and provides consolidated access to cached data.
- * Extracted from TownInterfaceScreen to improve code organization.
  */
 public class TownDataCacheManager {
     private final TownDataCache dataCache;

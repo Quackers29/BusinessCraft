@@ -1,4 +1,4 @@
-package com.quackers29.businesscraft.ui.managers;
+package com.quackers29.businesscraft.ui.screens.town;
 
 import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
@@ -11,14 +11,13 @@ import org.slf4j.LoggerFactory;
 import java.util.function.Consumer;
 
 /**
- * Manages bottom button grid creation and configuration for the Town Interface.
- * Extracted from TownInterfaceScreen to improve code organization.
+ * The row of buttons under the town panel; its contents follow the active tab.
  */
-public class BottomButtonManager {
-    private static final Logger LOGGER = LoggerFactory.getLogger(BottomButtonManager.class);
+public class TownBottomBar {
+    private static final Logger LOGGER = LoggerFactory.getLogger(TownBottomBar.class);
 
-    // Button configuration interface
-    public interface ButtonActionHandler {
+    /** What the buttons do. */
+    public interface Actions {
         void onEditDetails();
 
         void onTradeResources();
@@ -41,7 +40,7 @@ public class BottomButtonManager {
     static final String TRADING_DISABLED_TOOLTIP = "Trading is disabled in config";
 
     private UIGridBuilder bottomButtonsGrid;
-    private final ButtonActionHandler actionHandler;
+    private final Actions actionHandler;
 
     // Screen positioning data
     private int screenLeftPos;
@@ -56,22 +55,11 @@ public class BottomButtonManager {
      * 
      * @param actionHandler Handler for button actions
      */
-    public BottomButtonManager(ButtonActionHandler actionHandler) {
+    public TownBottomBar(Actions actionHandler) {
         this.actionHandler = actionHandler;
     }
 
-    /**
-     * Updates the screen positioning for button calculations.
-     * 
-     * @param leftPos Screen left position
-     * @param topPos  Screen top position
-     * @param width   Screen width
-     * @param height  Screen height
-     */
-    public void updateScreenPosition(int leftPos, int topPos, int width, int height) {
-        updateScreenPosition(leftPos, topPos, width, height, 10, 30);
-    }
-
+    /** Where the panel sits, and the gap and height of the row below it. */
     public void updateScreenPosition(int leftPos, int topPos, int width, int height,
             int bottomGap, int bottomRowHeight) {
         this.screenLeftPos = leftPos;

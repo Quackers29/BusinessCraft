@@ -4,7 +4,7 @@ import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.BlockEntityHelper;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.town.viewmodel.TownInterfaceViewModel;
-import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
+import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
 import net.minecraft.world.level.block.Blocks;
 import com.quackers29.businesscraft.api.MenuTypeHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;

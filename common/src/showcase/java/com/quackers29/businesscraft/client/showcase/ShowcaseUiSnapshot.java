@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.client.showcase;
 
-import com.quackers29.businesscraft.ui.managers.BottomButtonManager;
+import com.quackers29.businesscraft.ui.screens.town.TownBottomBar;
 import com.quackers29.businesscraft.ui.screens.platform.PlatformManagementScreenV2;
 import com.quackers29.businesscraft.ui.screens.town.ContractBoardScreen;
 import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
@@ -51,7 +51,7 @@ public final class ShowcaseUiSnapshot {
     private static List<String> buttonIds(Screen screen) {
         List<String> ids = new ArrayList<>();
         if (screen instanceof TownInterfaceScreen town) {
-            BottomButtonManager manager = town.getButtonManager();
+            TownBottomBar manager = town.getBottomBar();
             if (manager != null && manager.getBottomButtonsGrid() != null) {
                 ids.addAll(manager.getBottomButtonsGrid().buttonIds());
             }

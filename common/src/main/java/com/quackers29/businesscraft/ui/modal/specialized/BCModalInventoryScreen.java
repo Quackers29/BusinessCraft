@@ -17,7 +17,7 @@ import com.quackers29.businesscraft.ui.util.ScreenNavigationHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
+import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 

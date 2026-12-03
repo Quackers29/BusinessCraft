@@ -1,39 +1,39 @@
 package com.quackers29.businesscraft.ui.screens;
 
-import com.quackers29.businesscraft.ui.util.ScreenLifecycleGuard;
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
+import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.ui.interfaces.ScreenRenderingCapabilities;
-import com.quackers29.businesscraft.ui.interfaces.ScreenEventCapabilities;
+import com.quackers29.businesscraft.data.cache.TownDataCache;
+import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
+import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
-import com.quackers29.businesscraft.ui.modal.core.BCPopupScreen;
+import com.quackers29.businesscraft.ui.components.basic.BCComponent;
+import com.quackers29.businesscraft.ui.components.basic.BCPanel;
+import com.quackers29.businesscraft.ui.components.basic.UIComponent;
 import com.quackers29.businesscraft.ui.components.containers.BCTabPanel;
 import com.quackers29.businesscraft.ui.layout.TownScreenLayout;
-import com.quackers29.businesscraft.ui.managers.*;
-import com.quackers29.businesscraft.data.cache.TownDataCache;
-import com.quackers29.businesscraft.api.ITownDataProvider;
+import com.quackers29.businesscraft.ui.modal.core.BCPopupScreen;
+import com.quackers29.businesscraft.ui.theme.UiTheme;
+import com.quackers29.businesscraft.ui.util.ScreenLifecycleGuard;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
+import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.quackers29.businesscraft.debug.DebugConfig;
-import java.util.function.Consumer;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Base class for town-related screens providing common functionality.
- * Extracted from TownInterfaceScreen to improve code reusability.
- * Refactored to use composite interfaces and reduce coupling.
+ * It owns the panel chrome, layout, tab memory, popup, rendering order, input
+ * routing and lifecycle; subclasses supply the tabs and the bottom button row.
  */
-public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends AbstractContainerScreen<T>
-        implements ScreenRenderingCapabilities,
-        ScreenEventCapabilities,
-        TownTabController.TabDataProvider {
+public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends AbstractContainerScreen<T> {
 
     /**
      * Helper to get Minecraft instance safely across platforms.
@@ -49,11 +49,6 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
 
     // Popup management
     protected BCPopupScreen activePopup = null;
-
-    // Manager instances - common to all town screens
-    protected TownScreenEventHandler eventHandler;
-    protected TownScreenRenderManager renderManager;
-    protected TownTabController tabController;
 
     // Cache management
     protected int updateCounter = 0;
@@ -89,14 +84,8 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         // Move the inventory label off-screen to hide it
         this.inventoryLabelY = 300; // Position it below the visible area
 
-        // Initialize cache management
         initializeCacheManager();
-
-        // Initialize common managers
-        initializeManagers();
-
-        // Initialize specific managers for subclasses
-        initializeSpecificManagers();
+        createControllers();
 
         DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "BaseTownScreen initialized: {}",
                 this.getClass().getSimpleName());
@@ -117,38 +106,31 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
     }
 
     /**
-     * Initializes common managers. Subclasses can override to customize.
+     * Builds the subclass controllers. Runs from the constructor, and again when the
+     * screen is shown after {@link #removed()} released them.
      */
-    protected void initializeManagers() {
-        // Event handler and render manager are initialized by subclasses
-        // since they need specific button action handlers
-        this.tabController = new TownTabController(this);
-    }
+    protected abstract void createControllers();
 
-    /**
-     * Template method for subclasses to initialize their specific managers.
-     * Called after common managers are initialized.
-     */
-    protected abstract void initializeSpecificManagers();
+    /** Builds the tabs for the current layout. */
+    protected abstract BCTabPanel createTabPanel();
+
+    /** Draws the button row under the panel. Only called once the tabs exist. */
+    protected abstract void renderBottomBar(GuiGraphics graphics, int mouseX, int mouseY);
+
+    protected abstract boolean clickBottomBar(double mouseX, double mouseY, int button);
 
     @Override
     protected void init() {
-        // Returning from a child screen reuses this instance after removed() released its managers.
-        lifecycle.init(() -> {
-            initializeManagers();
-            initializeSpecificManagers();
-        });
+        // Returning from a child screen reuses this instance after removed() released its controllers.
+        lifecycle.init(this::createControllers);
         super.init();
         applyTownLayout();
 
-        // Initialize tabs using the tab controller
-        this.tabPanel = tabController.initializeTabs();
+        this.tabPanel = createTabPanel();
 
         // Restore the last active tab after initialization
         restoreActiveTab();
 
-        // Allow subclasses to perform additional initialization
-        performAdditionalInit();
         onTownLayoutApplied();
     }
 
@@ -207,11 +189,6 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
     }
 
     /**
-     * Template method for subclasses to perform additional initialization.
-     */
-    protected abstract void performAdditionalInit();
-
-    /**
      * Saves the currently active tab for restoration after screen switches.
      */
     public void saveActiveTab() {
@@ -231,10 +208,6 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         }
     }
 
-    // ===== Common Interface Implementations =====
-
-    // SoundHandler implementation
-    @Override
     public void playButtonClickSound() {
         com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
         if (clientHelper != null) {
@@ -252,116 +225,83 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         this.activePopup = popup;
     }
 
-    // ModalStateProvider implementation
-    @Override
     public BCPopupScreen getActivePopup() {
         return activePopup;
     }
 
-    @Override
     public BCTabPanel getTabPanel() {
         return tabPanel;
     }
 
-    /**
-     * Gets the tab controller instance.
-     * 
-     * @return The tab controller
-     */
-    public TownTabController getTabController() {
-        return tabController;
-    }
-
-    // CacheUpdateProvider implementation
-    @Override
     public TownDataCacheManager getCacheManager() {
         return cacheManager;
     }
 
-    @Override
-    public int getUpdateCounter() {
-        return updateCounter;
-    }
-
-    @Override
-    public void setUpdateCounter(int counter) {
-        this.updateCounter = counter;
-    }
-
-    @Override
-    public int getRefreshInterval() {
-        return REFRESH_INTERVAL;
-    }
-
-    // ScreenLayoutProvider implementation
-    @Override
     public int getLeftPos() {
         return this.leftPos;
     }
 
-    @Override
     public int getTopPos() {
         return this.topPos;
     }
 
-    @Override
     public int getImageWidth() {
         return this.imageWidth;
     }
 
-    @Override
     public int getImageHeight() {
         return this.imageHeight;
     }
 
-    @Override
-    public Font getFont() {
-        return this.font;
-    }
-
-    @Override
-    public Component getTitle() {
-        return this.title;
-    }
-
-    @Override
-    public void renderBackground(GuiGraphics graphics) {
-        super.renderBackground(graphics);
-    }
-
-    @Override
-    public void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        super.renderTooltip(graphics, mouseX, mouseY);
-    }
-
-    // TabDataProvider implementation
-    @Override
     public int getScreenPadding() {
         return 10; // Standard screen padding
     }
 
-    @Override
     public void addRenderableWidget(Button widget) {
         super.addRenderableWidget(widget);
     }
 
-    /**
-     * Returns this screen as the tab content provider.
-     * Subclasses can override if they need to provide a different implementation.
-     */
-    @Override
-    public Object getTabContentProvider() {
-        return this;
-    }
-
-    // ===== Common Rendering =====
+    // ===== Rendering =====
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        // Delegate all rendering to the render manager
-        if (renderManager != null) {
-            renderManager.render(graphics, mouseX, mouseY, partialTicks);
+        refreshCachePeriodically();
+        renderPanel(graphics);
+
+        if (tabPanel != null) {
+            tabPanel.render(graphics, tabPanel.getX(), tabPanel.getY(), mouseX, mouseY);
+            renderBottomBar(graphics, mouseX, mouseY);
         }
+
+        graphics.drawString(this.font, this.title, leftPos + imageWidth / 2 - this.font.width(this.title) / 2,
+                topPos - getTitleMarginAbove(), UiTheme.GOLD, false);
+
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 100); // Move tooltips to front layer
+        renderTooltip(graphics, mouseX, mouseY);
+        graphics.pose().popPose();
+
+        // Popups last so they sit above everything; they handle their own depth.
+        if (activePopup != null && activePopup.isVisible()) {
+            activePopup.render(graphics, 0, 0, mouseX, mouseY);
+        }
+    }
+
+    private void refreshCachePeriodically() {
+        if (++updateCounter >= REFRESH_INTERVAL) {
+            updateCounter = 0;
+            cacheManager.invalidateCache();
+        }
+    }
+
+    /** Dimmed world, then the panel fill and its frame. */
+    private void renderPanel(GuiGraphics graphics) {
+        renderBackground(graphics);
+        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, UiTheme.PANEL);
+        graphics.hLine(leftPos, leftPos + imageWidth - 1, topPos, UiTheme.BORDER);
+        graphics.hLine(leftPos, leftPos + imageWidth - 1, topPos + imageHeight - 1, UiTheme.BORDER);
+        graphics.vLine(leftPos, topPos, topPos + imageHeight - 1, UiTheme.BORDER);
+        graphics.vLine(leftPos + imageWidth - 1, topPos, topPos + imageHeight - 1, UiTheme.BORDER);
     }
 
     @Override
@@ -369,58 +309,109 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         // Background rendering is handled in render() method
     }
 
-    // ===== Common Event Handling =====
+    // ===== Input: popup first, then tabs, then the bottom row, then vanilla =====
+
+    private BCPopupScreen visiblePopup() {
+        return activePopup != null && activePopup.isVisible() ? activePopup : null;
+    }
+
+    /** The visible components inside the selected tab. */
+    private List<BCComponent> activeTabChildren() {
+        List<BCComponent> children = new ArrayList<>();
+        BCPanel panel = tabPanel == null ? null : tabPanel.getTabPanel(tabPanel.getActiveTabId());
+        if (panel != null) {
+            for (UIComponent child : panel.getChildren()) {
+                if (child instanceof BCComponent component && component.isVisible()) {
+                    children.add(component);
+                }
+            }
+        }
+        return children;
+    }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (eventHandler != null) {
-            return eventHandler.handleMouseClicked(mouseX, mouseY, button,
-                    b -> super.mouseClicked(mouseX, mouseY, b));
+        BCPopupScreen popup = visiblePopup();
+        if (popup != null && popup.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (tabPanel != null && tabPanel.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (clickBottomBar(mouseX, mouseY, button)) {
+            playButtonClickSound();
+            return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (eventHandler != null) {
-            return eventHandler.handleMouseDragged(mouseX, mouseY, button, dragX, dragY,
-                    b -> super.mouseDragged(mouseX, mouseY, b, dragX, dragY));
+        BCPopupScreen popup = visiblePopup();
+        if (popup != null && popup.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
+            return true;
+        }
+        if (tabPanel != null) {
+            // The resources list needs drags forwarded to its scrollbar
+            if ("resources".equals(tabPanel.getActiveTabId())) {
+                for (BCComponent child : activeTabChildren()) {
+                    if (child.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
+                        return true;
+                    }
+                }
+            }
+            if (tabPanel.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
+                return true;
+            }
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (eventHandler != null) {
-            return eventHandler.handleMouseReleased(mouseX, mouseY, button,
-                    b -> super.mouseReleased(mouseX, mouseY, b));
+        if (tabPanel != null && tabPanel.mouseReleased(mouseX, mouseY, button)) {
+            return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (eventHandler != null) {
-            return eventHandler.handleMouseScrolled(mouseX, mouseY, delta,
-                    d -> super.mouseScrolled(mouseX, mouseY, d));
+        BCPopupScreen popup = visiblePopup();
+        if (popup != null && popup.mouseScrolled(mouseX, mouseY, delta)) {
+            return true;
+        }
+        for (BCComponent child : activeTabChildren()) {
+            if (child.mouseScrolled(mouseX, mouseY, delta)) {
+                return true;
+            }
+        }
+        if (tabPanel != null && tabPanel.mouseScrolled(mouseX, mouseY, delta)) {
+            return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (eventHandler != null) {
-            return eventHandler.handleKeyPressed(keyCode, scanCode, modifiers,
-                    k -> super.keyPressed(k, scanCode, modifiers));
+        BCPopupScreen popup = visiblePopup();
+        if (popup != null) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                return popup.keyPressed(keyCode, scanCode, modifiers);
+            }
+            // A text input popup swallows every other key, so "e" cannot close the screen under it
+            if (popup.keyPressed(keyCode, scanCode, modifiers) || popup.isInputPopup()) {
+                return true;
+            }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char c, int modifiers) {
-        if (eventHandler != null) {
-            return eventHandler.handleCharTyped(c, modifiers,
-                    ch -> super.charTyped(ch, modifiers));
+        BCPopupScreen popup = visiblePopup();
+        if (popup != null && popup.charTyped(c, modifiers)) {
+            return true;
         }
         return super.charTyped(c, modifiers);
     }
@@ -458,75 +449,13 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         lifecycle.removed(() -> {
             try {
                 saveActiveTab();
-                performSafeCleanup();
+                activePopup = null;
+                performAdditionalCleanup();
             } catch (Exception e) {
                 LOGGER.error("Error during screen cleanup", e);
             }
         });
         super.removed();
-    }
-
-    /**
-     * Performs safe cleanup of all resources.
-     */
-    private void performSafeCleanup() {
-        DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Starting cleanup for {}",
-                this.getClass().getSimpleName());
-
-        // Clean up managers
-        cleanupManagers();
-
-        // Clean up modals and popups
-        cleanupUIComponents();
-
-        // Allow subclasses to perform additional cleanup
-        performAdditionalCleanup();
-
-        DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Cleanup completed for {}",
-                this.getClass().getSimpleName());
-    }
-
-    /**
-     * Safely cleans up all manager instances.
-     */
-    private void cleanupManagers() {
-        safeCleanup(tabController, "TabController", TownTabController::cleanup);
-        // Note: RenderManager and EventHandler don't currently have cleanup methods
-        // but this provides a place to add them in the future if needed
-        safeCleanup(renderManager, "RenderManager", mgr -> {
-            DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "RenderManager cleanup placeholder");
-        });
-        safeCleanup(eventHandler, "EventHandler", mgr -> {
-            DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "EventHandler cleanup placeholder");
-        });
-    }
-
-    /**
-     * Cleans up UI components like modals and popups.
-     */
-    private void cleanupUIComponents() {
-        if (activePopup != null) {
-            DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Closing active popup");
-            activePopup = null;
-        }
-    }
-
-    /**
-     * Safely executes cleanup actions with error handling.
-     * 
-     * @param resource      The resource to clean up
-     * @param resourceName  Name for logging
-     * @param cleanupAction The cleanup action to perform
-     */
-    private <T> void safeCleanup(T resource, String resourceName, Consumer<T> cleanupAction) {
-        if (resource != null) {
-            try {
-                cleanupAction.accept(resource);
-                DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "{} cleanup completed", resourceName);
-            } catch (Exception e) {
-                LOGGER.warn("Failed to cleanup {}: {}", resourceName, e.getMessage());
-            }
-        }
     }
 
     /**
