@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.config.ResearchConfig;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.data.parsers.Effect;
 import com.quackers29.businesscraft.production.UpgradeNode;
@@ -38,7 +39,7 @@ public class UpgradeStatusViewModelBuilder {
         }
 
         TownUpgradeComponent upgrades = town.getUpgrades();
-        Map<String, UpgradeStatusViewModel.UpgradeDisplayInfo> upgradeInfo = new HashMap<>();
+        Map<String, UpgradeStatusViewModel.UpgradeDisplayInfo> upgradeInfo = new LinkedHashMap<>();
         
         List<String> unlockedIds = new ArrayList<>();
         List<String> researchableIds = new ArrayList<>();
@@ -50,7 +51,7 @@ public class UpgradeStatusViewModelBuilder {
         Map<String, Float> aiScores = upgrades.getAiScores();
 
         // SERVER-SIDE CALCULATION: Research speed multiplier
-        float researchSpeed = calculateResearchSpeed(town, upgrades);
+        float researchSpeed = upgrades.getResearchSpeed();
 
         // Process each upgrade node from the server's config (SERVER-SIDE CONFIG ACCESS)
         for (UpgradeNode node : UpgradeRegistry.getAll()) {
@@ -175,7 +176,7 @@ public class UpgradeStatusViewModelBuilder {
 
     private static UpgradeStatusViewModel createEmptyViewModel() {
         return new UpgradeStatusViewModel(
-            new HashMap<>(),
+            new LinkedHashMap<>(),
             new ArrayList<>(),
             new ArrayList<>(),
             new ArrayList<>(),
@@ -191,27 +192,6 @@ public class UpgradeStatusViewModelBuilder {
      * SERVER-SIDE: Calculates the current research speed multiplier based on unlocked upgrades.
      * This replaces the client-side calculation in TownDataCacheManager.getCachedResearchSpeed()
      */
-    private static float calculateResearchSpeed(Town town, TownUpgradeComponent upgrades) {
-        float speed = 1.0f;
-        Set<String> unlockedNodes = upgrades.getUnlockedNodes();
-        
-        if (unlockedNodes != null) {
-            for (String uid : unlockedNodes) {
-                UpgradeNode unode = UpgradeRegistry.get(uid);
-                if (unode != null) {
-                    int ulvl = upgrades.getUpgradeLevel(uid);
-                    for (Effect eff : unode.getEffects()) {
-                        if ("research".equals(eff.getTarget())) {
-                            speed += unode.calculateEffectValue(eff, ulvl);
-                        }
-                    }
-                }
-            }
-        }
-        
-        return Math.max(0.1f, speed);
-    }
-
     /**
      * SERVER-SIDE: Formats research speed tooltip with breakdown of all contributing upgrades.
      * This replaces the client-side calculation in TownDataCacheManager.getResearchSpeedTooltip()
@@ -243,6 +223,11 @@ public class UpgradeStatusViewModelBuilder {
             }
         }
         
+        float pace = (float) ResearchConfig.get().speedMultiplier;
+        if (pace != 1.0f) {
+            sb.append("\nServer pace: x").append(String.format("%.2f", pace));
+        }
+
         return sb.toString();
     }
 

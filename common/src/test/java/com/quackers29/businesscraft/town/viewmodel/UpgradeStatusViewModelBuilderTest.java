@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.production.UpgradeRegistry;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
 
@@ -40,10 +41,15 @@ class UpgradeStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         assertTrue(affordable.canResearch());
     }
 
-    /** Regression: the shipped "tourism" requirement was listed as a spendable cost. */
+    /** Regression: a "tourism" requirement was listed as a spendable cost. */
     @Test
-    void tourismIsARequirementAndNotACost() {
-        UpgradeStatusViewModel.UpgradeDisplayInfo popCap = build().getUpgradeInfo("pop_cap_upgrade");
+    void tourismIsARequirementAndNotACost() throws Exception {
+        env.writeCsv("upgrades.csv", "node_id,category,display_name,repeat,prereq_nodes,benefit_description,"
+                + "research_minutes,required_items,effects\n"
+                + "homes,general,Homes,,,d,1,wood:200;tourism:2,stat:pop_cap:100\n");
+        UpgradeRegistry.load();
+
+        UpgradeStatusViewModel.UpgradeDisplayInfo popCap = build().getUpgradeInfo("homes");
         assertEquals("Wood: 200", popCap.getCostsText());
         assertEquals("Tourism: 2", popCap.getRequirementsText());
     }
@@ -59,7 +65,7 @@ class UpgradeStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         assertTrue(vm.getUpgradeInfo("woodcutting_basic").isCurrentResearch());
         assertEquals("Researching...", vm.getUpgradeInfo("woodcutting_basic").getStatusText());
         assertEquals("Researching: Woodcutting (0%)", vm.getCurrentResearchStatus());
-        assertEquals("30.0 seconds", vm.getUpgradeInfo("woodcutting_basic").getResearchTimeText());
+        assertEquals("40.0 minutes", vm.getUpgradeInfo("woodcutting_basic").getResearchTimeText());
         assertEquals("Research Speed: 100%", vm.getResearchSpeedText());
     }
 }

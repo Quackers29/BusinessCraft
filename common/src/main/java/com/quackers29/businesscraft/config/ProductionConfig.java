@@ -15,6 +15,12 @@ public final class ProductionConfig implements ConfigDomain {
     }
 
     public boolean enabled = false;
+    /** Global pace dial: every recipe in productions.csv runs this many times as fast. */
+    public double speedMultiplier = 1.0;
+    /** Towns with this population or less use no food and cannot starve. 0 lets a town starve empty. */
+    public int minPopForUpkeep = 5;
+    /** Villagers lost for each food cycle a town cannot pay. */
+    public int starvationPopulationLoss = 1;
     public int dailyTickInterval = 24000;
     public int minStockPercent = 60;
     public int excessStockPercent = 80;
@@ -27,6 +33,9 @@ public final class ProductionConfig implements ConfigDomain {
     @Override
     public void read(ConfigReader in) {
         enabled = in.bool("production.enabled", enabled);
+        speedMultiplier = in.positiveDecimal("production.speedMultiplier", speedMultiplier);
+        minPopForUpkeep = in.nonNegativeInt("production.minPopForUpkeep", minPopForUpkeep);
+        starvationPopulationLoss = in.nonNegativeInt("production.starvationPopulationLoss", starvationPopulationLoss);
         dailyTickInterval = in.positiveInt("production.dailyTickInterval", dailyTickInterval);
         minStockPercent = in.integer("production.minStockPercent", minStockPercent);
         excessStockPercent = in.integer("production.excessStockPercent", excessStockPercent);
@@ -39,6 +48,12 @@ public final class ProductionConfig implements ConfigDomain {
     public void write(ConfigWriter out) {
         out.set("production.enabled", enabled,
                 " Run the production recipes in productions.csv for every town");
+        out.set("production.speedMultiplier", speedMultiplier,
+                " Global production pace. 2.0 runs every recipe in productions.csv twice as fast (food use and tourist generation included), 0.5 half as fast");
+        out.set("production.minPopForUpkeep", minPopForUpkeep,
+                " Towns with this population or less use no food and cannot starve. 0 lets starvation empty a town");
+        out.set("production.starvationPopulationLoss", starvationPopulationLoss,
+                " Villagers a town loses each time it cannot pay a food cycle. Starvation stops at minPopForUpkeep. 0 turns deaths off");
         out.set("production.dailyTickInterval", dailyTickInterval,
                 " Ticks that count as one day. Sets how long the research AI waits for resources before settling for a cheaper upgrade, and the per-hour rates shown in the Resources tab");
         out.set("production.minStockPercent", minStockPercent,

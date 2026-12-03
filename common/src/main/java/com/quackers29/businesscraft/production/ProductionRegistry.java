@@ -9,6 +9,7 @@ import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -28,7 +29,8 @@ public class ProductionRegistry {
     private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs";
 
     public static void load() {
-        Map<String, ProductionRecipe> loaded = new HashMap<>();
+        // Insertion order is the CSV row order, which recipes run and are listed in
+        Map<String, ProductionRecipe> loaded = new LinkedHashMap<>();
         ValidationReport report = ValidationReport.current();
 
         for (CsvConfig.Row row : CsvConfig.readTable(PlatformAccess.platform.getConfigDirectory(), CONFIG_FILE_NAME,

@@ -6,6 +6,38 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Slow real-minute retune of the bundled CSVs (master plan M2.7, M2.8, M2.17)
+
+Existing worlds keep their own CSV files; delete `productions.csv` and `upgrades.csv` from `config/businesscraft/` to get the new defaults.
+
+#### Added
+- Tests that every bundled upgrade cost fits in storage, and that an isolated town on each biome kit keeps progressing over 60 in-game days.
+
+#### Changed
+- Bundled production and research timings are much slower, in real minutes, so an unattended town develops over many in-game days (20 minutes each). Food is eaten and taxes paid once a day, a villager arrives about every two days, a visitor attempt is every 3 minutes, and research takes 20 to 80 minutes before level scaling. Use `production.speedMultiplier` and `research.speedMultiplier` to speed it up.
+- Upgrade costs are retuned so all of them fit in storage (woodcutting, sawmill, research speed and work units could never be paid before).
+- The sawmill runs while wood is above 20% of the cap (was above `minStockPercent`).
+- The `--production` showcase world and the headless production simulation run both pace dials at 20.
+- Farming uses work units instead of making food for free, and `farming_basic` is priced in work units. Every settlement now makes work units from the start; `work_units` (now "Organised Labour") speeds them up and raises the cap. No starting food is added.
+- A work unit recipe fills up to `wu_cap` instead of stalling when one cycle would overshoot it.
+- `upgrades.csv` costs may name `wu`.
+- `pop_cap_upgrade` costs wood only; the 2 tourist arrivals requirement is gone, so a town nobody visits can raise its population cap.
+
+### Economy mechanics fixes (master plan M2.5, M2.6, M2.9, M2.10)
+
+#### Added
+- Pace dials `production.speedMultiplier` and `research.speedMultiplier` (default 1.0). The production dial covers every recipe in `productions.csv`, food use and tourist generation included.
+- `production.minPopForUpkeep` (default 5): towns with this population or less use no food and cannot starve. 0 lets starvation empty a town.
+- `production.starvationPopulationLoss` (default 1): villagers lost per missed food cycle; 0 turns deaths off.
+
+#### Fixed
+- Time past a completed production cycle now carries into the next one, so recipes run at their `productions.csv` rate instead of being rounded up to whole seconds. A cycle shorter than a second completes several times per step (bundled `sawmill` and `farming` now run at their written rates). The production event log writes one row per recipe per step with the summed amounts.
+- The research speed shown in the Upgrades tab is the speed research actually runs at (town bonuses, `research.minSpeedModifier` floor and global dial).
+- Recipes run, and recipes and upgrades are listed, in the row order of `productions.csv` and `upgrades.csv` instead of a random-looking order.
+
+#### Changed
+- Each level of a repeatable `storage_cap_*` upgrade adds its capacity on top of the earlier levels (bundled `cap_upgrade`: 4000, 8800, 14560, ...). Other repeatable effects still replace the previous level's value.
+
 ### Config validate, reload and CSV hot-reload (master plan M2.3, M2.4)
 
 #### Added

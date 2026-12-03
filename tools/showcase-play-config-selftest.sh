@@ -41,6 +41,8 @@ expect production enabled true
 expect research enabled true
 expect trading enabled false
 expect general defaultBorderRadius 10
+expect production speedMultiplier 20.0
+expect research speedMultiplier 20.0
 
 [[ "$FAILED" -eq 0 ]] || exit 1
 echo "showcase-play production config self-test passed"

@@ -23,6 +23,11 @@ public final class ShowcaseProductionLayout {
      * which is this layout's spacing.
      */
     public static final int BORDER_RADIUS = 10;
+    /**
+     * Showcase-only {@code production.speedMultiplier} and {@code research.speedMultiplier}. The bundled
+     * CSVs are paced over many in-game days; this brings that down to something that can be watched.
+     */
+    public static final int PACE = 20;
     /** Centre-to-centre spacing. About a 20-block walk, and not inside another town's border. */
     public static final int MIN_TOWN_DISTANCE = 20;
     /** Vanilla signs hold four lines of at most 15 characters in the default font. */
@@ -74,11 +79,11 @@ public final class ShowcaseProductionLayout {
                             new Stock("money", 70)),
                     50, List.of(),
                     List.of("HIGHMARK", "Mid-game town", "Many upgrades,", "research active")),
-            new TownSpec("Hungerford", 20, -20, 60, "Starving: min-stock blocks",
+            new TownSpec("Hungerford", 20, -20, 60, "Starving: sawmill blocked",
                     List.of(new Unlock("sawmill_basic", 1), new Unlock("work_units", 1)),
                     List.of(new Stock("food", 6), new Stock("wood", 12), new Stock("money", 5)),
                     5, List.of("farming", "woodcutting"),
-                    List.of("HUNGERFORD", "Starving town", "Low food: sad,", "min-stock fails")));
+                    List.of("HUNGERFORD", "Starving town", "Low food: sad,", "no sawmill")));
 
     public static final int STARTER = 0;
     public static final int FARM = 1;

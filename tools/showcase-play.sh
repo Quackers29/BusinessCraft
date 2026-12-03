@@ -177,7 +177,8 @@ write_server_properties() {
 
 # Config of the production world. The server's own config dir is the only place it is written;
 # it is the bundled businesscraft.toml with [production], [research] and [contracts] switched on,
-# and general.defaultBorderRadius set to the showcase spacing (ShowcaseProductionLayout.BORDER_RADIUS).
+# general.defaultBorderRadius set to the showcase spacing (ShowcaseProductionLayout.BORDER_RADIUS), and both
+# pace dials raised (ShowcaseProductionLayout.PACE) so the slow bundled timings can be watched.
 # A marker lets a later plain start remove that file. The four CSVs are copied over whatever is
 # already there: CsvConfig.ensureInstalled leaves an existing file alone, so a pre-bundled run dir
 # would otherwise keep feeding the seeder the old ids. Bundled defaults and CSVs are not edited.
@@ -209,6 +210,10 @@ write_server_config() {
                 (section == "[production]" || section == "[research]" || section == "[contracts]") \
                     && /^[ \t]*enabled[ \t]*=/ {
                     sub(/=.*/, "= true")
+                }
+                (section == "[production]" || section == "[research]") \
+                    && /^[ \t]*speedMultiplier[ \t]*=/ {
+                    sub(/=.*/, "= 20.0")
                 }
                 section == "[general]" && /^[ \t]*defaultBorderRadius[ \t]*=/ {
                     sub(/=.*/, "= 10")

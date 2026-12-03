@@ -87,6 +87,28 @@ class BundledConfigTest {
     }
 
     @Test
+    void popCapUpgrade_needsNoTouristArrivals() {
+        env.loadBundledRegistries();
+
+        assertEquals(java.util.List.of("wood"), UpgradeRegistry.get("pop_cap_upgrade").getCosts().stream()
+                .map(cost -> cost.resourceId).toList());
+    }
+
+    @Test
+    void farming_needsWorkUnits_andEverySettlementMakesThem() {
+        env.loadBundledRegistries();
+
+        assertTrue(ProductionRegistry.get("farming").getInputs().stream()
+                .anyMatch(input -> input.resourceId.equals("wu")), "farming must not make food for free");
+        assertEquals(java.util.List.of("wu"), UpgradeRegistry.get("farming_basic").getCosts().stream()
+                .map(cost -> cost.resourceId).toList());
+        var settlement = UpgradeRegistry.get("basic_settlement").getEffects();
+        for (String effect : java.util.List.of("work_unit_production", "wu_cap", "farming_basic")) {
+            assertTrue(settlement.stream().anyMatch(e -> e.getTarget().equals(effect)), effect);
+        }
+    }
+
+    @Test
     void bundledToml_hasNoDeadTickIntervalAndCommentsAboveKeys() throws Exception {
         String toml = new String(BundledConfigTest.class
                 .getResourceAsStream("/assets/businesscraft/config/businesscraft.toml").readAllBytes());

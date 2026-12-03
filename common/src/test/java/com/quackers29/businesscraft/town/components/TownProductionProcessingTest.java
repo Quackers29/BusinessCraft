@@ -29,13 +29,13 @@ import static org.junit.jupiter.api.Assertions.*;
  * stalls, starvation, special outputs (pop, tourist, wu, stat) and NBT.
  *
  * Recipes advance in steps of {@link CoarseStep#TICKS} game ticks, so the helpers count steps. Cycle
- * times in the test CSVs are chosen half a step below a whole number of steps.
+ * times in the test CSVs are whole numbers of steps unless the test is about overshoot.
  */
 class TownProductionProcessingTest {
 
     private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
     /** 6 steps. */
-    private static final String SIX = "0.0917";
+    private static final String SIX = "0.1";
 
     @TempDir
     Path tempDir;
@@ -55,6 +55,7 @@ class TownProductionProcessingTest {
         env.loadBundledItems(); // wood, food, money, planks, ...
         ProductionConfig.get().minStockPercent = 60;
         ProductionConfig.get().excessStockPercent = 80;
+        ProductionConfig.get().minPopForUpkeep = 0;
         town = new Town(UUID.fromString("44444444-4444-4444-4444-444444444444"), new BlockPos(0, 64, 0), "ProcTown");
         comp = town.getProduction();
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
@@ -354,12 +355,14 @@ class TownProductionProcessingTest {
 
         tick(6);
         assertEquals(5, town.getWorkUnits());
+        tick(6);
+        assertEquals(7, town.getWorkUnits(), "the second cycle fills the 2 units of room");
         tick(12);
-        assertEquals(5, town.getWorkUnits(), "5 + 5 > wu_cap 7 stalls");
+        assertEquals(7, town.getWorkUnits(), "a full cap stalls");
 
         unlock("use");
         tick(6);
-        assertEquals(2, town.getWorkUnits() , "make stalled, use consumed 3");
+        assertEquals(4, town.getWorkUnits(), "make stalled, use consumed 3");
         assertEquals(1, count("wood"));
     }
 
@@ -569,6 +572,21 @@ class TownProductionProcessingTest {
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         tick(6);
         assertEquals(1, count("wood"));
+    }
+
+    @Test
+    void workUnits_fillUpToTheCap_whenOneCycleMakesMoreThanFits() throws Exception {
+        recipes("labour,Labour," + SIX + ",,,wu:1*pop\n");
+        unlock("labour");
+        town.getUpgrades().addFlatModifier("wu_cap", 20f);
+        town.setPopulation(50);
+
+        tick(6);
+        assertEquals(20, town.getWorkUnits(), "a populous town must not stall on its own output");
+
+        town.addWorkUnits(-5);
+        tick(6);
+        assertEquals(20, town.getWorkUnits());
     }
 
     @Test

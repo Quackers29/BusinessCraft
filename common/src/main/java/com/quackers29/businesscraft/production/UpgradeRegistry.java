@@ -20,7 +20,8 @@ public class UpgradeRegistry {
             + "research_minutes,required_items,effects";
 
     public static void load() {
-        Map<String, UpgradeNode> loaded = new HashMap<>();
+        // Insertion order is the CSV row order, which upgrades are listed in
+        Map<String, UpgradeNode> loaded = new LinkedHashMap<>();
         ValidationReport report = ValidationReport.current();
 
         for (CsvConfig.Row row : CsvConfig.readTable(PlatformAccess.platform.getConfigDirectory(), UPGRADES_FILE,

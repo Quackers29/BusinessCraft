@@ -164,8 +164,8 @@ public final class ConfigValidator {
             for (ResourceAmount cost : costs) {
                 String resId = cost.resourceId;
                 boolean requirement = REQUIREMENT_ONLY.contains(resId) || resId.startsWith("tourism_");
-                if (!isItem(resId) && !requirement) {
-                    report.error(UPGRADES, id, "cost '" + resId + "' is not a resource in " + ITEMS);
+                if (!isItem(resId) && !resId.equals("wu") && !requirement) {
+                    report.error(UPGRADES, id, "cost '" + resId + "' is not a resource in " + ITEMS + " (nor wu)");
                 }
             }
         }

@@ -1,13 +1,13 @@
 node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects
-basic_settlement,housing,Basic Settlement,,,Unlocks basic survival,0,,stat:pop_cap:100;stat:tourist_cap:5;stat:storage_cap_all:2000;stat:happiness:50;unlock:tourism;unlock:population_maintenance;unlock:population_growth;unlock:taxes;grant:farming_basic
-farming_basic,farming,Farming,,basic_settlement,Starts food production,0.5,food:100,unlock:farming
-woodcutting_basic,woodcutting,Woodcutting,,basic_settlement,Starts wood production,0.5,food:3000,unlock:woodcutting
-sawmill_basic,woodcutting,Sawmill,,woodcutting_basic,Starts plank production,0.5,food:4000,unlock:sawmill
-cap_upgrade,general,Cap upgrade,max=5;cost=1.1;benefit=1.2,,,0.5,wood:250,stat:storage_cap_all:4000
-farming_advanced,farming,Farming Advanced,max=5;cost=1.2,farming_basic,Improved food production,0.5,planks:150,speed:farming:0.5
-pop_cap_upgrade,general,Pop Cap Upgrade,max=infinite;cost=1.2,basic_settlement,Improved Pop Cap,0.5,wood:200;tourism:2,stat:pop_cap:100
-tourism_basic,general,Tourism,,basic_settlement,Tourism,0.5,money:100,unlock:tourism
-border_expansion,general,Border Expansion,max=5;cost=2;benefit=2,basic_settlement,Expand border,0.5,wood:2,stat:border:2;unlock:border_expansion_production
-research_basic,general,Research Basic,,basic_settlement,Research speed boost,0.25,wood:2000,stat:research:0.25
-work_units,general,Work Unit Production,,basic_settlement,Work Unit Production,0.5,wood:3000,unlock:work_unit_production;stat:wu_cap:1000
-work_unit_upgrade,general,Work Unit Upgrade,max=5;cost=1.2;benefit=1.2,work_units,Work Unit Upgrade,0.5,wood:200,speed:work_unit_production:0.2;stat:wu_cap:1000
+basic_settlement,housing,Basic Settlement,,,Unlocks basic survival,0,,stat:pop_cap:100;stat:tourist_cap:5;stat:storage_cap_all:2000;stat:happiness:50;stat:wu_cap:200;unlock:work_unit_production;unlock:tourism;unlock:population_maintenance;unlock:population_growth;unlock:taxes;grant:farming_basic
+farming_basic,farming,Farming,,basic_settlement,Starts food production,20,wu:50,unlock:farming
+woodcutting_basic,woodcutting,Woodcutting,,basic_settlement,Starts wood production,40,food:400,unlock:woodcutting
+sawmill_basic,woodcutting,Sawmill,,woodcutting_basic,Starts plank production,60,food:200;wood:100,unlock:sawmill
+cap_upgrade,general,Cap upgrade,max=5;cost=1.1;benefit=1.2,,,60,wood:300,stat:storage_cap_all:4000
+farming_advanced,farming,Farming Advanced,max=5;cost=1.2,farming_basic,Improved food production,60,planks:40,speed:farming:0.5
+pop_cap_upgrade,general,Pop Cap Upgrade,max=infinite;cost=1.2,basic_settlement,Improved Pop Cap,60,wood:200,stat:pop_cap:100
+tourism_basic,general,Tourism,,basic_settlement,Tourism,30,money:80,unlock:tourism
+border_expansion,general,Border Expansion,max=5;cost=2;benefit=2,basic_settlement,Expand border,80,wood:40,stat:border:2;unlock:border_expansion_production
+research_basic,general,Research Basic,,basic_settlement,Research speed boost,40,wood:200,stat:research:0.25
+work_units,general,Organised Labour,,basic_settlement,Faster work units,40,wood:150,speed:work_unit_production:0.25;stat:wu_cap:300
+work_unit_upgrade,general,Work Unit Upgrade,max=5;cost=1.2;benefit=1.2,work_units,Work Unit Upgrade,60,wood:150,speed:work_unit_production:0.2;stat:wu_cap:300

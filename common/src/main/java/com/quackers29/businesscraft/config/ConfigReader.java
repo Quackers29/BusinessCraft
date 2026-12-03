@@ -67,6 +67,14 @@ public final class ConfigReader {
         return value;
     }
 
+    public int nonNegativeInt(String key, int fallback) {
+        int value = integer(key, fallback);
+        if (value < 0) {
+            return reject(key + "=" + value + " must be non-negative", fallback);
+        }
+        return value;
+    }
+
     public double decimal(String key, double fallback) {
         Object raw = source.apply(key);
         if (raw == null) {

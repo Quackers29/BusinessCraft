@@ -61,7 +61,7 @@ class ConfigSurfaceTest {
 
         assertEquals(bundled, read);
         assertEquals(bundled, written);
-        assertTrue(bundled.size() >= 60 && bundled.size() <= 75, "owner-facing keys: " + bundled.size());
+        assertTrue(bundled.size() >= 60 && bundled.size() <= 80, "owner-facing keys: " + bundled.size());
     }
 
     @Test

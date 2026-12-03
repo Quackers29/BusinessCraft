@@ -109,13 +109,13 @@ class TownUpgradeModifiersTest {
     @Test
     void repeatableNode_withBenefitMultiplier_replacesRatherThanAdds() {
         bundled();
-        // cap_upgrade: 5:1.1:1.2, storage_cap_all:4000 -> base * 1.2^(level-1)
-        up.unlockNode("cap_upgrade");
-        assertEquals(4000f, up.getModifier("storage_cap_all"), 1e-2f);
-        up.unlockNode("cap_upgrade");
-        assertEquals(4800f, up.getModifier("storage_cap_all"), 1e-2f);
-        up.unlockNode("cap_upgrade");
-        assertEquals(5760f, up.getModifier("storage_cap_all"), 1e-1f);
+        // border_expansion: max=5;cost=2;benefit=2, stat:border:2 -> base * 2^(level-1)
+        up.unlockNode("border_expansion");
+        assertEquals(2f, up.getModifier("border"), 1e-4f);
+        up.unlockNode("border_expansion");
+        assertEquals(4f, up.getModifier("border"), 1e-4f);
+        up.unlockNode("border_expansion");
+        assertEquals(8f, up.getModifier("border"), 1e-4f);
     }
 
     @Test
@@ -153,7 +153,7 @@ class TownUpgradeModifiersTest {
         up.unlockNode("basic_settlement");
         town.addResource("wood", 5000);
 
-        // Costs are 2, 4, 8, 16, 32 wood. Benefit replaces: 2, 4, 8, 16, 32.
+        // Costs are 40, 80, 160, 320, 640 wood. Benefit replaces: 2, 4, 8, 16, 32.
         int[] borderAtLevel = { 2, 4, 8, 16, 32 };
         int wood = 5000;
         for (int level = 1; level <= 5; level++) {
@@ -162,7 +162,7 @@ class TownUpgradeModifiersTest {
             up.startResearch("border_expansion");
             assertEquals("border_expansion", up.getCurrentResearchNode());
             up.completeResearch();
-            wood -= 2 << (level - 1);
+            wood -= 40 << (level - 1);
             assertEquals(level, up.getUpgradeLevel("border_expansion"));
             assertEquals(wood, town.getResourceCount("wood"));
             assertEquals(borderAtLevel[level - 1], up.getModifier("border"), 1e-3f);
@@ -199,9 +199,12 @@ class TownUpgradeModifiersTest {
     @Test
     void workUnitNodes_unlockRecipeAndRaiseCap() {
         bundled();
-        up.unlockNode("work_units");
+        up.unlockNode("basic_settlement");
         assertEquals(1f, up.getModifier("work_unit_production"));
-        assertEquals(1000f, up.getModifier("wu_cap"));
+        assertEquals(200f, up.getModifier("wu_cap"));
+        up.unlockNode("work_units");
+        assertEquals(1.25f, up.getModifier("work_unit_production"), 1e-6f);
+        assertEquals(500f, up.getModifier("wu_cap"));
     }
 
     // --- flat modifiers ---
@@ -376,7 +379,19 @@ class TownUpgradeModifiersTest {
         assertEquals("farm", up.getCurrentResearchNode(), "next check is 200 ticks after the first");
     }
 
-// --- persistence ---
+    @Test
+    void repeatedStorageUpgrade_addsEveryLevelToTheStorageCap() throws Exception {
+        bundled();
+        up.unlockNode("basic_settlement");
+        float base = up.getModifier("storage_cap_all");
+
+        up.unlockNode("cap_upgrade");
+        up.unlockNode("cap_upgrade");
+
+        assertEquals(base + 4000f + 4800f, up.getModifier("storage_cap_all"), 1e-2f);
+    }
+
+    // --- persistence ---
 
     @Test
     void nbtRoundTrip_restoresLevelsResearchFlatModifiersAndRecomputesModifiers() throws Exception {
