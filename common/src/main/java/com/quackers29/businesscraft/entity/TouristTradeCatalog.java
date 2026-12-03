@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.entity;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.CsvConfig;
 import com.quackers29.businesscraft.config.ValidationReport;
@@ -189,7 +190,7 @@ public final class TouristTradeCatalog {
     }
 
     private static ResourceLocation itemId(String text, String column) {
-        ResourceLocation id = text.isEmpty() ? null : ResourceLocation.tryParse(text);
+        ResourceLocation id = text.isEmpty() ? null : BCIds.tryParse(text);
         if (id == null) {
             throw new IllegalArgumentException(column + " '" + text + "' is not an item id");
         }
