@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.entity.TouristTradeCatalog.TradeDef;
 import com.quackers29.businesscraft.menu.TouristScreenData;
 import com.quackers29.businesscraft.testutil.McBootstrap;
+import com.quackers29.businesscraft.testutil.ProductionTestEnv;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -11,9 +12,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import io.netty.buffer.Unpooled;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,9 +38,21 @@ import static org.junit.jupiter.api.Assertions.fail;
 class TouristTradeCatalogTest {
     private static final int[] THRESHOLDS = JourneyProgress.DEFAULT_TOURIST_LEVELS;
 
+    @TempDir
+    static Path configDir;
+
+    private static ProductionTestEnv env;
+
     @BeforeAll
     static void boot() {
         McBootstrap.init();
+        env = ProductionTestEnv.install(configDir);
+        TouristTradeCatalog.load();
+    }
+
+    @AfterAll
+    static void restore() {
+        env.close();
     }
 
     private static TouristTradeCatalog.TradeContext brooksideAnyTown(double distance, int level) {
@@ -76,7 +92,7 @@ class TouristTradeCatalogTest {
         assertTrue(renowned.get(7).getResult().is(Items.CLOCK));
         assertEquals(12, renowned.get(7).getBaseCostA().getCount());
         TradeDef clock = TouristTradeCatalog.findDef("desert_guide", "desert_clock");
-        assertEquals("Locked · Renowned at 6.0 km", TouristTradeCatalog.lockLabel(clock, THRESHOLDS));
+        assertEquals("Locked · Renowned at 6.0 km", TouristTradeText.lockLabel(clock, THRESHOLDS));
     }
 
     @Test
@@ -118,13 +134,13 @@ class TouristTradeCatalogTest {
 
     @Test
     void duration_isMinutesOnly() {
-        assertEquals("<1m", TouristTradeCatalog.formatDuration(0));
-        assertEquals("<1m", TouristTradeCatalog.formatDuration(59));
-        assertEquals("17m", TouristTradeCatalog.formatDuration(17 * 60 + 31));
-        assertEquals("1h 51m", TouristTradeCatalog.formatDuration(60 * 60 + 51 * 60));
+        assertEquals("<1m", TouristTradeText.formatDuration(0));
+        assertEquals("<1m", TouristTradeText.formatDuration(59));
+        assertEquals("17m", TouristTradeText.formatDuration(17 * 60 + 31));
+        assertEquals("1h 51m", TouristTradeText.formatDuration(60 * 60 + 51 * 60));
         assertEquals("Out for 17m · 1h 51m left while they wait",
-                TouristTradeCatalog.waitingLine(17 * 60 + 31, 60 * 60 + 51 * 60, true));
-        assertFalse(TouristTradeCatalog.waitingLine(90, 90, true).toLowerCase().contains("walk"));
+                TouristTradeText.waitingLine(17 * 60 + 31, 60 * 60 + 51 * 60, true));
+        assertFalse(TouristTradeText.waitingLine(90, 90, true).toLowerCase().contains("walk"));
     }
 
     @Test
@@ -148,7 +164,7 @@ class TouristTradeCatalogTest {
         TradeDef sand = TouristTradeCatalog.findDef("desert_guide", "desert_sand");
         assertEquals(TouristTradeCatalog.RowState.NEED,
                 TouristTradeCatalog.rowState(1, 3, false, sand));
-        assertEquals("Needs 6 bread · you have 3", TouristTradeCatalog.needLabel(sand, 3));
+        assertEquals("Needs 6 bread · you have 3", TouristTradeText.needLabel(sand, 3));
         assertEquals(TouristTradeCatalog.RowState.TRADED,
                 TouristTradeCatalog.rowState(1, 6, true, sand));
         assertEquals(TouristTradeCatalog.RowState.READY,
@@ -158,17 +174,17 @@ class TouristTradeCatalogTest {
     @Test
     void progressAndIdentity_useRankNamesNotVillagerLevels() {
         assertEquals("120 m travelled · 380 m to Traveler",
-                TouristTradeCatalog.progressLine(120, 1, THRESHOLDS));
+                TouristTradeText.progressLine(120, 1, THRESHOLDS));
         assertEquals("1.8 km travelled · 1.2 km to Veteran",
-                TouristTradeCatalog.progressLine(1800, 3, THRESHOLDS));
+                TouristTradeText.progressLine(1800, 3, THRESHOLDS));
         assertEquals("6.0 km travelled · Renowned",
-                TouristTradeCatalog.progressLine(6000, 5, THRESHOLDS));
+                TouristTradeText.progressLine(6000, 5, THRESHOLDS));
         assertEquals("Pilgrim · Desert Guide",
-                TouristTradeCatalog.identityLine("Pilgrim", TouristTradeCatalog.lookLabel("desert_guide")));
+                TouristTradeText.identityLine("Pilgrim", TouristTradeText.lookLabel("desert_guide")));
         assertEquals("No town was chosen. They pay the first town they reach.",
-                TouristTradeCatalog.destinationDetail("Any Town", true));
+                TouristTradeText.destinationDetail("Any Town", true));
         assertEquals("They pay Hillcrest when they arrive.",
-                TouristTradeCatalog.destinationDetail("Hillcrest", false));
+                TouristTradeText.destinationDetail("Hillcrest", false));
         assertFalse(JourneyProgress.tierName(1).equals("Novice"));
     }
 
@@ -176,7 +192,7 @@ class TouristTradeCatalogTest {
     void trades_stayAtOrUnderValue_andCannotCycleIntoAProfit() {
         Map<Item, Integer> unit = valueTable();
         List<TradeDef> defs = TouristTradeCatalog.all();
-        assertTrue(defs.size() > 20);
+        assertEquals(104, defs.size(), "the ticket and the 103 bundled deals");
         Map<Item, List<Edge>> graph = new HashMap<>();
         Set<Item> nodes = new HashSet<>();
         for (TradeDef def : defs) {
@@ -230,7 +246,8 @@ class TouristTradeCatalogTest {
         TouristScreenData data = new TouristScreenData(
                 "Brookside", "Hillcrest", false, "Pilgrim", "Desert Guide",
                 "Eleanor Hart", "desert_guide",
-                THRESHOLDS, 3, 40_000, 1 << 2, 90_000, 6_660, false);
+                THRESHOLDS, 3, 40_000, 1 << 2, 90_000, 6_660, false,
+                TouristTradeCatalog.forLook("desert_guide"));
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         data.write(buf);
         TouristScreenData read = TouristScreenData.read(buf);
@@ -249,6 +266,7 @@ class TouristTradeCatalogTest {
         int signedLo = (short) TouristScreenData.distanceLo(40_000);
         assertTrue(signedLo < 0);
         assertEquals(40_000, TouristScreenData.combineDistance(signedLo, TouristScreenData.distanceHi(40_000)));
+        assertEquals(TouristTradeCatalog.forLook("desert_guide"), read.deals());
         assertEquals(List.of(500, 1500, 3000, 6000), java.util.Arrays.stream(read.thresholds()).boxed().toList());
     }
 

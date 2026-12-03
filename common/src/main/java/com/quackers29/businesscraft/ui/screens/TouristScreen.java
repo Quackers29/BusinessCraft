@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens;
 
+import com.quackers29.businesscraft.entity.TouristTradeText;
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.entity.TouristTimer;
@@ -101,7 +102,7 @@ public class TouristScreen extends AbstractContainerScreen<TouristMenu> {
     }
 
     private List<TradeDef> defs() {
-        return TouristTradeCatalog.forLook(this.menu.lookId());
+        return this.menu.deals();
     }
 
     private void pressTrade(int index) {
@@ -248,7 +249,7 @@ public class TouristScreen extends AbstractContainerScreen<TouristMenu> {
 
         int level = this.menu.level();
         String rank = JourneyProgress.tierName(level);
-        String identity = TouristTradeCatalog.identityLine(this.menu.typeName(), this.menu.lookLabel());
+        String identity = TouristTradeText.identityLine(this.menu.typeName(), this.menu.lookLabel());
         String name = this.menu.personalName();
         if (name == null || name.isBlank()) {
             name = "Tourist";
@@ -265,13 +266,13 @@ public class TouristScreen extends AbstractContainerScreen<TouristMenu> {
         }
 
         drawLabeled(graphics, x, y + layout.fromY, "From", this.menu.origin(), WHITE);
-        String dest = TouristTradeCatalog.destinationLabel(this.menu.destination(), this.menu.anyTown());
+        String dest = TouristTradeText.destinationLabel(this.menu.destination(), this.menu.anyTown());
         drawLabeled(graphics, x, y + layout.toY, "To", dest, GOLD);
 
-        String detail = TouristTradeCatalog.destinationDetail(this.menu.destination(), this.menu.anyTown());
+        String detail = TouristTradeText.destinationDetail(this.menu.destination(), this.menu.anyTown());
         drawWrapped(graphics, detail, x + 12, y + layout.detailY, imageWidth - 24, MUTED, layout.detailLines);
 
-        String progress = TouristTradeCatalog.progressLine(this.menu.distanceMeters(), level, this.menu.thresholds());
+        String progress = TouristTradeText.progressLine(this.menu.distanceMeters(), level, this.menu.thresholds());
         graphics.drawString(this.font, Component.literal(progress), x + 12, y + layout.progressY, YELLOW, false);
         drawBar(graphics, x, y, level);
 
@@ -412,9 +413,9 @@ public class TouristScreen extends AbstractContainerScreen<TouristMenu> {
 
     private String secondLine(TradeDef def, RowState state) {
         return switch (state) {
-            case LOCKED -> TouristTradeCatalog.lockLabel(def, this.menu.thresholds());
-            case NEED -> TouristTradeCatalog.needLabel(def, count(def));
-            case TRADED -> TouristTradeCatalog.tradedLabel();
+            case LOCKED -> TouristTradeText.lockLabel(def, this.menu.thresholds());
+            case NEED -> TouristTradeText.needLabel(def, count(def));
+            case TRADED -> TouristTradeText.tradedLabel();
             case READY -> def.detail();
         };
     }
@@ -524,16 +525,16 @@ public class TouristScreen extends AbstractContainerScreen<TouristMenu> {
             lines.addAll(TouristTradeCatalog.ticketLore(context()));
         } else {
             lines.add(Component.literal(def.detail()).withStyle(ChatFormatting.GRAY));
-            lines.add(Component.literal(def.costCount() + " " + TouristTradeCatalog.itemName(def.costItem())
-                    + "  →  " + def.resultCount() + " " + TouristTradeCatalog.itemName(def.resultItem()))
+            lines.add(Component.literal(def.costCount() + " " + TouristTradeText.itemName(def.costItem())
+                    + "  →  " + def.resultCount() + " " + TouristTradeText.itemName(def.resultItem()))
                     .withStyle(ChatFormatting.WHITE));
         }
         Component status = switch (state) {
-            case LOCKED -> Component.literal(TouristTradeCatalog.lockLabel(def, this.menu.thresholds()))
+            case LOCKED -> Component.literal(TouristTradeText.lockLabel(def, this.menu.thresholds()))
                     .withStyle(ChatFormatting.RED);
-            case NEED -> Component.literal(TouristTradeCatalog.needLabel(def, count(def)))
+            case NEED -> Component.literal(TouristTradeText.needLabel(def, count(def)))
                     .withStyle(ChatFormatting.RED);
-            case TRADED -> Component.literal(TouristTradeCatalog.tradedLabel()).withStyle(ChatFormatting.DARK_GRAY);
+            case TRADED -> Component.literal(TouristTradeText.tradedLabel()).withStyle(ChatFormatting.DARK_GRAY);
             case READY -> Component.literal("Click Trade. The cost comes out of your inventory.")
                     .withStyle(ChatFormatting.GREEN);
         };
@@ -549,8 +550,8 @@ public class TouristScreen extends AbstractContainerScreen<TouristMenu> {
                 this.menu.anyTown(),
                 JourneyProgress.tierName(level),
                 this.menu.distanceMeters(),
-                TouristTradeCatalog.formatDuration(this.clock.shownJourney()),
-                TouristTradeCatalog.formatRemaining(this.clock.shownRemaining()),
+                TouristTradeText.formatDuration(this.clock.shownJourney()),
+                TouristTradeText.formatRemaining(this.clock.shownRemaining()),
                 this.menu.stationary());
     }
 }

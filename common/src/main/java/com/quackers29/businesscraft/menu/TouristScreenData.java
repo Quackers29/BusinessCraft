@@ -5,15 +5,22 @@ import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.entity.TouristExpiry;
 import com.quackers29.businesscraft.entity.TouristTradeCatalog;
+import com.quackers29.businesscraft.entity.TouristTradeCatalog.TradeDef;
+import com.quackers29.businesscraft.entity.TouristTradeText;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Facts the tourist screen needs that are not item stacks.
+ * Facts the tourist screen needs that are not item stacks, including the trade rows.
  * Written once when the screen opens. Distance, rank, and trade uses keep
  * moving through the menu's data slots after that.
  */
 public final class TouristScreenData {
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
+    private static final int TITLE_LENGTH = 160;
 
     private final String origin;
     private final String destination;
@@ -29,10 +36,12 @@ public final class TouristScreenData {
     private final int journeySeconds;
     private final int remainingSeconds;
     private final boolean stationary;
+    private final List<TradeDef> deals;
 
     public TouristScreenData(String origin, String destination, boolean anyTown, String typeName, String lookLabel,
             String personalName, String lookId, int[] thresholds, int level, int distanceMeters, int usesMask,
-            int journeySeconds, int remainingSeconds, boolean stationary) {
+            int journeySeconds, int remainingSeconds, boolean stationary, List<TradeDef> deals) {
+        this.deals = deals == null ? List.of() : List.copyOf(deals);
         this.origin = origin == null ? "Unknown" : origin;
         this.destination = destination == null ? "Unknown" : destination;
         this.anyTown = anyTown;
@@ -58,26 +67,28 @@ public final class TouristScreenData {
         int[] thresholds = ConfigLoader.touristLevelDistances;
         int meters = (int) Math.round(Math.max(0.0, distance));
         String lookId = tourist.getLookId();
+        List<TradeDef> deals = TouristTradeCatalog.forLook(lookId);
         return new TouristScreenData(
                 tourist.getOriginTownName(),
                 tourist.getDestinationTownName(),
                 tourist.isAnyTownDestination(),
                 tourist.getTouristType().displayName(),
-                TouristTradeCatalog.lookLabel(lookId),
+                TouristTradeText.lookLabel(lookId),
                 tourist.getPersonalName(),
                 lookId,
                 thresholds,
                 level,
                 meters,
-                TouristTradeCatalog.usesMask(tourist.getOffers(), TouristTradeCatalog.forLook(lookId)),
+                TouristTradeCatalog.usesMask(tourist.getOffers(), deals),
                 Math.max(0, tourist.getJourneyTicks() / 20),
                 TouristExpiry.remainingSeconds(tourist.getExpiryTicks()),
-                tourist.isStationary());
+                tourist.isStationary(),
+                deals);
     }
 
     public static TouristScreenData fallback() {
         return new TouristScreenData("Unknown", TouristEntity.ANY_TOWN_NAME, true, "", "", "", "",
-                JourneyProgress.DEFAULT_TOURIST_LEVELS, 1, 0, 0, 0, 0, true);
+                JourneyProgress.DEFAULT_TOURIST_LEVELS, 1, 0, 0, 0, 0, true, List.of());
     }
 
     public void write(FriendlyByteBuf buf) {
@@ -99,6 +110,10 @@ public final class TouristScreenData {
         buf.writeVarInt(Math.max(0, journeySeconds));
         buf.writeVarInt(remainingSeconds);
         buf.writeBoolean(stationary);
+        buf.writeVarInt(deals.size());
+        for (TradeDef deal : deals) {
+            writeDeal(buf, deal);
+        }
     }
 
     public static TouristScreenData read(FriendlyByteBuf buf) {
@@ -140,7 +155,43 @@ public final class TouristScreenData {
                 buf.readVarInt(),
                 buf.readVarInt(),
                 buf.readVarInt(),
-                buf.readBoolean());
+                buf.readBoolean(),
+                readDeals(buf));
+    }
+
+    private static void writeDeal(FriendlyByteBuf buf, TradeDef deal) {
+        buf.writeUtf(deal.id(), 64);
+        buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(deal.costItem()));
+        buf.writeVarInt(deal.costCount());
+        buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(deal.resultItem()));
+        buf.writeVarInt(deal.resultCount());
+        buf.writeVarInt(deal.minLevel());
+        buf.writeFloat(deal.priceMultiplier());
+        buf.writeUtf(clamp(deal.title(), TITLE_LENGTH), TITLE_LENGTH);
+        buf.writeUtf(clamp(deal.detail(), TITLE_LENGTH), TITLE_LENGTH);
+    }
+
+    private static List<TradeDef> readDeals(FriendlyByteBuf buf) {
+        int count = Math.max(0, Math.min(buf.readVarInt(), TouristTradeCatalog.MAX_ROWS));
+        List<TradeDef> deals = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            deals.add(new TradeDef(
+                    buf.readUtf(64),
+                    BuiltInRegistries.ITEM.get(buf.readResourceLocation()),
+                    buf.readVarInt(),
+                    BuiltInRegistries.ITEM.get(buf.readResourceLocation()),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readFloat(),
+                    buf.readUtf(TITLE_LENGTH),
+                    buf.readUtf(TITLE_LENGTH)));
+        }
+        return deals;
+    }
+
+    /** The rows the server resolved for this tourist, ticket first. */
+    public List<TradeDef> deals() {
+        return deals;
     }
 
     /** Low 16 bits of a distance, safe to ship through a menu data slot. */

@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 
 /**
  * Shared helpers for the editable CSV config files ({@code items.csv}, {@code productions.csv},
- * {@code upgrades.csv}, {@code biomes.csv}): installing the bundled copy on a fresh install and
+ * {@code upgrades.csv}, {@code biomes.csv}, {@code tourist_trades.csv}): installing the bundled copy on a fresh install and
  * splitting rows with the same rules everywhere.
  */
 public final class CsvConfig {
@@ -102,7 +102,7 @@ public final class CsvConfig {
     }
 
     /**
-     * The typed loader behind all four registries: installs the bundled file if missing, checks
+     * The typed loader behind every CSV config: installs the bundled file if missing, checks
      * that the header is the current one and returns the rows, each padded or trimmed to the
      * header's column count. Problems go to {@link ValidationReport#current()}. There is no
      * migration: a file with another header loads nothing until the owner deletes it.

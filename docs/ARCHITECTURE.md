@@ -42,6 +42,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 ### Tourist System (`com.quackers29.businesscraft.entity`)
 - `TouristEntity` — ride extension, expiry, origin/destination tracking
 - **Looks**: datapack `tourist_looks` + layered textures (`docs/TOURIST_MODELS.md`)
+- **Trades**: `config/businesscraft/tourist_trades.csv`, loaded by `TouristTradeCatalog`; the server sends the resolved rows in the tourist menu open data (`TouristScreenData`)
 - **Movement**: effectively stationary on foot in 0.9 (player transport required)
 
 ### Platform & Transport

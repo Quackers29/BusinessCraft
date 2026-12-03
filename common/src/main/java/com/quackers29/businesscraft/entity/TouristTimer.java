@@ -82,7 +82,7 @@ public final class TouristTimer {
             int key = minuteBucket(shownJourney) * 8192 + remainingKey * 2 + (stationary ? 1 : 0);
             if (key != cachedKey) {
                 cachedKey = key;
-                cached = TouristTradeCatalog.waitingLine(shownJourney, shownRemaining, stationary);
+                cached = TouristTradeText.waitingLine(shownJourney, shownRemaining, stationary);
             }
             return cached;
         }

@@ -4,6 +4,9 @@ import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.MenuTypeHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.init.CommonModMenuTypes;
+import java.util.List;
+import java.util.ArrayList;
+import com.quackers29.businesscraft.entity.TouristTradeCatalog.TradeDef;
 import com.quackers29.businesscraft.testutil.BareWorld;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.SimpleItemHandlers;
@@ -141,7 +144,7 @@ class MenuBehaviourTest {
     @Test
     void theClientTouristMenuShowsTheOpeningSnapshot() {
         TouristScreenData data = new TouristScreenData("Home", "Away", false, "Hiker", "Look", "Sam", "default",
-                new int[] { 100, 500 }, 3, 70_000, 5, 120, 600, true);
+                new int[] { 100, 500 }, 3, 70_000, 5, 120, 600, true, java.util.List.of());
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         data.write(buf);
 
@@ -157,5 +160,26 @@ class MenuBehaviourTest {
         assertFalse(menu.anyTown());
         assertTrue(menu.quickMoveStack(player, 0).isEmpty());
         assertFalse(menu.clickMenuButton(player, 0), "the client never trades on its own");
+    }
+
+    @Test
+    void theClientTouristMenuShowsOnlyTheSyncedRows_andKeepsAllMaskBits() {
+        List<TradeDef> rows = new ArrayList<>();
+        for (int i = 1; i <= 31; i++) {
+            rows.add(new TradeDef("server" + i, Items.BREAD, i, Items.TORCH, 1, 1, 0.05f, "Torch " + i, "detail"));
+        }
+        int used = (1 << 30) | (1 << 15) | 1;
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        new TouristScreenData("Home", "Away", false, "Pilgrim", "Desert Guide", "Sam", "desert_guide",
+                new int[] { 500 }, 1, 10, used, 0, 0, true, rows).write(buf);
+
+        TouristMenu menu = new TouristMenu(1, inventory, buf);
+
+        assertEquals(rows, menu.deals(), "no tourist_trades.csv is loaded here");
+        assertEquals(used, menu.usesMask());
+        // vanilla sends data slots as signed shorts
+        menu.setData(TouristMenu.DATA_USES, (short) (used & 0xFFFF));
+        menu.setData(TouristMenu.DATA_USES_HI, (short) (used >>> 16));
+        assertEquals(used, menu.usesMask());
     }
 }

@@ -17,7 +17,7 @@
 # Four towns 20 blocks apart show the states: Starterton (biome starting kit only), Farmstead
 # (full stores, recipes run), Highmark (many upgrades, research AI active), Hungerford (starving:
 # low happiness, min-stock recipe conditions fail). Each has a sign. It also replaces that
-# server's items.csv, productions.csv, upgrades.csv and biomes.csv with the bundled copies, and
+# server's items.csv, productions.csv, upgrades.csv, biomes.csv and tourist_trades.csv with the bundled copies, and
 # writes the production event CSV into showcase-output/<run>/production/. The game never
 # overwrites an existing CSV; this start does, because a run dir created before the bundled
 # install still has the old generated files (different biomes column order, and no
@@ -184,7 +184,7 @@ write_server_properties() {
 PRODUCTION_CONFIG_MARKER="# showcase-play: production scenario"
 BUNDLED_CONFIG_DIR="$ROOT/common/src/main/resources/assets/businesscraft/config"
 BUNDLED_TOML="$BUNDLED_CONFIG_DIR/businesscraft.toml"
-BUNDLED_CSVS=(items.csv productions.csv upgrades.csv biomes.csv)
+BUNDLED_CSVS=(items.csv productions.csv upgrades.csv biomes.csv tourist_trades.csv)
 
 install_bundled_csvs() {
     local dest="$1/config/businesscraft" name

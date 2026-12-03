@@ -52,10 +52,11 @@ class BundledConfigTest {
     }
 
     @Test
-    void freshInstall_writesAllFourFilesFromTheJar() {
+    void freshInstall_writesEveryCsvFromTheJar() {
         env.loadBundledRegistries();
 
-        for (String name : java.util.List.of("items.csv", "productions.csv", "upgrades.csv", "biomes.csv")) {
+        for (String name : java.util.List.of("items.csv", "productions.csv", "upgrades.csv", "biomes.csv",
+                "tourist_trades.csv")) {
             assertTrue(Files.exists(env.businesscraftDir().resolve(name)), name + " should be installed");
         }
     }

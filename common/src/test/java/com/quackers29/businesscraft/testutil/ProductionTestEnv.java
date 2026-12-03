@@ -6,6 +6,7 @@ import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.config.ValidationReport;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
+import com.quackers29.businesscraft.entity.TouristTradeCatalog;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.world.BiomeRegistry;
@@ -31,7 +32,8 @@ import java.util.function.Supplier;
  */
 public final class ProductionTestEnv implements AutoCloseable {
     private static final Class<?>[] REGISTRIES = {
-            ProductionRegistry.class, UpgradeRegistry.class, ResourceRegistry.class, BiomeRegistry.class };
+            ProductionRegistry.class, UpgradeRegistry.class, ResourceRegistry.class, BiomeRegistry.class,
+            TouristTradeCatalog.class };
 
     private final Path configRoot;
     private final PlatformHelper savedPlatform;
@@ -73,13 +75,14 @@ public final class ProductionTestEnv implements AutoCloseable {
         Files.writeString(businesscraftDir().resolve(fileName), content);
     }
 
-    /** Loads items, productions, upgrades and biomes the way a fresh install does (bundled CSVs). */
+    /** Loads items, productions, upgrades, biomes and tourist trades the way a fresh install does (bundled CSVs). */
     public void loadBundledRegistries() {
         ValidationReport.reset();
         ResourceRegistry.load();
         ProductionRegistry.load();
         UpgradeRegistry.load();
         BiomeRegistry.load();
+        TouristTradeCatalog.load();
     }
 
     /** Loads only the item registry from the bundled items.csv. */
