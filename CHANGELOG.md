@@ -34,6 +34,9 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Fixed
+- Courier contracts no longer time out and fall back to snail mail mid-delivery while a hopper is still feeding cargo (which left delivery progress stuck at 63/64 with the final log rejected in the input slot). Short-distance courier jobs also now get a minimum delivery window sized for the lot.
+
 ### Changed
 - `trading.enabled` now defaults to `true` (was `false`). Setting it to `false` in `businesscraft.toml` still greys out the Trade button with the tooltip "Trading is disabled in config" and blocks trading on the server.
 
