@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.event;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.api.RenderHelper;
 import com.quackers29.businesscraft.client.ClientStateReset;
 import com.quackers29.businesscraft.client.render.world.PlatformVisualizationRenderer;
 import com.quackers29.businesscraft.client.render.world.TownBoundaryVisualizationRenderer;
@@ -41,22 +42,22 @@ public class ClientRenderEvents {
             boundaryRenderer
         );
         
-        PlatformAccess.getEvents().registerRenderLevelCallback(ClientRenderEvents::onRenderLevelStage);
+        PlatformAccess.getEvents().registerRenderLevelCallback(ClientRenderEvents::onRenderLevel);
         PlatformAccess.getEvents().registerLevelUnloadCallback(ClientRenderEvents::onLevelUnload);
         
         initialized = true;
     }
     
-    private static void onRenderLevelStage(String renderStage, float partialTick, Object eventObject) {
+    private static void onRenderLevel(RenderHelper.WorldRenderContextRecord context) {
         if (!initialized) {
             initialize();
         }
         
         if (platformRenderer != null) {
-            platformRenderer.render(renderStage, partialTick, eventObject);
+            platformRenderer.render(context);
         }
         if (boundaryRenderer != null) {
-            boundaryRenderer.render(renderStage, partialTick, eventObject);
+            boundaryRenderer.render(context);
         }
     }
     
