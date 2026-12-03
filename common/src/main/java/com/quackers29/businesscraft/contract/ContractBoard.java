@@ -397,7 +397,17 @@ public class ContractBoard {
         return playerPos.distSqr(townPos) <= maxDist * maxDist;
     }
 
-    private void handleCourierAcceptance(SellContract sc, UUID contractId, UUID courierId, ServerLevel level) {
+    /**
+     * Gives a player the courier job of a won auction that nobody carries yet. The player has to be
+     * standing at the seller town.
+     */
+    public void acceptCourierJob(UUID contractId, UUID courierId, ServerLevel level) {
+        if (level == null || !(getContract(contractId) instanceof SellContract sc) || !sc.isAuctionClosed()
+                || sc.isCourierAssigned() || sc.isCompleted() || sc.isExpired()) {
+            LOGGER.warn("Contract {} has no courier job open for {}", contractId, courierId);
+            return;
+        }
+
         net.minecraft.server.level.ServerPlayer player = level.getServer().getPlayerList()
                 .getPlayer(courierId);
         if (player == null) {
@@ -580,8 +590,8 @@ public class ContractBoard {
                     markDirty();
                 }
                 else if (sc.isSnailMail() && sc.isExpired() && !sc.isCompleted()) {
-                    // Snail mail pays no courier, so the escrowed courier fee goes back to the winner.
-                    refundCourierEscrow(sc);
+                    // No player carried it, so the postage uses up the courier fee.
+                    spendCourierEscrow(sc);
                     sc.complete();
                     markDirty();
                 }
@@ -598,7 +608,18 @@ public class ContractBoard {
         town.addResource(TownStockService.emeraldId(), amount);
     }
 
-    /** Refunds the courier fee still escrowed by the winner (no courier earned it). */
+    /** Takes the courier fee out of the winner's escrow for good. */
+    private void spendCourierEscrow(SellContract sc) {
+        int escrowed = sc.getEscrowedCourierCost();
+        com.quackers29.businesscraft.town.Town winner = town(sc.getWinningTownId());
+        if (escrowed > 0 && winner != null) {
+            winner.removeEscrowResource(TownStockService.emeraldId(), escrowed);
+            sc.setEscrowedCourierCost(0);
+            sc.setCourierReward(0);
+        }
+    }
+
+    /** Refunds the courier fee still escrowed by the winner when the contract is cancelled. */
     private void refundCourierEscrow(SellContract sc) {
         int escrowed = sc.getEscrowedCourierCost();
         if (escrowed <= 0) {
@@ -671,14 +692,6 @@ public class ContractBoard {
         Contract contract = getContract(contractId);
         if (contract != null) {
             if (contract instanceof SellContract sc) {
-                if (sc.getWinningTownId() != null && !sc.isCourierAssigned() && !sc.isExpired()) {
-                    if (level == null) {
-                        return;
-                    }
-                    handleCourierAcceptance(sc, contractId, bidder, level);
-                    return;
-                }
-
                 if (sc.isAuctionClosed() || sc.isExpired()) {
                     LOGGER.warn("Cannot place bid on closed or expired contract {}", contractId);
                     return;

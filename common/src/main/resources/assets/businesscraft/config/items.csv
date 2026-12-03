@@ -1,7 +1,7 @@
 item_id,display_name,mc_item_id,equivalents,base_price
-wood,Wood,minecraft:oak_log,#minecraft:logs
-iron,Iron Ingot,minecraft:iron_ingot
-coal,Coal,minecraft:coal
-food,Food,minecraft:bread
-money,Emeralds,minecraft:emerald
-planks,Planks,minecraft:oak_planks,#minecraft:planks
+wood,Wood,minecraft:oak_log,#minecraft:logs,0.25
+iron,Iron Ingot,minecraft:iron_ingot,,2
+coal,Coal,minecraft:coal,,1
+food,Food,minecraft:bread,,0.2
+money,Emeralds,minecraft:emerald,,1
+planks,Planks,minecraft:oak_planks,#minecraft:planks,1

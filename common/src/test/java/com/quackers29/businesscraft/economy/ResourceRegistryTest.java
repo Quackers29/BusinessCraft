@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * Covers ResourceRegistry (csv load, default creation, get/getAll/getFor/getAllFor)
  * and ResourceType (expand() fuzzy matching for food saturation + name heuristics,
- * getUnitValue, getBaseValue).
+ * getUnitValue, getBasePrice).
  *
  * Uses McBootstrap + TestRegistryHelper (full getItems() so expand discovers variants)
  * + TestPlatformHelper (for load() config dir + default csv write).
@@ -239,11 +239,11 @@ class ResourceRegistryTest {
     }
 
     @Test
-    void resourceType_getBaseValue_exposesParsedCsvValue() {
+    void resourceType_getBasePrice_exposesParsedCsvValue() {
         ResourceType iron = new ResourceType("iron", ResourceId.parse("minecraft:iron_ingot"), 2.0f);
-        assertEquals(2.0f, iron.getBaseValue(), 1e-6f);
+        assertEquals(2.0f, iron.getBasePrice(), 1e-6f);
         ResourceType food = new ResourceType("food", ResourceId.parse("minecraft:bread"));
-        assertEquals(1.0f, food.getBaseValue(), 1e-6f); // ctor default
+        assertEquals(0.0f, food.getBasePrice(), 1e-6f); // ctor default: blank
     }
 
     // --- registry get / getAll (after controlled load or direct map poke) ---
@@ -255,7 +255,7 @@ class ResourceRegistryTest {
         ResourceType t = ResourceRegistry.get("iron");
         assertNotNull(t);
         assertEquals("iron", t.getId());
-        assertEquals(1.0f, t.getBaseValue(), 1e-6f); // bundled items.csv has no base_price column
+        assertEquals(2.0f, t.getBasePrice(), 1e-6f); // bundled base_price
     }
 
     @Test
@@ -363,15 +363,15 @@ class ResourceRegistryTest {
                 "testres,Test Resource,minecraft:stick,,42.0\n" +
                 "bad,Bad Display,,,1\n" +              // empty mc_item_id after trim -> skipped by guard
                 "incomplete,OnlyTwo\n" +              // <3 fields -> skipped
-                "weirdprice,Weird,minecraft:gold_ingot,,not_a_float\n"; // bad price -> warn + 1.0
+                "weirdprice,Weird,minecraft:gold_ingot,,not_a_float\n"; // bad price -> warn, treated as blank
         Files.writeString(csv, custom);
 
         ResourceRegistry.load();
 
         ResourceType t = ResourceRegistry.get("testres");
         assertNotNull(t);
-        assertEquals(42.0f, t.getBaseValue(), 1e-6f);
-        assertEquals(1.0f, ResourceRegistry.get("weirdprice").getBaseValue(), 1e-6f);
+        assertEquals(42.0f, t.getBasePrice(), 1e-6f);
+        assertEquals(0.0f, ResourceRegistry.get("weirdprice").getBasePrice(), 1e-6f); // treated as blank
         assertNull(ResourceRegistry.get("bad"));
         assertNull(ResourceRegistry.get("incomplete"));
     }

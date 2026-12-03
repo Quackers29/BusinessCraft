@@ -3,7 +3,14 @@ package com.quackers29.businesscraft.town.components;
 import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.config.ContractConfig;
+import com.quackers29.businesscraft.contract.ContractBoard;
+import com.quackers29.businesscraft.contract.ContractPricing;
+import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.data.codec.TownCodec;
+import com.quackers29.businesscraft.economy.GlobalMarket;
+import com.quackers29.businesscraft.testutil.ProductionTestEnv;
+import com.quackers29.businesscraft.town.TownManager;
+import com.quackers29.businesscraft.util.GameClock;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.Town;
 import net.minecraft.core.BlockPos;
@@ -12,6 +19,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
 
 import java.util.UUID;
 
@@ -24,18 +34,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * creation with excessRatio pricing, need-based bidding with courier budget,
  * mutual-exclusion guards, in-transit accounting, and the 3-contract cap).
  *
- * The core decision formulas live in private methods (isSellingResource,
- * isBuyingResource, checkAndCreateContract, scanForBids/processPendingBids)
- * that are tightly coupled to ContractBoard, TownManager statics, ServerLevel,
- * ResourceRegistry, and live Town stock. Only construction, persistence of the
- * single scalar (lastContractCheckTime), and safe no-manager return paths are
- * exercised here.
- *
- * Full formulas + worked examples + edge rules are in the vault note:
- * vault/Town/Contracts/Autonomous Bidding and Sell Contract Creation.md
- *
- * McBootstrap is used only to allow the Town(UUID, BlockPos, String) ctor.
- * No registry doubles or ItemStacks are required for the smoke paths.
+ * The formulas are covered by ContractPricingTest. Listing and bidding run here end
+ * to end on a headless TownManager and ContractBoard with a test clock.
  */
 class TownContractComponentTest {
 
@@ -113,5 +113,108 @@ class TownContractComponentTest {
     @Test
     void getInTransitResourceCount_nullResource_returnsZero() {
         assertEquals(0L, comp.getInTransitResourceCount(null));
+    }
+
+    // --- listing and bidding on a headless world ---
+
+    private static final class Market implements AutoCloseable {
+        final ProductionTestEnv env;
+        final long[] now = {1_000_000L};
+        final ContractBoard board;
+        final Town seller;
+        final Town buyer;
+
+        Market(Path dir) {
+            env = ProductionTestEnv.install(dir);
+            env.loadBundledRegistries();
+            GlobalMarket.get().unload();
+            GameClock.set(() -> now[0]);
+            TownManager.clearInstances();
+            TownManager manager = TownManager.createHeadless();
+            board = ContractBoard.headless(manager::getTown);
+            manager.attachHeadlessContracts(board);
+            seller = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Seller");
+            buyer = new Town(UUID.randomUUID(), new BlockPos(100, 64, 0), "Buyer");
+            for (Town t : new Town[] { seller, buyer }) {
+                t.getUpgrades().addFlatModifier("storage_cap_all", 2000f);
+                manager.addExistingTown(t);
+            }
+        }
+
+        SellContract onlyListing() {
+            assertEquals(1, board.getContracts().size());
+            return (SellContract) board.getContracts().get(0);
+        }
+
+        /** The buyer notices the auction, then bids after its one second delay. */
+        void buyerBids() {
+            buyer.getContracts().tick();
+            now[0] += 1_100;
+            buyer.getContracts().tick();
+        }
+
+        @Override
+        public void close() {
+            TownManager.clearInstances();
+            GameClock.reset();
+            GlobalMarket.get().unload();
+            env.close();
+        }
+    }
+
+    @Test
+    void autonomousLotsStartSmallAndGrowAfterASale(@TempDir Path dir) {
+        try (Market market = new Market(dir)) {
+            market.seller.addResource("wood", 2000);
+            market.seller.getContracts().tick();
+            SellContract first = market.onlyListing();
+            assertEquals(ContractPricing.STARTER_LOT_QUANTITY, first.getQuantity());
+            assertEquals(ContractPricing.STARTER_LOT_QUANTITY, market.seller.getEscrowResourceCount("wood"));
+
+            market.buyer.addResource("money", 500);
+            market.buyerBids();
+            first.expireNow();
+            market.board.tick(null);
+            assertEquals(market.buyer.getId(), first.getWinningTownId());
+            first.expireNow(); // nobody takes the courier job
+            market.board.tick(null);
+            first.expireNow(); // snail mail arrives
+            market.board.tick(null);
+
+            market.now[0] += 10_000;
+            market.seller.getContracts().tick();
+            SellContract second = (SellContract) market.board.getContracts().get(1);
+            assertEquals(2 * ContractPricing.STARTER_LOT_QUANTITY, second.getQuantity());
+        }
+    }
+
+    @Test
+    void aBuyerShortOfEmeraldsStillBidsWhatItCanAfford(@TempDir Path dir) {
+        try (Market market = new Market(dir)) {
+            // 64 wood is worth 16 emeralds and the courier fee over 100 blocks is 10
+            market.seller.addResource("wood", 2000);
+            market.seller.getContracts().tick();
+            market.buyer.addResource("money", 14);
+
+            market.buyerBids();
+
+            SellContract sc = market.onlyListing();
+            assertEquals(market.buyer.getId(), sc.getHighestBidder());
+            assertTrue(sc.getHighestBid() >= 1f && sc.getHighestBid() <= 4f, "bid " + sc.getHighestBid());
+        }
+    }
+
+    @Test
+    void aBuyerThatCannotCoverTheCourierFeeDoesNotBid(@TempDir Path dir) {
+        try (Market market = new Market(dir)) {
+            market.seller.addResource("wood", 2000);
+            market.seller.getContracts().tick();
+            market.buyer.addResource("money", 10);
+
+            market.buyerBids();
+
+            assertTrue(market.onlyListing().getBids().isEmpty());
+            assertEquals(10, market.buyer.getResourceCount("money"));
+        }
     }
 }
