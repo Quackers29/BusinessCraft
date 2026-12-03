@@ -85,26 +85,27 @@ class TownTourismRecipeOwnershipTest {
     }
 
     @SuppressWarnings("unchecked")
-    private void restoreRecipes(Map<String, ProductionRecipe> snap) throws Exception {
+    private void setRecipes(Map<String, ProductionRecipe> recipes) throws Exception {
         Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
         f.setAccessible(true);
-        Map<String, ProductionRecipe> cur = (Map<String, ProductionRecipe>) f.get(null);
-        cur.clear();
-        cur.putAll(snap);
+        f.set(null, Collections.unmodifiableMap(new HashMap<>(recipes)));
     }
 
-    @SuppressWarnings("unchecked")
+    private void restoreRecipes(Map<String, ProductionRecipe> snap) throws Exception {
+        setRecipes(snap);
+    }
+
     private void clearRecipes() throws Exception {
-        Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
-        f.setAccessible(true);
-        ((Map<String, ProductionRecipe>) f.get(null)).clear();
+        setRecipes(Map.of());
     }
 
     @SuppressWarnings("unchecked")
     private void putRecipe(ProductionRecipe r) throws Exception {
         Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
         f.setAccessible(true);
-        ((Map<String, ProductionRecipe>) f.get(null)).put(r.getId(), r);
+        Map<String, ProductionRecipe> cur = new HashMap<>((Map<String, ProductionRecipe>) f.get(null));
+        cur.put(r.getId(), r);
+        f.set(null, Collections.unmodifiableMap(cur));
     }
 
     private void putFreeTourismRecipe(float cycleMinutes) throws Exception {
