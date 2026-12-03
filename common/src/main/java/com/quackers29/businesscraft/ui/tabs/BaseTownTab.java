@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.ui.tabs;
 
+import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
-import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
 import com.quackers29.businesscraft.ui.components.basic.BCPanel;
 import com.quackers29.businesscraft.ui.layout.BCFlowLayout;
 import com.quackers29.businesscraft.ui.components.basic.BCLabel;
@@ -48,7 +48,7 @@ public abstract class BaseTownTab {
      */
     protected BCLabel createHeaderLabel(String title) {
         BCLabel titleLabel = BCComponentFactory.createHeaderLabel(title, panel.getInnerWidth());
-        titleLabel.withTextColor(TownInterfaceTheme.TEXT_HIGHLIGHT).withShadow(true);
+        titleLabel.withTextColor(UiTheme.AQUA).withShadow(true);
         return titleLabel;
     }
 
