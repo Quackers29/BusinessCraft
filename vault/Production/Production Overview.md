@@ -36,5 +36,23 @@ tags:
 
 - **Chained upgrades** — An upgrade with a `grant:` effect raises the named upgrade too; a cycle in `upgrades.csv` stops when it returns to a node already being raised.
 
+## Research priorities
+Town AI scores every available upgrade through a small pipeline in `town/ai/priority/`. Rules read effects, costs, recipes and stock from the loaded CSVs; none names a resource, recipe or upgrade, and `upgrades.csv` has no priority column. Rule points are added up (never below 0), then adjustments reshape the total.
+
+| Rule (`ResearchRule`) | Points |
+|---|---|
+| `StorageCapRule` | 100 × fullness² for each cap the upgrade raises (`storage_cap_all` uses the fullest resource; any `<stat>_cap` uses that stat) |
+| `ProductionNeedRule` | 0–100 per output of an unlocked or sped-up recipe: high when consumed faster than made, or when a stat cap is empty; 50 for an open-ended stat (one with no cap) while its recipe's conditions hold; −50 when all outputs are full |
+| `ShortInputRule` | +50 per input an unlocked recipe cannot pay right now that the upgrade makes |
+| `ResearchSpeedRule` | for research speed: average research minutes of the higher-scoring half of the other upgrades |
+
+| Adjustment (`ResearchAdjustment`) | Effect |
+|---|---|
+| `NeedsBeforeGrowth` | upgrades that only grow open-ended stats score half while an input is short or a stored resource is at 90% of cap **and** an available upgrade could help. With the bundled data this puts food and storage ahead of borders |
+| `CommonResourceWeight` | +3 for raising production or storage of the resource named by the most recipe inputs and upgrade costs (one per row; wood in the bundled files). Only settles close calls; nothing for an upgrade scoring 0 |
+
+- **Waiting** — Only affordable upgrades are started. A town saves up for a higher score, and its threshold falls to 0 over `production.dailyTickInterval` idle ticks, so no adjustment or unaffordable favourite can stall it.
+- **Adding a rule** — Implement `ResearchRule` or `ResearchAdjustment` and list it in `ResearchPipeline.standard()`.
+
 ## How it connects
 Production recipes run on a town's progress clock, scaling outputs with population, happiness, and upgrades ([[Town/Town Overview|Town]]). Upgrade nodes unlock permanent or repeatable stat improvements. Feature toggles in [[Config/Config Overview|Config]] gate research shopping lists and biome-kit starting production stock when disabled.
