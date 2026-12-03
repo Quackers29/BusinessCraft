@@ -7,6 +7,7 @@ import com.quackers29.businesscraft.ui.screens.BaseTownScreen;
 import com.quackers29.businesscraft.ui.util.ChangeWatcher;
 import com.quackers29.businesscraft.ui.tabs.ProductionTab;
 import com.quackers29.businesscraft.ui.tabs.ResourcesTab;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -127,13 +128,21 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
         return this.menu.isTradingEnabled();
     }
 
-    /** Centre of the first of the three Resources tab bottom buttons, for the showcase hover. */
-    public int showcaseTradeButtonX() {
-        return this.leftPos + 20 + (this.imageWidth - 40) / 6;
+    private boolean showcaseHoverTrade;
+
+    /** Renders as if the mouse were over the Trade button; a headless display ignores cursor moves. */
+    public void showcaseHoverTradeButton() {
+        this.showcaseHoverTrade = true;
     }
 
-    public int showcaseTradeButtonY() {
-        return this.topPos + this.imageHeight + getBottomButtonGap() + getBottomButtonRowHeight() / 2;
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+        if (showcaseHoverTrade) {
+            // Centre of the first of the three Resources tab bottom buttons
+            mouseX = this.leftPos + 20 + (this.imageWidth - 40) / 6;
+            mouseY = this.topPos + this.imageHeight + getBottomButtonGap() + getBottomButtonRowHeight() / 2;
+        }
+        super.render(graphics, mouseX, mouseY, partialTicks);
     }
 
     @Override

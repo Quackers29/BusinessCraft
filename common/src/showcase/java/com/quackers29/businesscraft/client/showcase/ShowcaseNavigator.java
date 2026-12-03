@@ -114,7 +114,7 @@ public final class ShowcaseNavigator {
             if (!(minecraft.screen instanceof TownInterfaceScreen town)) {
                 return "town screen not open for hover";
             }
-            moveCursor(minecraft, town.showcaseTradeButtonX(), town.showcaseTradeButtonY());
+            town.showcaseHoverTradeButton();
             return null;
         }
         if (step.startsWith("hover-production-tooltip:")) {
