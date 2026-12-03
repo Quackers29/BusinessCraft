@@ -24,6 +24,11 @@ public final class ReferencePrices {
     private ReferencePrices() {
     }
 
+    /** The price of a resource nothing prices: no base price, no recipe. */
+    public static float unknownPrice() {
+        return (float) UNKNOWN_PRICE;
+    }
+
     public static float unitPrice(String resourceId) {
         return (float) find(resourceId).orElse(UNKNOWN_PRICE);
     }

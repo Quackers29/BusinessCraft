@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.data.TradeLimitSavedData;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.mc.McIds;
@@ -261,11 +262,28 @@ public class TownInterfaceEntity extends BlockEntity
         if (town == null)
             return;
 
-        TradingViewModelSyncPacket packet = new TradingViewModelSyncPacket(TradingViewModelBuilder.build(town));
+        TradingViewModel viewModel = TradingViewModelBuilder.build(town);
         for (ServerPlayer player : viewers) {
-            PlatformAccess.getNetworkMessages().sendToPlayer(packet, player);
+            sendTradingViewModel(serverLevel, player, viewModel);
         }
     }
+
+    /** Each player gets the town's model with their own daily trade limit filled in. */
+    private void sendTradingViewModel(ServerLevel serverLevel, ServerPlayer player, TradingViewModel viewModel) {
+        TradingViewModel own = viewModel.withAllowance(TradeLimitSavedData.allowance(serverLevel, player.getUUID()));
+        PlatformAccess.getNetworkMessages().sendToPlayer(new TradingViewModelSyncPacket(own), player);
+    }
+
+    /** Daily trade limits reset without any town change, so viewers need telling. */
+    private void syncTradingViewModelOnNewDay(ServerLevel serverLevel) {
+        long today = TradeLimitSavedData.today(serverLevel);
+        if (today != tradingDay) {
+            tradingDay = today;
+            syncTradingViewModelToViewers();
+        }
+    }
+
+    private long tradingDay;
 
     private void syncTradingViewModelToPlayer(ServerPlayer player) {
         Town town = this.getTown();
@@ -274,7 +292,9 @@ public class TownInterfaceEntity extends BlockEntity
 
         TradingViewModel viewModel = TradingViewModelBuilder.build(town);
 
-        PlatformAccess.getNetworkMessages().sendToPlayer(new TradingViewModelSyncPacket(viewModel), player);
+        if (level instanceof ServerLevel serverLevel) {
+            sendTradingViewModel(serverLevel, player, viewModel);
+        }
 
         DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,
                 "Sent trading view-model to player {} - Resources: {}",
@@ -531,6 +551,7 @@ public class TownInterfaceEntity extends BlockEntity
                     syncAllDirtyTownVMsToViewers();
                     syncTradingViewModelToViewers();
                 }
+                syncTradingViewModelOnNewDay(serverLevel);
             }
 
             if (bufferManager != null) {

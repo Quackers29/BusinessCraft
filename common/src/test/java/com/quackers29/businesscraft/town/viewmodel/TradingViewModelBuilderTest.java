@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.town.service.TownStockService;
@@ -42,6 +43,24 @@ class TradingViewModelBuilderTest extends ViewModelBuilderFixture {
         TradingViewModel.TradingResourceInfo funded = TradingViewModelBuilder.build(town).getResourceInfo().get("wood");
         assertTrue(funded.canSell());
         assertEquals("Available", funded.statusText());
+    }
+
+    @Test
+    void theTownOffersItsStockAtTheMarketPriceButNeverItsCurrency() {
+        town.addResource("wood", 12);
+        town.addResource(TownStockService.emeraldId(), 30);
+        GlobalMarket.get().setPrice("wood", 0.25f);
+
+        TradingViewModel vm = TradingViewModelBuilder.build(town);
+
+        var offers = vm.getDesk().offers();
+        assertEquals(1, offers.size());
+        assertEquals(12, offers.get(0).available());
+        assertEquals(0.25f, offers.get(0).pricePerItem());
+        assertEquals("0.25", offers.get(0).priceDisplay());
+        assertEquals(30, vm.getDesk().salePayoutCap());
+        assertEquals(town.getName(), vm.getDesk().townName());
+        assertNull(vm.getQuote("minecraft:emerald"));
     }
 
     /** MA.13: the client looks an item up in the quotes and never reads the resource registry. */

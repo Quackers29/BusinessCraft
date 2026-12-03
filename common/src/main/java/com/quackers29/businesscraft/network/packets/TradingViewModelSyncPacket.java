@@ -8,7 +8,9 @@ import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -56,7 +58,22 @@ public class TradingViewModelSyncPacket implements BCPacket {
             quotes.put(buf.readUtf(), new TradingViewModel.ItemQuote(buf.readUtf(), buf.readFloat()));
         }
 
-        this.viewModel = new TradingViewModel(map, quotes, currencyName, lastUpdated);
+        String townName = buf.readUtf();
+        String currencyItemId = buf.readUtf();
+        int salePayoutCap = buf.readInt();
+        float unquotedPrice = buf.readFloat();
+        int offerCount = ServerPacketGuards.readBoundedSize(buf);
+        List<TradingViewModel.BuyOffer> offers = new ArrayList<>(offerCount);
+        for (int i = 0; i < offerCount; i++) {
+            offers.add(new TradingViewModel.BuyOffer(buf.readUtf(), buf.readUtf(), buf.readFloat(),
+                    buf.readInt(), buf.readUtf()));
+        }
+        TradingViewModel.Allowance allowance =
+                new TradingViewModel.Allowance(buf.readInt(), buf.readInt(), buf.readUtf());
+
+        this.viewModel = new TradingViewModel(map, quotes, currencyName, lastUpdated,
+                new TradingViewModel.Desk(townName, currencyItemId, salePayoutCap, unquotedPrice, offers),
+                allowance);
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -86,6 +103,24 @@ public class TradingViewModelSyncPacket implements BCPacket {
             buf.writeUtf(quote.resourceId());
             buf.writeFloat(quote.pricePerItem());
         });
+
+        TradingViewModel.Desk desk = viewModel.getDesk();
+        buf.writeUtf(desk.townName());
+        buf.writeUtf(desk.currencyItemId());
+        buf.writeInt(desk.salePayoutCap());
+        buf.writeFloat(desk.unquotedPrice());
+        buf.writeInt(desk.offers().size());
+        for (TradingViewModel.BuyOffer offer : desk.offers()) {
+            buf.writeUtf(offer.itemId());
+            buf.writeUtf(offer.displayName());
+            buf.writeFloat(offer.pricePerItem());
+            buf.writeInt(offer.available());
+            buf.writeUtf(offer.priceDisplay());
+        }
+
+        buf.writeInt(viewModel.getAllowance().limit());
+        buf.writeInt(viewModel.getAllowance().used());
+        buf.writeUtf(viewModel.getAllowance().text());
     }
 
     public static void encode(TradingViewModelSyncPacket msg, FriendlyByteBuf buf) {

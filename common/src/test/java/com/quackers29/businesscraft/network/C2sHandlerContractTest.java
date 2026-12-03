@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network;
 
+import com.quackers29.businesscraft.network.packets.storage.BuyResourcePacket;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.api.NetworkMessages;
@@ -172,6 +173,17 @@ class C2sHandlerContractTest {
         BareWorld.BarePlayer player = BareWorld.player(BareWorld.level(null));
 
         run(new TradeResourcePacket(BlockPos.ZERO, new ItemStack(Items.BREAD, 1), 0), player);
+
+        assertEquals(List.of("Trading is disabled on this server."), player.messages);
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
+    void aPurchaseOnAServerWithTradingOffIsRefusedWithAMessage() {
+        EconomyConfig.get().tradingEnabled = false;
+        BareWorld.BarePlayer player = BareWorld.player(BareWorld.level(null));
+
+        run(new BuyResourcePacket(BlockPos.ZERO, "minecraft:bread", 1), player);
 
         assertEquals(List.of("Trading is disabled on this server."), player.messages);
         assertTrue(sent.isEmpty());
