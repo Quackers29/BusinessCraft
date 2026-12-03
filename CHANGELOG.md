@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Coarse production and research cadence (master plan MA.17)
+
+#### Changed
+- Recipes, tourist generation and research advance once every 20 ticks, crediting the whole second at once. Rates are unchanged; a cycle now finishes on a whole second, so a modified cycle time can run up to a second longer, and no recipe completes more than once a second.
+- An idle town picks its next research on the same cadence, so `research.aiCheckIntervalTicks` is effectively rounded up to a multiple of 20.
+- A `surplus:` recipe condition is worked out once per resource per step and shared by every recipe in that step.
+- Goods a town has won at auction count as in transit until they are delivered, including the moment between a courier window expiring and the snail mail fallback.
+
+#### Internal
+- `ContractBoard` keeps running in-transit totals per town and resource instead of scanning every contract on each lookup; `PassMemo` is gone.
+
 ### Town stock by resource id (master plan MA.7, MA.8)
 
 #### Changed
