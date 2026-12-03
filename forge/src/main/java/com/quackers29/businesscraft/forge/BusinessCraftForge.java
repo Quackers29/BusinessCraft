@@ -163,6 +163,8 @@ public class BusinessCraftForge {
         com.quackers29.businesscraft.command.ClearContractsCommand.register(event.getDispatcher());
         com.quackers29.businesscraft.command.DumpTownDataCommand.register(event.getDispatcher());
         com.quackers29.businesscraft.command.ProductionDebugCommand.register(event.getDispatcher());
+        com.quackers29.businesscraft.command.ValidateConfigCommand.register(event.getDispatcher());
+        com.quackers29.businesscraft.command.ReloadConfigCommand.register(event.getDispatcher());
     }
 
     private void onServerStopping(ServerStoppingEvent event) {

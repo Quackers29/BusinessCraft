@@ -43,12 +43,16 @@ class CommandPermissionTest {
         ClearContractsCommand.register(dispatcher);
         DumpTownDataCommand.register(dispatcher);
         ProductionDebugCommand.register(dispatcher);
+        ValidateConfigCommand.register(dispatcher);
+        ReloadConfigCommand.register(dispatcher);
 
         List<List<String>> commands = List.of(
                 List.of("cleartowns"),
                 List.of("bc", "debug", "clear_contracts"),
                 List.of("bc", "debug", "dump"),
-                List.of("bc", "debug", "production"));
+                List.of("bc", "debug", "production"),
+                List.of("bc", "validate"),
+                List.of("bc", "reload"));
 
         for (int level : new int[] { 1, 4 }) {
             // Changed after registration: the level is read when the command is used.
