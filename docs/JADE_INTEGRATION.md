@@ -21,8 +21,9 @@ Block tooltips use Jade **server data providers** so multiplayer tooltips match 
     platformInterface = true
     townInterface = true
     tourist = true
-    maxLearnedRoutesInTooltip = 3
 ```
+
+Platform Interface tooltips list at most 3 learned towns in AUTO mode.
 
 Jade’s own per-plugin toggles (`config.jade.plugin_businesscraft.*`) appear in Jade’s settings UI; both Jade and BusinessCraft toggles must allow a line to show.
 

@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Config split by domain and pruned (master plan MA.6, part 2; K1)
+
+#### Changed
+- Internal: settings live in nine plain-Java domain holders (`GeneralConfig`, `PlatformConfig`, `TouristConfig`, `EconomyConfig`, `ContractConfig`, `ProductionConfig`, `ResearchConfig`, `NetworkConfig`, `VisualizationConfig`); `ConfigLoader` is only the TOML adapter.
+- `businesscraft.toml` now lists 72 settings a server owner or player would change (was 135). Defaults are unchanged. Nothing is migrated.
+- A reload publishes all settings together: a key deleted from the file returns to its default, a wrongly typed value falls back with a warning, and an unreadable file keeps the current settings.
+
+#### Removed
+- 63 internal or unused keys, now fixed at their former defaults (full list with values in `vault/Config/Config Overview.md`): `general.configReloadDebounceMillis`, `general.maxVisitHistory`, `platforms.radiusStep`, `platforms.radiusStepFast`, `platforms.inactiveNoticeRadius`, `platforms.screenRefreshTicks`, `vehicles.minecartStopThreshold`, `vehicles.positionRetentionSeconds`, `vehicles.maxTrackedVehicles`, `tourists.arrivalDwellTicks`, `tourists.arrivalStillThreshold`, `tourists.autoPruneFloor`, `tourists.autoMaxLearnedTowns`, `tourists.autoMinScoreForLearning`, `tourists.autoExpiryPenalty`, `tourists.autoFadeTripMultiplier`, `tourists.autoRideOnDistanceBonusScale`, `tourists.autoRideOnDistanceReferenceBlocks`, `tourists.autoRideOnSkipPenalty`, `tourists.autoRideOnMaxStayChance`, `tourists.autoPassReachWeight`, `tourists.visitBufferTimeoutMillis`, `tourists.spawnAttempts`, `tourists.movementThreshold`, `tourists.positionUpdateTicks`, `tourists.stationaryThreshold`, `tourists.speedThreshold`, `tourists.speedReactionCooldownTicks`, `economy.marketMinPrice`, `economy.estimatedPricePerEffort`, `contracts.courierPickupMargin`, `contracts.pageSize`, `contracts.historyLimit`, `contracts.maxStoredHistory`, `contracts.visibleBids`, `contracts.checkIntervalTicks`, `contracts.minBidIncrement`, `contracts.minBidIncrementShare`, `contracts.maxQuantity`, `contracts.minUnitPrice`, `contracts.maxUnitPrice`, `player.playerTracking`, `player.boundaryMessageCooldownMillis`, `player.trackingIntervalTicks`, `player.minMoveDistance`, `visualization.maxActive`, `visualization.boundarySyncIntervalMillis`, `visualization.townSearchRadius`, `research.wantsIntervalTicks`, `research.aiCheckIntervalTicks`, `jade.maxLearnedRoutesInTooltip`, `debug.overlayRefreshTicks`, `debug.overlayScrollStep`, `network.maxTownNameLength`, `network.maxPlatformNameLength`, `network.maxPacketStringLength`, `network.maxContractPageSize`, `network.maxContractPageIndex`, `network.maxStorageSlotIndex`, `network.maxItemTransferCount`, `network.slotSyncIntervalTicks`, `network.maxBidAmount`, `network.townInterfaceSyncRadius`.
+
 ### Domain model decoupled from Minecraft (master plan MA.6, part 1)
 
 #### Changed
