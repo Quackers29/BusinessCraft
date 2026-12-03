@@ -63,6 +63,7 @@ _Answered by Gareth on 2 Dec 2026._
 - **Q13** Create-built boats, planes and air balloons are expected to work via Create seats if Create trains work; that needs in-game verification (`M7.16`, `M7.17`). Which non-Create vehicle mod to support first is to be decided later.
 - **MA pre-beta scope (2 Dec 2026):** Nether and End towns are not planned; ignore the courier dimension issue for now. `MA.11` keeps only bid-pricing dedupe and the explicit courier-accept packet. Full contract polymorphism (`MA.12`) moves to the start of `M3`, before `M3.1`. Domain decoupling (`MA.5`, `MA.6`) and the UI framework collapse stay in full before 0.9 beta; the "too much" fallbacks are rejected.
 - **M1, M2 and MA verification (3 Dec 2026):** Every `M1`, `M2` and `MA` item is verified, with amendments to `M1.4` (showcase check), `M1.9` (full README and store descriptions), `M2.8` (`farming_basic` costs WU, no food grant), `M2.16` (modular research priorities), `M2.19` (contract pricing and bidding overhaul) and `MA.15` (trading-screen overhaul). `M2.18` is dropped. `M2.1` and `M2.2` stay contingent on `M2.20` choosing the typed format. The verified wording is under **Verified items**.
+- **M3, M4 and M5 verification (3 Dec 2026):** Every `M3`, `M4` and `M5` item is verified. Amendments: `M3.1` (towns bid on item auctions; players bid on tourist transport contracts), `M3.2` (the winning player picks the departure platform on acceptance), `M3.4` (configurable walk-on duration and a matching walk-off animation), `M3.8` (full player contract-lifecycle tracking; needs a design pass) and `M5.3` (repeat visitors with persistent history and XP; needs a design pass). `M3.5` is dropped. `M5.10` stays as written: production, research and contracts on at beta, trading off. The verified wording is under **Verified items**.
 
 ## Milestone order
 
@@ -77,7 +78,7 @@ _From Q5, Q1, and the 2 Dec 2026 MA scope decisions. IDs are not renumbered._
 
 ## Verified items
 
-_Verified by Gareth on 3 Dec 2026. Where he changed an item, the amended wording is what is verified. `M3`–`M8` (except `MA.12`, already placed at the start of `M3`) are still being checked._
+_Verified by Gareth on 3 Dec 2026. Where he changed an item, the amended wording is what is verified. `M3.8` and `M5.3` also need a design pass before they are built. `M6`–`M8` are still being checked._
 
 ### M1 - 0.9.0 leftover fixes and beta release
 
@@ -141,3 +142,46 @@ _IDs not shown were dropped during verification and are not part of the verified
 - **MA.20** Exclude `common/.../debug/production/` telemetry (8 files, 914 LOC) from release JARs (like `common/src/showcase/`) and replace `TownBufferManager`'s 10-tick polling shadow copy with direct `SlotBasedStorage` wrapping (removing the unused `SlotBasedStorage#createItemHandler` / `createStorageWrapper` dead code). _(source: ARCH_REVIEW.md issue 7 & bloat list, serves P23; effort: 0.5–1 day; deps: MA.4; supports M1.8)_
 
 _Pre-beta `MA` effort is now about 25–40.5 days (`MA.1`–`MA.11` and `MA.13`–`MA.20`). That is 2–4 days more than the previous 23–36.5 day estimate, because `MA.15` includes a trading-screen overhaul. `MA.12` (1.5–2 days) stays at the start of `M3`._
+
+### M3 - v1.0 Gameplay: Tourist Transport Contracts & Prestige
+
+- **MA.12** Already verified: extract a polymorphic `Contract` / `ContractHandler<T>` lifecycle at the start of `M3`, before `M3.1`. The full item is listed under MA.
+- **M3.1** Add a Tourist Transport Contract type to `ContractBoard`. Towns bid on item auctions; players bid on tourist transport contracts (the player then makes the delivery). _(source: tasks/ROADMAP_v1.md Pillar 1, Gareth t247u, serves P2, P7; do after MA.12)_
+- **M3.2** When a player accepts a Tourist Transport Contract they have won, they pick the departure Platform Interface block (the issuing town does not name it). _(source: tasks/ROADMAP_v1.md Pillar 1, Gareth t247u, serves P13)_
+- **M3.3** Support recurring Tourist Transport Contracts where the player configures repeat cadence to run regular passenger services. _(source: tasks/ROADMAP_v1.md Pillar 1, serves P21)_
+- **M3.4** Add a tourist walk-toward-seat animation before boarding any supported vehicle (minecart, Create seat, boat, and so on), with a configurable duration (about 1 second by default), and a matching walk-off animation when unboarding, while keeping tourists unable to walk between towns. _(source: tasks/ROADMAP_v1.md Pillar 1, Gareth t247u, serves P14)_
+- **M3.6** Merge the existing `economy.notorietyDistances` ladder (`Wayside`..`Landmark`) and the v1.0 prestige tiers into one unified dual-metric ladder (tourist count and cumulative distance) topped by City. _(source: tasks/ROADMAP_v1.md Pillar 2, Q3, serves P15, P22)_
+- **M3.7** Track and announce the server-wide "First to City" milestone when a town first reaches the maximum configured tier. _(source: tasks/ROADMAP_v1.md Pillar 2, serves P22, P23)_
+- **M3.8** Design and implement a full player tracking system covering the contract lifecycle (bids, acceptance, pickup, transport, hand-in and payout), plus per-town counts, distance and revenue, shown on the leaderboard screens. This needs a dedicated design and plan pass before it is built. _(source: tasks/ROADMAP_v1.md Pillar 2, Gareth t248u, serves P22)_ **[NEEDS DESIGN]**
+- **M3.9** Add a configurable secondary player milestone for cumulative contracted tourist deliveries completed across all towns. _(source: tasks/ROADMAP_v1.md Pillar 2, serves P22)_
+- **M3.10** Rebalance Tourist Transport Contract payouts against passive tourist fares using headless simulations and playtesting. _(source: tasks/ROADMAP_v1.md Supporting work, serves P2)_
+- **M3.11** Add unit tests and updated `vault/` notes for every new contract and prestige rule via the Test + Docs Loop. _(source: tasks/ROADMAP_v1.md, tasks/test_doc_loop.md, serves P11)_
+
+_IDs not shown were dropped during verification and are not part of the verified plan: M3.5 (client-side tourist name-tag colouring by destination town). The strikethrough history is in the unverified plan._
+
+### M4 - v1.0 World Discovery: Town Interface World Generation
+
+- **M4.1** Add `enableTownInterfaceWorldgen` (default `true`), `townInterfaceWorldgenVillages` (default `true`), `townInterfaceWorldgenRandom` (default `false`), and random rarity settings to `businesscraft.toml`. _(source: tasks/v1_worldgen.md, serves P8, P15)_
+- **M4.2** Add a platform-agnostic structure registration abstraction in `api/` with Forge and Fabric implementations keeping `common` loader-free. _(source: tasks/v1_worldgen.md, serves P9)_
+- **M4.3** Author town-square structure templates containing a centred Town Centre and placed Platform Interface block(s) under `data/businesscraft/worldgen/`. _(source: tasks/v1_worldgen.md, serves P13)_
+- **M4.4** Implement Villages mode by injecting the town-square jigsaw piece into vanilla village template pools on newly generated chunks only. _(source: tasks/v1_worldgen.md, serves P23)_
+- **M4.5** Implement optional Random mode via `random_spread` plus a lightweight custom `StructurePlacement` enforcing live `TownBoundaryService` spacing. _(source: tasks/v1_worldgen.md, serves P12)_
+- **M4.6** Route worldgen town founding through the standard registration, biome-kit, and naming pipeline, merging `townNames` entries (`a-b`, `a-b-c`) when the pool exhausts. _(source: tasks/v1_worldgen.md, serves P11, P13)_
+- **M4.7** Add a `DebugConfig` flag and logging for worldgen town placement attempts, rejections, and chunk-generation timing. _(source: tasks/v1_worldgen.md, serves P23)_
+- **M4.8** Verify all four mode combinations (off, villages, random, both) across default/superflat/modded-worldgen worlds on Forge and Fabric. _(source: tasks/v1_worldgen.md, serves P9)_
+- **M4.9** When worldgen ships, flip `general.craftableTownInterface` to `false` by default so discovery replaces crafting a Town Centre. _(source: tasks/v1_worldgen.md, Q8, serves P13)_
+
+### M5 - v1.0 Polish, Localization, Testing & Release
+
+- **M5.1** Migrate hardcoded `Component.literal` UI, notification, contract-lore, chat strings (~142 occurrences), and server-built view-model tooltips (key-based payloads) to `Component.translatable` keys in `en_us.json`. _(source: tasks/ROADMAP_v1.md Localization, Q12, serves P10)_
+- **M5.2** Resolve actual courier player usernames from UUIDs in `ContractDetailViewModelBuilder` instead of showing truncated UUIDs. _(source: tasks/ROADMAP_v1.md Supporting work, serves P10)_
+- **M5.3** Treat repeat visitors as a major feature: returning tourists keep a persistent visit history and XP, and that feeds Town Overview stats (average tourist distance, total tourism revenue, and repeat-visitor counts). This needs a dedicated design and plan pass before it is built. _(source: tasks/ROADMAP_v1.md Supporting work, Gareth t250u, serves P10)_ **[NEEDS DESIGN]**
+- **M5.4** Add subtle vanilla arrival particles and sound cues on tourist payout and contract delivery without adding extra chat spam. _(source: tasks/ROADMAP_v1.md Supporting work, serves P20)_
+- **M5.5** Add optional configurable first-delivery and tourist-volume milestone types alongside existing distance milestones. _(source: tasks/ROADMAP_v1.md Supporting work, serves P8, P20)_
+- **M5.6** Add a `/bc help` / version command and display the mod version in the F4 town debug overlay. _(source: tasks/toImprove.md item 8, serves P10)_
+- **M5.7** Add an automated save/reload smoke check verifying `DestinationMode`, `learnedRoutes`, contracts, and prestige survive a server restart. _(source: test_review.md improvement 5, serves P11)_
+- **M5.8** Add a survival-mode loop check to the showcase testbed (craft/place Town Centre, minecart boarding, payment arrival). _(source: test_review.md improvement 6)_
+- **M5.9** Add a multiplayer smoke stage where a distant client sends town/platform packets beyond reach and asserts server rejection. _(source: test_review.md improvement 4, serves P11)_
+- **M5.10** Flip `production.enabled`, `research.enabled`, and `contracts.enabled` defaults to `true` for the `0.9.0-beta` (with `M2`), while keeping `trading.enabled = false`. _(source: tasks/ROADMAP_v1.md, vault/Town/Decisions/Town Centre and Platform Decisions.md, Q5, serves P6)_ This default flip now belongs with the beta, not the later `v1.0` release; the ID stays in `M5`.
+- **M5.11** Complete multiplayer playtests on all four targets, update `README.md`, `CHANGELOG.md`, and `vault/` wiki, and publish `v1.0.0` for `1.20.1` Forge/Fabric and `1.21.1` NeoForge/Fabric. _(source: tasks/ROADMAP_v1.md, Q1, serves P4, P9)_
+- **M5.12** Add live visual tourist flow lines and contract route lines in the world for `v1.0`. _(source: tasks/ROADMAP_v1.md Supporting work, Q9, serves P10, P21)_
