@@ -6,6 +6,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Tourists run from loaded platforms (master plan MA.2, MA.3)
+
+#### Changed
+- Tourist spawning, boarding and arrivals now run from loaded Platform Interface blocks. The Town Centre chunk no longer needs to be loaded; only platforms whose interface is ticking take part, and no tourist spawns into an unloaded chunk.
+- Arrivals still in the short batching window are paid when a town's last loaded Platform Interface unloads or the server stops (previously when the Town Centre unloaded).
+- A Platform Interface re-checks its town link only when the town's platforms, the platform cap or the town itself changes, instead of every 40 ticks.
+
+#### Added
+- Town Centres and Platform Interfaces that appear without player placement (commands, structures) now found a town or link a platform on their first server tick, under the same distance, boundary, cap and separation rules. An interface that finds no town tries again when a town is founded or its chunk reloads.
+
+#### Removed
+- The `platforms.linkRefreshTicks` setting.
 ### Platforms live on the town (master plan MA.1)
 
 #### Changed
@@ -31,7 +43,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Removed
 - `SlotBasedStorage#createItemHandler` and the unused `createStorageWrapper` loader wrappers.
 - Config keys `debug.productionEventLog` and `debug.productionEventLogDir`.
-
 ### Dead sync pipelines and duplicate updates (master plan MA.9)
 
 #### Changed

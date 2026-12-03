@@ -2,11 +2,8 @@ package com.quackers29.businesscraft.block;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
-import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.platform.PlatformPlacement;
-import com.quackers29.businesscraft.town.Town;
-import com.quackers29.businesscraft.town.TownManager;
-import com.quackers29.businesscraft.util.LoadedBlockEntities;
+import com.quackers29.businesscraft.town.TownLifecycleHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -42,11 +39,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * A platform inside an existing town. Placement fails outside a Town Centre boundary, at the platform cap,
@@ -161,52 +155,10 @@ public class PlatformInterfaceBlock extends BaseEntityBlock {
             return;
         }
 
-        PlatformPlacement.Decision decision = PlatformPlacement.evaluate(pos, candidates(serverLevel, pos));
-        if (!decision.accepted()) {
-            reject(level, pos, placer, stack,
-                    decision.reject() == null
-                            ? PlatformPlacement.Reject.OUTSIDE.translationKey()
-                            : decision.reject().translationKey());
-            return;
+        PlatformPlacement.Reject refused = TownLifecycleHooks.linkPlatform(serverLevel, entity);
+        if (refused != null) {
+            reject(level, pos, placer, stack, refused.translationKey());
         }
-
-        Town town = TownManager.get(serverLevel).getTown(decision.townId());
-        if (town == null) {
-            reject(level, pos, placer, stack, PlatformPlacement.Reject.OUTSIDE.translationKey());
-            return;
-        }
-        UUID platformId = town.getPlatformManager().addInterfacePlatform(pos);
-        if (platformId == null) {
-            String key = town.getPlatformManager().canAddMorePlatforms()
-                    ? PlatformPlacement.Reject.TOO_CLOSE.translationKey()
-                    : PlatformPlacement.Reject.AT_CAP.translationKey();
-            reject(level, pos, placer, stack, key);
-            return;
-        }
-        entity.link(decision.townId(), platformId, decision.townCentre());
-        TownInterfaceEntity centre = LoadedBlockEntities.get(serverLevel, decision.townCentre(),
-                TownInterfaceEntity.class);
-        if (centre != null) {
-            centre.syncPlatforms();
-        }
-    }
-
-    static List<PlatformPlacement.TownCandidate> candidates(ServerLevel level, BlockPos pos) {
-        List<PlatformPlacement.TownCandidate> list = new ArrayList<>();
-        for (Town town : TownManager.get(level).getAllTowns().values()) {
-            if (town == null || town.getPosition() == null) {
-                continue;
-            }
-            double distance = Math.sqrt(pos.distSqr(town.getPosition()));
-            if (distance > town.getBoundaryRadius()) {
-                continue;
-            }
-            list.add(new PlatformPlacement.TownCandidate(
-                    town.getId(), town.getPosition(), town.getBoundaryRadius(),
-                    town.getPlatformManager().getPlatformCount(),
-                    town.getPlatformManager().getInterfacePositions()));
-        }
-        return list;
     }
 
     private static void reject(Level level, BlockPos pos, @Nullable LivingEntity placer, ItemStack stack, String key) {
