@@ -212,8 +212,9 @@ public class ProductionTab extends BaseTownTab {
                         sb.append("\nTown Priority: ").append(String.format("%.1f", info.getAiScore())).append("\n");
                     }
 
-                    if (!info.getEffectsText().equals("None")) {
-                        sb.append("\nEffects:\n - ").append(info.getEffectsText().replace(", ", "\n - ")).append("\n");
+                    String effects = info.getEffectsText(level);
+                    if (!effects.equals("None")) {
+                        sb.append("\nEffects:\n - ").append(effects.replace(", ", "\n - ")).append("\n");
                     }
 
                     tooltipList.add(sb.toString());

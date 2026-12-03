@@ -65,7 +65,67 @@ class UpgradeStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         assertTrue(vm.getUpgradeInfo("woodcutting_basic").isCurrentResearch());
         assertEquals("Researching...", vm.getUpgradeInfo("woodcutting_basic").getStatusText());
         assertEquals("Researching: Woodcutting (0%)", vm.getCurrentResearchStatus());
-        assertEquals("40.0 minutes", vm.getUpgradeInfo("woodcutting_basic").getResearchTimeText());
+        assertEquals("40 min", vm.getUpgradeInfo("woodcutting_basic").getResearchTimeText());
         assertEquals("Research Speed: 100%", vm.getResearchSpeedText());
+    }
+
+    @Test
+    void repeatableUpgradesShowWhatEachLevelAdds() {
+        town.getUpgrades().unlockNode("basic_settlement");
+        town.getUpgrades().unlockNode("cap_upgrade");
+
+        UpgradeStatusViewModel.UpgradeDisplayInfo cap = build().getUpgradeInfo("cap_upgrade");
+
+        assertEquals("Storage for every resource: +4K", cap.getEffectsText(1));
+        assertEquals("Storage for every resource: +4.8K (total +8.8K)", cap.getEffectsText(2));
+        assertEquals(cap.getEffectsText(2), cap.getEffectsText(), "headline is the next level");
+    }
+
+    @Test
+    void aCompoundingEffectThatReplacesItsValueShowsOnlyTheIncrease() {
+        town.getUpgrades().unlockNode("basic_settlement");
+        town.getUpgrades().unlockNode("border_expansion");
+        town.getUpgrades().unlockNode("border_expansion");
+
+        UpgradeStatusViewModel.UpgradeDisplayInfo border = build().getUpgradeInfo("border_expansion");
+
+        assertEquals("Border radius: +2, Unlocks Expand Border", border.getEffectsText(1));
+        assertEquals("Border radius: +4 (total +8)", border.getEffectsText());
+    }
+
+    @Test
+    void unlocksGrantsAndSpeedsReadAsText() {
+        String settlement = build().getUpgradeInfo("basic_settlement").getEffectsText();
+        assertTrue(settlement.contains("Unlocks Work Units"), settlement);
+        assertTrue(settlement.contains("Grants Farming"), settlement);
+        assertTrue(settlement.contains("Population Cap: +100"), settlement);
+        assertEquals("Basic Wheat Farming speed: +50%", build().getUpgradeInfo("farming_advanced").getEffectsText());
+        assertEquals("Research speed: +25%", build().getUpgradeInfo("research_basic").getEffectsText());
+    }
+
+    @Test
+    void aMaxedUpgradeDescribesItsLastLevel() {
+        town.getUpgrades().unlockNode("basic_settlement");
+        town.getUpgrades().unlockNode("woodcutting_basic");
+
+        assertEquals("Unlocks Woodcutting", build().getUpgradeInfo("woodcutting_basic").getEffectsText());
+    }
+
+    /** The screen and the payment agree on which cost lines are only requirements. */
+    @Test
+    void requirementsAreCheckedButNeverSpent() throws Exception {
+        env.writeCsv("upgrades.csv", "node_id,category,display_name,repeat,prereq_nodes,benefit_description,"
+                + "research_minutes,required_items,effects\n"
+                + "homes,general,Homes,,,d,1,wood:200;pop:3,stat:pop_cap:100\n");
+        UpgradeRegistry.load();
+        town.setPopulation(5);
+        town.addResource("wood", 200);
+
+        assertEquals("Population: 3", build().getUpgradeInfo("homes").getRequirementsText());
+        town.getUpgrades().startResearch("homes");
+
+        assertEquals("homes", town.getUpgrades().getCurrentResearchNode());
+        assertEquals(0, town.getResourceCount("wood"));
+        assertEquals(5, town.getPopulation());
     }
 }

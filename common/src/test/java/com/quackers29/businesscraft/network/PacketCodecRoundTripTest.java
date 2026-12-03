@@ -680,7 +680,8 @@ class PacketCodecRoundTripTest {
                     var node = new UpgradeStatusViewModel.UpgradeDisplayInfo(
                             "basic_settlement", "Basic Settlement", "core", "Founding tier",
                             1, 1, false, true, true, false, false,
-                            "Unlocked", "Done", "0m", "0m", "None", "None", "+10 cap", "None", 1.0f, 1.0f);
+                            "Unlocked", "Done", "0m", "0m", "None", "None", "+10 cap", List.of("+5 cap", "+10 cap"),
+                            "None", 1.0f, 1.0f);
                     var vm = new UpgradeStatusViewModel(
                             Map.of("basic_settlement", node),
                             List.of("basic_settlement"), List.of("farming"), List.of("advanced"),
@@ -697,6 +698,7 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getResearchSpeedMultiplier(), vb.getResearchSpeedMultiplier(), 1e-6f);
                     assertEquals(va.getUpgradeInfo("basic_settlement").getDisplayName(),
                             vb.getUpgradeInfo("basic_settlement").getDisplayName());
+                    assertEquals("+5 cap", vb.getUpgradeInfo("basic_settlement").getEffectsText(1));
                 });
 
         addSample(m, MarketViewModelSyncPacket.class,

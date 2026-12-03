@@ -13,6 +13,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Cycle times are the town's real ones in minutes and seconds, upgrades and `production.speedMultiplier` included (they were shown as hours or days of the unmodified recipe).
 - Inputs and outputs such as `1*pop` show the amount for the town's current size, and rates are true units per minute, in the Production and Resources tabs (the Resources tab had treated per-minute rates as per-day and shown them per hour).
 - A resource counts as short when its stock would last less than 20 minutes at the current net loss.
+- Upgrade tooltips show what each level adds (with the node's total from level 2), not the cumulative value. Unlocks, grants and speed bonuses are written out ("Unlocks Woodcutting", "Basic Wheat Farming speed: +50%"), and research times read in minutes and seconds.
+- The upgrade screen and research payment share one list of cost lines that are requirements and never spent (population, happiness, tourists and tourism totals).
 
 ### Slow real-minute retune of the bundled CSVs (master plan M2.7, M2.8, M2.17)
 
