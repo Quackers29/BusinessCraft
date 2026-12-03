@@ -2,9 +2,6 @@ package com.quackers29.businesscraft.forge.platform;
 
 import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.SlotBasedStorageAccess;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.items.SlotItemHandler;
@@ -64,32 +61,6 @@ public class ForgeItemHandlerHelper implements ItemHandlerHelper {
     }
 
     @Override
-    public Object createLazyOptional(Object itemHandler) {
-        if (itemHandler instanceof IItemHandler handler) {
-            return LazyOptional.of(() -> handler);
-        }
-        throw new IllegalArgumentException("Invalid item handler type");
-    }
-
-    @Override
-    public boolean isItemHandlerCapability(Object capability) {
-        return capability == ForgeCapabilities.ITEM_HANDLER;
-    }
-
-    @Override
-    public Object getEmptyLazyOptional() {
-        return LazyOptional.empty();
-    }
-
-    @Override
-    public Object castLazyOptional(Object lazyOptional, Object capability) {
-        if (lazyOptional instanceof LazyOptional<?> lazy && capability instanceof Capability<?> cap) {
-            return lazy.cast();
-        }
-        return lazyOptional;
-    }
-
-    @Override
     public Object createCustomItemStackHandler(int size, Runnable onContentsChanged) {
         return new ItemStackHandler(size) {
             @Override
@@ -142,13 +113,6 @@ public class ForgeItemHandlerHelper implements ItemHandlerHelper {
                 }
             }
         };
-    }
-
-    @Override
-    public void invalidateLazyOptional(Object lazyOptional) {
-        if (lazyOptional instanceof LazyOptional<?> lazy) {
-            lazy.invalidate();
-        }
     }
 
     @Override

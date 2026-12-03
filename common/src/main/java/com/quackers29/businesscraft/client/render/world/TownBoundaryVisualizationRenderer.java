@@ -26,8 +26,7 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
 
     public TownBoundaryVisualizationRenderer() {
         super(new RenderConfig()
-                .maxRenderDistance(() -> ConfigLoader.boundaryRenderDistance)
-                .renderStage(RenderHelper.RenderStage.AFTER_TRANSLUCENT_BLOCKS));
+                .maxRenderDistance(() -> ConfigLoader.boundaryRenderDistance));
     }
 
     @Override
@@ -46,21 +45,14 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
     }
 
     @Override
-    protected void renderVisualization(Object renderEvent, VisualizationData visualization) {
+    protected void renderVisualization(RenderHelper.WorldRenderContextRecord context, VisualizationData visualization) {
         // Only render once the server has sent a boundary > 0
         int radius = ClientTownIndicatorCache.get().getBoundaryRadius(visualization.getPosition());
         if (radius <= 0) {
             return;
         }
 
-        RenderHelper renderHelper = PlatformAccess.getRender();
-        if (renderHelper == null)
-            return;
-
-        Object poseStackObj = renderHelper.getPoseStack(renderEvent);
-        if (!(poseStackObj instanceof com.mojang.blaze3d.vertex.PoseStack poseStack)) {
-            return;
-        }
+        com.mojang.blaze3d.vertex.PoseStack poseStack = context.poseStack();
 
         LineRenderer3D.Color boundaryColor = BOUNDARY_COLOR;
 
@@ -82,7 +74,7 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
     }
 
     @Override
-    protected void onPreRender(Object renderEvent, Level level) {
+    protected void onPreRender(Level level) {
         VisualizationManager manager = VisualizationManager.getInstance();
 
         // Clean up expired boundary visualizations, then forget their indicator state
