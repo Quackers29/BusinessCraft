@@ -6,6 +6,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Dead sync pipelines and duplicate updates (master plan MA.9)
+
+#### Changed
+- Items draining through the Town Interface input slot no longer force a full client sync per item; the save is marked at once and the sync follows `network.slotSyncIntervalTicks`.
+- Payment buffer and trade actions no longer send extra block updates on top of the town data sync.
+- The Town Interface update tag no longer carries visit history or communal storage, which the client never read.
+
+#### Removed
+- `ContractSyncPacket` (46 packets remain) and the unread `ContractBoardMenu.contracts`. The contract board screen already polls for its list.
+- Unused client caches for visit history, communal storage, personal storage and town names in `ClientSyncHelper` and `TownDataCache`.
+- The unused `ContainerDataHelper` menu-sync path.
+
 ### Dead code removal and save-dirtying fix (master plan M1.1, M1.2, MA.16)
 
 #### Changed
