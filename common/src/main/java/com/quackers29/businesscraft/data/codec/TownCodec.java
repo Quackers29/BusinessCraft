@@ -43,6 +43,7 @@ public final class TownCodec {
         tag.putString("biome", state.biome());
         tag.putString("biomeVariant", state.biomeVariant());
         tag.putFloat("happiness", state.happiness());
+        tag.putFloat("visitorCheer", state.visitorCheer());
         tag.putLong("workUnits", state.workUnits());
         tag.putLong("totalTouristsArrived", state.totalTouristsArrived());
         tag.putDouble("totalTouristDistance", state.totalTouristDistance());
@@ -94,6 +95,7 @@ public final class TownCodec {
                 tag.contains("biomeVariant") ? tag.getString("biomeVariant") : "Unknown",
                 tag.getLong("workUnits"),
                 tag.contains("happiness") ? tag.getFloat("happiness") : Town.DEFAULT_HAPPINESS,
+                tag.getFloat("visitorCheer"),
                 tag.getInt("pendingTouristSpawns"),
                 !tag.contains("touristSpawningEnabled") || tag.getBoolean("touristSpawningEnabled"),
                 visitors,

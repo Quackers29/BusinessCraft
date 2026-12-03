@@ -24,25 +24,26 @@ public class ResourceType {
 
     private final String id;
     private final ResourceId canonicalItemId;
-    private final float baseValue;
+    /** Emeralds per unit from the {@code base_price} column; 0 when blank. */
+    private final float basePrice;
     /** Item ids and {@code #item} tags from the {@code equivalents} column, each worth one unit. */
     private final List<String> listedEquivalents;
     private final Map<ResourceId, Float> equivalents = new HashMap<>();
 
     public ResourceType(String id, ResourceId canonicalItemId) {
-        this(id, canonicalItemId, 1.0f);
+        this(id, canonicalItemId, 0.0f);
     }
 
-    public ResourceType(String id, ResourceId canonicalItemId, float baseValue) {
-        this(id, canonicalItemId, baseValue, List.of());
+    public ResourceType(String id, ResourceId canonicalItemId, float basePrice) {
+        this(id, canonicalItemId, basePrice, List.of());
     }
 
-    public ResourceType(String id, ResourceId canonicalItemId, float baseValue,
+    public ResourceType(String id, ResourceId canonicalItemId, float basePrice,
             List<String> listedEquivalents) {
         this.listedEquivalents = List.copyOf(listedEquivalents);
         this.id = id;
         this.canonicalItemId = canonicalItemId;
-        this.baseValue = baseValue;
+        this.basePrice = basePrice;
     }
 
     public String getId() {
@@ -53,8 +54,8 @@ public class ResourceType {
         return canonicalItemId;
     }
 
-    public float getBaseValue() {
-        return baseValue;
+    public float getBasePrice() {
+        return basePrice;
     }
 
     public Map<ResourceId, Float> getEquivalents() {
@@ -66,7 +67,7 @@ public class ResourceType {
     }
 
     ResourceType unexpandedCopy() {
-        return new ResourceType(id, canonicalItemId, baseValue, listedEquivalents);
+        return new ResourceType(id, canonicalItemId, basePrice, listedEquivalents);
     }
 
     /** Rebuilds the equivalents from the registered items. */

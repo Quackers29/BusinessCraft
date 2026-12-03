@@ -28,7 +28,7 @@ Contract viewmodels and payment board entries format timestamps using server-cap
 - Each stored town flags its own level's town save through a callback wired by `TownSavedData`. Idle towns do not flag it every tick; creeping research and recipe progress flag it every 100 ticks, and transitions (start, completion, any town change) flag it at once.
 
 ## Networking & Packet Security
-All **46 concrete network packets** (27 C2S + 19 S2C, plus 2 abstract base classes `BaseBlockEntityPacket` and `BaseViewModelSyncPacket`) implement `BCPacket` and are declared once in `CommonPackets.ALL` as `PacketDescriptor<T>` records (`ResourceLocation id`, `Direction` `C2S`/`S2C`, `Class<T> type`, `encoder`, `decoder`, `handler`). Handlers receive a typed `PacketContext` (`sender()`, `direction()`, `enqueueWork(Runnable)`) supplied by the loader adapters (`ForgeModMessages` on Forge, `FabricModMessages` on Fabric), with no duplicated registration lists or reflection.
+All **47 concrete network packets** (28 C2S + 19 S2C, plus 2 abstract base classes `BaseBlockEntityPacket` and `BaseViewModelSyncPacket`) implement `BCPacket` and are declared once in `CommonPackets.ALL` as `PacketDescriptor<T>` records (`ResourceLocation id`, `Direction` `C2S`/`S2C`, `Class<T> type`, `encoder`, `decoder`, `handler`). Handlers receive a typed `PacketContext` (`sender()`, `direction()`, `enqueueWork(Runnable)`) supplied by the loader adapters (`ForgeModMessages` on Forge, `FabricModMessages` on Fabric), with no duplicated registration lists or reflection.
 
 Server-side validation is centralized in `ServerPacketGuards` and `LoadedTownAccess`, backed by `network.maxInteractionReach` (default 8.0) and `network.adminPermissionLevel` (default 2) in `businesscraft.toml`. The packet limits are constants on `ServerPacketGuards`: town name 30, string 128, contract page size 100, contract page index 10000, storage slot index 64, items per transfer 64, bid 1000000. Decoded collection sizes have no fixed cap: `ServerPacketGuards.readBoundedSize` rejects negative sizes and sizes larger than the packet's remaining readable bytes. Towns have no owner in BusinessCraft, so reach + loaded-chunk checks govern town/platform mutations.
 
@@ -40,7 +40,7 @@ Platforms and learned routes live on the `Town` (single source of truth), so tou
 
 `TownInterfaceEntity.setChanged()` sends the block update, so packet handlers call `syncTownData()` (or `setChanged()`) once and never add their own `sendBlockUpdated`. The Town Interface update tag carries only town ID, name, resources, wanted, escrow and platforms; visit history and view data travel in their own packets. The contract board has no server push: the screen polls with `RequestContractListPacket`.
 
-### C2S Security Audit Table (27 packets)
+### C2S Security Audit Table (28 packets)
 
 | Packet | Wire ID (`businesscraft:*`) | Reach / Loaded Check | Input Validation / Auth Guards |
 |---|---|---|---|
@@ -66,7 +66,8 @@ Platforms and learned routes live on the `Town` (single source of truth), so tou
 | `OpenPaymentBoardPacket` | `open_payment_board` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null |
 | `OpenContractBoardPacket` | `open_contract_board` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null |
 | `OpenTownInterfacePacket` | `open_town_interface` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null |
-| `BidContractPacket` | `bid_contract` | Open `ContractBoardMenu` passing `stillValid`; courier acceptance also needs the board dimension and seller town boundary + 10 blocks (`ContractBoard.COURIER_PICKUP_MARGIN`) | `contracts.enabled` gate; `isValidBidAmount` (finite, `0..MAX_BID_AMOUNT`); contract active/state/solvency checks |
+| `BidContractPacket` | `bid_contract` | Open `ContractBoardMenu` passing `stillValid` | `contracts.enabled` gate; `isValidBidAmount` (finite, above 0, at most `MAX_BID_AMOUNT`); contract active/state/solvency checks |
+| `AcceptCourierContractPacket` | `accept_courier_contract` | Open `ContractBoardMenu` passing `stillValid`; player in the board dimension and within seller town boundary + 10 blocks (`ContractBoard.COURIER_PICKUP_MARGIN`) | `contracts.enabled` gate; contract must be won, unexpired and without a courier |
 | `RequestContractListPacket` | `request_contract_list` | None (read-only paginated `ContractBoard`) | Bounded `readUtf(MAX_PACKET_STRING_LENGTH)`; tab allowlist; `clampPageIndex` & `clampContractPageSize` (history, including "show all", never exceeds `MAX_CONTRACT_PAGE_SIZE`) |
 | `RequestContractDetailPacket` | `request_contract_detail` | None (read-only `ContractBoard`) | Sender non-null; contract existence check |
 | `LeaderboardDataRequestPacket` | `leaderboard_data_request` | None (read-only dimension leaderboard) | Bounded `readUtf(MAX_TOWN_NAME_LENGTH)`; `sanitizeBoundedText` |

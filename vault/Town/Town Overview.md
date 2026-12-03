@@ -17,7 +17,7 @@ tags:
 - **Input Slot & Automation** — The Town Centre input slot takes only plain town resources (`items.csv` entries and their equivalents) and contract cargo; anything carrying extra item data is refused. Hoppers and pipes feed it from the top or sides (they cannot pull items back out of it) and empty the claim buffer from below, which never accepts insertion. Both loaders follow the same per-face container rules.
 - **Visits & Leaderboard** — Tourist arrivals from the same origin within ~1 second are batched into one payment and notification, recorded in rolling visit history, and aggregated into town leaderboard rankings.
 - **Production & Biome Kits** — Production recipes (population growth, work units, farming, tourist generation) run on a progress clock; biome kits grant founding bonuses filtered by feature toggles in [[Config/Config Overview|Config]].
-- **Autonomous Trading** — Towns list surplus resources on the contract board and bid on goods they need (including courier cost budgets, at most `contracts.maxActivePerTown` active contracts per town, default 3, and no simultaneous buy/sell of the same resource).
+- **Autonomous Trading** — Towns list surplus resources on the contract board and bid on goods they need, in proportion to what they can afford ([[Trade/Trade Overview|Trade]]) (including courier cost budgets, at most `contracts.maxActivePerTown` active contracts per town, default 3, and no simultaneous buy/sell of the same resource).
 - **Client Sync** — Container data and server snapshots keep Town Centre screens (resources, platforms, visit history) in sync with server state.
 
 ## How it connects

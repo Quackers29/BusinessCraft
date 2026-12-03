@@ -31,13 +31,31 @@ tags:
 - **Food Upkeep and Starvation** — `population_maintenance` runs only while population is above `production.minPopForUpkeep`; smaller towns use no food, and it counts as no consumption for rates and `surplus:` conditions. A town that cannot pay a cycle eats what is left and loses `production.starvationPopulationLoss` villagers, never dropping below that minimum. A minimum of 0 lets a town starve empty.
 - **Stock and Caps** — Recipes and research read and spend the town's stock by resource id, and a recipe stalls while an output would not fit its storage cap ([[Economy/Economy Overview|Economy]]).
 - **Upgrade Registry & Scaling** — Upgrade nodes define research time, resource costs, prerequisites, repeatability, and effects. Repeatable upgrades multiply resource costs and research minutes by their cost multiplier per unlock; effect values scale linearly or compound by level and replace the previous level's value, except `storage_cap_*`, where every level's capacity adds up, and drive both gameplay and UI display.
-- **Estimated Effort & Baseline Pricing** — Production recipes are walked recursively to estimate effort in minutes per unit output (cycle time plus input efforts divided by yield, cheapest path wins). Baseline emerald prices come from effort and are overridden by live Global Market trading activity.
 - **Production Screen** — The server words everything the client shows. Each recipe gets a live status judged by the same checks a production step makes (locked, not needed, starving, waiting on a condition, missing input, blocked output, or active), its effective cycle in minutes and seconds, amounts resolved for the town's size, and its rate in units per minute (marked "when running" while it is not advancing). The Resources tab quotes the same per-minute rates.
 - **Upgrade Screen** — Each level is described by what it adds, with the node total from level 2. Cost lines naming population, happiness, tourists or tourism totals are requirements: checked, shown apart from costs, and never spent.
 - **Disabled Subsystems** — The view-models say whether production and research are on. When off, the screen shows one "disabled" row; only tourist generation (owned by the tourist system) and upgrades already held are still listed.
+- **Recipe Pricing** — Resources without a `base_price` are priced from their cheapest recipe ([[Economy/Economy Overview|Economy]]); live Global Market trading then moves the price.
 - **Production Event Log** — Development-only CSV log of completed production (one row per recipe per step), research, and contract events, enabled with the `-Dbusinesscraft.debug.productionEventLog=true` JVM property or `tools/showcase-play.sh start --production`. It is not part of release JARs.
 
 - **Chained upgrades** — An upgrade with a `grant:` effect raises the named upgrade too; a cycle in `upgrades.csv` stops when it returns to a node already being raised.
+
+## Research priorities
+Town AI scores every available upgrade through a small pipeline in `town/ai/priority/`. Rules read effects, costs, recipes and stock from the loaded CSVs; none names a resource, recipe or upgrade, and `upgrades.csv` has no priority column. Rule points are added up (never below 0), then adjustments reshape the total.
+
+| Rule (`ResearchRule`) | Points |
+|---|---|
+| `StorageCapRule` | 100 × fullness² for each cap the upgrade raises (`storage_cap_all` uses the fullest resource; any `<stat>_cap` uses that stat) |
+| `ProductionNeedRule` | 0–100 per output of an unlocked or sped-up recipe: high when consumed faster than made, or when a stat cap is empty; 50 for an open-ended stat (one with no cap) while its recipe's conditions hold; −50 when all outputs are full |
+| `ShortInputRule` | +50 per input an unlocked recipe cannot pay right now that the upgrade makes |
+| `ResearchSpeedRule` | for research speed: average research minutes of the higher-scoring half of the other upgrades |
+
+| Adjustment (`ResearchAdjustment`) | Effect |
+|---|---|
+| `NeedsBeforeGrowth` | upgrades that only grow open-ended stats score half while an input is short or a stored resource is at 90% of cap **and** an available upgrade could help. With the bundled data this puts food and storage ahead of borders |
+| `CommonResourceWeight` | +3 for raising production or storage of the resource named by the most recipe inputs and upgrade costs (one per row; wood in the bundled files). Only settles close calls; nothing for an upgrade scoring 0 |
+
+- **Waiting** — Only affordable upgrades are started. A town saves up for a higher score, and its threshold falls to 0 over `production.dailyTickInterval` idle ticks, so no adjustment or unaffordable favourite can stall it.
+- **Adding a rule** — Implement `ResearchRule` or `ResearchAdjustment` and list it in `ResearchPipeline.standard()`.
 
 ## How it connects
 Production recipes run on a town's progress clock, scaling outputs with population, happiness, and upgrades ([[Town/Town Overview|Town]]). Upgrade nodes unlock permanent or repeatable stat improvements. Feature toggles in [[Config/Config Overview|Config]] gate research shopping lists and biome-kit starting production stock when disabled.

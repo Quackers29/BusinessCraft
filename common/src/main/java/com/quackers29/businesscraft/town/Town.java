@@ -133,6 +133,10 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     // Stats
     public static final float DEFAULT_HAPPINESS = 50.0f;
     private float happiness = DEFAULT_HAPPINESS; // 0-100
+    /** Ticks for one point of visitor cheer to fade: 10 points last one in-game day. */
+    private static final int CHEER_FADE_TICKS_PER_POINT = 2400;
+    /** Temporary happiness from arriving tourists, added on top of {@link #happiness}. */
+    private float visitorCheer;
     private boolean loading;
     private final PlatformManager platformManager = new PlatformManager();
 
@@ -161,7 +165,19 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     public float getHappiness() {
         float modifier = upgrades.getModifier("happiness");
-        return Math.max(0.0f, Math.min(100.0f, this.happiness + modifier));
+        return Math.max(0.0f, Math.min(100.0f, this.happiness + modifier + visitorCheer));
+    }
+
+    public float getVisitorCheer() {
+        return visitorCheer;
+    }
+
+    /** Raises visitor cheer to {@code points}; repeat arrivals refresh it and never stack. */
+    public void cheerVisitors(float points) {
+        if (points > visitorCheer) {
+            visitorCheer = points;
+            markChanged();
+        }
     }
 
     public void setHappiness(float happiness) {
@@ -189,6 +205,10 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             new com.quackers29.businesscraft.town.ai.WantsSchedule();
 
     public void tick() {
+        if (visitorCheer > 0) {
+            visitorCheer = Math.max(0.0f, visitorCheer - 1.0f / CHEER_FADE_TICKS_PER_POINT);
+            markSaveNeeded();
+        }
         economy.tick();
         if (ProductionConfig.get().enabled) {
             production.tick();
@@ -462,14 +482,14 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     /** The town's own persisted values; components, platforms and the payment board hold theirs. */
     public record SavedState(int touristCount, long totalTouristsArrived, double totalTouristDistance, String biome,
-            String biomeVariant, long workUnits, float happiness, int pendingTouristSpawns,
+            String biomeVariant, long workUnits, float happiness, float visitorCheer, int pendingTouristSpawns,
             boolean touristSpawningEnabled, Map<UUID, Long> visitors, List<VisitHistoryRecord> visitHistory,
             Map<String, Long> wantedResources, Map<String, Long> escrowedResources) {
     }
 
     public SavedState captureState() {
         return new SavedState(touristCount, totalTouristsArrived, totalTouristDistance, biome, biomeVariant,
-                workUnits, happiness, pendingTouristSpawns, touristSpawningEnabled,
+                workUnits, happiness, visitorCheer, pendingTouristSpawns, touristSpawningEnabled,
                 Collections.unmodifiableMap(visitors), Collections.unmodifiableList(visitHistory),
                 Collections.unmodifiableMap(wantedResources), Collections.unmodifiableMap(escrowedResources));
     }
@@ -489,6 +509,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         town.biomeVariant = state.biomeVariant();
         town.workUnits = Math.max(0, state.workUnits());
         town.happiness = state.happiness();
+        town.visitorCheer = state.visitorCheer();
         town.pendingTouristSpawns = state.pendingTouristSpawns();
         town.touristSpawningEnabled = state.touristSpawningEnabled();
         town.visitors.putAll(state.visitors());
@@ -750,4 +771,18 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         return production.getConsumptionRate(resourceId);
     }
 
+    @Override
+    public float getStatCap(String statId) {
+        return upgrades.getModifier(statId + "_cap");
+    }
+
+    @Override
+    public java.util.Set<String> getShortInputs() {
+        return production.getShortInputs();
+    }
+
+    @Override
+    public boolean meetsConditions(com.quackers29.businesscraft.production.ProductionRecipe recipe) {
+        return production.meetsConditions(recipe);
+    }
 }

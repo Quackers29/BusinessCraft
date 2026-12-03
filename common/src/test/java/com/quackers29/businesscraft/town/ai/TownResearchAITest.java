@@ -6,6 +6,7 @@ import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.ai.priority.CommonResourceWeight;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +27,9 @@ class TownResearchAITest {
     private static final String UP_HEADER =
             "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n";
     private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
+
+    /** Food is the only resource these productions use, so its upgrades carry the slight config weight. */
+    private static final double WEIGHT = CommonResourceWeight.BONUS;
 
     @TempDir
     Path tempDir;
@@ -147,8 +151,9 @@ class TownResearchAITest {
                 "farm_up,c,Farm up,,,d,1,,unlock:farm\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.getUpgrades().addFlatModifier("eat", 1f); // consumption 10/min, farm still locked: ratio 0
+        town.addResource("food", 100); // stocked, so not a short input
 
-        assertEquals(100.0, score("farm_up"), 1e-3);
+        assertEquals(100.0 + WEIGHT, score("farm_up"), 1e-3);
     }
 
     @Test
@@ -157,9 +162,10 @@ class TownResearchAITest {
                 "farm_up,c,Farm up,,,d,1,,unlock:farm\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.getUpgrades().addFlatModifier("eat", 1f);
+        town.addResource("food", 100);
 
         town.getUpgrades().addFlatModifier("farm", 1f); // prod == cons -> 50
-        assertEquals(50.0, score("farm_up"), 1e-3);
+        assertEquals(50.0 + WEIGHT, score("farm_up"), 1e-3);
 
         town.getUpgrades().addFlatModifier("farm", 2f); // prod = 2 * cons -> 0
         assertEquals(0.0, score("farm_up"), 1e-3);

@@ -260,6 +260,8 @@ public class VisitorProcessingHelper {
                 // Calculate payment based on travel distance
                 int payment = calculatePayment(visitBuffer, record);
 
+                ArrivalReward.grant(thisTown, record.getOriginTownId(), payment);
+
                 // Check for milestone achievements and deliver rewards (using distance from
                 // before payment clearing)
                 DistanceMilestoneHelper.MilestoneResult milestoneResult = DistanceMilestoneHelper

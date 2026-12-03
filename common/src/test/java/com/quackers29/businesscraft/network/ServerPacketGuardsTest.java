@@ -121,7 +121,7 @@ class ServerPacketGuardsTest {
 
     @Test
     void bidAmountValidationRejectsNonFiniteNegativeAndOversized() {
-        assertTrue(ServerPacketGuards.isValidBidAmount(0.0f));
+        assertFalse(ServerPacketGuards.isValidBidAmount(0.0f));
         assertTrue(ServerPacketGuards.isValidBidAmount(250.5f));
         assertTrue(ServerPacketGuards.isValidBidAmount(1_000_000.0f));
         assertFalse(ServerPacketGuards.isValidBidAmount(-0.01f));

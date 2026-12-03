@@ -4,8 +4,10 @@ import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
+import com.quackers29.businesscraft.contract.ContractPricing;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.service.TownStockService;
 
@@ -17,8 +19,7 @@ import java.util.UUID;
 
 public class TownContractComponent implements TownComponent {
     private static final int CHECK_INTERVAL_TICKS = 100;
-    private static final double MIN_BID_INCREMENT = 1.0;
-    private static final double MIN_BID_INCREMENT_SHARE = 0.1;
+    private static final long BID_DELAY_MILLIS = 1000;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TownContractComponent.class);
 
@@ -96,109 +97,17 @@ public class TownContractComponent implements TownComponent {
         java.util.Iterator<java.util.Map.Entry<UUID, Long>> iterator = pendingBids.entrySet().iterator();
         while (iterator.hasNext()) {
             java.util.Map.Entry<UUID, Long> entry = iterator.next();
-            if (currentTime >= entry.getValue()) {
-                UUID contractId = entry.getKey();
-                iterator.remove();
+            if (currentTime < entry.getValue()) {
+                continue;
+            }
+            iterator.remove();
 
-                // Re-evaluate and place bid
-                Contract contract = board.getContract(contractId);
-                if (contract instanceof SellContract sc && !sc.isExpired()) {
-                    // Don't bid if auction is closed (courier phase)
-                    if (sc.isAuctionClosed()) {
-                        continue;
-                    }
-
-                    // Check if already the highest bidder (again, just in case)
-                    if (town.getId().equals(sc.getHighestBidder())) {
-                        continue;
-                    }
-
-                    // Calculate bid again to be fresh
-                    float currentHighest = sc.getHighestBid();
-                    float marketPrice = board.getMarketPrice(sc.getResourceId());
-                    float basePrice = marketPrice * sc.getQuantity();
-
-                    // Calculate courier cost
-                    com.quackers29.businesscraft.town.Town sellerTown = manager.getTown(sc.getIssuerTownId());
-                    int courierCost = ContractBoard.calculateCourierCost(town, sellerTown);
-
-                    // NEED-BASED BID MODIFIER: Calculate current need level
-                    String resourceId = sc.getResourceId();
-                    com.quackers29.businesscraft.economy.ResourceType resourceType =
-                            com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId);
-
-                    float needRatio = 1.0f; // Default to desperate if can't determine
-                    boolean isWanted = false;
-
-                    if (resourceType != null) {
-                        // Stock may have grown during the bid delay
-                        if (!hasRoomFor(resourceId, sc.getQuantity())) {
-                            continue;
-                        }
-
-                        long currentCount = town.getResourceCount(resourceId);
-                        float cap = town.getStorageCap(resourceId);
-                        float needThreshold = cap * (ProductionConfig.get().minStockPercent / 100.0f);
-
-                        needRatio = needThreshold > 0 ? (needThreshold - currentCount) / needThreshold : 1.0f;
-                        needRatio = Math.max(0f, Math.min(1f, needRatio));
-
-                        isWanted = town.getWantedResources().containsKey(resourceId);
-                        if (isWanted) {
-                            needRatio = 1.0f; // Treat wanted items as desperate
-                        }
-                    }
-
-                    // Bid modifier: 0.80 (reluctant) to 1.20 (desperate)
-                    float bidModifier = 0.80f + (needRatio * 0.40f);
-
-                    // Add randomness ±5%
-                    float randomness = (float) (com.quackers29.businesscraft.util.BcRandom.nextDouble() * 0.10f) - 0.05f;
-                    bidModifier += randomness;
-
-                    // Calculate bid - if there's a current highest, we must beat it
-                    float bid;
-                    if (currentHighest > 0) {
-                        // Must beat the current bid by the configured flat or share increment, whichever is higher
-                        float minIncrement = (float) Math.max(MIN_BID_INCREMENT,
-                                currentHighest * (float) MIN_BID_INCREMENT_SHARE);
-                        bid = (float) Math.ceil(currentHighest + minIncrement);
-                    } else {
-                        // First bid: use need-based modifier on base price
-                        bid = (float) Math.ceil(basePrice * bidModifier);
-                    }
-
-                    // Floor: minimum bid is 1 emerald
-                    if (bid < 1.0f) {
-                        bid = 1.0f;
-                    }
-
-                    // Check max bid limit (total budget = base price times the configured multiplier)
-                    // For very cheap items, ensure budget is at least (1 emerald + courier cost)
-                    float multiplier = (float) (isWanted ? ContractConfig.get().wantedBidMultiplier
-                            : ContractConfig.get().maxBidMultiplier);
-                    float calculatedBudget = basePrice * multiplier;
-                    float minBudget = 1.0f + courierCost;
-                    float maxTotalBudget = Math.max(calculatedBudget, minBudget);
-                    float maxBid = maxTotalBudget - courierCost;
-
-                    if (bid > maxBid) {
-                        DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                                "Town {} skipping bid on {} - total cost too high (Bid {} + Courier {} > {})",
-                                town.getName(), sc.getId(), bid, courierCost, maxTotalBudget);
-                        continue;
-                    }
-
-                    // ESCROW: Check if town has enough emeralds before bidding (Bid + Courier)
-                    long emeraldCount = town.getResourceCount(TownStockService.emeraldId());
-                    if (emeraldCount < (bid + courierCost)) {
-                        DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                                "Town {} cannot bid {} on contract {} - insufficient emeralds ({} available, need {})",
-                                town.getName(), bid, sc.getId(), emeraldCount, (int) (bid + courierCost));
-                        continue;
-                    }
-
-                    // Place bid
+            // Judged again: stock, emeralds and the highest bid may have changed during the delay
+            if (board.getContract(entry.getKey()) instanceof SellContract sc) {
+                // Random variation of up to 5% either way
+                float jitter = (float) (com.quackers29.businesscraft.util.BcRandom.nextDouble() * 0.10f) - 0.05f;
+                int bid = bidFor(sc, manager, board, jitter);
+                if (bid > 0) {
                     board.addBid(sc.getId(), town.getId(), bid, level);
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                             "Town {} bid {} on contract {} (after delay)",
@@ -214,131 +123,55 @@ public class TownContractComponent implements TownComponent {
         if (manager == null || board == null) {
             return;
         }
-        net.minecraft.server.level.ServerLevel level = manager.getLevel();
-        List<Contract> contracts = board.getContracts();
 
-        for (Contract contract : contracts) {
-            if (contract instanceof SellContract sc) {
-                // Don't bid on own contracts
-                if (sc.getIssuerTownId().equals(town.getId())) {
-                    continue;
-                }
-
-                // Don't bid on expired contracts
-                if (sc.isExpired()) {
-                    continue;
-                }
-
-                // Don't bid if auction is closed (courier phase)
-                if (sc.isAuctionClosed()) {
-                    continue;
-                }
-
-                // Don't schedule if already pending
-                if (pendingBids.containsKey(sc.getId())) {
-                    continue;
-                }
-
-                // Check if town needs this resource
-                String resourceId = sc.getResourceId();
-
-                // Look up the resource type from ResourceRegistry
-                com.quackers29.businesscraft.economy.ResourceType resourceType = com.quackers29.businesscraft.economy.ResourceRegistry
-                        .get(resourceId);
-
-                // Avoid conflict: Don't BID if we are currently SELLING this resource
-                if (isSellingResource(resourceId, board)) {
-                    continue;
-                }
-
-                // Skip if resource not found in registry
-                if (resourceType == null) {
-                    continue;
-                }
-
-                // Never buy what would not fit in storage
-                if (!hasRoomFor(resourceId, sc.getQuantity())) {
-                    continue;
-                }
-
-                long currentCount = town.getResourceCount(resourceId);
-                float cap = town.getStorageCap(resourceId);
-                float needThreshold = cap * (ProductionConfig.get().minStockPercent / 100.0f);
-
-                boolean isWanted = town.getWantedResources().containsKey(resourceId);
-
-                // Bid if stock is low OR if we explicitly want it for an upgrade
-                if (currentCount < needThreshold || isWanted) {
-                    // Check if already the highest bidder
-                    if (town.getId().equals(sc.getHighestBidder())) {
-                        continue;
-                    }
-
-                    // Pre-check max bid (approximate)
-                    float currentHighest = sc.getHighestBid();
-                    float marketPrice = board.getMarketPrice(sc.getResourceId());
-                    float basePrice = marketPrice * sc.getQuantity();
-
-                    // Calculate courier cost
-                    com.quackers29.businesscraft.town.Town sellerTown = manager.getTown(sc.getIssuerTownId());
-                    int courierCost = ContractBoard.calculateCourierCost(town, sellerTown);
-
-                    // NEED-BASED BID MODIFIER: Mirrors seller's excess-based pricing
-                    // - Desperate (empty stock, needRatio=1): bid at GPI * 1.20
-                    // - Reluctant (at threshold, needRatio=0): bid at GPI * 0.80
-                    // This enables natural price discovery through trades
-                    float needRatio = needThreshold > 0 ? (needThreshold - currentCount) / needThreshold : 1.0f;
-                    needRatio = Math.max(0f, Math.min(1f, needRatio)); // Clamp 0-1
-
-                    // If wanted for upgrade, treat as desperate (high modifier)
-                    if (isWanted) {
-                        needRatio = 1.0f;
-                    }
-
-                    // Bid modifier: 0.80 (reluctant) to 1.20 (desperate)
-                    float bidModifier = 0.80f + (needRatio * 0.40f);
-
-                    // Add randomness ±5%
-                    float randomness = (float) (com.quackers29.businesscraft.util.BcRandom.nextDouble() * 0.10f) - 0.05f;
-                    bidModifier += randomness;
-
-                    // Calculate bid - if there's a current highest, we must beat it
-                    float projectedBid;
-                    if (currentHighest > 0) {
-                        // Must beat the current bid by the configured flat or share increment, whichever is higher
-                        float minIncrement = (float) Math.max(MIN_BID_INCREMENT,
-                                currentHighest * (float) MIN_BID_INCREMENT_SHARE);
-                        projectedBid = (float) Math.ceil(currentHighest + minIncrement);
-                    } else {
-                        // First bid: use need-based modifier on base price
-                        projectedBid = (float) Math.ceil(basePrice * bidModifier);
-                    }
-
-                    // Floor: minimum bid is 1 emerald
-                    if (projectedBid < 1.0f) {
-                        projectedBid = 1.0f;
-                    }
-
-                    // Check max bid limit (total budget = base price times the configured multiplier)
-                    // For very cheap items, ensure budget is at least (1 emerald + courier cost)
-                    // so the town can still participate in auctions
-                    float multiplier = (float) (isWanted ? ContractConfig.get().wantedBidMultiplier
-                            : ContractConfig.get().maxBidMultiplier);
-                    float calculatedBudget = basePrice * multiplier;
-                    float minBudget = 1.0f + courierCost; // At least 1 emerald bid + courier
-                    float maxTotalBudget = Math.max(calculatedBudget, minBudget);
-
-                    float maxBid = maxTotalBudget - courierCost;
-
-                    if (projectedBid > maxBid) {
-                        continue;
-                    }
-
-                    // Schedule bid with 1s delay
-                    pendingBids.put(sc.getId(), currentTime + 1000);
-                }
+        for (Contract contract : board.getContracts()) {
+            if (contract instanceof SellContract sc && !pendingBids.containsKey(sc.getId())
+                    && bidFor(sc, manager, board, 0f) > 0) {
+                // Schedule bid with 1s delay
+                pendingBids.put(sc.getId(), currentTime + BID_DELAY_MILLIS);
             }
         }
+    }
+
+    /** What this town would bid on an auction right now, or 0 if it should not or cannot bid. */
+    private int bidFor(SellContract sc, com.quackers29.businesscraft.town.TownManager manager, ContractBoard board,
+            float jitter) {
+        if (sc.getIssuerTownId().equals(town.getId()) || sc.isExpired() || sc.isAuctionClosed()
+                || town.getId().equals(sc.getHighestBidder())) {
+            return 0;
+        }
+        String resourceId = sc.getResourceId();
+        // Never buy what we are selling, or what would not fit in storage
+        if (ResourceRegistry.get(resourceId) == null || isSellingResource(resourceId, board)
+                || !hasRoomFor(resourceId, sc.getQuantity())) {
+            return 0;
+        }
+
+        long stock = town.getResourceCount(resourceId);
+        float threshold = town.getStorageCap(resourceId) * (ProductionConfig.get().minStockPercent / 100.0f);
+        boolean wanted = town.getWantedResources().containsKey(resourceId);
+        // Bid if stock is low OR if we explicitly want it for an upgrade
+        if (stock >= threshold && !wanted) {
+            return 0;
+        }
+
+        return ContractPricing.bid(
+                board.getMarketPrice(resourceId) * sc.getQuantity(),
+                ContractPricing.needRatio(stock, threshold, wanted),
+                wanted,
+                sc.getHighestBid(),
+                ContractBoard.calculateCourierCost(town, manager.getTown(sc.getIssuerTownId())),
+                town.getResourceCount(TownStockService.emeraldId()),
+                jitter);
+    }
+
+    private long previousSales(String resourceId, ContractBoard board) {
+        return board.getContracts().stream()
+                .filter(c -> c instanceof SellContract sc &&
+                        sc.getIssuerTownId().equals(town.getId()) &&
+                        resourceId.equals(sc.getResourceId()) &&
+                        sc.getWinningTownId() != null)
+                .count();
     }
 
     private void tryCreateContract() {
@@ -365,7 +198,7 @@ public class TownContractComponent implements TownComponent {
             }
 
             // Only create contracts for registered resources
-            if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) == null) {
+            if (ResourceRegistry.get(resourceId) == null) {
                 continue;
             }
 
@@ -419,10 +252,9 @@ public class TownContractComponent implements TownComponent {
             float targetStock = minThreshold + ((excessThreshold - minThreshold) / 2);
 
             long sellQuantity = resourceCount - (long) targetStock;
-            // Cap sell quantity to prevent massive dumps and potential overflow issues
-            if (sellQuantity > ContractConfig.get().maxSellQuantity) {
-                sellQuantity = ContractConfig.get().maxSellQuantity;
-            }
+            // Lots start small and grow as they sell
+            sellQuantity = Math.min(sellQuantity, ContractPricing.lotLimit(previousSales(resourceId, board),
+                    ContractConfig.get().maxSellQuantity));
 
             // CRITICAL FIX: Ensure we actually have these items AVAILABLE (not just in
             // Total/Escrow)
@@ -440,36 +272,13 @@ public class TownContractComponent implements TownComponent {
                         resourceId, resourceCount, targetStock, sellQuantity);
                 return;
             }
-            float marketPrice = board.getMarketPrice(resourceId);
+            // How far into the room above the excess threshold the stock has climbed
+            float scalingRange = Math.max(1.0f, cap - excessThreshold);
+            float excessRatio = (resourceCount - excessThreshold) / scalingRange;
 
-            // Calculate excess ratio (how much above threshold)
-            // Threshold = excessThreshold. "Vast excess" = excessThreshold * 3 (arbitrary
-            // scaling? or relative to cap?)
-            // User: "excess food is 80% max cap... check contract section"
-            // Let's use relative to Cap for the multiplier scaling.
-            // Old logic: (Count - Thresh) / (Thresh * 2). Thresh=200, Range=400.
-            // New logic: (Count - Thresh) / (Cap - Thresh). Range is the remaining space.
-            // If Thresh is 80% (800), max is 1000. Divisor = 200.
-            // If count is 1000 (full), ratio = 200/200 = 1.0. Correct.
-
-            float scalingRange = cap - excessThreshold;
-            if (scalingRange < 1.0f)
-                scalingRange = 1.0f;
-
-            float excessRatio = (float) (resourceCount - excessThreshold) / scalingRange;
-            if (excessRatio > 1.0f)
-                excessRatio = 1.0f;
-
-            // Interpolate modifier: +0.05 to -0.40
-            float modifier = 0.05f + (excessRatio * (-0.40f - 0.05f));
-
-            // Add randomness (+/- 5%)
-            float randomness = (float) (com.quackers29.businesscraft.util.BcRandom.nextDouble() * 0.10f) - 0.05f;
-
-            float pricePerUnit = marketPrice * (1.0f + modifier + randomness);
-
-            if (pricePerUnit < (float) ContractConfig.get().minSellPrice)
-                pricePerUnit = (float) ContractConfig.get().minSellPrice;
+            // Random variation of up to 5% either way
+            float jitter = (float) (com.quackers29.businesscraft.util.BcRandom.nextDouble() * 0.10f) - 0.05f;
+            float pricePerUnit = ContractPricing.sellUnitPrice(board.getMarketPrice(resourceId), excessRatio, jitter);
 
             SellContract contract = new SellContract(
                     town.getId(),

@@ -496,6 +496,24 @@ public class TownProductionComponent implements TownComponent {
         }
     }
 
+    /** The first unpayable input of each unlocked recipe. */
+    public java.util.Set<String> getShortInputs() {
+        java.util.Set<String> missing = new java.util.LinkedHashSet<>();
+        for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
+            if (town.getUpgrades().getModifier(recipe.getId()) <= 0 || isUpkeepExempt(recipe))
+                continue;
+            String input = findMissingInput(recipe);
+            if (input != null)
+                missing.add(input);
+        }
+        return missing;
+    }
+
+    /** True when the recipe's conditions hold right now, whether or not it is unlocked. */
+    public boolean meetsConditions(ProductionRecipe recipe) {
+        return checkConditions(recipe);
+    }
+
     private boolean checkConditions(ProductionRecipe recipe) {
         return firstUnmetCondition(recipe) == null;
     }

@@ -65,6 +65,12 @@
     autoRandomness = 0.35
     # Paid distance is capped at this times the straight-line distance
     maxTravelDistanceMultiplier = 2.0
+    # Bonus for a town when paying tourists arrive, on top of the fare on its payment board:
+    # treasury (emeralds into the town's own stock), happiness (a boost that fades) or none
+    arrivalReward = "treasury"
+    # Size of the arrival bonus (0-100, 0 = off). treasury: percent of the fare.
+    # happiness: points, which do not stack
+    arrivalRewardSize = 10
 
 [economy]
     # Blocks traveled per emerald per tourist (linear curve when payoutCurveExponent = 1.0).

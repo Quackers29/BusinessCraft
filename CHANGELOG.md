@@ -17,6 +17,38 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The upgrade screen and research payment share one list of cost lines that are requirements and never spent (population, happiness, tourists and tourism totals).
 - With `production.enabled` or `research.enabled` off, the screen says so in one row instead of listing recipes or upgrades stuck at 0%. Tourist generation, which keeps running without production, and upgrades a town already holds stay listed.
 - A town with nothing under research reports "Idle - waiting for resources" (research is picked by the town, not the player).
+### Arrival reward for destination towns (G3)
+
+#### Added
+- A town gets a small bonus of its own when paying tourists arrive. `tourists.arrivalReward` picks `treasury` (default: emeralds into the town's stock, up to its storage cap), `happiness` (a temporary boost that fades) or `none`; `tourists.arrivalRewardSize` (default 10, 0 = off) is the percent of the fare or the happiness points. The fare on the payment board is unchanged.
+### Contract pricing and bidding overhaul (master plan MA.11, M2.19)
+
+Existing worlds keep their own `items.csv` (blank prices are derived from recipes); delete it from `config/businesscraft/` to get the bundled prices. Saved market prices are kept.
+
+#### Added
+- `base_price` in `items.csv` sets what a resource is worth before trading moves its market price; when blank it is derived from recipe effort. Bundled: wood 0.25, food 0.2, planks 1, coal 1, iron 2, emeralds 1.
+- `accept_courier_contract` packet for taking a courier job.
+
+#### Changed
+- Towns bid in proportion to what they can afford, and tie up at most half their emeralds in a lot unless the smallest bid needs more, so auctions no longer go unbid because buyers are short of emeralds.
+- Automatic sell contracts start at 64 units and double with each sale of that resource.
+- Snail mail spends the courier fee instead of refunding it.
+- Unsold auctions alone no longer push a market price below half its reference price.
+- `bid_contract` no longer doubles as courier acceptance and rejects an amount of 0.
+
+#### Removed
+- The old unused production effort estimate.
+### Modular research priorities (master plan M2.16)
+
+#### Added
+- Town AI research priorities are built from small generic rules (`town/ai/priority/`) that work from whatever the CSV files define.
+- Upgrades that make an input an unlocked recipe is waiting for gain priority.
+- Upgrades that only expand the town (bundled: border expansion) count half while a short input or nearly full store could be helped by another upgrade.
+- A slight priority weight for the resource used most by `productions.csv` and `upgrades.csv`.
+
+#### Changed
+- Every `<stat>_cap` upgrade is prioritised by how full that stat is, so work unit cap upgrades now count a full work unit store.
+- Border expansion priority no longer rises with crowding; it applies while the `conditions` of the expansion recipe hold.
 
 ### Slow real-minute retune of the bundled CSVs (master plan M2.7, M2.8, M2.17)
 

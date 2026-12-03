@@ -59,13 +59,17 @@ public class ResourceRegistry {
                 }
             }
 
-            float basePrice = 1.0f;
+            float basePrice = 0.0f;
             if (!parts[4].isEmpty()) {
                 try {
                     basePrice = DataParser.number(parts[4], "base_price");
                 } catch (IllegalArgumentException e) {
-                    report.warning(CONFIG_FILE_NAME, row.lineNumber(),
-                            "invalid base price '" + parts[4] + "' for " + id + "; using 1.0");
+                    basePrice = -1.0f;
+                }
+                if (basePrice <= 0) {
+                    report.warning(CONFIG_FILE_NAME, row.lineNumber(), "base price '" + parts[4] + "' for " + id
+                            + " is not a number above 0; using the recipe price");
+                    basePrice = 0.0f;
                 }
             }
             loaded.put(id, new ResourceType(id, itemId, basePrice, equivalents));
