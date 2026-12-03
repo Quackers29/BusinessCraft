@@ -12,6 +12,9 @@ public class GlobalMarket {
     /** Lowest global market price an item can fall to. */
     public static final double MIN_PRICE = 0.0001;
 
+    /** Unsold auctions never push a price below this share of its reference price. */
+    private static final double FAILED_AUCTION_FLOOR_SHARE = 0.5;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(GlobalMarket.class);
     private static final GlobalMarket INSTANCE = new GlobalMarket();
 
@@ -56,7 +59,8 @@ public class GlobalMarket {
     }
 
     public float getPrice(String resourceId) {
-        float price = prices.getOrDefault(resourceId, 1.0f);
+        Float traded = prices.get(resourceId);
+        float price = traded != null ? traded : ReferencePrices.unitPrice(resourceId);
         return Math.max(price, minPrice());
     }
 
@@ -90,7 +94,9 @@ public class GlobalMarket {
     public void recordFailedAuction(String resourceId) {
         float currentPrice = getPrice(resourceId);
         float dropRate = (float) EconomyConfig.get().marketFailedAuctionDropRate;
-        float newPrice = Math.max(currentPrice * (1 - dropRate), minPrice());
+        // Unsold lots are normal for a town nobody trades with, so they alone cannot wipe out a price
+        float floor = (float) (ReferencePrices.find(resourceId).orElse(0) * FAILED_AUCTION_FLOOR_SHARE);
+        float newPrice = Math.max(currentPrice * (1 - dropRate), Math.max(Math.min(currentPrice, floor), minPrice()));
         prices.put(resourceId, newPrice);
 
         DebugConfig.debug(LOGGER, DebugConfig.GLOBAL_MARKET,

@@ -16,7 +16,7 @@ tags:
 
 ## CSV format
 - **Header check** — A file whose first line is not the current header loads nothing; the error names the file to delete so the bundled default is written again. There is no migration.
-- **`items.csv`** — `item_id,display_name,mc_item_id,equivalents,base_price`. `mc_item_id` is one item. `equivalents` is a `;` list of item ids and `#item_tags`. Later columns may be left off.
+- **`items.csv`** — `item_id,display_name,mc_item_id,equivalents,base_price`. `mc_item_id` is one item. `equivalents` is a `;` list of item ids and `#item_tags`. `base_price` is the emeralds one unit is worth before trading moves it; blank (or not above 0) derives it from `productions.csv` ([[Economy/Economy Overview|Economy]]). Later columns may be left off.
 - **`productions.csv`** — `prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs`. `inputs` and `outputs` are `resource:amount` (inputs are consumed). `conditions` are `target>value` (also `<`, `>=`, `<=`, `=`) or `surplus:<resource>`; a value is a number, `N%` (of the cap), `min`, `excess`, `pop_cap` or `N%pop_cap`.
 - **`upgrades.csv` effects** — `stat:<name>:<number>` adds to a town stat, `unlock:<recipe>` turns a recipe on, `grant:<node>` raises another node by one level, `speed:<recipe>:<number>` adds recipe speed (which also unlocks it; a warning is raised if no prerequisite has the matching `unlock:`). Percent values are rejected.
 - **`upgrades.csv` repeat** — Empty means one-shot. Otherwise `max=<count|infinite>`, with optional `cost=` and `benefit=` multipliers, for example `max=5;cost=1.2`.
@@ -69,7 +69,7 @@ These were internal tuning or unused and are no longer read; a line left in an e
 | `tourists.speedThreshold` | `0.5` |
 | `tourists.speedReactionCooldownTicks` | `100` |
 | `economy.marketMinPrice` | `0.0001` |
-| `economy.estimatedPricePerEffort` | `20.0` (fixed; the estimate it feeds has no reader) |
+| `economy.estimatedPricePerEffort` | removed; unpriced resources use half an emerald per recipe minute |
 | `contracts.courierPickupMargin` | `10` |
 | `contracts.pageSize` | `20` |
 | `contracts.historyLimit` | `50` |

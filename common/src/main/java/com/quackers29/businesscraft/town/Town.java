@@ -771,4 +771,18 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         return production.getConsumptionRate(resourceId);
     }
 
+    @Override
+    public float getStatCap(String statId) {
+        return upgrades.getModifier(statId + "_cap");
+    }
+
+    @Override
+    public java.util.Set<String> getShortInputs() {
+        return production.getShortInputs();
+    }
+
+    @Override
+    public boolean meetsConditions(com.quackers29.businesscraft.production.ProductionRecipe recipe) {
+        return production.meetsConditions(recipe);
+    }
 }

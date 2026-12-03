@@ -3,7 +3,7 @@ package com.quackers29.businesscraft.ui.screens.town;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
-import com.quackers29.businesscraft.network.packets.ui.BidContractPacket;
+import com.quackers29.businesscraft.network.packets.ui.AcceptCourierContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.RequestContractDetailPacket;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
 import com.quackers29.businesscraft.ui.theme.UiTheme;
@@ -135,7 +135,7 @@ public class ContractDetailScreen extends Screen {
             }
 
             Button acceptBtn = Button.builder(Component.literal("Accept Job"), b -> {
-                PlatformAccess.getNetworkMessages().sendToServer(new BidContractPacket(contractId, 0f));
+                PlatformAccess.getNetworkMessages().sendToServer(new AcceptCourierContractPacket(contractId));
                 onClose();
             })
                     .bounds(x + 10, y + WINDOW_HEIGHT - 25, 90, 20)

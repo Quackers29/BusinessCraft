@@ -133,7 +133,7 @@ public final class ServerPacketGuards {
 
     /** True when {@code amount} is finite, non-negative, and at most {@link #MAX_BID_AMOUNT}. */
     public static boolean isValidBidAmount(float amount) {
-        return Float.isFinite(amount) && amount >= 0.0f && amount <= MAX_BID_AMOUNT;
+        return Float.isFinite(amount) && amount > 0.0f && amount <= MAX_BID_AMOUNT;
     }
 
     /**

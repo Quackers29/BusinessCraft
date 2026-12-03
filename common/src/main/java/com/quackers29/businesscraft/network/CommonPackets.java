@@ -26,6 +26,7 @@ import com.quackers29.businesscraft.network.packets.storage.PaymentBoardRequestP
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import com.quackers29.businesscraft.network.packets.town.SetTownNamePacket;
+import com.quackers29.businesscraft.network.packets.ui.AcceptCourierContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.BidContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncResponsePacket;
@@ -140,6 +141,9 @@ public final class CommonPackets {
             c2s("bid_contract", BidContractPacket.class,
                     BidContractPacket::encode, BidContractPacket::decode,
                     BidContractPacket::handle),
+            c2s("accept_courier_contract", AcceptCourierContractPacket.class,
+                    AcceptCourierContractPacket::encode, AcceptCourierContractPacket::decode,
+                    AcceptCourierContractPacket::handle),
             c2s("request_contract_list", RequestContractListPacket.class,
                     RequestContractListPacket::encode, RequestContractListPacket::decode,
                     RequestContractListPacket::handle),
