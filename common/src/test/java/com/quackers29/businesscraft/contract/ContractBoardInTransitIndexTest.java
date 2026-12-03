@@ -1,6 +1,5 @@
 package com.quackers29.businesscraft.contract;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
 import com.quackers29.businesscraft.town.Town;
@@ -29,7 +28,6 @@ class ContractBoardInTransitIndexTest {
     private Town seller;
     private Town buyer;
     private final long[] now = { 10_000_000L };
-    private boolean savedLog;
 
     @BeforeAll
     static void boot() {
@@ -40,8 +38,6 @@ class ContractBoardInTransitIndexTest {
     void setUp() {
         env = ProductionTestEnv.install(tempDir);
         env.loadBundledItems();
-        savedLog = ConfigLoader.productionEventLog;
-        ConfigLoader.productionEventLog = false;
         GameClock.set(() -> now[0]);
         TownManager.clearInstances();
         TownManager manager = TownManager.createHeadless();
@@ -58,7 +54,6 @@ class ContractBoardInTransitIndexTest {
     void tearDown() {
         TownManager.clearInstances();
         GameClock.reset();
-        ConfigLoader.productionEventLog = savedLog;
         env.close();
     }
 
