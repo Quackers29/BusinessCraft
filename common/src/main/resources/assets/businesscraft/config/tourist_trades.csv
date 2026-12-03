@@ -1,0 +1,146 @@
+list,deal_id,cost_item,cost_count,result_item,result_count,min_level
+# Tourist trade deals. The Travel Ticket is always added as the first row; do not list it here.
+# list: type:<tourist type id> or look:<look id>. A look's rows REPLACE its type's deals.
+# min_level: tourist rank that unlocks the deal, 1 (Wanderer) to 5 (Renowned).
+# At most 30 rows per list. Lines starting with # are comments.
+#
+# Tourist type ids and the look ids of each type (* = the look has its own rows below):
+#   type:sightseer -> safari_sightseer*, coast_visitor*, festival_guest*, rain_caller, station_conductor*, beach_daytripper, park_retiree, tea_tourist, night_painter
+#   type:pilgrim -> desert_guide*, garden_pilgrim, orchard_picker, spa_guest
+#   type:shopper -> market_shopper, night_luxury*, harbour_skipper*, bazaar_merchant*, business_traveller, rain_commuter, souk_traveller
+#   type:scholar -> station_scholar, library_clerk, campus_student, museum_visitor, winter_scholar
+#   type:adventurer -> trail_hiker, alpine_walker*, canyon_scout*, field_photographer, city_cyclist, summit_hiker, rail_surveyor
+# To give any other look its own deals, add rows such as look:rain_caller,...
+
+# every sightseer look without its own rows
+type:sightseer,sight_map,minecraft:bread,6,minecraft:map,1,1
+type:sightseer,sight_flowers,minecraft:bread,4,minecraft:cornflower,4,1
+type:sightseer,sight_spyglass,minecraft:bread,8,minecraft:spyglass,1,2
+type:sightseer,sight_candle,minecraft:bread,4,minecraft:candle,1,2
+type:sightseer,sight_painting,minecraft:bread,8,minecraft:painting,1,3
+type:sightseer,sight_compass,minecraft:bread,10,minecraft:compass,1,4
+type:sightseer,sight_clock,minecraft:bread,14,minecraft:clock,1,5
+
+# every pilgrim look without its own rows
+type:pilgrim,pilgrim_candles,minecraft:bread,6,minecraft:candle,2,1
+type:pilgrim,pilgrim_flowers,minecraft:wheat,6,minecraft:oxeye_daisy,4,1
+type:pilgrim,pilgrim_book,minecraft:bread,8,minecraft:book,1,2
+type:pilgrim,pilgrim_journal,minecraft:bread,6,minecraft:writable_book,1,3
+type:pilgrim,pilgrim_lantern,minecraft:bread,10,minecraft:lantern,1,4
+type:pilgrim,pilgrim_name,minecraft:bread,12,minecraft:name_tag,1,5
+
+# every shopper look without its own rows
+type:shopper,shop_copper,minecraft:bread,8,minecraft:copper_ingot,4,1
+type:shopper,shop_iron,minecraft:bread,8,minecraft:iron_ingot,1,1
+type:shopper,shop_iron_better,minecraft:bread,6,minecraft:iron_ingot,1,2
+type:shopper,shop_leather,minecraft:bread,6,minecraft:leather,2,3
+type:shopper,shop_nuggets,minecraft:bread,8,minecraft:gold_nugget,4,4
+type:shopper,shop_lantern,minecraft:bread,8,minecraft:lantern,1,4
+type:shopper,shop_clock,minecraft:bread,16,minecraft:clock,1,5
+
+# every scholar look without its own rows
+type:scholar,scholar_ink,minecraft:bread,4,minecraft:ink_sac,4,1
+type:scholar,scholar_book,minecraft:paper,6,minecraft:book,1,1
+type:scholar,scholar_map,minecraft:bread,8,minecraft:map,1,2
+type:scholar,scholar_journal,minecraft:bread,8,minecraft:writable_book,1,3
+type:scholar,scholar_lantern,minecraft:bread,8,minecraft:lantern,1,4
+type:scholar,scholar_compass,minecraft:bread,10,minecraft:compass,1,4
+type:scholar,scholar_clock,minecraft:bread,12,minecraft:clock,1,5
+
+# every adventurer look without its own rows
+type:adventurer,trail_torches,minecraft:bread,4,minecraft:torch,8,1
+type:adventurer,trail_leather,minecraft:bread,4,minecraft:leather,2,1
+type:adventurer,trail_map,minecraft:bread,6,minecraft:map,1,2
+type:adventurer,trail_spyglass,minecraft:bread,8,minecraft:spyglass,1,2
+type:adventurer,trail_compass,minecraft:bread,8,minecraft:compass,1,3
+type:adventurer,trail_iron,minecraft:coal,8,minecraft:iron_ingot,2,4
+type:adventurer,trail_clock,minecraft:bread,14,minecraft:clock,1,5
+
+# desert_guide (replaces type:pilgrim)
+look:desert_guide,desert_cactus,minecraft:sand,8,minecraft:cactus,4,1
+look:desert_guide,desert_sand,minecraft:bread,6,minecraft:sand,8,1
+look:desert_guide,desert_bush,minecraft:bread,4,minecraft:dead_bush,1,2
+look:desert_guide,desert_sandstone,minecraft:bread,8,minecraft:sandstone,4,2
+look:desert_guide,desert_compass,minecraft:bread,10,minecraft:compass,1,3
+look:desert_guide,desert_redsand,minecraft:bread,6,minecraft:red_sand,8,4
+look:desert_guide,desert_clock,minecraft:bread,12,minecraft:clock,1,5
+
+# safari_sightseer (replaces type:sightseer)
+look:safari_sightseer,safari_spyglass,minecraft:bread,6,minecraft:spyglass,1,1
+look:safari_sightseer,safari_map,minecraft:bread,6,minecraft:map,1,1
+look:safari_sightseer,safari_cocoa,minecraft:bread,4,minecraft:cocoa_beans,4,2
+look:safari_sightseer,safari_leather,minecraft:bread,6,minecraft:leather,2,2
+look:safari_sightseer,safari_bamboo,minecraft:bread,4,minecraft:bamboo,8,3
+look:safari_sightseer,safari_compass,minecraft:bread,10,minecraft:compass,1,4
+look:safari_sightseer,safari_clock,minecraft:bread,16,minecraft:clock,1,5
+
+# coast_visitor (replaces type:sightseer)
+look:coast_visitor,coast_kelp,minecraft:bread,4,minecraft:kelp,8,1
+look:coast_visitor,coast_dried,minecraft:bread,4,minecraft:dried_kelp,6,1
+look:coast_visitor,coast_spyglass,minecraft:bread,8,minecraft:spyglass,1,2
+look:coast_visitor,coast_compass,minecraft:bread,10,minecraft:compass,1,3
+look:coast_visitor,coast_shards,minecraft:bread,6,minecraft:prismarine_shard,4,3
+look:coast_visitor,coast_crystals,minecraft:bread,8,minecraft:prismarine_crystals,2,4
+look:coast_visitor,coast_shell,minecraft:bread,12,minecraft:nautilus_shell,1,4
+look:coast_visitor,coast_clock,minecraft:bread,14,minecraft:clock,1,5
+
+# festival_guest (replaces type:sightseer)
+look:festival_guest,fest_cookies,minecraft:bread,4,minecraft:cookie,4,1
+look:festival_guest,fest_flowers,minecraft:bread,4,minecraft:cornflower,4,1
+look:festival_guest,fest_candles,minecraft:bread,6,minecraft:candle,2,2
+look:festival_guest,fest_glow,minecraft:bread,6,minecraft:glow_berries,4,3
+look:festival_guest,fest_painting,minecraft:bread,6,minecraft:painting,1,3
+look:festival_guest,fest_lantern,minecraft:bread,8,minecraft:lantern,1,4
+look:festival_guest,fest_clock,minecraft:bread,14,minecraft:clock,1,5
+
+# night_luxury (replaces type:shopper)
+look:night_luxury,night_spyglass,minecraft:pumpkin_pie,4,minecraft:spyglass,1,1
+look:night_luxury,night_lantern,minecraft:pumpkin_pie,2,minecraft:lantern,1,2
+look:night_luxury,night_nuggets,minecraft:pumpkin_pie,4,minecraft:gold_nugget,4,3
+look:night_luxury,night_compass,minecraft:pumpkin_pie,6,minecraft:compass,1,4
+look:night_luxury,night_name,minecraft:emerald,1,minecraft:name_tag,1,4
+look:night_luxury,night_clock,minecraft:pumpkin_pie,6,minecraft:clock,1,5
+
+# bazaar_merchant (replaces type:shopper)
+look:bazaar_merchant,bazaar_lantern,minecraft:bread,6,minecraft:lantern,1,1
+look:bazaar_merchant,bazaar_candles,minecraft:bread,4,minecraft:candle,2,1
+look:bazaar_merchant,bazaar_copper,minecraft:bread,8,minecraft:copper_ingot,4,2
+look:bazaar_merchant,bazaar_nuggets,minecraft:bread,6,minecraft:gold_nugget,3,3
+look:bazaar_merchant,bazaar_glow,minecraft:bread,6,minecraft:glow_berries,3,3
+look:bazaar_merchant,bazaar_compass,minecraft:bread,10,minecraft:compass,1,4
+look:bazaar_merchant,bazaar_clock,minecraft:bread,14,minecraft:clock,1,5
+
+# harbour_skipper (replaces type:shopper)
+look:harbour_skipper,harbour_kelp,minecraft:bread,4,minecraft:kelp,8,1
+look:harbour_skipper,harbour_dried,minecraft:bread,4,minecraft:dried_kelp,6,1
+look:harbour_skipper,harbour_iron,minecraft:bread,8,minecraft:iron_ingot,1,2
+look:harbour_skipper,harbour_shards,minecraft:bread,6,minecraft:prismarine_shard,4,3
+look:harbour_skipper,harbour_compass,minecraft:bread,10,minecraft:compass,1,3
+look:harbour_skipper,harbour_lantern,minecraft:bread,8,minecraft:lantern,1,4
+look:harbour_skipper,harbour_clock,minecraft:bread,14,minecraft:clock,1,5
+
+# canyon_scout (replaces type:adventurer)
+look:canyon_scout,canyon_torches,minecraft:bread,4,minecraft:torch,8,1
+look:canyon_scout,canyon_leather,minecraft:bread,4,minecraft:leather,2,1
+look:canyon_scout,canyon_spyglass,minecraft:bread,8,minecraft:spyglass,1,2
+look:canyon_scout,canyon_clay,minecraft:bread,6,minecraft:terracotta,4,2
+look:canyon_scout,canyon_compass,minecraft:bread,8,minecraft:compass,1,3
+look:canyon_scout,canyon_iron,minecraft:coal,8,minecraft:iron_ingot,2,4
+look:canyon_scout,canyon_clock,minecraft:bread,14,minecraft:clock,1,5
+
+# alpine_walker (replaces type:adventurer)
+look:alpine_walker,alpine_torches,minecraft:bread,4,minecraft:torch,8,1
+look:alpine_walker,alpine_leather,minecraft:bread,4,minecraft:leather,2,1
+look:alpine_walker,alpine_camp,minecraft:bread,6,minecraft:campfire,1,2
+look:alpine_walker,alpine_snow,minecraft:bread,4,minecraft:snowball,8,2
+look:alpine_walker,alpine_lantern,minecraft:coal,8,minecraft:lantern,1,3
+look:alpine_walker,alpine_compass,minecraft:bread,8,minecraft:compass,1,4
+look:alpine_walker,alpine_clock,minecraft:bread,14,minecraft:clock,1,5
+
+# station_conductor (replaces type:sightseer)
+look:station_conductor,conductor_map,minecraft:bread,4,minecraft:map,1,1
+look:station_conductor,conductor_paper,minecraft:bread,2,minecraft:paper,4,1
+look:station_conductor,conductor_ink,minecraft:bread,4,minecraft:ink_sac,3,2
+look:station_conductor,conductor_lantern,minecraft:bread,6,minecraft:lantern,1,2
+look:station_conductor,conductor_compass,minecraft:bread,8,minecraft:compass,1,3
+look:station_conductor,conductor_clock,minecraft:bread,14,minecraft:clock,1,5

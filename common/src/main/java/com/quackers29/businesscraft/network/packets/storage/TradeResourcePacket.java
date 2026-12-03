@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.network.packets.storage;
 
 import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.util.ItemStackTags;
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -188,7 +190,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
     static int depositPayment(Slot output, Item currency, int amount) {
         ItemStack present = output.getItem();
         ItemStack unit = new ItemStack(currency);
-        if (!present.isEmpty() && !ItemStack.isSameItemSameTags(present, unit)) {
+        if (!present.isEmpty() && !ItemStackTags.isSameItemSameData(present, unit)) {
             return amount;
         }
         int already = present.isEmpty() ? 0 : present.getCount();
@@ -200,7 +202,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
     }
 
     private static Item resolveCurrencyItem() {
-        ResourceLocation location = ResourceLocation.tryParse(ConfigLoader.currencyItem);
+        ResourceLocation location = BCIds.tryParse(ConfigLoader.currencyItem);
         Item configured = location == null ? Items.AIR : BuiltInRegistries.ITEM.get(location);
         if (configured == Items.AIR) {
             LOGGER.warn("Configured currency item '{}' not found, defaulting to Emerald", ConfigLoader.currencyItem);

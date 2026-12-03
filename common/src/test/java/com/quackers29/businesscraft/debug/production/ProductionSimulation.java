@@ -89,7 +89,6 @@ public final class ProductionSimulation {
         boolean production = ConfigLoader.productionEnabled;
         boolean research = ConfigLoader.researchEnabled;
         boolean contracts = ConfigLoader.contractsEnabled;
-        boolean eventLog = ConfigLoader.productionEventLog;
         int border = ConfigLoader.defaultBorderRadius;
         Map<String, ?> recipes = copyMap(ProductionRegistry.class, "RECIPES");
         Map<String, ?> estimated = copyMap(ProductionRegistry.class, "ESTIMATED_VALUES");
@@ -98,6 +97,7 @@ public final class ProductionSimulation {
         Map<String, ?> resources = copyMap(ResourceRegistry.class, "RESOURCES");
         Map<String, List<?>> kits = copyKitMap();
         List<?> globalKits = copyGlobalKits();
+        List<?> tagKits = copyTagKits();
 
         ProductionEventLog log = null;
         try {
@@ -111,7 +111,6 @@ public final class ProductionSimulation {
             ConfigLoader.productionEnabled = true;
             ConfigLoader.researchEnabled = true;
             ConfigLoader.contractsEnabled = true;
-            ConfigLoader.productionEventLog = true;
             ConfigLoader.defaultBorderRadius = ShowcaseProductionLayout.BORDER_RADIUS;
 
             BcRandom.reseed(request.seed());
@@ -169,7 +168,6 @@ public final class ProductionSimulation {
             ConfigLoader.productionEnabled = production;
             ConfigLoader.researchEnabled = research;
             ConfigLoader.contractsEnabled = contracts;
-            ConfigLoader.productionEventLog = eventLog;
             ConfigLoader.defaultBorderRadius = border;
             restoreMap(ProductionRegistry.class, "RECIPES", recipes);
             restoreMap(ProductionRegistry.class, "ESTIMATED_VALUES", estimated);
@@ -178,6 +176,7 @@ public final class ProductionSimulation {
             restoreMap(ResourceRegistry.class, "RESOURCES", resources);
             restoreKitMap(kits);
             restoreGlobalKits(globalKits);
+            restoreTagKits(tagKits);
             PlatformAccess.platform = previousPlatform;
             PlatformAccess.registry = previousRegistry;
             deleteTree(configDir);
@@ -236,6 +235,14 @@ public final class ProductionSimulation {
 
     private static void restoreKitMap(Map<String, List<?>> saved) {
         RegistryFields.set(BiomeRegistry.class, "GEN_KITS", saved);
+    }
+
+    private static List<?> copyTagKits() {
+        return RegistryFields.get(BiomeRegistry.class, "TAG_KITS");
+    }
+
+    private static void restoreTagKits(List<?> saved) {
+        RegistryFields.set(BiomeRegistry.class, "TAG_KITS", saved);
     }
 
     private static List<?> copyGlobalKits() {

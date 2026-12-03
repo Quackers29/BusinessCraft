@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
 import net.minecraft.world.item.Item;
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
@@ -335,7 +336,7 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
         } else {
             // Try direct item lookup as fallback
             try {
-                ResourceLocation loc = new ResourceLocation(resourceId);
+                ResourceLocation loc = BCIds.parse(resourceId);
                 net.minecraft.world.item.Item item = BuiltInRegistries.ITEM.get(loc);
                 if (item != Items.AIR) {
                     stack = new ItemStack(item);

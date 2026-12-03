@@ -23,6 +23,7 @@ public class ContractBoard {
     private final ServerLevel level;
     private final List<Contract> contracts;
     private final TownResolver towns;
+    private final InTransitIndex inTransit = new InTransitIndex();
 
     /** Town lookup that does not need a {@link ServerLevel}. The simulation uses this. */
     @FunctionalInterface
@@ -34,6 +35,7 @@ public class ContractBoard {
         this.level = level;
         this.savedData = ContractSavedData.get(level);
         this.contracts = this.savedData.getContracts();
+        this.contracts.forEach(inTransit::update);
         // The board is anchored to the overworld, but its towns may stand in any dimension.
         this.towns = id -> id == null ? null
                 : com.quackers29.businesscraft.town.TownManager.findTown(
@@ -78,12 +80,13 @@ public class ContractBoard {
 
     public void addContract(Contract contract) {
         contracts.add(contract);
+        inTransit.update(contract);
         markDirty();
         if (contract instanceof SellContract sc) {
             com.quackers29.businesscraft.town.Town issuer = town(sc.getIssuerTownId());
-            com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                     issuer, sc.getIssuerTownName(), sc.getIssuerTownId().toString(),
-                    com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_LISTED,
+                    com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.LISTED,
                     sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                     "", "");
         }
@@ -95,6 +98,7 @@ public class ContractBoard {
         if (!removed) {
             return;
         }
+        inTransit.remove(contractId);
         if (existing instanceof SellContract cancelled) {
             // Cancelling must never strand locked emeralds or goods.
             refundLosingBidders(cancelled);
@@ -104,10 +108,10 @@ public class ContractBoard {
         markDirty();
         if (existing instanceof SellContract sc && !sc.isCompleted()) {
             com.quackers29.businesscraft.town.Town issuer = town(sc.getIssuerTownId());
-            String type = sc.isExpired() && sc.getWinningTownId() == null
-                    ? com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_EXPIRED
-                    : com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_CANCELLED;
-            com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+            com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage type = sc.isExpired() && sc.getWinningTownId() == null
+                    ? com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.EXPIRED
+                    : com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.CANCELLED;
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                     issuer, sc.getIssuerTownName(),
                     sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                     type, sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
@@ -199,12 +203,22 @@ public class ContractBoard {
         }
         int removed = contracts.size();
         contracts.clear();
+        inTransit.clear();
         markDirty();
         return removed;
     }
 
+    /** Call after changing a listed contract from outside the board. */
     public void updateContract(Contract contract) {
+        if (getContract(contract.getId()) == contract) {
+            inTransit.update(contract);
+        }
         markDirty();
+    }
+
+    /** Units of a resource a town has won at auction and not yet received. */
+    public long getInTransitResourceCount(UUID townId, String resourceId) {
+        return inTransit.get(townId, resourceId);
     }
 
     public Contract getContract(UUID contractId) {
@@ -283,6 +297,7 @@ public class ContractBoard {
         List<Contract> removed = ContractHistoryPruner.prune(contracts,
                 com.quackers29.businesscraft.config.ConfigLoader.contractMaxStoredHistory);
         if (!removed.isEmpty()) {
+            removed.forEach(c -> inTransit.remove(c.getId()));
             markDirty();
         }
     }
@@ -310,6 +325,7 @@ public class ContractBoard {
 
         {
             sc.addDeliveredAmount(amount);
+            inTransit.update(sc);
             markDirty();
 
             com.quackers29.businesscraft.town.Town destination = town(sc.getWinningTownId());
@@ -412,9 +428,9 @@ public class ContractBoard {
 
         sc.extendExpiry(deliveryDuration);
         String destTownName = sc.getWinningTownName() != null ? sc.getWinningTownName() : "Unknown";
-        com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                 sellerTown, sellerTown.getName(), sellerTown.getId().toString(),
-                com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_COURIER_DISPATCHED,
+                com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.COURIER_DISPATCHED,
                 sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                 sc.getWinningTownId() == null ? courierId.toString() : sc.getWinningTownId().toString(),
                 destTown == null ? destTownName : destTown.getName());
@@ -473,6 +489,7 @@ public class ContractBoard {
                             }
 
                             sc.setWinningTown(highestBidder, winnerTown.getName());
+                            inTransit.update(sc);
                             sc.setAcceptedBid(highestBid);
 
                             if (sc.getQuantity() > 0 && highestBid > 0) {
@@ -502,10 +519,10 @@ public class ContractBoard {
                                             * 60000L));
 
                             markDirty();
-                            com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+                            com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                                     winnerTown, winnerTown.getName(),
                                     highestBidder.toString(),
-                                    com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_WON,
+                                    com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.WON,
                                     sc.getId().toString(), sc.getResourceId(), sc.getQuantity(),
                                     sc.getQuantity() == 0 ? 0 : highestBid / sc.getQuantity(),
                                     sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
@@ -546,10 +563,10 @@ public class ContractBoard {
 
                     sc.extendExpiry(smDuration);
 
-                    com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+                    com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                             seller, seller == null ? sc.getIssuerTownName() : seller.getName(),
                             sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
-                            com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_COURIER_DISPATCHED,
+                            com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.COURIER_DISPATCHED,
                             sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                             SellContract.SNAIL_MAIL_UUID.toString(), "snail_mail");
 
@@ -620,6 +637,7 @@ public class ContractBoard {
 
     private void processContractDelivery(SellContract sc, ServerLevel ignoredLevel) {
         sc.setDelivered(true);
+        inTransit.update(sc);
         markDirty();
 
         if (sc.getWinningTownId() == null) {
@@ -635,10 +653,10 @@ public class ContractBoard {
                 buyerTown.addResource(sc.getResourceId(), amountRemaining);
             }
         }
-        com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                 buyerTown, buyerTown == null ? "" : buyerTown.getName(),
                 sc.getWinningTownId().toString(),
-                com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_DELIVERED,
+                com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.DELIVERED,
                 sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                 sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                 sellerTown == null ? sc.getIssuerTownName() : sellerTown.getName());
@@ -724,9 +742,9 @@ public class ContractBoard {
                 }
 
                 markDirty();
-                com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+                com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                         bidderTown, bidderTown.getName(), bidderTown.getId().toString(),
-                        com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_BID,
+                        com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.BID,
                         sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), roundedAmount / Math.max(1L, sc.getQuantity()),
                         sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                         sellerTown == null ? sc.getIssuerTownName() : sellerTown.getName());

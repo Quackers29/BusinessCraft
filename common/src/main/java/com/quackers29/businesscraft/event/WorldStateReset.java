@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.utils.TouristAllocationTracker;
+import com.quackers29.businesscraft.world.BiomeRegistry;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -28,5 +29,6 @@ public final class WorldStateReset {
         GlobalMarket.get().unload();
         TownManager.clearInstances();
         ContractBoard.clearInstances();
+        BiomeRegistry.bindRegistries(null);
     }
 }

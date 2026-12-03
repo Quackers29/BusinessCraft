@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ResourceType {
@@ -22,6 +23,8 @@ public class ResourceType {
     private final String id;
     private final ResourceId canonicalItemId;
     private final float baseValue;
+    /** Item ids and {@code #item} tags from the {@code equivalents} column, each worth one unit. */
+    private final List<String> listedEquivalents;
     private final Map<ResourceId, Float> equivalents = new HashMap<>();
 
     public ResourceType(String id, ResourceId canonicalItemId) {
@@ -29,6 +32,12 @@ public class ResourceType {
     }
 
     public ResourceType(String id, ResourceId canonicalItemId, float baseValue) {
+        this(id, canonicalItemId, baseValue, List.of());
+    }
+
+    public ResourceType(String id, ResourceId canonicalItemId, float baseValue,
+            List<String> listedEquivalents) {
+        this.listedEquivalents = List.copyOf(listedEquivalents);
         this.id = id;
         this.canonicalItemId = canonicalItemId;
         this.baseValue = baseValue;
@@ -50,8 +59,22 @@ public class ResourceType {
         return equivalents;
     }
 
+    public List<String> getListedEquivalents() {
+        return listedEquivalents;
+    }
+
+    ResourceType unexpandedCopy() {
+        return new ResourceType(id, canonicalItemId, baseValue, listedEquivalents);
+    }
+
     /** Rebuilds the equivalents from the registered items. */
     public void expand(Collection<ItemFacts> allItems) {
+        expand(allItems, tag -> List.of());
+    }
+
+    /** Rebuilds the equivalents from the registered items and a tag resolver. */
+    public void expand(Collection<ItemFacts> allItems,
+            java.util.function.Function<String, Collection<ResourceId>> tagItems) {
         equivalents.put(canonicalItemId, 1.0f);
 
         ItemFacts canonical = allItems.stream().filter(f -> canonicalItemId.equals(f.id())).findFirst().orElse(null);
@@ -76,11 +99,7 @@ public class ResourceType {
             // Heuristics for other resources
             // This is "fuzzy" matching based on name
             String path = itemId.path();
-            if (id.equals("wood")) {
-                if (path.endsWith("_log") || path.endsWith("_wood")) {
-                    equivalents.put(itemId, 1.0f);
-                }
-            } else if (id.equals("iron")) {
+            if (id.equals("iron")) {
                 if (path.contains("iron_ingot")) {
                     equivalents.put(itemId, 1.0f);
                 } else if (path.contains("iron_nugget")) {
@@ -95,7 +114,25 @@ public class ResourceType {
             }
         }
 
+        addListedEquivalents(tagItems);
+
         LOGGER.info("Expanded resource {}: found {} equivalents", id, equivalents.size());
+    }
+
+    /** A tag adds nothing until the datapacks have loaded; the registry re-expands then. */
+    private void addListedEquivalents(java.util.function.Function<String, Collection<ResourceId>> tagItems) {
+        for (String entry : listedEquivalents) {
+            if (!entry.startsWith("#")) {
+                ResourceId rid = ResourceId.tryParse(entry);
+                if (rid != null) {
+                    equivalents.putIfAbsent(rid, 1.0f);
+                }
+                continue;
+            }
+            for (ResourceId rid : tagItems.apply(entry.substring(1))) {
+                equivalents.putIfAbsent(rid, 1.0f);
+            }
+        }
     }
 
     public float getUnitValue(ResourceId itemId) {

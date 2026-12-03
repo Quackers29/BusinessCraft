@@ -108,6 +108,13 @@ public class BusinessCraftForge {
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.addListener(this::onAddReloadListeners);
 
+        // items.csv and biomes.csv may name #tags, which exist only after the datapacks load
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TagsUpdatedEvent event) ->
+                ConfigLoader.onTagsLoaded(
+                        event.getUpdateCause() == net.minecraftforge.event.TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD
+                                ? event.getRegistryAccess()
+                                : null));
+
         // Register server lifecycle events
         MinecraftForge.EVENT_BUS.addListener(this::onServerStopping);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
@@ -155,11 +162,11 @@ public class BusinessCraftForge {
 
         com.quackers29.businesscraft.command.ClearContractsCommand.register(event.getDispatcher());
         com.quackers29.businesscraft.command.DumpTownDataCommand.register(event.getDispatcher());
-        com.quackers29.businesscraft.command.ProductionDebugCommand.register(event.getDispatcher());
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().registerCommands(event.getDispatcher());
     }
 
     private void onServerStopping(ServerStoppingEvent event) {
-        com.quackers29.businesscraft.debug.production.ProductionEventLog.onServerStopping();
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().onServerStopping();
         LOGGER.info("Server stopping, saving town data...");
         ServerLifecycleHooks.getCurrentServer().getAllLevels().forEach(level -> {
             TownManager.get((ServerLevel) level).onServerStopping();
@@ -190,7 +197,7 @@ public class BusinessCraftForge {
                 LOGGER.info("Loaded {} towns for level: {}", townCount, level.dimension().location());
             }
         });
-        com.quackers29.businesscraft.debug.production.ProductionEventLog.onServerStarted(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().onServerStarted(
                 ServerLifecycleHooks.getCurrentServer().getServerDirectory().toPath());
     }
 

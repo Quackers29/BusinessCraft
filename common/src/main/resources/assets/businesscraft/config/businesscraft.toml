@@ -265,7 +265,7 @@
     wantsIntervalTicks = 100
     # Slowest research speed multiplier a town can be pushed down to. Default 0.1.
     minSpeedModifier = 0.1
-    # Ticks between an idle town picking its next research. Default 200.
+    # Ticks between an idle town picking its next research, in steps of 20. Default 200.
     aiCheckIntervalTicks = 200
 
 [jade]
@@ -277,10 +277,6 @@
     maxLearnedRoutesInTooltip = 3
 
 [debug]
-    # CSV of production, research, and contract stage changes. Off by default.
-    productionEventLog = false
-    # Directory for that CSV. Empty uses <server run dir>/businesscraft-debug
-    productionEventLogDir = ""
     # Client ticks between data requests while the F4 town debug overlay is open
     overlayRefreshTicks = 20
     # Pixels the F4 town debug overlay moves per mouse wheel notch

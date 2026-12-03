@@ -98,4 +98,21 @@ public final class McIds {
         }
         return facts;
     }
+
+    /** Every registered item belonging to the given {@code namespace:path} item tag. */
+    @SuppressWarnings("deprecation") // builtInRegistryHolder is the vanilla way to test an item tag
+    public static List<ResourceId> itemsInTag(String tagName) {
+        List<ResourceId> result = new ArrayList<>();
+        var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                com.quackers29.businesscraft.util.BCIds.parse(tagName));
+        for (Item item : PlatformAccess.getRegistry().getItems()) {
+            if (item.builtInRegistryHolder().is(tag)) {
+                ResourceId rid = id(item);
+                if (rid != null) {
+                    result.add(rid);
+                }
+            }
+        }
+        return result;
+    }
 }

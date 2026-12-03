@@ -27,14 +27,14 @@ import static org.junit.jupiter.api.Assertions.*;
  * CSV: cycle timing, consume and produce, upgrade speed, conditions, expression amounts, output
  * stalls, starvation, special outputs (pop, tourist, wu, stat) and NBT.
  *
- * Cycle times in the test CSVs are chosen half a tick below a whole number of ticks
- * (1 tick = 1/1200 minute) so float rounding cannot move the completion tick.
+ * Recipes advance in steps of {@link CoarseStep#TICKS} game ticks, so the helpers count steps. Cycle
+ * times in the test CSVs are chosen half a step below a whole number of steps.
  */
 class TownProductionProcessingTest {
 
-    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,outputs\n";
-    /** 6 ticks. */
-    private static final String SIX = "0.0046";
+    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
+    /** 6 steps. */
+    private static final String SIX = "0.0917";
 
     @TempDir
     Path tempDir;
@@ -75,15 +75,15 @@ class TownProductionProcessingTest {
         }
     }
 
-    private void tick(int n) {
-        for (int i = 0; i < n; i++) {
+    private void tick(int steps) {
+        for (int i = 0; i < steps * CoarseStep.TICKS; i++) {
             comp.tick();
         }
     }
 
     /** Tourism is ticked by the tourist system, not by tick() (Option C). */
-    private void tourismTicks(int n) {
-        for (int i = 0; i < n; i++) {
+    private void tourismTicks(int steps) {
+        for (int i = 0; i < steps * CoarseStep.TICKS; i++) {
             comp.tickTourismRecipe();
         }
     }
@@ -103,7 +103,7 @@ class TownProductionProcessingTest {
 
     @Test
     void recipe_completesOnTheCycleTick_andProgressResets() throws Exception {
-        recipes("farm,Farm," + SIX + ",,food:4\n");
+        recipes("farm,Farm," + SIX + ",,,food:4\n");
         unlock("farm");
 
         tick(5);
@@ -120,7 +120,7 @@ class TownProductionProcessingTest {
 
     @Test
     void lockedRecipe_neverRuns() throws Exception {
-        recipes("farm,Farm," + SIX + ",,food:4\n");
+        recipes("farm,Farm," + SIX + ",,,food:4\n");
         tick(30);
         assertEquals(0, count("food"));
         assertTrue(comp.getActiveRecipes().isEmpty());
@@ -128,7 +128,7 @@ class TownProductionProcessingTest {
 
     @Test
     void upgradeModifierIsTheSpeedMultiplier() throws Exception {
-        recipes("farm,Farm," + SIX + ",,food:4\n");
+        recipes("farm,Farm," + SIX + ",,,food:4\n");
         town.getUpgrades().addFlatModifier("farm", 2f); // double speed: 3 ticks per cycle
 
         tick(3);
@@ -139,7 +139,7 @@ class TownProductionProcessingTest {
 
     @Test
     void inputsAreConsumedAndOutputsProduced() throws Exception {
-        recipes("mill,Mill," + SIX + ",wood:4,planks:16\n");
+        recipes("mill,Mill," + SIX + ",wood:4,,planks:16\n");
         unlock("mill");
         town.addResource("wood", 10);
 
@@ -151,7 +151,7 @@ class TownProductionProcessingTest {
 
     @Test
     void missingInput_blocksProgressAndResetsIt() throws Exception {
-        recipes("mill,Mill," + SIX + ",wood:4,planks:16\n");
+        recipes("mill,Mill," + SIX + ",wood:4,,planks:16\n");
         unlock("mill");
         town.addResource("wood", 3);
 
@@ -171,7 +171,7 @@ class TownProductionProcessingTest {
 
     @Test
     void multipleOutputsAndInputs_allApplied() throws Exception {
-        recipes("combo,Combo," + SIX + ",wood:2;food:1,planks:3;money:5\n");
+        recipes("combo,Combo," + SIX + ",wood:2;food:1,,planks:3;money:5\n");
         unlock("combo");
         town.addResource("wood", 2);
         town.addResource("food", 1);
@@ -188,7 +188,7 @@ class TownProductionProcessingTest {
 
     @Test
     void outputAmountExpression_scalesWithPopulation() throws Exception {
-        recipes("taxes,Taxes," + SIX + ",,money:2*pop\n");
+        recipes("taxes,Taxes," + SIX + ",,,money:2*pop\n");
         unlock("taxes");
         town.setPopulation(7);
 
@@ -199,7 +199,7 @@ class TownProductionProcessingTest {
 
     @Test
     void inputAmountExpression_scalesWithPopulation_andIsRequired() throws Exception {
-        recipes("eat,Eat," + SIX + ",food:1*pop,money:1\n");
+        recipes("eat,Eat," + SIX + ",food:1*pop,,money:1\n");
         unlock("eat");
         town.setPopulation(5);
         town.addResource("food", 4);
@@ -216,7 +216,7 @@ class TownProductionProcessingTest {
 
     @Test
     void amountExpression_usesUpgradeModifier() throws Exception {
-        recipes("dig,Dig," + SIX + ",,wood:1*bonus\n");
+        recipes("dig,Dig," + SIX + ",,,wood:1*bonus\n");
         unlock("dig");
         town.getUpgrades().addFlatModifier("bonus", 3f);
 
@@ -227,7 +227,7 @@ class TownProductionProcessingTest {
 
     @Test
     void unknownExpressionToken_makesOutputZero_whichValidationReports() throws Exception {
-        recipes("typo,Typo," + SIX + ",,wood:1*popp\n");
+        recipes("typo,Typo," + SIX + ",,,wood:1*popp\n");
         unlock("typo");
         town.setPopulation(5);
 
@@ -240,7 +240,7 @@ class TownProductionProcessingTest {
 
     @Test
     void conditionNotMet_resetsProgress_conditionMet_runs() throws Exception {
-        recipes("grow,Grow," + SIX + ",pop:>10,food:1\n");
+        recipes("grow,Grow," + SIX + ",,pop>10,food:1\n");
         unlock("grow");
         town.setPopulation(10);
 
@@ -254,7 +254,7 @@ class TownProductionProcessingTest {
 
     @Test
     void minCondition_usesConfigPercentOfStorageCap() throws Exception {
-        recipes("mill,Mill," + SIX + ",wood:1;min,planks:1\n");
+        recipes("mill,Mill," + SIX + ",wood:1,wood>min,planks:1\n");
         unlock("mill");
         town.addResource("wood", 599); // cap 1000, min 60% -> needs > 600
 
@@ -268,9 +268,9 @@ class TownProductionProcessingTest {
 
     @Test
     void surplusCondition_requiresProductionAboveConsumption() throws Exception {
-        recipes("farm,Farm,1,,food:10\n"
-                + "mouths,Mouths,1,food:20,money:1\n"
-                + "dep,Dep," + SIX + ",surplus:food,wood:1\n");
+        recipes("farm,Farm,1,,,food:10\n"
+                + "mouths,Mouths,1,food:20,,money:1\n"
+                + "dep,Dep," + SIX + ",,surplus:food,wood:1\n");
         unlock("farm", "dep");
         tick(6);
         assertEquals(1, count("wood"), "farm alone is a surplus");
@@ -284,7 +284,7 @@ class TownProductionProcessingTest {
 
     @Test
     void outputFull_stallsAndKeepsProgress() throws Exception {
-        recipes("farm,Farm," + SIX + ",,food:4\n");
+        recipes("farm,Farm," + SIX + ",,,food:4\n");
         unlock("farm");
         town.getUpgrades().addFlatModifier("storage_cap_all", 10f); // cap 10
         town.addResource("food", 8);
@@ -300,7 +300,7 @@ class TownProductionProcessingTest {
 
     @Test
     void outputStall_afterPartialProgress_keepsThatProgress() throws Exception {
-        recipes("farm,Farm," + SIX + ",,food:4\n");
+        recipes("farm,Farm," + SIX + ",,,food:4\n");
         unlock("farm");
         town.getUpgrades().addFlatModifier("storage_cap_all", 10f);
         tick(3);
@@ -316,7 +316,7 @@ class TownProductionProcessingTest {
 
     @Test
     void touristOutput_stallsAtTouristCap_andWhenSpawningDisabled() throws Exception {
-        recipes("tourism,Tourism," + SIX + ",,tourist:1\n");
+        recipes("tourism,Tourism," + SIX + ",,,tourist:1\n");
         unlock("tourism");
         town.getUpgrades().addFlatModifier("tourist_cap", 2f);
         town.setTouristSpawningEnabled(true);
@@ -331,19 +331,15 @@ class TownProductionProcessingTest {
 
     @Test
     void touristOutput_notProducedWhenSpawningDisabled() throws Exception {
-        recipes("tourism,Tourism," + SIX + ",,tourist:1\n");
+        recipes("tourism,Tourism," + SIX + ",,,tourist:1\n");
         unlock("tourism");
         town.getUpgrades().addFlatModifier("tourist_cap", 5f);
         town.setTouristSpawningEnabled(true);
-        for (int i = 0; i < 6; i++) {
-            comp.tickTourismRecipe();
-        }
+        tourismTicks(6);
         assertEquals(1, town.getPendingTouristSpawns());
 
         town.setTouristSpawningEnabled(false);
-        for (int i = 0; i < 12; i++) {
-            comp.tickTourismRecipe();
-        }
+        tourismTicks(12);
         assertEquals(1, town.getPendingTouristSpawns());
     }
 
@@ -351,7 +347,7 @@ class TownProductionProcessingTest {
 
     @Test
     void workUnits_areConsumedAndProduced_andCappedByWuCap() throws Exception {
-        recipes("make,Make," + SIX + ",,wu:5\nuse,Use," + SIX + ",wu:3,wood:1\n");
+        recipes("make,Make," + SIX + ",,,wu:5\nuse,Use," + SIX + ",wu:3,,wood:1\n");
         unlock("make");
         town.getUpgrades().addFlatModifier("wu_cap", 7f);
 
@@ -368,7 +364,7 @@ class TownProductionProcessingTest {
 
     @Test
     void populationOutput_addsToPopulation() throws Exception {
-        recipes("grow,Grow," + SIX + ",,population:2\n");
+        recipes("grow,Grow," + SIX + ",,,population:2\n");
         unlock("grow");
         town.setPopulation(10);
 
@@ -379,7 +375,7 @@ class TownProductionProcessingTest {
 
     @Test
     void statOutput_accumulatesIntoUpgradeModifier() throws Exception {
-        recipes("expand,Expand," + SIX + ",,border:1\n");
+        recipes("expand,Expand," + SIX + ",,,border:1\n");
         unlock("expand");
 
         tick(6);
@@ -392,7 +388,7 @@ class TownProductionProcessingTest {
 
     @Test
     void population_maintenance_withFood_consumesFoodAndKeepsPopulation() throws Exception {
-        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,\n");
+        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,,\n");
         unlock("population_maintenance");
         town.setPopulation(4);
         town.addResource("food", 10);
@@ -405,7 +401,7 @@ class TownProductionProcessingTest {
 
     @Test
     void population_maintenance_withoutFood_killsOneVillagerPerCycle() throws Exception {
-        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,\n");
+        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,,\n");
         unlock("population_maintenance");
         town.setPopulation(4);
 
@@ -419,7 +415,7 @@ class TownProductionProcessingTest {
 
     @Test
     void population_maintenance_starvation_eatsTheRemainingPartialStack() throws Exception {
-        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,\n");
+        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,,\n");
         unlock("population_maintenance");
         town.setPopulation(5);
         town.addResource("food", 2); // needs 5
@@ -432,7 +428,7 @@ class TownProductionProcessingTest {
 
     @Test
     void starvation_neverGoesBelowZeroPopulation() throws Exception {
-        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,\n");
+        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,,\n");
         unlock("population_maintenance");
         town.setPopulation(1);
 
@@ -443,7 +439,7 @@ class TownProductionProcessingTest {
 
     @Test
     void otherRecipesWithMissingInputs_doNotStarve() throws Exception {
-        recipes("eat,Eat," + SIX + ",food:1*pop,money:1\n");
+        recipes("eat,Eat," + SIX + ",food:1*pop,,money:1\n");
         unlock("eat");
         town.setPopulation(4);
 
@@ -456,7 +452,7 @@ class TownProductionProcessingTest {
 
     @Test
     void happiness_followsFoodStockAgainstMinStockLevel() throws Exception {
-        recipes("noop,Noop,1,,food:1\n");
+        recipes("noop,Noop,1,,,food:1\n");
         // cap 1000, min 60% -> 600 food = full base 50
         town.addResource("food", 600);
         tick(20);
@@ -473,7 +469,7 @@ class TownProductionProcessingTest {
 
     @Test
     void happiness_modifierFromUpgradesIsAdded() throws Exception {
-        recipes("noop,Noop,1,,food:1\n");
+        recipes("noop,Noop,1,,,food:1\n");
         town.getUpgrades().addFlatModifier("happiness", 50f);
         town.addResource("food", 600);
         tick(20);
@@ -484,7 +480,7 @@ class TownProductionProcessingTest {
 
     @Test
     void progressSurvivesNbtRoundTrip() throws Exception {
-        recipes("farm,Farm," + SIX + ",,food:4\n");
+        recipes("farm,Farm," + SIX + ",,,food:4\n");
         unlock("farm");
         tick(3);
         float progress = comp.getActiveRecipes().get("farm");
@@ -500,7 +496,7 @@ class TownProductionProcessingTest {
 
     @Test
     void load_withNoSavedProgress_clearsPreviousProgress() throws Exception {
-        recipes("farm,Farm," + SIX + ",,food:4\n");
+        recipes("farm,Farm," + SIX + ",,,food:4\n");
         unlock("farm");
         tick(3);
         TownCodec.readProduction(comp, new CompoundTag());
@@ -511,7 +507,7 @@ class TownProductionProcessingTest {
 
     @Test
     void population_doesNotGrowPastPopCap() throws Exception {
-        recipes("grow,Grow," + SIX + ",,pop:1\n");
+        recipes("grow,Grow," + SIX + ",,,pop:1\n");
         unlock("grow");
         town.getUpgrades().addFlatModifier("pop_cap", 12f);
         town.setPopulation(11);
@@ -524,7 +520,7 @@ class TownProductionProcessingTest {
 
     @Test
     void population_clampsALargerStepToTheCap() throws Exception {
-        recipes("grow,Grow," + SIX + ",,pop:5\n");
+        recipes("grow,Grow," + SIX + ",,,pop:5\n");
         unlock("grow");
         town.getUpgrades().addFlatModifier("pop_cap", 12f);
         town.setPopulation(10);
@@ -537,7 +533,7 @@ class TownProductionProcessingTest {
 
     @Test
     void population_withoutACap_isNotGivenOne() throws Exception {
-        recipes("grow,Grow," + SIX + ",,pop:1\n");
+        recipes("grow,Grow," + SIX + ",,,pop:1\n");
         unlock("grow");
         town.setPopulation(3);
 
@@ -547,11 +543,11 @@ class TownProductionProcessingTest {
 
     @Test
     void populationGrowthCondition_stopsAtPopCap() throws Exception {
-        recipes("population_growth,Growth," + SIX + ",happiness:>60;pop:<pop_cap,pop:1\n");
+        recipes("population_growth,Growth," + SIX + ",,happiness>60;pop<pop_cap,pop:1\n");
         unlock("population_growth");
         town.getUpgrades().addFlatModifier("pop_cap", 12f);
+        town.getUpgrades().addFlatModifier("happiness", 80f); // each step recomputes the food part
         town.setPopulation(11);
-        town.setHappiness(80f);
 
         tick(6);
         assertEquals(12, town.getPopulation());
@@ -561,8 +557,8 @@ class TownProductionProcessingTest {
 
     @Test
     void surplus_ignoresProducerStalledAtCap() throws Exception {
-        recipes("farm,Farm,1,,food:40\n"
-                + "dep,Dep," + SIX + ",surplus:food,wood:1\n");
+        recipes("farm,Farm,1,,,food:40\n"
+                + "dep,Dep," + SIX + ",,surplus:food,wood:1\n");
         unlock("farm", "dep");
         town.getUpgrades().addFlatModifier("storage_cap_all", 10f);
 
@@ -577,7 +573,7 @@ class TownProductionProcessingTest {
     @Test
     void expandBorder_runsWhileCrowded_andStopsWhenTheTownHasRoom() throws Exception {
         ConfigLoader.defaultBorderRadius = 10;
-        recipes("border_expansion_production,Expand," + SIX + ",pop:>80%pop_cap;crowding:>1,border:1\n");
+        recipes("border_expansion_production,Expand," + SIX + ",,pop>80%pop_cap;crowding>1,border:1\n");
         env.writeCsv("biomes.csv",
                 "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n"
                         + "minecraft:plains,test,Test Town,d,10,,pop:10\n");
@@ -601,7 +597,7 @@ class TownProductionProcessingTest {
     @Test
     void expandBorder_doesNotRunAtOrBelowEightyPercentOfPopCap() throws Exception {
         ConfigLoader.defaultBorderRadius = 10;
-        recipes("border_expansion_production,Expand," + SIX + ",pop:>80%pop_cap;crowding:>1,border:1\n");
+        recipes("border_expansion_production,Expand," + SIX + ",,pop>80%pop_cap;crowding>1,border:1\n");
         env.writeCsv("biomes.csv",
                 "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n"
                         + "minecraft:plains,test,Test Town,d,10,,pop:10\n");
@@ -620,9 +616,9 @@ class TownProductionProcessingTest {
     void repeatUnlock_doesNotSpeedTheRecipeItTurnsOn() throws Exception {
         env.writeCsv("upgrades.csv",
                 "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n"
-                        + "expand_node,general,Expand,infinite:2:2,,d,0,,expand\n");
+                        + "expand_node,general,Expand,max=infinite;cost=2;benefit=2,,d,0,,unlock:expand\n");
         com.quackers29.businesscraft.production.UpgradeRegistry.load();
-        recipes("expand,Expand," + SIX + ",,wood:1\n");
+        recipes("expand,Expand," + SIX + ",,,wood:1\n");
 
         town.getUpgrades().unlockNode("expand_node");
         town.getUpgrades().unlockNode("expand_node");

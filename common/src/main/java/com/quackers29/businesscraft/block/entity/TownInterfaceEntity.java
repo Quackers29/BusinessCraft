@@ -75,6 +75,7 @@ import com.google.gson.JsonObject;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.ArrayList;
+
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformTouristCleanup;
@@ -108,10 +109,8 @@ public class TownInterfaceEntity extends BlockEntity
         implements MenuProvider, BlockEntityTicker<TownInterfaceEntity>, WorldlyContainer {
     private final Object itemHandler = PlatformAccess.getItemHandlers()
             .createFilteredItemStackHandler(1, TownInputSlot::accepts, this::setChanged);
-    private Object lazyItemHandler = PlatformAccess.getItemHandlers().getEmptyLazyOptional();
 
     private TownBufferManager bufferManager;
-    private Object lazyBufferHandler = PlatformAccess.getItemHandlers().getEmptyLazyOptional();
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TownInterfaceEntity.class);
     private boolean touristSpawningEnabled = true;
@@ -297,8 +296,7 @@ public ViewModelCache getVmCache() {
 
         this.bufferManager = new TownBufferManager(this, null);
 
-        this.lazyItemHandler = PlatformAccess.getItemHandlers().createLazyOptional(itemHandler);
-        this.lazyBufferHandler = PlatformAccess.getItemHandlers().createLazyOptional(bufferManager.getBufferHandler());
+
 
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY, "TownInterfaceEntity created at position: {}", pos);
     }
@@ -312,16 +310,6 @@ public ViewModelCache getVmCache() {
     @Override
     public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new TownInterfaceMenu(id, inventory, this.getBlockPos());
-    }
-
-    public @NotNull <T> Object getCapabilityCommon(@NotNull Object cap, @Nullable Direction side) {
-        if (PlatformAccess.getItemHandlers().isItemHandlerCapability(cap)) {
-            if (side == Direction.DOWN && bufferManager != null) {
-                return PlatformAccess.getItemHandlers().castLazyOptional(lazyBufferHandler, cap);
-            }
-            return PlatformAccess.getItemHandlers().castLazyOptional(lazyItemHandler, cap);
-        }
-        return PlatformAccess.getItemHandlers().getEmptyLazyOptional();
     }
 
     /**
@@ -545,7 +533,6 @@ public ViewModelCache getVmCache() {
 
             if (bufferManager != null) {
                 bufferManager.setLevel(level);
-                bufferManager.tick();
             }
         }
 
@@ -986,15 +973,6 @@ public ViewModelCache getVmCache() {
         return platforms().canAddMorePlatforms();
     }
 
-    /**
-     * Called when items are added to town buffer storage externally (e.g., from
-     * claim system)
-     * Forces a buffer sync to ensure ItemStackHandler reflects the new items
-     */
-    public void onTownBufferChanged() {
-        if (bufferManager != null) {
-            bufferManager.onTownBufferChanged();
-        }
     }
 
     /**

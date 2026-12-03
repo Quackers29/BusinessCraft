@@ -1027,8 +1027,8 @@ public class TouristEntity extends Villager {
                 isAnyTownDestination(),
                 JourneyProgress.tierName(level),
                 distance,
-                TouristTradeCatalog.formatDuration(getJourneyTicks() / 20),
-                TouristTradeCatalog.formatRemaining(TouristExpiry.remainingSeconds(this.expiryTicks)),
+                TouristTradeText.formatDuration(getJourneyTicks() / 20),
+                TouristTradeText.formatRemaining(TouristExpiry.remainingSeconds(this.expiryTicks)),
                 this.isCurrentlyStationary);
         if (DevShowcaseHooks.get().useVanillaTouristScreen()) {
             return TouristTradeCatalog.offersForVanillaScreenshot(level, context, getLookId());
