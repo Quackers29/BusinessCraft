@@ -973,8 +973,6 @@ public ViewModelCache getVmCache() {
         return platforms().canAddMorePlatforms();
     }
 
-    }
-
     /**
      * Get the buffer handler for direct access (used by PaymentBoardMenu)
      * 
