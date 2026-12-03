@@ -365,8 +365,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void idleAiRunsAgainAfterTheConfiguredTicks() throws Exception {
-        nodes("farm,cat,Farm,,,d,1,wood:10,unlock:farming
-");
+        nodes("farm,cat,Farm,,,d,1,wood:10,unlock:farming\n");
         tick(1); // nothing affordable on the first check
         town.addResource("wood", 10);
 
