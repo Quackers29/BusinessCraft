@@ -108,8 +108,7 @@ Source of truth is the Java listed below. Dump implementation should **call thes
   totalTouristsArrived : long
   totalTouristDistance : double
   visitors : { "<originTownUUID>" : long }
-  economy : { population : int, resources : { "<itemId>" : long } }
-  trading : { tradingStocks : [ { id, current, min, max } ] }
+  economy : { population : int, resources : { "<resourceId>" : long }, resourceFractions : { "<resourceId>" : double } }
   production : { recipeProgress : { "<recipeId>" : float } }
   upgrades : {
     upgradeLevels : [ { id, lvl } ]
@@ -128,8 +127,8 @@ Source of truth is the Java listed below. Dump implementation should **call thes
     rewards : [ RewardEntry NBT ]
     bufferStorage : { SlotCount : int, Slots : [ { Slot, + ItemStack NBT? } ] }  # 18 slots
   }
-  wantedResources? : { "<itemId>" : long }
-  escrowedResources? : { "<itemId>" : long }
+  wantedResources? : { "<resourceId>" : long }
+  escrowedResources? : { "<resourceId>" : long }
   happiness : float
 }
 ```
@@ -143,7 +142,7 @@ Source of truth is the Java listed below. Dump implementation should **call thes
 
 **Component files:**
 - `town/components/TownEconomyComponent.java`, `TownResources.java`
-- `town/components/TownTradingComponent.java`
+- `town/service/TownStockService.java`
 - `town/components/TownProductionComponent.java`
 - `town/components/TownUpgradeComponent.java`
 - `town/components/TownContractComponent.java`

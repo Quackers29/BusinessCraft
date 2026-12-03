@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.entity;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.CsvConfig;
 import com.quackers29.businesscraft.config.ValidationReport;
+import com.quackers29.businesscraft.util.ItemStackTags;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.entity.tourist.TouristLook;
 import com.quackers29.businesscraft.entity.tourist.TouristLooks;
@@ -337,7 +338,7 @@ public final class TouristTradeCatalog {
         info.setHoverName(Component.literal("Tourist Information").withStyle(ChatFormatting.GOLD));
         String origin = blankTo(context.origin(), "Unknown");
         String destination = blankTo(context.destination(), "Unknown");
-        setLore(info, List.of(
+        ItemStackTags.setLore(info, List.of(
                 Component.literal("Origin: " + origin),
                 Component.literal("Destination: " + destination),
                 Component.literal("Journey Time: " + blankTo(context.journeyTime(), "0s")),
@@ -357,7 +358,7 @@ public final class TouristTradeCatalog {
     public static ItemStack ticketStack(TradeContext context) {
         ItemStack ticket = new ItemStack(Items.PAPER);
         ticket.setHoverName(Component.literal("Travel Ticket").withStyle(ChatFormatting.GOLD));
-        setLore(ticket, ticketLore(context));
+        ItemStackTags.setLore(ticket, ticketLore(context));
         return ticket;
     }
 
@@ -480,14 +481,6 @@ public final class TouristTradeCatalog {
             return false;
         }
         return ItemStack.isSameItem(left, right) && left.getCount() == right.getCount();
-    }
-
-    private static void setLore(ItemStack stack, List<Component> lines) {
-        ListTag lore = new ListTag();
-        for (Component line : lines) {
-            lore.add(StringTag.valueOf(Component.Serializer.toJson(line)));
-        }
-        stack.getOrCreateTagElement("display").put("Lore", lore);
     }
 
     private static String blankTo(String value, String fallback) {

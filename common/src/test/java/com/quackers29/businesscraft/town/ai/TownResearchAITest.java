@@ -104,10 +104,10 @@ class TownResearchAITest {
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         assertEquals(0.0, score("cap"), 1e-6);
 
-        town.addResource(Items.BREAD, 500); // 50% full
+        town.addResource("food", 500); // 50% full
         assertEquals(25.0, score("cap"), 1e-3);
 
-        town.addResource(Items.BREAD, 500); // 100% full
+        town.addResource("food", 500); // 100% full
         assertEquals(100.0, score("cap"), 1e-3);
     }
 
@@ -133,9 +133,9 @@ class TownResearchAITest {
     void perResourceStorageCapScore_usesThatResourceOnly() throws Exception {
         load("", "wc,c,WC,,,d,1,,stat:storage_cap_wood:100\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
-        town.addResource(Items.BREAD, 1000); // food full, wood empty
+        town.addResource("food", 1000); // food full, wood empty
         assertEquals(0.0, score("wc"), 1e-6);
-        town.addResource(Items.OAK_LOG, 500);
+        town.addResource("wood", 500);
         assertEquals(25.0, score("wc"), 1e-3);
     }
 
@@ -179,7 +179,7 @@ class TownResearchAITest {
         load("farm,Farm,1,,,food:10\neat,Eat,1,food:10,,\n", "farm_up,c,Farm up,,,d,1,,unlock:farm\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.getUpgrades().addFlatModifier("eat", 1f);
-        town.addResource(Items.BREAD, 1000);
+        town.addResource("food", 1000);
 
         assertEquals(0.0, score("farm_up"), 1e-3, "full output clamps the score to 0");
     }
@@ -227,7 +227,7 @@ class TownResearchAITest {
     void scoreNeverNegative() throws Exception {
         load("farm,Farm,1,,,food:10\n", "farm_up,c,Farm up,,,d,1,,unlock:farm\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
-        town.addResource(Items.BREAD, 1000); // allFull -> -50 -> clamped
+        town.addResource("food", 1000); // allFull -> -50 -> clamped
         assertEquals(0.0, score("farm_up"), 1e-6);
     }
 
@@ -237,7 +237,7 @@ class TownResearchAITest {
     void getBestUpgradeTarget_isTheHighestScoreRegardlessOfAffordability() throws Exception {
         load("", "low,c,Low,,,d,1,,stat:pop_cap:1\nhigh,c,High,,,d,1,wood:1000,stat:storage_cap_all:1\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
-        town.addResource(Items.BREAD, 1000);
+        town.addResource("food", 1000);
         // high: storage full -> 100; low: pop_cap 0 -> 0
         assertEquals("high", TownResearchAI.getBestUpgradeTarget(town));
     }
@@ -252,7 +252,7 @@ class TownResearchAITest {
     void selectBest_waitsForTheBestNodeUntilPatienceRunsOut() throws Exception {
         load("", "low,c,Low,,,d,1,,stat:pop_cap:1\nhigh,c,High,,,d,1,wood:1000,stat:storage_cap_all:1\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
-        town.addResource(Items.BREAD, 1000);
+        town.addResource("food", 1000);
         town.setPopulation(0);
         Map<String, Float> scores = TownResearchAI.calculatePriorities(town);
         assertTrue(scores.get("high") > scores.get("low"));
@@ -269,7 +269,7 @@ class TownResearchAITest {
     void selectBest_takesTheBestAffordableNodeImmediately() throws Exception {
         load("", "top,c,Top,,,d,1,,stat:storage_cap_all:1\nlow,c,Low,,,d,1,,stat:pop_cap:1\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
-        town.addResource(Items.BREAD, 1000);
+        town.addResource("food", 1000);
         Map<String, Float> scores = TownResearchAI.calculatePriorities(town);
 
         assertEquals("top", TownResearchAI.selectBestResearch(town, scores, 0));
@@ -279,7 +279,7 @@ class TownResearchAITest {
     void selectBest_patienceDependsOnDailyTickInterval() throws Exception {
         load("", "low,c,Low,,,d,1,,stat:pop_cap:1\nhigh,c,High,,,d,1,wood:1000,stat:storage_cap_all:1\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
-        town.addResource(Items.BREAD, 1000);
+        town.addResource("food", 1000);
         Map<String, Float> scores = TownResearchAI.calculatePriorities(town);
 
         ConfigLoader.dailyTickInterval = 100;

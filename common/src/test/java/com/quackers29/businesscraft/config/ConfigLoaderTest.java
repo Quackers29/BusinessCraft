@@ -55,7 +55,6 @@ class ConfigLoaderTest {
     private double savedTouristExpiryMinutes, savedMinecartStopThreshold;
     private double savedContractAuctionDurationMinutes, savedContractCourierAcceptanceMinutes;
     private double savedContractCourierDeliveryMinutesPerMeter, savedContractSnailMailDeliveryMinutesPerMeter;
-    private float savedTradingRestockRate, savedTradingDefaultMaxStock;
     private String savedCurrencyItem, savedDisplayTimezone;
     private List<String> savedTownNames;
     private Map<Integer, List<String>> savedMilestoneRewards;
@@ -105,8 +104,6 @@ class ConfigLoaderTest {
         savedTownBoundaryMessages = ConfigLoader.townBoundaryMessages;
 
         savedTradingEnabled = ConfigLoader.tradingEnabled;
-        savedTradingRestockRate = ConfigLoader.tradingRestockRate;
-        savedTradingDefaultMaxStock = ConfigLoader.tradingDefaultMaxStock;
 
         savedProductionEnabled = ConfigLoader.productionEnabled;
         savedDailyTickInterval = ConfigLoader.dailyTickInterval;
@@ -178,8 +175,6 @@ class ConfigLoaderTest {
         ConfigLoader.townBoundaryMessages = savedTownBoundaryMessages;
 
         ConfigLoader.tradingEnabled = savedTradingEnabled;
-        ConfigLoader.tradingRestockRate = savedTradingRestockRate;
-        ConfigLoader.tradingDefaultMaxStock = savedTradingDefaultMaxStock;
 
         ConfigLoader.productionEnabled = savedProductionEnabled;
         ConfigLoader.dailyTickInterval = savedDailyTickInterval;
@@ -290,8 +285,6 @@ class ConfigLoaderTest {
         assertTrue(ConfigLoader.townBoundaryMessages);
 
         assertFalse(ConfigLoader.tradingEnabled);
-        assertEquals(0.5f, ConfigLoader.tradingRestockRate, 1e-6f);
-        assertEquals(1000.0f, ConfigLoader.tradingDefaultMaxStock, 1e-6f);
 
         assertFalse(ConfigLoader.productionEnabled);
         assertEquals(24000, ConfigLoader.dailyTickInterval);
@@ -502,8 +495,6 @@ class ConfigLoaderTest {
         writeToml("""
             [trading]
             enabled = true
-            restockRate = 0.75
-            defaultMaxStock = 2500.0
 
             [production]
             enabled = true
@@ -514,8 +505,6 @@ class ConfigLoaderTest {
 
         ConfigLoader.loadConfig();
 
-        assertEquals(0.75f, ConfigLoader.tradingRestockRate, 1e-6f);
-        assertEquals(2500.0f, ConfigLoader.tradingDefaultMaxStock, 1e-6f);
 
         assertEquals(12000, ConfigLoader.dailyTickInterval);
         assertEquals(40, ConfigLoader.minStockPercent);

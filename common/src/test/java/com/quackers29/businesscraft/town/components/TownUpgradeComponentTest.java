@@ -245,14 +245,14 @@ class TownUpgradeComponentTest {
     @Test
     void canAffordResearch_level0_trueWhenStockMeetsScaledBase() {
         // For scale_10pct at level 0 cost is exactly vwood:10 (virtual id not in ResourceRegistry)
-        // Give the town exactly 10 via its trading component (falls to virtual stock path, avoids registry wiring)
-        town.getTrading().adjustStock("vwood", 10.0f);
+        // Give the town exactly 10 under that id (avoids registry wiring)
+        town.addResource("vwood", 10);
         assertTrue(comp.canAffordResearch("scale_10pct"));
     }
 
     @Test
     void canAffordResearch_insufficientStock_returnsFalse() {
-        town.getTrading().adjustStock("vwood", 9.0f); // just short of base 10
+        town.addResource("vwood", 9); // just short of base 10
         assertFalse(comp.canAffordResearch("scale_10pct"));
     }
 
@@ -260,7 +260,7 @@ class TownUpgradeComponentTest {
     void canAffordResearch_nonRepeatable_atLevel1_returnsFalse() {
         setLevel(comp, "non_repeat", 1);
         // Even with infinite stock, repeatability gate should block
-        town.getTrading().adjustStock("vwood", 1000.0f);
+        town.addResource("vwood", 1000);
         assertFalse(comp.canAffordResearch("non_repeat"));
     }
 
@@ -269,7 +269,7 @@ class TownUpgradeComponentTest {
         // scale_25pct is "infinite:1.25" so maxRepeats=-1 (unlimited in theory)
         // Use non_repeat which has implicit max=1
         setLevel(comp, "non_repeat", 1);
-        town.getTrading().adjustStock("vwood", 1000.0f);
+        town.addResource("vwood", 1000);
         assertFalse(comp.canAffordResearch("non_repeat"));
     }
 

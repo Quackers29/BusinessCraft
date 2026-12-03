@@ -157,7 +157,7 @@ public class TownUpgradeComponent implements TownComponent {
 
         List<ResourceAmount> costs = getUpgradeCost(nodeId);
         for (ResourceAmount ra : costs) {
-            float stock = town.getTrading().getStock(ra.resourceId);
+            float stock = town.getStock(ra.resourceId);
             if (stock < ra.amount)
                 return false;
         }
@@ -211,7 +211,7 @@ public class TownUpgradeComponent implements TownComponent {
 
         // Check if can afford
         for (ResourceAmount ra : costs) {
-            float stock = town.getTrading().getStock(ra.resourceId);
+            float stock = town.getStock(ra.resourceId);
             if (stock < ra.amount) {
                 LOGGER.debug("StartResearch failed: {} cannot afford {}. Has {}, needs {}",
                         nodeId, ra.resourceId, stock, ra.amount);
@@ -225,15 +225,15 @@ public class TownUpgradeComponent implements TownComponent {
             if (ra.resourceId.startsWith("tourism_"))
                 continue;
 
-            town.getTrading().adjustStock(ra.resourceId, -ra.amount);
-            paid.merge(ra.resourceId, (long) ra.amount, Long::sum);
+            long taken = town.getStockService().payCost(ra.resourceId, ra.amount);
+            paid.merge(ra.resourceId, taken, Long::sum);
         }
 
         this.currentResearchNode = nodeId;
         this.researchProgress = 0;
         this.researchSaveTicks = 0;
         this.idleTicks = 0;
-        com.quackers29.businesscraft.debug.production.ProductionEvents.researchStarted(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().researchStarted(
                 town, nodeId, currentLevel + 1, paid);
 
         // Notification
@@ -266,7 +266,7 @@ public class TownUpgradeComponent implements TownComponent {
                 displayName += " " + newLevel;
             }
 
-            com.quackers29.businesscraft.debug.production.ProductionEvents.researchCompleted(
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().researchCompleted(
                     town, nodeId, newLevel);
             unlockNode(nodeId); // Increments level
             currentResearchNode = null;
@@ -339,7 +339,7 @@ public class TownUpgradeComponent implements TownComponent {
         upgradeLevels.put(nodeId, lvl + 1);
         unlockedNodes.add(nodeId);
         if (!town.isLoading()) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.upgradeLevel(town, nodeId, lvl + 1);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().upgradeLevel(town, nodeId, lvl + 1);
         }
 
         // Check for chained unlocks (Upgrade unlocking another Upgrade)
@@ -423,7 +423,7 @@ public class TownUpgradeComponent implements TownComponent {
         if (radius != publishedBorder) {
             int before = publishedBorder;
             publishedBorder = radius;
-            com.quackers29.businesscraft.debug.production.ProductionEvents.border(town, before, radius);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().border(town, before, radius);
         }
     }
 

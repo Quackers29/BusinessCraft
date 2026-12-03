@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.ui.managers;
 
+import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
-import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
 import com.quackers29.businesscraft.ui.util.UiButtonIds;
 import net.minecraft.client.gui.GuiGraphics;
@@ -103,8 +103,8 @@ public class BottomButtonManager {
         }
 
         return new UIGridBuilder(buttonPanelX, buttonPanelY, buttonPanelWidth, buttonPanelHeight, 1, columns)
-                .withBackgroundColor(TownInterfaceTheme.BACKGROUND_COLOR)
-                .withBorderColor(TownInterfaceTheme.BORDER_COLOR)
+                .withBackgroundColor(UiTheme.PANEL)
+                .withBorderColor(UiTheme.BORDER)
                 .withMargins(horizontalMargin, verticalMargin)
                 .withSpacing(columns == 3 ? 10 : 20, 0)
                 .withRowHeight(rowHeight);
@@ -174,9 +174,9 @@ public class BottomButtonManager {
         bottomButtonsGrid
                 .addButtonWithTooltip(0, 0, UiButtonIds.PRODUCTION, "Production",
                         "View active production processes",
-                        v -> actionHandler.onGenericAction("view_active_production"), TownInterfaceTheme.PRIMARY_COLOR)
+                        v -> actionHandler.onGenericAction("view_active_production"), UiTheme.BUTTON)
                 .addButtonWithTooltip(0, 1, UiButtonIds.UPGRADES, "Upgrades", "View town upgrades and research",
-                        v -> actionHandler.onGenericAction("view_upgrades"), TownInterfaceTheme.SECONDARY_COLOR);
+                        v -> actionHandler.onGenericAction("view_upgrades"), UiTheme.BUTTON);
     }
 
     /**
@@ -185,10 +185,10 @@ public class BottomButtonManager {
     private void configureOverviewButtons() {
         bottomButtonsGrid
                 .addButtonWithTooltip(0, 0, UiButtonIds.RANKING, "Ranking", "View town rankings",
-                        v -> actionHandler.onViewLeaderboard(), TownInterfaceTheme.PRIMARY_COLOR)
+                        v -> actionHandler.onViewLeaderboard(), UiTheme.BUTTON)
                 .addButtonWithTooltip(0, 1, UiButtonIds.MAP_VIEW, "Map View",
                         "View town map with surrounding areas",
-                        v -> actionHandler.onManagePlatforms(), TownInterfaceTheme.SECONDARY_COLOR);
+                        v -> actionHandler.onManagePlatforms(), UiTheme.BUTTON);
     }
 
     /**
@@ -199,11 +199,11 @@ public class BottomButtonManager {
 
         bottomButtonsGrid
                 .addButtonWithTooltip(0, 0, UiButtonIds.TRADE, "Trade", "Trade resources with other towns",
-                        v -> actionHandler.onTradeResources(), TownInterfaceTheme.PRIMARY_COLOR)
+                        v -> actionHandler.onTradeResources(), UiTheme.BUTTON)
                 .addButtonWithTooltip(0, 1, UiButtonIds.PAYMENT, "Payment", "View payment board and rewards",
-                        v -> actionHandler.onManageStorage(), TownInterfaceTheme.SECONDARY_COLOR)
+                        v -> actionHandler.onManageStorage(), UiTheme.BUTTON)
                 .addButtonWithTooltip(0, 2, UiButtonIds.CONTRACTS, "Contracts", "View and manage contracts",
-                        v -> actionHandler.onContractBoard(), TownInterfaceTheme.ACCENT_COLOR);
+                        v -> actionHandler.onContractBoard(), UiTheme.GOLD);
     }
 
     /**
@@ -213,9 +213,9 @@ public class BottomButtonManager {
         bottomButtonsGrid
                 .addButtonWithTooltip(0, 0, UiButtonIds.VIEW_VISITORS, "Visitor History",
                         "View history of visitors to your town",
-                        v -> actionHandler.onViewVisitorHistory(), TownInterfaceTheme.PRIMARY_COLOR)
+                        v -> actionHandler.onViewVisitorHistory(), UiTheme.BUTTON)
                 .addButtonWithTooltip(0, 1, UiButtonIds.EDIT_NAME, "Edit Name", "Edit town name",
-                        v -> actionHandler.onEditDetails(), TownInterfaceTheme.PRIMARY_COLOR);
+                        v -> actionHandler.onEditDetails(), UiTheme.BUTTON);
     }
 
     /**
@@ -224,9 +224,9 @@ public class BottomButtonManager {
     private void configureDefaultButtons() {
         bottomButtonsGrid
                 .addButtonWithTooltip(0, 0, "Action 1", "Default action 1",
-                        v -> actionHandler.onGenericAction("Action 1"), TownInterfaceTheme.PRIMARY_COLOR)
+                        v -> actionHandler.onGenericAction("Action 1"), UiTheme.BUTTON)
                 .addButtonWithTooltip(0, 1, "Action 2", "Default action 2",
-                        v -> actionHandler.onGenericAction("Action 2"), TownInterfaceTheme.SECONDARY_COLOR);
+                        v -> actionHandler.onGenericAction("Action 2"), UiTheme.BUTTON);
     }
 
     /**

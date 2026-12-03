@@ -12,7 +12,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import java.util.HashMap;
-import net.minecraft.world.item.Item;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.town.service.TownBoundaryService;
 import net.minecraft.resources.ResourceKey;
@@ -184,7 +183,7 @@ public class TownManager {
         savedData.putTown(town);
         com.quackers29.businesscraft.world.BiomeRegistry.BiomeKit kit = null;
         if (level != null) {
-            com.quackers29.businesscraft.debug.production.ProductionEventContext.setGameTick(level.getGameTime());
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().setGameTick(level.getGameTime());
             // Read the block biome before town_created, so the row is not the Town default.
             String biomeIdString = level.getBiome(pos).unwrapKey().map(k -> k.location().toString())
                     .orElse("minecraft:plains");
@@ -201,7 +200,7 @@ public class TownManager {
                 town.setBiomeVariant(kit.variantName);
             }
         }
-        com.quackers29.businesscraft.debug.production.ProductionEvents.townCreated(town);
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().townCreated(town);
         if (kit != null) {
             applyBiomeKit(town, kit);
         }
@@ -279,17 +278,8 @@ public class TownManager {
                     // Resource stock only feeds production/trading loops — skip when production off
                     continue;
                 } else {
-                    com.quackers29.businesscraft.economy.ResourceType rt = com.quackers29.businesscraft.economy.ResourceRegistry
-                            .get(key);
-                    if (rt != null) {
-                        net.minecraft.resources.ResourceLocation loc = rt.getCanonicalItemId();
-                        Item item = (Item) com.quackers29.businesscraft.api.PlatformAccess
-                                .getRegistry().getItem(loc);
-                        if (item != null) {
-                            town.addResource(item, (int) value);
-                        } else {
-                            LOGGER.warn("TownManager: Item not found for resource '{}'", key);
-                        }
+                    if (com.quackers29.businesscraft.economy.ResourceRegistry.get(key) != null) {
+                        town.addResource(key, (long) value);
                     } else {
                         LOGGER.warn("TownManager: Unrecognized starting value key '{}'", key);
                     }
@@ -329,21 +319,6 @@ public class TownManager {
 
     public Town getTown(UUID id) {
         return savedData.getTowns().get(id);
-    }
-
-    /**
-     * Add a resource to a town
-     * 
-     * @param townId The town ID
-     * @param item   The resource item
-     * @param count  The amount to add
-     */
-    public void addResource(UUID townId, Item item, int count) {
-        Town town = savedData.getTowns().get(townId);
-        if (town != null) {
-            town.addResource(item, count);
-            savedData.setDirty();
-        }
     }
 
     public Map<UUID, Town> getAllTowns() {
@@ -398,7 +373,7 @@ public class TownManager {
             return;
         }
         if (level != null) {
-            com.quackers29.businesscraft.debug.production.ProductionEventContext.setGameTick(level.getGameTime());
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().setGameTick(level.getGameTime());
         }
         for (Town town : savedData.getTowns().values()) {
             town.tick();

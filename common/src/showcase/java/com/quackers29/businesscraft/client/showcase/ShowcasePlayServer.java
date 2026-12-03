@@ -15,6 +15,7 @@ import com.quackers29.businesscraft.init.CommonModItems;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.data.RewardSource;
 import net.minecraft.core.BlockPos;
@@ -29,7 +30,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.vehicle.Minecart;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
@@ -393,19 +393,20 @@ public final class ShowcasePlayServer {
         TownManager towns = TownManager.get(level);
         int count = 0;
         try {
-            count += openAuction(board, towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.PINEWOOD)), Items.DIAMOND, "diamond", 2, 6f);
-            count += openAuction(board, towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.HILLCREST)), Items.COAL, "coal", 32, 1f);
-            count += openAuction(board, towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.OAKVALE)), Items.BREAD, "bread", 16, 1f);
+            count += openAuction(board, towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.PINEWOOD)), "diamond", 2, 6f);
+            count += openAuction(board, towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.HILLCREST)), "coal", 32, 1f);
+            count += openAuction(board, towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.OAKVALE)), "bread", 16, 1f);
 
             // One finished trade, so the list shows history: Rivertown wins Oakvale's emeralds.
             Town seller = towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.OAKVALE));
             Town buyer = towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.RIVERTOWN));
-            seller.addResource(Items.EMERALD, 4);
+            String money = TownStockService.emeraldId();
+            seller.addResource("emerald", 4);
             SellContract sold = new SellContract(seller.getId(), seller.getName(), 60_000L, "emerald", 2, 1.0f);
             board.addContract(sold);
-            seller.addResource(Items.EMERALD, -2);
-            seller.addEscrowResource(Items.EMERALD, 2);
-            buyer.addResource(Items.EMERALD, 200);
+            seller.addResource("emerald", -2);
+            seller.addEscrowResource("emerald", 2);
+            buyer.addResource(money, 200);
             board.addBid(sold.getId(), buyer.getId(), 12f, level);
             for (int pass = 0; pass < 3; pass++) {
                 sold.expireNow();
@@ -418,15 +419,15 @@ public final class ShowcasePlayServer {
         return count + 1;
     }
 
-    private static int openAuction(ContractBoard board, Town seller, Item item, String id, long quantity, float min) {
+    private static int openAuction(ContractBoard board, Town seller, String id, long quantity, float min) {
         if (seller == null) {
             return 0;
         }
-        seller.addResource(item, quantity);
+        seller.addResource(id, quantity);
         SellContract contract = new SellContract(seller.getId(), seller.getName(), 86_400_000L, id, quantity, min);
         board.addContract(contract);
-        seller.addResource(item, -quantity);
-        seller.addEscrowResource(item, quantity);
+        seller.addResource(id, -quantity);
+        seller.addEscrowResource(id, quantity);
         return 1;
     }
 

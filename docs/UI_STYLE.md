@@ -1,6 +1,6 @@
 # UI style
 
-One palette, one spacing scale, one control size. Screens read `UiTheme` (`common/src/main/java/com/quackers29/businesscraft/ui/theme/UiTheme.java`). They do not copy hex values.
+One palette, one spacing scale, one control size. Screens read `UiTheme` (`common/src/main/java/com/quackers29/businesscraft/ui/theme/UiTheme.java`). They do not copy hex values or wrap the tokens in a second theme class.
 
 ## Palette
 

@@ -10,12 +10,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.town.components.TownEconomyComponent;
-import com.quackers29.businesscraft.town.components.TownTradingComponent;
+import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.town.components.TownProductionComponent;
 import com.quackers29.businesscraft.town.components.TownUpgradeComponent;
 import com.quackers29.businesscraft.town.components.TownContractComponent;
 import com.quackers29.businesscraft.api.ITownDataProvider;
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.town.data.PlatformManager;
 import com.quackers29.businesscraft.town.data.TownPaymentBoard;
 import net.minecraft.world.item.Item;
@@ -52,7 +51,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         long before = this.workUnits;
         this.workUnits = Math.max(0, amount);
         if (!loading && this.workUnits != before) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.workUnits(this, before, this.workUnits);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().workUnits(this, before, this.workUnits);
         }
         markDirty();
     }
@@ -76,7 +75,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             this.workUnits = cap;
 
         if (!loading && this.workUnits != before) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.workUnits(this, before, this.workUnits);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().workUnits(this, before, this.workUnits);
         }
         markDirty();
     }
@@ -97,11 +96,11 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     // Payment board system - replaces communal storage
     private final TownPaymentBoard paymentBoard = new TownPaymentBoard();
 
-    // Escrow storage - resources locked in auctions
-    private final Map<Item, Long> escrowedResources = new HashMap<>();
+    // Escrow storage - resources locked in auctions, by resource id
+    private final Map<String, Long> escrowedResources = new HashMap<>();
 
     // Components
-    private final TownTradingComponent trading;
+    private final TownStockService stockService;
     private final TownProductionComponent production;
     private final TownUpgradeComponent upgrades;
     private final TownContractComponent contracts;
@@ -112,7 +111,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         this.name = name;
         this.touristSpawningEnabled = true;
 
-        this.trading = new TownTradingComponent(this);
+        this.stockService = new TownStockService(this);
         this.production = new TownProductionComponent(this);
         this.upgrades = new TownUpgradeComponent(this);
         this.contracts = new TownContractComponent(this);
@@ -177,15 +176,12 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         return contracts;
     }
 
-    private final Map<Item, Long> wantedResources = new HashMap<>();
+    private final Map<String, Long> wantedResources = new HashMap<>();
     private final com.quackers29.businesscraft.town.ai.WantsSchedule wantsSchedule =
             new com.quackers29.businesscraft.town.ai.WantsSchedule();
 
     public void tick() {
         economy.tick();
-        if (ConfigLoader.tradingEnabled) {
-            trading.tick();
-        }
         if (ConfigLoader.productionEnabled) {
             production.tick();
         }
@@ -228,92 +224,88 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
                 if (type == null)
                     continue;
 
-                net.minecraft.resources.ResourceLocation itemLoc = type.getCanonicalItemId();
-                Object itemObj = PlatformAccess.getRegistry().getItem(itemLoc);
-                if (itemObj instanceof Item item) {
-                    float stored = trading.getStock(ra.resourceId);
-                    long needed = (long) Math.ceil(ra.amount);
-                    if (stored < needed) {
-                        // Store as negative value representing the deficit (Want: -100 means we need
-                        // 100 more)
-                        long deficit = (long) (stored - needed);
-                        wantedResources.put(item, deficit);
-                    }
+                long stored = getResourceCount(ra.resourceId);
+                long needed = (long) Math.ceil(ra.amount);
+                if (stored < needed) {
+                    // Store as negative value representing the deficit (Want: -100 means we need
+                    // 100 more)
+                    wantedResources.put(ra.resourceId, stored - needed);
                 }
             }
         }
     }
 
-    public Map<Item, Long> getWantedResources() {
+    public Map<String, Long> getWantedResources() {
         return Collections.unmodifiableMap(wantedResources);
     }
 
     @Override
-    public void addResource(Item item, long count) {
-        if (item == null || count == 0) {
+    public void addResource(String resourceId, long count) {
+        if (resourceId == null || count == 0) {
             return;
         }
-        economy.addResource(item, count);
+        economy.addResource(resourceId, count);
+        markDirty();
+    }
+
+    /** Adds a possibly fractional number of units; see {@link TownStockService#depositItem}. */
+    public void depositUnits(String resourceId, double units) {
+        economy.getResources().deposit(resourceId, units);
         markDirty();
     }
 
     @Override
-    public long getResourceCount(Item item) {
-        return economy.getResourceCount(item);
+    public long getResourceCount(String resourceId) {
+        return economy.getResourceCount(resourceId);
     }
 
     @Override
-    public Map<Item, Long> getAllResources() {
+    public Map<String, Long> getAllResources() {
         return economy.getResources().getAllResources();
     }
 
-    public Map<Item, Long> getEscrowedResources() {
+    public Map<String, Long> getEscrowedResources() {
         return Collections.unmodifiableMap(escrowedResources);
     }
 
-    public void addEscrowResource(Item item, long count) {
-        if (count == 0)
+    public void addEscrowResource(String resourceId, long count) {
+        if (resourceId == null || count == 0)
             return;
 
-        long current = escrowedResources.getOrDefault(item, 0L);
+        long current = escrowedResources.getOrDefault(resourceId, 0L);
 
         if (count > 0) {
             try {
-                long result = Math.addExact(current, count);
-                escrowedResources.put(item, result);
+                escrowedResources.put(resourceId, Math.addExact(current, count));
             } catch (ArithmeticException e) {
-                escrowedResources.put(item, Long.MAX_VALUE);
+                escrowedResources.put(resourceId, Long.MAX_VALUE);
             }
         } else {
             // Subtraction / removing from escrow
             long newAmount = Math.max(0, current + count);
             if (newAmount == 0) {
-                escrowedResources.remove(item);
+                escrowedResources.remove(resourceId);
             } else {
-                escrowedResources.put(item, newAmount);
+                escrowedResources.put(resourceId, newAmount);
             }
         }
         markDirty();
     }
 
-    public void removeEscrowResource(Item item, long count) {
-        addEscrowResource(item, -count);
+    public void removeEscrowResource(String resourceId, long count) {
+        addEscrowResource(resourceId, -count);
     }
 
-    public long getEscrowResourceCount(Item item) {
-        return escrowedResources.getOrDefault(item, 0L);
+    public long getEscrowResourceCount(String resourceId) {
+        return escrowedResources.getOrDefault(resourceId, 0L);
     }
 
-    public long getTotalResourceCount(Item item) {
-        return getResourceCount(item) + getEscrowResourceCount(item);
+    public long getTotalResourceCount(String resourceId) {
+        return getResourceCount(resourceId) + getEscrowResourceCount(resourceId);
     }
 
-    public long getInTransitResourceCount(Item item) {
-        com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                .getFor(item);
-        if (type == null)
-            return 0;
-        return getContracts().getInTransitResourceCount(type.getId());
+    public long getInTransitResourceCount(String resourceId) {
+        return getContracts().getInTransitResourceCount(resourceId);
     }
 
     // ================================
@@ -484,10 +476,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         economy.save(economyTag);
         tag.put("economy", economyTag);
 
-        CompoundTag tradingTag = new CompoundTag();
-        trading.save(tradingTag);
-        tag.put("trading", tradingTag);
-
         CompoundTag productionTag = new CompoundTag();
         production.save(productionTag);
         tag.put("production", productionTag);
@@ -539,20 +527,14 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         // Save wanted resources
         if (!wantedResources.isEmpty()) {
             CompoundTag wantsTag = new CompoundTag();
-            wantedResources.forEach((item, amount) -> {
-                String itemKey = PlatformAccess.getRegistry().getItemKey(item).toString();
-                wantsTag.putLong(itemKey, amount);
-            });
+            wantedResources.forEach(wantsTag::putLong);
             tag.put("wantedResources", wantsTag);
         }
 
         // Save escrowed resources
         if (!escrowedResources.isEmpty()) {
             CompoundTag escrowTag = new CompoundTag();
-            escrowedResources.forEach((item, count) -> {
-                String itemKey = PlatformAccess.getRegistry().getItemKey(item).toString();
-                escrowTag.putLong(itemKey, count);
-            });
+            escrowedResources.forEach(escrowTag::putLong);
             tag.put("escrowedResources", escrowTag);
         }
     }
@@ -602,9 +584,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             });
         }
         town.economy.load(tag.getCompound("economy"));
-        if (tag.contains("trading")) {
-            town.trading.load(tag.getCompound("trading"));
-        }
         if (tag.contains("production")) {
             town.production.load(tag.getCompound("production"));
         }
@@ -657,42 +636,17 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             town.paymentBoard.fromNBT(tag.getCompound("paymentBoard"));
         }
 
-        if (tag.contains("wantedResources")) {
-            CompoundTag wantsTag = tag.getCompound("wantedResources");
-            wantsTag.getAllKeys().forEach(key -> {
-                try {
-                    net.minecraft.resources.ResourceLocation itemId = new net.minecraft.resources.ResourceLocation(key);
-                    Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
-                    if (itemObj instanceof Item item) {
-                        long amount = wantsTag.getLong(key);
-                        town.wantedResources.put(item, amount);
-                    }
-                } catch (Exception e) {
-                    LOGGER.error("Error loading wanted resource: {}", key, e);
-                }
-            });
+        CompoundTag wantsTag = tag.getCompound("wantedResources");
+        for (String key : wantsTag.getAllKeys()) {
+            town.wantedResources.put(key, wantsTag.getLong(key));
         }
 
-        if (tag.contains("escrowedResources")) {
-            CompoundTag escrowTag = tag.getCompound("escrowedResources");
-            escrowTag.getAllKeys().forEach(key -> {
-                try {
-                    net.minecraft.resources.ResourceLocation resourceLocation = new net.minecraft.resources.ResourceLocation(
-                            key);
-                    Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
-                    if (itemObj instanceof net.minecraft.world.item.Item item) {
-                        long amount = escrowTag.getLong(key);
-                        // Sanitize negative values
-                        if (amount < 0)
-                            amount = 0;
-                        if (amount > 0) {
-                            town.escrowedResources.put(item, amount);
-                        }
-                    }
-                } catch (Exception e) {
-                    LOGGER.error("Error loading escrowed resource: {}", key, e);
-                }
-            });
+        CompoundTag escrowTag = tag.getCompound("escrowedResources");
+        for (String key : escrowTag.getAllKeys()) {
+            long amount = escrowTag.getLong(key);
+            if (amount > 0) {
+                town.escrowedResources.put(key, amount);
+            }
         }
         town.loading = false;
         town.upgrades.baselineBorder();
@@ -725,7 +679,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         economy.setPopulation(population);
         long after = economy.getPopulation();
         if (!loading && before != after) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.population(this, before, after);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().population(this, before, after);
             markDirty();
         }
     }
@@ -911,8 +865,8 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         return paymentBoard;
     }
 
-    public com.quackers29.businesscraft.town.components.TownTradingComponent getTrading() {
-        return trading;
+    public TownStockService getStockService() {
+        return stockService;
     }
 
     public com.quackers29.businesscraft.town.components.TownProductionComponent getProduction() {
@@ -926,12 +880,12 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     // --- ITownState Implementation ---
     @Override
     public float getStock(String resourceId) {
-        return trading.getStock(resourceId);
+        return stockService.getStock(resourceId);
     }
 
     @Override
     public float getStorageCap(String resourceId) {
-        return trading.getStorageCap(resourceId);
+        return stockService.getStorageCap(resourceId);
     }
 
     @Override

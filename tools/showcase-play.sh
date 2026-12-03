@@ -22,7 +22,7 @@
 # overwrites an existing CSV; this start does, because a run dir created before the bundled
 # install still has the old generated files (different biomes column order, and no
 # farming_advanced). A plain 'start' restores the tour world and removes the production toml
-# marker. The event log stays off unless you pass --production or set [debug] productionEventLog.
+# marker. The event log stays off unless you pass --production.
 # stop ends only the processes recorded in the session file. A client you started yourself is
 # left alone. Both are safe to repeat, with or without a client.
 #

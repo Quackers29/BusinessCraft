@@ -11,7 +11,6 @@ import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Items;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +65,7 @@ public class LeaderboardDataRequestPacket implements BCPacket {
                     town.getName(),
                     town.getPosition(),
                     town.getPopulation(),
-                    town.getResourceCount(Items.EMERALD),
+                    town.getResourceCount(com.quackers29.businesscraft.town.service.TownStockService.emeraldId()),
                     town.getHappiness(),
                     town.getTotalTouristsArrived(),
                     journey,

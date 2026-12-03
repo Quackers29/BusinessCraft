@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.economy;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.CsvConfig;
 import com.quackers29.businesscraft.config.ValidationReport;
@@ -39,7 +40,7 @@ public class ResourceRegistry {
                 report.warning(CONFIG_FILE_NAME, row.lineNumber(),
                         "duplicate item_id '" + id + "'; later row replaces the earlier one");
             }
-            ResourceLocation itemId = ResourceLocation.tryParse(mcItemIdStr);
+            ResourceLocation itemId = BCIds.tryParse(mcItemIdStr);
             if (itemId == null) {
                 report.error(CONFIG_FILE_NAME, row.lineNumber(), "invalid mc_item_id '" + mcItemIdStr
                         + "'; it must be one item (tags go in equivalents); row skipped");
@@ -49,7 +50,7 @@ public class ResourceRegistry {
             List<String> equivalents = new ArrayList<>();
             for (String entry : DataParser.tokens(parts[3])) {
                 String name = entry.startsWith("#") ? entry.substring(1) : entry;
-                if (!name.isEmpty() && ResourceLocation.tryParse(name) != null) {
+                if (!name.isEmpty() && BCIds.tryParse(name) != null) {
                     equivalents.add(entry);
                 } else {
                     report.error(CONFIG_FILE_NAME, row.lineNumber(),
@@ -94,12 +95,19 @@ public class ResourceRegistry {
     }
     public static ResourceType getFor(net.minecraft.world.item.Item item) {
         ResourceLocation itemId = PlatformAccess.getRegistry().getItemKey(item);
+        ResourceType match = null;
         for (ResourceType type : RESOURCES.values()) {
             if (type.getEquivalents().containsKey(itemId)) {
-                return type;
+                // A resource's own canonical item always belongs to it
+                if (itemId.equals(type.getCanonicalItemId())) {
+                    return type;
+                }
+                if (match == null) {
+                    match = type;
+                }
             }
         }
-        return null;
+        return match;
     }
 
     public static java.util.List<ResourceType> getAllFor(net.minecraft.world.item.Item item) {

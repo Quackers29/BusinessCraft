@@ -6,9 +6,8 @@ import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.service.TownStockService;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -127,21 +126,21 @@ public class TownContractComponent implements TownComponent {
                     boolean isWanted = false;
 
                     if (resourceType != null) {
-                        net.minecraft.resources.ResourceLocation itemLoc = resourceType.getCanonicalItemId();
-                        Object itemObj = com.quackers29.businesscraft.api.PlatformAccess.getRegistry().getItem(itemLoc);
+                        // Stock may have grown during the bid delay
+                        if (!hasRoomFor(resourceId, sc.getQuantity())) {
+                            continue;
+                        }
 
-                        if (itemObj instanceof Item item) {
-                            long currentCount = town.getResourceCount(item);
-                            float cap = town.getTrading().getStorageCap(resourceId);
-                            float needThreshold = cap * (ConfigLoader.minStockPercent / 100.0f);
+                        long currentCount = town.getResourceCount(resourceId);
+                        float cap = town.getStorageCap(resourceId);
+                        float needThreshold = cap * (ConfigLoader.minStockPercent / 100.0f);
 
-                            needRatio = needThreshold > 0 ? (needThreshold - currentCount) / needThreshold : 1.0f;
-                            needRatio = Math.max(0f, Math.min(1f, needRatio));
+                        needRatio = needThreshold > 0 ? (needThreshold - currentCount) / needThreshold : 1.0f;
+                        needRatio = Math.max(0f, Math.min(1f, needRatio));
 
-                            isWanted = town.getWantedResources().containsKey(item);
-                            if (isWanted) {
-                                needRatio = 1.0f; // Treat wanted items as desperate
-                            }
+                        isWanted = town.getWantedResources().containsKey(resourceId);
+                        if (isWanted) {
+                            needRatio = 1.0f; // Treat wanted items as desperate
                         }
                     }
 
@@ -186,7 +185,7 @@ public class TownContractComponent implements TownComponent {
                     }
 
                     // ESCROW: Check if town has enough emeralds before bidding (Bid + Courier)
-                    long emeraldCount = town.getResourceCount(Items.EMERALD);
+                    long emeraldCount = town.getResourceCount(TownStockService.emeraldId());
                     if (emeraldCount < (bid + courierCost)) {
                         DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                                 "Town {} cannot bid {} on contract {} - insufficient emeralds ({} available, need {})",
@@ -252,23 +251,19 @@ public class TownContractComponent implements TownComponent {
                     continue;
                 }
 
-                // Get the canonical item for this resource
-                net.minecraft.resources.ResourceLocation itemLoc = resourceType.getCanonicalItemId();
-                Object itemObj = com.quackers29.businesscraft.api.PlatformAccess.getRegistry().getItem(itemLoc);
-
-                if (!(itemObj instanceof Item item)) {
+                // Never buy what would not fit in storage
+                if (!hasRoomFor(resourceId, sc.getQuantity())) {
                     continue;
                 }
 
-                long currentCount = town.getResourceCount(item);
-                float cap = town.getTrading().getStorageCap(resourceId);
+                long currentCount = town.getResourceCount(resourceId);
+                float cap = town.getStorageCap(resourceId);
                 float needThreshold = cap * (ConfigLoader.minStockPercent / 100.0f);
 
-                boolean isWanted = town.getWantedResources().containsKey(item);
-                long wantedDeficit = town.getWantedResources().getOrDefault(item, 0L); // Negative value
+                boolean isWanted = town.getWantedResources().containsKey(resourceId);
 
                 // Bid if stock is low OR if we explicitly want it for an upgrade
-                if (item != null && (currentCount < needThreshold || isWanted)) {
+                if (currentCount < needThreshold || isWanted) {
                     // Check if already the highest bidder
                     if (town.getId().equals(sc.getHighestBidder())) {
                         continue;
@@ -357,29 +352,27 @@ public class TownContractComponent implements TownComponent {
         }
 
         // Check all resources for excess (excluding currency)
-        for (java.util.Map.Entry<Item, Long> entry : town.getAllResources().entrySet()) {
-            Item item = entry.getKey();
-
+        String currency = TownStockService.emeraldId();
+        for (String resourceId : List.copyOf(town.getAllResources().keySet())) {
             // Skip emeralds - they are the currency
-            if (item == Items.EMERALD) {
+            if (resourceId.equals(currency)) {
                 continue;
             }
-
-            // Look up the resource type from ResourceRegistry
-            com.quackers29.businesscraft.economy.ResourceType resourceType = com.quackers29.businesscraft.economy.ResourceRegistry
-                    .getFor(item);
 
             // Only create contracts for registered resources
-            if (resourceType == null) {
+            if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) == null) {
                 continue;
             }
 
-            String resourceId = resourceType.getId();
-            checkAndCreateContract(board, resourceId, item);
+            checkAndCreateContract(board, resourceId);
         }
     }
 
-    private void checkAndCreateContract(ContractBoard board, String resourceId, Item item) {
+    private boolean hasRoomFor(String resourceId, long quantity) {
+        return town.getStockService().fits(resourceId, quantity, getInTransitResourceCount(resourceId));
+    }
+
+    private void checkAndCreateContract(ContractBoard board, String resourceId) {
         // Check if already at max contracts
         long activeCount = board.getContracts().stream()
                 .filter(c -> c instanceof SellContract sc &&
@@ -392,9 +385,9 @@ public class TownContractComponent implements TownComponent {
         }
 
         // Use TOTAL count (Available + Escrow) for decision making
-        long resourceCount = town.getTotalResourceCount(item);
+        long resourceCount = town.getTotalResourceCount(resourceId);
 
-        float cap = town.getTrading().getStorageCap(resourceId);
+        float cap = town.getStorageCap(resourceId);
         float excessThreshold = cap * (ConfigLoader.excessStockPercent / 100.0f);
 
         if (resourceCount > excessThreshold) {
@@ -431,7 +424,7 @@ public class TownContractComponent implements TownComponent {
             // If we assume we have them but they are all in escrow, addResource will clamp
             // to 0
             // but addEscrow will add them, creating infinite resources.
-            long availableCount = town.getResourceCount(item);
+            long availableCount = town.getResourceCount(resourceId);
             if (sellQuantity > availableCount) {
                 sellQuantity = availableCount;
             }
@@ -484,8 +477,8 @@ public class TownContractComponent implements TownComponent {
             board.addContract(contract);
 
             // ESCROW: Move items from Available to Escrow
-            town.addResource(item, -sellQuantity);
-            town.addEscrowResource(item, sellQuantity);
+            town.addResource(resourceId, -sellQuantity);
+            town.addEscrowResource(resourceId, sellQuantity);
 
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                     "Town {} created sell contract for {} {} (moved to escrow)",

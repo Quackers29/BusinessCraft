@@ -1,10 +1,11 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.town.Town;
-import com.quackers29.businesscraft.town.components.TownTradingComponent;
+import com.quackers29.businesscraft.town.service.TownStockService;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -30,13 +31,13 @@ public class TradingViewModelBuilder {
         }
 
         Map<String, TradingViewModel.TradingResourceInfo> infoMap = new HashMap<>();
-        TownTradingComponent trading = town.getTrading();
+        TownStockService stockService = town.getStockService();
 
         // Determine currency name once
         String currencyName = "Emeralds";
         Item currencyItem = Items.EMERALD;
         try {
-            ResourceLocation currencyLoc = new ResourceLocation(ConfigLoader.currencyItem);
+            ResourceLocation currencyLoc = BCIds.parse(ConfigLoader.currencyItem);
             Item item = BuiltInRegistries.ITEM.get(currencyLoc);
             if (item != Items.AIR) {
                 currencyName = item.getDescription().getString();
@@ -55,8 +56,8 @@ public class TradingViewModelBuilder {
             String id = type.getId();
             processedIds.add(id);
 
-            float stock = trading.getStock(id);
-            float cap = trading.getStorageCap(id);
+            float stock = stockService.getStock(id);
+            float cap = stockService.getStorageCap(id);
             // Use GlobalMarket price instead of static base value
             float price = com.quackers29.businesscraft.economy.GlobalMarket.get().getPrice(id);
 
@@ -73,31 +74,17 @@ public class TradingViewModelBuilder {
 
         // 2. Iterate through all ACTUAL resources in the town
         // This ensures we catch unregistered items (e.g. Town Interface, Mod Items)
-        Map<Item, Long> allResources = town.getAllResources();
-        for (Map.Entry<Item, Long> entry : allResources.entrySet()) {
-            Item item = entry.getKey();
-            if (item == currencyItem)
-                continue; // Skip currency itself
-
-            // Check if this item maps to a registered resource we already processed
-            ResourceType registeredType = ResourceRegistry.getFor(item);
-            if (registeredType != null) {
-                if (processedIds.contains(registeredType.getId())) {
-                    continue; // Already processed
-                }
-            }
-
-            // This is an unregistered item (or not yet processed)
-            String id = BuiltInRegistries.ITEM.getKey(item).toString();
-            if (processedIds.contains(id))
-                continue;
-
-            processedIds.add(id);
+        String currencyId = TownStockService.idFor(currencyItem);
+        for (Map.Entry<String, Long> entry : town.getAllResources().entrySet()) {
+            String id = entry.getKey();
+            if (id.equals(currencyId) || !processedIds.add(id))
+                continue; // Skip currency itself and what is already listed
 
             float stock = entry.getValue();
-            float cap = trading.getStorageCap(id);
+            float cap = stockService.getStorageCap(id);
             float price = com.quackers29.businesscraft.economy.GlobalMarket.get().getPrice(id);
-            String displayName = item.getDescription().getString();
+            Item item = TownStockService.itemFor(id);
+            String displayName = item == null ? id : item.getDescription().getString();
 
             addResourceInfo(infoMap, id, displayName, stock, cap, price, currencyName, town, currencyItem);
         }
@@ -116,7 +103,7 @@ public class TradingViewModelBuilder {
         boolean canBuy = stock > 0;
         boolean canSell = stock < cap;
 
-        float townCurrency = town.getResourceCount(currencyItem);
+        float townCurrency = town.getResourceCount(TownStockService.idFor(currencyItem));
         if (townCurrency < price)
             canSell = false; // Town cant afford to pay player
 

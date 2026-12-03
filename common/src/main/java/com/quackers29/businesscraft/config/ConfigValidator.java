@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.config;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.data.parsers.Condition;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
@@ -70,7 +71,7 @@ public final class ConfigValidator {
             report.error(ITEMS, type.getId(), "mc_item_id '" + type.getCanonicalItemId() + "' is not an item");
         }
         for (String entry : type.getListedEquivalents()) {
-            if (!entry.startsWith("#") && !itemExists(new ResourceLocation(entry))) {
+            if (!entry.startsWith("#") && !itemExists(BCIds.parse(entry))) {
                 report.error(ITEMS, type.getId(), "equivalent '" + entry + "' is not an item");
             }
         }

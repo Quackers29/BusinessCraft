@@ -223,10 +223,6 @@
     enabled = false
     # Most currency items a town pays for a single manual trade. Overflow past the output slot goes to the player's inventory
     maxPaymentPerTrade = 2304
-    # Restock rate multiplier
-    restockRate = 0.5
-    # Default max stock for items
-    defaultMaxStock = 1000.0
 
 [display]
     # Timezone for time display
@@ -281,10 +277,6 @@
     maxLearnedRoutesInTooltip = 3
 
 [debug]
-    # CSV of production, research, and contract stage changes. Off by default.
-    productionEventLog = false
-    # Directory for that CSV. Empty uses <server run dir>/businesscraft-debug
-    productionEventLogDir = ""
     # Client ticks between data requests while the F4 town debug overlay is open
     overlayRefreshTicks = 20
     # Pixels the F4 town debug overlay moves per mouse wheel notch

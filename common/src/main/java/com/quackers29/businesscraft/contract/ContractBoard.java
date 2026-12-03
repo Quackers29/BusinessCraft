@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.contract;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.data.ContractSavedData;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.town.service.TownStockService;
 import net.minecraft.server.level.ServerLevel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,9 +81,9 @@ public class ContractBoard {
         markDirty();
         if (contract instanceof SellContract sc) {
             com.quackers29.businesscraft.town.Town issuer = town(sc.getIssuerTownId());
-            com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                     issuer, sc.getIssuerTownName(), sc.getIssuerTownId().toString(),
-                    com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_LISTED,
+                    com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.LISTED,
                     sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                     "", "");
         }
@@ -103,10 +104,10 @@ public class ContractBoard {
         markDirty();
         if (existing instanceof SellContract sc && !sc.isCompleted()) {
             com.quackers29.businesscraft.town.Town issuer = town(sc.getIssuerTownId());
-            String type = sc.isExpired() && sc.getWinningTownId() == null
-                    ? com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_EXPIRED
-                    : com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_CANCELLED;
-            com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+            com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage type = sc.isExpired() && sc.getWinningTownId() == null
+                    ? com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.EXPIRED
+                    : com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.CANCELLED;
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                     issuer, sc.getIssuerTownName(),
                     sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                     type, sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
@@ -150,15 +151,14 @@ public class ContractBoard {
             return;
         }
         com.quackers29.businesscraft.town.Town seller = town(sc.getIssuerTownId());
-        net.minecraft.world.item.Item item = com.quackers29.businesscraft.util.ContractItemHelper
-                .getBaseItemForResource(sc.getResourceId());
-        if (seller == null || item == null || item == net.minecraft.world.item.Items.PAPER) {
+        String resourceId = sc.getResourceId();
+        if (seller == null || resourceId == null) {
             return;
         }
-        long amount = Math.min(sc.getQuantity(), seller.getEscrowResourceCount(item));
+        long amount = Math.min(sc.getQuantity(), seller.getEscrowResourceCount(resourceId));
         if (amount > 0) {
-            seller.removeEscrowResource(item, amount);
-            seller.addResource(item, amount);
+            seller.removeEscrowResource(resourceId, amount);
+            seller.addResource(resourceId, amount);
         }
     }
 
@@ -315,11 +315,7 @@ public class ContractBoard {
             com.quackers29.businesscraft.town.Town destination = town(sc.getWinningTownId());
 
             if (destination != null && sc.getResourceId() != null) {
-                net.minecraft.world.item.Item resourceItem = com.quackers29.businesscraft.util.ContractItemHelper
-                        .getBaseItemForResource(sc.getResourceId());
-                if (resourceItem != net.minecraft.world.item.Items.PAPER) {
-                    destination.addResource(resourceItem, amount);
-                }
+                destination.addResource(sc.getResourceId(), amount);
             }
 
             if (sc.isDeliveryComplete() && !sc.isCompleted()) {
@@ -350,7 +346,7 @@ public class ContractBoard {
                                 // The courier fee leaves the winner's escrow exactly as it was locked.
                                 int escrowed = Math.min(rewardAmount, sc.getEscrowedCourierCost());
                                 if (escrowed > 0) {
-                                    destTown.removeEscrowResource(net.minecraft.world.item.Items.EMERALD, escrowed);
+                                    destTown.removeEscrowResource(TownStockService.emeraldId(), escrowed);
                                     sc.setEscrowedCourierCost(sc.getEscrowedCourierCost() - escrowed);
                                 }
                                 destTown.markDirty();
@@ -416,9 +412,9 @@ public class ContractBoard {
 
         sc.extendExpiry(deliveryDuration);
         String destTownName = sc.getWinningTownName() != null ? sc.getWinningTownName() : "Unknown";
-        com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                 sellerTown, sellerTown.getName(), sellerTown.getId().toString(),
-                com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_COURIER_DISPATCHED,
+                com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.COURIER_DISPATCHED,
                 sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                 sc.getWinningTownId() == null ? courierId.toString() : sc.getWinningTownId().toString(),
                 destTown == null ? destTownName : destTown.getName());
@@ -490,15 +486,11 @@ public class ContractBoard {
                             int courierCost = winnerEscrow == null ? 0 : winnerEscrow.courierCost();
 
                             if (bidEscrowed > 0) {
-                                sellerTown.addResource(net.minecraft.world.item.Items.EMERALD, bidEscrowed);
-                                winnerTown.removeEscrowResource(net.minecraft.world.item.Items.EMERALD, bidEscrowed);
+                                sellerTown.addResource(TownStockService.emeraldId(), bidEscrowed);
+                                winnerTown.removeEscrowResource(TownStockService.emeraldId(), bidEscrowed);
                             }
 
-                            net.minecraft.world.item.Item item = com.quackers29.businesscraft.util.ContractItemHelper
-                                    .getBaseItemForResource(sc.getResourceId());
-                            if (item != null && item != net.minecraft.world.item.Items.PAPER) {
-                                sellerTown.removeEscrowResource(item, sc.getQuantity());
-                            }
+                            sellerTown.removeEscrowResource(sc.getResourceId(), sc.getQuantity());
 
                             // Courier reward (distance based) stays escrowed until delivery resolves it.
                             sc.setEscrowedCourierCost(courierCost);
@@ -510,10 +502,10 @@ public class ContractBoard {
                                             * 60000L));
 
                             markDirty();
-                            com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+                            com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                                     winnerTown, winnerTown.getName(),
                                     highestBidder.toString(),
-                                    com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_WON,
+                                    com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.WON,
                                     sc.getId().toString(), sc.getResourceId(), sc.getQuantity(),
                                     sc.getQuantity() == 0 ? 0 : highestBid / sc.getQuantity(),
                                     sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
@@ -554,10 +546,10 @@ public class ContractBoard {
 
                     sc.extendExpiry(smDuration);
 
-                    com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+                    com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                             seller, seller == null ? sc.getIssuerTownName() : seller.getName(),
                             sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
-                            com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_COURIER_DISPATCHED,
+                            com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.COURIER_DISPATCHED,
                             sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                             SellContract.SNAIL_MAIL_UUID.toString(), "snail_mail");
 
@@ -580,8 +572,8 @@ public class ContractBoard {
         if (town == null || amount <= 0) {
             return;
         }
-        town.removeEscrowResource(net.minecraft.world.item.Items.EMERALD, amount);
-        town.addResource(net.minecraft.world.item.Items.EMERALD, amount);
+        town.removeEscrowResource(TownStockService.emeraldId(), amount);
+        town.addResource(TownStockService.emeraldId(), amount);
     }
 
     /** Refunds the courier fee still escrowed by the winner (no courier earned it). */
@@ -638,21 +630,15 @@ public class ContractBoard {
         com.quackers29.businesscraft.town.Town sellerTown = town(sc.getIssuerTownId());
 
         if (buyerTown != null) {
-            net.minecraft.world.item.Item item = com.quackers29.businesscraft.util.ContractItemHelper
-                    .getBaseItemForResource(sc.getResourceId());
-
-            if (item != null && item != net.minecraft.world.item.Items.PAPER) {
-                long amountRemaining = sc.getQuantity() - sc.getDeliveredAmount();
-
-                if (amountRemaining > 0) {
-                    buyerTown.addResource(item, amountRemaining);
-                }
+            long amountRemaining = sc.getQuantity() - sc.getDeliveredAmount();
+            if (amountRemaining > 0) {
+                buyerTown.addResource(sc.getResourceId(), amountRemaining);
             }
         }
-        com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                 buyerTown, buyerTown == null ? "" : buyerTown.getName(),
                 sc.getWinningTownId().toString(),
-                com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_DELIVERED,
+                com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.DELIVERED,
                 sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                 sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                 sellerTown == null ? sc.getIssuerTownName() : sellerTown.getName());
@@ -714,7 +700,7 @@ public class ContractBoard {
                 SellContract.BidEscrow newEscrow = new SellContract.BidEscrow((int) roundedAmount, courierCost);
                 long deltaRequired = newEscrow.total() - (existingEscrow == null ? 0L : existingEscrow.total());
 
-                long availableEmeralds = bidderTown.getResourceCount(net.minecraft.world.item.Items.EMERALD);
+                long availableEmeralds = bidderTown.getResourceCount(TownStockService.emeraldId());
                 if (availableEmeralds < deltaRequired) {
                     LOGGER.warn("Town {} cannot afford a bid of {} on contract {} ({} emeralds available, {} needed)",
                             bidderTown.getName(), roundedAmount, contractId, availableEmeralds, deltaRequired);
@@ -724,8 +710,8 @@ public class ContractBoard {
                 contract.addBid(bidder, bidderTown.getName(), roundedAmount);
                 sc.setBidEscrow(bidder, newEscrow);
 
-                bidderTown.addResource(net.minecraft.world.item.Items.EMERALD, -deltaRequired);
-                bidderTown.addEscrowResource(net.minecraft.world.item.Items.EMERALD, deltaRequired);
+                bidderTown.addResource(TownStockService.emeraldId(), -deltaRequired);
+                bidderTown.addEscrowResource(TownStockService.emeraldId(), deltaRequired);
 
                 // The previous leader is refunded exactly what it escrowed, but only if it was actually outbid.
                 if (previousHighestBidder != null && !previousHighestBidder.equals(contract.getHighestBidder())) {
@@ -738,9 +724,9 @@ public class ContractBoard {
                 }
 
                 markDirty();
-                com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+                com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                         bidderTown, bidderTown.getName(), bidderTown.getId().toString(),
-                        com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_BID,
+                        com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.BID,
                         sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), roundedAmount / Math.max(1L, sc.getQuantity()),
                         sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                         sellerTown == null ? sc.getIssuerTownName() : sellerTown.getName());

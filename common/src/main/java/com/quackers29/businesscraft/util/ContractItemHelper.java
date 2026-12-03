@@ -7,10 +7,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
-import com.quackers29.businesscraft.economy.ResourceRegistry;
-import com.quackers29.businesscraft.economy.ResourceType;
-import com.quackers29.businesscraft.api.PlatformAccess;
-import net.minecraft.resources.ResourceLocation;
+import com.quackers29.businesscraft.town.service.TownStockService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,9 +48,10 @@ public class ContractItemHelper {
         contractData.putString("sourceTownName", sourceTownName);
         contractData.putLong("creationTime", System.currentTimeMillis());
 
-        CompoundTag nbt = stack.getOrCreateTag();
-        nbt.put("contractData", contractData);
-        nbt.putBoolean("isContractItem", true);
+        ItemStackTags.updateData(stack, nbt -> {
+            nbt.put("contractData", contractData);
+            nbt.putBoolean("isContractItem", true);
+        });
 
         // Add custom lore
         addContractLore(stack, resourceType, quantity, destinationTownName, sourceTownName);
@@ -126,36 +124,22 @@ public class ContractItemHelper {
         lore.add(Component.literal("⚠ Special Delivery Item").withStyle(ChatFormatting.DARK_PURPLE,
                 ChatFormatting.ITALIC));
 
-        CompoundTag display = stack.getOrCreateTagElement("display");
-        net.minecraft.nbt.ListTag loreTag = new net.minecraft.nbt.ListTag();
-
-        for (Component line : lore) {
-            loreTag.add(net.minecraft.nbt.StringTag.valueOf(Component.Serializer.toJson(line)));
-        }
-
-        display.put("Lore", loreTag);
+        ItemStackTags.setLore(stack, lore);
     }
 
     /**
      * Gets the base item for a resource type
      */
     public static Item getBaseItemForResource(String resourceType) {
-        ResourceType type = ResourceRegistry.get(resourceType.toLowerCase());
-        if (type != null) {
-            ResourceLocation itemId = type.getCanonicalItemId();
-            Item item = (Item) PlatformAccess.getRegistry().getItem(itemId);
-            if (item != null && item != Items.AIR) {
-                return item;
-            }
-        }
-        return Items.PAPER; // Fallback for unknown types
+        Item item = TownStockService.itemFor(resourceType);
+        return item != null ? item : Items.PAPER; // Fallback for unknown types
     }
 
     /**
      * Checks if an ItemStack is a contract item
      */
     public static boolean isContractItem(ItemStack stack) {
-        return stack.hasTag() && stack.getTag().getBoolean("isContractItem");
+        return ItemStackTags.getBoolean(stack, "isContractItem");
     }
 
     /**
@@ -164,7 +148,7 @@ public class ContractItemHelper {
     public static CompoundTag getContractData(ItemStack stack) {
         if (!isContractItem(stack))
             return null;
-        return stack.getTag().getCompound("contractData");
+        return ItemStackTags.getCompound(stack, "contractData");
     }
 
     /**
