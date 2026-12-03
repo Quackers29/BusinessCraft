@@ -11,10 +11,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ShowcaseTestbedCheckRegistryTest {
 
     @Test
-    void resolveAll_isTradeContractOnly() {
+    void resolveAll_isTheDefaultSet() {
         List<ShowcaseTestbedCheck> checks = ShowcaseTestbedCheckRegistry.resolve("all");
-        assertEquals(1, checks.size());
-        assertEquals("trade-contract", checks.get(0).name());
+        assertEquals(List.of("tourism-oasis", "trade-contract"),
+                checks.stream().map(ShowcaseTestbedCheck::name).toList());
     }
 
     @Test
