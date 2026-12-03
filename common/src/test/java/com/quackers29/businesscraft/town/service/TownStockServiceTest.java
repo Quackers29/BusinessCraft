@@ -161,8 +161,6 @@ class TownStockServiceTest {
     @Test
     void aTownOnlyBidsOnAPurchaseThatFitsItsStorage() {
         long[] now = {10_000_000L};
-        boolean savedLog = ConfigLoader.productionEventLog;
-        ConfigLoader.productionEventLog = false;
         GameClock.set(() -> now[0]);
         TownManager.clearInstances();
         try {
@@ -188,7 +186,6 @@ class TownStockServiceTest {
         } finally {
             TownManager.clearInstances();
             GameClock.reset();
-            ConfigLoader.productionEventLog = savedLog;
         }
     }
 

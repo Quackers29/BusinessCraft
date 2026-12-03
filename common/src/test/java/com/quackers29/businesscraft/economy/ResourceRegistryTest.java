@@ -177,31 +177,31 @@ class ResourceRegistryTest {
     @Test
     void listedEquivalents_tagMembersAndItemIds() {
         bindItemTag("planks", Items.OAK_PLANKS, Items.BIRCH_PLANKS);
-        ResourceType planks = new ResourceType("planks", new ResourceLocation("minecraft:oak_planks"), 1f,
+        ResourceType planks = new ResourceType("planks", ResourceId.parse("minecraft:oak_planks"), 1f,
                 List.of("#minecraft:planks", "minecraft:stick"));
-        planks.expand();
+        planks.expand(McIds.catalog(), McIds::itemsInTag);
 
-        assertEquals(1.0f, planks.getUnitValue(Items.BIRCH_PLANKS));
-        assertEquals(1.0f, planks.getUnitValue(Items.STICK));
-        assertEquals(0.0f, planks.getUnitValue(Items.STONE));
+        assertEquals(1.0f, planks.getUnitValue(McIds.id(Items.BIRCH_PLANKS)));
+        assertEquals(1.0f, planks.getUnitValue(McIds.id(Items.STICK)));
+        assertEquals(0.0f, planks.getUnitValue(McIds.id(Items.STONE)));
     }
 
     @Test
     void refreshTags_picksUpTagsThatLoadedAfterTheCsv() {
         ResourceRegistry.load(); // tags are not bound yet, as at game start
-        assertNull(ResourceRegistry.getFor(Items.BIRCH_PLANKS));
+        assertNull(ResourceRegistry.getFor(McIds.id(Items.BIRCH_PLANKS)));
         ResourceType before = ResourceRegistry.get("planks");
 
         bindItemTag("planks", Items.OAK_PLANKS, Items.BIRCH_PLANKS);
         ResourceRegistry.refreshTags();
 
-        assertEquals("planks", ResourceRegistry.getFor(Items.BIRCH_PLANKS).getId(),
+        assertEquals("planks", ResourceRegistry.getFor(McIds.id(Items.BIRCH_PLANKS)).getId(),
                 "bundled planks lists #minecraft:planks");
-        assertEquals(0.0f, before.getUnitValue(Items.BIRCH_PLANKS), "the old snapshot is not edited");
+        assertEquals(0.0f, before.getUnitValue(McIds.id(Items.BIRCH_PLANKS)), "the old snapshot is not edited");
 
         BuiltInRegistries.ITEM.resetTags();
         ResourceRegistry.refreshTags();
-        assertNull(ResourceRegistry.getFor(Items.BIRCH_PLANKS), "a removed tag member is dropped");
+        assertNull(ResourceRegistry.getFor(McIds.id(Items.BIRCH_PLANKS)), "a removed tag member is dropped");
     }
 
     @SuppressWarnings("deprecation")

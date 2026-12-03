@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
