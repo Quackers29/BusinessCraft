@@ -3,8 +3,6 @@ package com.quackers29.businesscraft.town.data;
 // Platform-agnostic storage implementation
 // Minecraft types will be abstracted through platform helpers
 import com.quackers29.businesscraft.util.ItemStackTags;
-import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.api.SlotBasedStorageAccess;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
@@ -23,7 +21,7 @@ import net.minecraft.nbt.Tag;
  * - Smart item allocation for reward claiming
  * - Platform-agnostic design for cross-platform compatibility
  */
-public class SlotBasedStorage implements SlotBasedStorageAccess {
+public class SlotBasedStorage {
 
     private final ItemStack[] slots;
     private final int slotCount;
@@ -62,6 +60,11 @@ public class SlotBasedStorage implements SlotBasedStorageAccess {
         return slots[index].copy(); // Return copy to prevent external modification
     }
     
+    /** The stored stack itself, for the buffer handler's live view; empty if the index is invalid. */
+    ItemStack peekSlot(int index) {
+        return index < 0 || index >= slotCount ? ItemStack.EMPTY : slots[index];
+    }
+
     /**
      * Set the ItemStack in a specific slot
      * @param index Slot index (0-based)
@@ -297,21 +300,6 @@ public class SlotBasedStorage implements SlotBasedStorageAccess {
         for (int i = 0; i < slotCount; i++) {
             slots[i] = ItemStack.EMPTY;
         }
-    }
-    
-    /**
-     * Create a platform-specific item handler wrapper for UI integration
-     * This allows existing UI components to work with slot-based storage
-     * @return Platform-specific item handler that wraps this storage
-     */
-    public Object createItemHandler() {
-        return PlatformAccess.getItemHandlers().createStorageWrapper(this);
-    }
-    
-    @Override
-    public void onContentsChanged(int slot) {
-        // Default implementation - can be overridden if needed
-        // This is called by the platform-specific wrapper when contents change
     }
     
     /**

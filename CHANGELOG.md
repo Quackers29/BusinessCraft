@@ -6,6 +6,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Live claim buffer and dev-only production telemetry (MA.20)
+
+#### Changed
+- The claim buffer handler used by hoppers, pipes and the Payment Board is now a live view of the town's stored buffer. The 10-tick polling copy is gone.
+- The production event log and `/bc debug production` are development tools and are no longer in release JARs. Game code reports through the no-op `ProductionTelemetry` hook; dev runs, tests, `productionSim` and `tools/showcase-play.sh --production` register the real log from the `showcase` sourceSet.
+- The log is switched on with the `-Dbusinesscraft.debug.productionEventLog=true` JVM property (directory: `-Dbusinesscraft.debug.productionEventLogDir`).
+
+#### Fixed
+- Forge: shift-clicking only part of a claim buffer stack out of the Payment Board now marks the town for saving, so the taken items cannot reappear after a restart.
+
+#### Removed
+- `SlotBasedStorage#createItemHandler` and the unused `createStorageWrapper` loader wrappers.
+- Config keys `debug.productionEventLog` and `debug.productionEventLogDir`.
+
 ### Dead sync pipelines and duplicate updates (master plan MA.9)
 
 #### Changed

@@ -159,9 +159,6 @@ public class BufferStoragePacket extends BaseBlockEntityPacket {
             }
 
             if (success) {
-                // Mirror the change into the hopper handler before it can write stale slots back
-                townInterfaceEntity.onTownBufferChanged();
-
                 // Mark dirty after storage update
                 town.markDirty();
                 townManager.markDirty();

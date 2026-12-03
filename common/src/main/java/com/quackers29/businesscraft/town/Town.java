@@ -54,7 +54,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         long before = this.workUnits;
         this.workUnits = Math.max(0, amount);
         if (!loading && this.workUnits != before) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.workUnits(this, before, this.workUnits);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().workUnits(this, before, this.workUnits);
         }
         markDirty();
     }
@@ -78,7 +78,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             this.workUnits = cap;
 
         if (!loading && this.workUnits != before) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.workUnits(this, before, this.workUnits);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().workUnits(this, before, this.workUnits);
         }
         markDirty();
     }
@@ -852,7 +852,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         economy.setPopulation(population);
         long after = economy.getPopulation();
         if (!loading && before != after) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.population(this, before, after);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().population(this, before, after);
             markDirty();
         }
     }

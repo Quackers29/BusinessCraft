@@ -7,16 +7,13 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Container;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+
 
 /**
  * Fabric implementation of ItemHandlerHelper
  * Uses vanilla SimpleContainer instead of Forge's ItemStackHandler
  */
 public class FabricItemHandlerHelper implements ItemHandlerHelper {
-    private static final Logger LOGGER = LoggerFactory.getLogger(FabricItemHandlerHelper.class);
-
     @Override
     public Object createItemStackHandler(int size) {
         return new SimpleContainer(size);
@@ -59,8 +56,8 @@ public class FabricItemHandlerHelper implements ItemHandlerHelper {
     }
 
     @Override
-    public Object createCustomItemStackHandler(int size, Runnable onContentsChanged) {
-        return VanillaContainerHandlers.extractionOnly(size, onContentsChanged);
+    public Object createBufferHandler(SlotBasedStorageAccess storage) {
+        return VanillaContainerHandlers.bufferView(storage);
     }
 
     @Override
@@ -111,85 +108,5 @@ public class FabricItemHandlerHelper implements ItemHandlerHelper {
             };
         }
         return null;
-    }
-
-    @Override
-    public Object createStorageWrapper(SlotBasedStorageAccess storage) {
-        return new SimpleContainer(storage.getSlotCount()) {
-            @Override
-            public int getContainerSize() {
-                return storage.getSlotCount();
-            }
-
-            @Override
-            public ItemStack getItem(int slot) {
-                if (slot < 0 || slot >= storage.getSlotCount()) {
-                    return ItemStack.EMPTY;
-                }
-                ItemStack stack = storage.getSlot(slot);
-                return stack != null ? stack : ItemStack.EMPTY;
-            }
-
-            @Override
-            public void setItem(int slot, ItemStack stack) {
-                if (slot < 0 || slot >= storage.getSlotCount()) {
-                    return;
-                }
-                storage.setSlot(slot, stack != null ? stack : ItemStack.EMPTY);
-                storage.onContentsChanged(slot);
-            }
-
-            @Override
-            public ItemStack removeItem(int slot, int amount) {
-                if (amount <= 0 || slot < 0 || slot >= storage.getSlotCount()) {
-                    return ItemStack.EMPTY;
-                }
-                ItemStack existing = getItem(slot);
-                if (existing.isEmpty()) {
-                    return ItemStack.EMPTY;
-                }
-                int toRemove = Math.min(amount, existing.getCount());
-                ItemStack extracted = existing.copy();
-                extracted.setCount(toRemove);
-
-                ItemStack remaining = existing.copy();
-                remaining.shrink(toRemove);
-                storage.setSlot(slot, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
-                storage.onContentsChanged(slot);
-                return extracted;
-            }
-
-            @Override
-            public ItemStack removeItemNoUpdate(int slot) {
-                if (slot < 0 || slot >= storage.getSlotCount()) {
-                    return ItemStack.EMPTY;
-                }
-                ItemStack existing = getItem(slot);
-                if (existing.isEmpty()) {
-                    return ItemStack.EMPTY;
-                }
-                storage.setSlot(slot, ItemStack.EMPTY);
-                storage.onContentsChanged(slot);
-                return existing;
-            }
-
-            @Override
-            public void clearContent() {
-                for (int i = 0; i < storage.getSlotCount(); i++) {
-                    storage.setSlot(i, ItemStack.EMPTY);
-                    storage.onContentsChanged(i);
-                }
-            }
-
-            @Override
-            public boolean isEmpty() {
-                for (int i = 0; i < getContainerSize(); i++) {
-                    if (!getItem(i).isEmpty()) {
-                        return false;
-                    }
-                }
-                return true;
-            }
-        };
     }
 }

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.util;
 
+import com.quackers29.businesscraft.api.SlotBasedStorageAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -41,9 +42,77 @@ public final class VanillaContainerHandlers {
         return container;
     }
 
-    /** A buffer filled only by the mod itself; automation may take from it but never insert. */
-    public static SimpleContainer extractionOnly(int size, Runnable onChanged) {
-        return filtered(size, stack -> false, onChanged);
+    /**
+     * A live view of {@code storage}, filled only by the mod itself: automation may take from it but
+     * never insert. The container holds no stacks of its own.
+     */
+    public static SimpleContainer bufferView(SlotBasedStorageAccess storage) {
+        return new SimpleContainer(storage.getSlotCount()) {
+            @Override
+            public ItemStack getItem(int slot) {
+                return storage.getStack(slot);
+            }
+
+            @Override
+            public void setItem(int slot, ItemStack stack) {
+                storage.setStack(slot, stack);
+            }
+
+            @Override
+            public ItemStack removeItem(int slot, int amount) {
+                ItemStack stored = getItem(slot);
+                if (stored.isEmpty() || amount <= 0) {
+                    return ItemStack.EMPTY;
+                }
+                ItemStack removed = stored.split(amount);
+                setItem(slot, stored);
+                return removed;
+            }
+
+            @Override
+            public ItemStack removeItemNoUpdate(int slot) {
+                ItemStack stored = getItem(slot);
+                setItem(slot, ItemStack.EMPTY);
+                return stored;
+            }
+
+            @Override
+            public boolean isEmpty() {
+                for (int i = 0; i < getContainerSize(); i++) {
+                    if (!getItem(i).isEmpty()) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            @Override
+            public void clearContent() {
+                for (int i = 0; i < getContainerSize(); i++) {
+                    setItem(i, ItemStack.EMPTY);
+                }
+            }
+
+            @Override
+            public boolean canPlaceItem(int slot, ItemStack stack) {
+                return false;
+            }
+
+            @Override
+            public boolean canAddItem(ItemStack stack) {
+                return false;
+            }
+
+            @Override
+            public ItemStack addItem(ItemStack stack) {
+                return stack;
+            }
+
+            @Override
+            public void setChanged() {
+                storage.contentsChanged();
+            }
+        };
     }
 
     public static CompoundTag serialize(Container container) {

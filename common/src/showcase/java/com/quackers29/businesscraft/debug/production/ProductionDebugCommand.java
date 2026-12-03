@@ -1,10 +1,9 @@
-package com.quackers29.businesscraft.command;
+package com.quackers29.businesscraft.debug.production;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
-import com.quackers29.businesscraft.debug.production.ProductionEventLog;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -32,7 +31,7 @@ public final class ProductionDebugCommand {
         CommandSourceStack source = context.getSource();
         if (!ProductionEventLog.isOpen()) {
             source.sendFailure(Component.literal(
-                    "Production event log is off. Set [debug] productionEventLog in businesscraft.toml."));
+                    "Production event log is off. Start the server with -Dbusinesscraft.debug.productionEventLog=true."));
             return 0;
         }
         int written = ProductionEventLog.snapshot(source.getServer(), town);

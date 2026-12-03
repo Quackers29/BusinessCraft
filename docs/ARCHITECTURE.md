@@ -55,6 +55,8 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 
 ## Loader boundaries
 - **Automation**: `TownInterfaceEntity` is a vanilla `WorldlyContainer`; its face rules are the only definition of what goes in and out. Loaders only register access to it (Forge: `TownInterfaceItemCapability` via `AttachCapabilitiesEvent`; Fabric: `ItemStorage.SIDED`). No loader subclasses the block entity, and common APIs expose no capability types.
+- **Claim buffer**: the loader handler from `ItemHandlerHelper#createBufferHandler` holds no stacks; it reads and writes the town's `SlotBasedStorage` through `TownBufferManager`.
+- **Dev-only code**: release JARs are built from the `main` sourceSets. The showcase harness and the production telemetry (`debug/production`) live in `common/src/showcase` and plug in through `ServiceLoader` hooks (`DevShowcaseHooks`, `ProductionTelemetry`) that do nothing when no implementation is present.
 - **World rendering**: each loader builds a `RenderHelper.WorldRenderContextRecord` after translucent blocks and passes it to the common renderers. No reflection or stage strings.
 
 ## Architecture Principles
