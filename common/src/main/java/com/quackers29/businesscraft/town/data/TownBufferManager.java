@@ -25,6 +25,7 @@ public class TownBufferManager {
     private UUID townId;
 
 
+
     private final Supplier<Town> townSource;
     private final Runnable markChanged;
 

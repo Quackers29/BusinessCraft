@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
@@ -30,8 +30,8 @@ abstract class ViewModelBuilderFixture {
 
     @BeforeEach
     void installTown() {
-        savedPopulation = ConfigLoader.defaultStartingPopulation;
-        ConfigLoader.defaultStartingPopulation = 5;
+        savedPopulation = GeneralConfig.get().defaultStartingPopulation;
+        GeneralConfig.get().defaultStartingPopulation = 5;
         env = ProductionTestEnv.install(configDir);
         env.loadBundledRegistries();
         GlobalMarket.get().reset();
@@ -42,6 +42,6 @@ abstract class ViewModelBuilderFixture {
     void restore() {
         GlobalMarket.get().reset();
         env.close();
-        ConfigLoader.defaultStartingPopulation = savedPopulation;
+        GeneralConfig.get().defaultStartingPopulation = savedPopulation;
     }
 }

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.mc.McCoords;
@@ -10,7 +11,6 @@ import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.MenuTypeHelper;
 import com.quackers29.businesscraft.api.NetworkMessages;
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.network.BCPacket;
@@ -96,7 +96,7 @@ class TownInterfaceSyncTest {
         savedBlockEntities = PlatformAccess.blockEntities;
         savedMenuTypes = PlatformAccess.menuTypes;
         savedMessages = PlatformAccess.networkMessages;
-        savedTrading = ConfigLoader.tradingEnabled;
+        savedTrading = EconomyConfig.get().tradingEnabled;
         PlatformAccess.itemHandlers = new SimpleItemHandlers() {
             @Override
             public Object serializeNBT(Object handler) {
@@ -129,7 +129,7 @@ class TownInterfaceSyncTest {
         PlatformAccess.blockEntities = savedBlockEntities;
         PlatformAccess.menuTypes = savedMenuTypes;
         PlatformAccess.networkMessages = savedMessages;
-        ConfigLoader.tradingEnabled = savedTrading;
+        EconomyConfig.get().tradingEnabled = savedTrading;
         env.close();
     }
 
@@ -197,7 +197,7 @@ class TownInterfaceSyncTest {
 
     @Test
     void aTradeSyncsTheTownOnce() {
-        ConfigLoader.tradingEnabled = true;
+        EconomyConfig.get().tradingEnabled = true;
         BareWorld.BarePlayer player = player();
         TradeMenu menu = new TradeMenu(1, player.getInventory(), POS);
         menu.getInputSlot().set(new ItemStack(Items.BREAD, 3));
@@ -236,7 +236,7 @@ class TownInterfaceSyncTest {
     @Test
     void aSaleIsStockedAndPaidAtTheItemsUnitValue() {
         listIronEquivalents();
-        ConfigLoader.tradingEnabled = true;
+        EconomyConfig.get().tradingEnabled = true;
         town.addResource("money", 100);
         BareWorld.BarePlayer player = player();
         TradeMenu menu = new TradeMenu(1, player.getInventory(), POS);

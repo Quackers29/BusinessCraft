@@ -57,13 +57,13 @@ So a route whose tourists typically take two in-game hours fades much more slowl
 - **Exploration:** Each spawn rolls whether to use learning. The roll’s chance is `maxLearnedShare × confidence`, capped by config. Confidence rises as total learned score crosses `minScoreForLearning`. If the roll fails, spawn `Any Town` so broken or new routes stay discoverable.
 - **Learned pick weights:** `score × (1 + autoDistanceBias × relativeDistance)` with optional jitter `autoRandomness` (does not change emeralds paid).
 - **Broken route:** If a tourist despawns on expiry while still holding a learned destination, that route’s score is reduced (route probably broken).
-- **Cleanup:** Scores below a floor are removed; only the top N towns by score are kept (N from config). Removed towns are purged everywhere.
+- **Cleanup:** Scores below a floor are removed; only the top N towns by score are kept (N = 12). Removed towns are purged everywhere.
 
 Tourists already carry the origin **platform id** in entity tags (`platform_<uuid>`); arrival processing uses that to credit the correct platform.
 
-## Defaults (see config comments)
+## Defaults
 
-New platforms use `tourists.defaultDestinationMode` (**auto**). AUTO tuning defaults favour stable routes without freezing out discovery: ~70% max learned share once confidence is full, 7-day in-game base half-life (`autoScoreHalfLifeMinutes` = 10080), `autoFadeTripMultiplier` = 2.0 (half-life at least 2× average trip time), prune floor 0.05, max 12 learned towns, minimum total score 2.0 before learning affects spawns, expiry penalty 1.0.
+New platforms use `tourists.defaultDestinationMode` (**auto**). Only `autoMaxLearnedShare`, `autoScoreHalfLifeMinutes`, `autoRideOnBaseChance`, `autoRideOnMaxSkips`, `autoDistanceBias` and `autoRandomness` are config keys; the other AUTO values below are Java constants (`TouristDestinationLearning`, `TouristAlightDecision`). AUTO tuning defaults favour stable routes without freezing out discovery: ~70% max learned share once confidence is full, 7-day in-game base half-life (`autoScoreHalfLifeMinutes` = 10080), `autoFadeTripMultiplier` = 2.0 (half-life at least 2× average trip time), prune floor 0.05, max 12 learned towns, minimum total score 2.0 before learning affects spawns, expiry penalty 1.0.
 
 **Ride-on (Any Town at intermediate stops):** `autoRideOnBaseChance` 0.45, distance bonus scale 0.35 per reference block (`autoRideOnDistanceReferenceBlocks` 500), skip penalty 0.12 per town skipped, max stay chance 0.92, max skips 4, pass reach weight 0.35. Chosen so a typical first intermediate stop is near 50/50 stay/go, longer trips skew toward staying on, and tourists cannot skip indefinitely.
 
@@ -77,6 +77,6 @@ New platforms use `tourists.defaultDestinationMode` (**auto**). AUTO tuning defa
 
 - `platform/DestinationMode.java`, `platform/PlatformLearnedRoutes.java`, `platform/Platform.java`
 - `town/data/TouristDestinationLearning.java`, `TouristAlightDecision.java`, `TouristSpawningHelper.java`, `VisitorProcessingHelper.java`
-- `config/ConfigLoader.java`, `assets/businesscraft/config/businesscraft.toml`
+- `config/TouristConfig.java`, `assets/businesscraft/config/businesscraft.toml`
 - UI: `PlatformInterfaceScreen.java`, `PlatformManagementScreenV2.java`, destination packets
 - Tests: `PlatformLearnedRoutesTest.java`, updates to `PlatformTest`

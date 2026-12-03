@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.data.codec;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.core.BlockCoord;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
@@ -64,8 +64,8 @@ public final class PlatformCodec {
                 tag.contains("SearchRadius") ? tag.getInt("SearchRadius") : platform.getSearchRadius(),
                 tag.contains("Spread") ? tag.getInt("Spread") : platform.getSpread());
         platform.setDestinationMode(tag.contains("DestinationMode")
-                ? DestinationMode.fromConfig(tag.getString("DestinationMode"), ConfigLoader.defaultDestinationMode)
-                : ConfigLoader.defaultDestinationMode);
+                ? DestinationMode.fromConfig(tag.getString("DestinationMode"), TouristConfig.get().defaultDestinationMode)
+                : TouristConfig.get().defaultDestinationMode);
         if (tag.contains("LearnedRoutes")) {
             readRoutes(platform.getLearnedRoutes(), tag.getCompound("LearnedRoutes"));
         }

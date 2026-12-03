@@ -1,7 +1,8 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
-import net.minecraft.world.item.Item;
+import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
 import com.quackers29.businesscraft.util.BCIds;
+import net.minecraft.world.item.Item;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
@@ -97,7 +98,7 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
         String tabName = TAB_NAMES[selectedTab];
         boolean showAll = (selectedTab == 2) && showAllHistory; // Only applies to history tab
         PlatformAccess.getNetworkMessages().sendToServer(
-                new RequestContractListPacket(tabName, currentPage, pageSize(), showAll));
+                new RequestContractListPacket(tabName, currentPage, ContractSummaryViewModelBuilder.PAGE_SIZE, showAll));
     }
 
     /**
@@ -153,7 +154,7 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
 
     /** Auction and Active are paged. History uses "Show All" instead. */
     private int pageCount() {
-        return selectedTab == 2 ? 1 : Pagination.pageCount(totalCount, serverPageSize > 0 ? serverPageSize : pageSize());
+        return selectedTab == 2 ? 1 : Pagination.pageCount(totalCount, serverPageSize > 0 ? serverPageSize : ContractSummaryViewModelBuilder.PAGE_SIZE);
     }
 
     private int pageButtonX(boolean next) {
@@ -280,7 +281,7 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
             int lastRow = contracts.size();
             contractGrid.updateTotalRows(lastRow + 1);
             contractGrid.addButtonWithTooltip(lastRow, 1, "Show All",
-                    "Show all " + totalCount + " contracts (currently showing " + historyLimit() + ")",
+                    "Show all " + totalCount + " contracts (currently showing " + ContractSummaryViewModelBuilder.HISTORY_LIMIT + ")",
                     (Consumer<Void>) v -> showAllHistoryContracts(), com.quackers29.businesscraft.ui.theme.UiTheme.BUTTON);
         }
 
@@ -352,14 +353,6 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
     }
 
     // Legacy methods removed - tooltip/details now built from view-model
-
-    private int pageSize() {
-        return Math.max(1, com.quackers29.businesscraft.config.ConfigLoader.contractPageSize);
-    }
-
-    private int historyLimit() {
-        return Math.max(1, com.quackers29.businesscraft.config.ConfigLoader.contractHistoryLimit);
-    }
 
     private boolean isMouseOverBackButton(int mx, int my) {
         int x = (width - imageWidth) / 2;

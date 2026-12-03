@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.service;
 
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.compat.vehicle.VehicleBoardingRegistry;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.BareTourist;
 import com.quackers29.businesscraft.testutil.BareVehicles;
 import com.quackers29.businesscraft.testutil.BareWorld;
@@ -37,7 +37,7 @@ class TouristVehicleManagerTest {
 
     @BeforeEach
     void setUp() {
-        savedBoats = ConfigLoader.enableBoats;
+        savedBoats = TouristConfig.get().boatsEnabled;
         level = BareWorld.level(null);
         manager = new TouristVehicleManager(VehicleBoardingRegistry.createDefault());
         tourist = BareTourist.standing(level, START, town);
@@ -46,7 +46,7 @@ class TouristVehicleManagerTest {
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.enableBoats = savedBoats;
+        TouristConfig.get().boatsEnabled = savedBoats;
     }
 
     private int boardAt(long time) {
@@ -95,11 +95,11 @@ class TouristVehicleManagerTest {
     @Test
     void aSwitchedOffVehicleIsIgnored() {
         add(Boat.class);
-        ConfigLoader.enableBoats = false;
+        TouristConfig.get().boatsEnabled = false;
         boardAt(20);
         assertEquals(0, boardAt(40));
 
-        ConfigLoader.enableBoats = true;
+        TouristConfig.get().boatsEnabled = true;
         boardAt(60);
         assertEquals(1, boardAt(80));
     }

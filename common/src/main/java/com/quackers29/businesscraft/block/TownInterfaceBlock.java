@@ -1,10 +1,11 @@
 package com.quackers29.businesscraft.block;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.platform.Platform;
-import com.quackers29.businesscraft.config.ConfigLoader;
+
 import com.quackers29.businesscraft.town.TownLifecycleHooks;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
@@ -285,7 +286,7 @@ public class TownInterfaceBlock extends BaseEntityBlock {
 
     @Override
     public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
-        if (!ConfigLoader.craftableTownInterface && !player.isCreative()) {
+        if (!GeneralConfig.get().craftableTownInterface && !player.isCreative()) {
             return 0.0F; // Nearly indestructible in survival when config is false
         }
         return super.getDestroyProgress(state, player, level, pos);
@@ -293,7 +294,7 @@ public class TownInterfaceBlock extends BaseEntityBlock {
 
     @Override
     public float getExplosionResistance() {
-        if (!ConfigLoader.craftableTownInterface) {
+        if (!GeneralConfig.get().craftableTownInterface) {
             return 3600000.0F; // Bedrock-level resistance when not craftable
         }
         return super.getExplosionResistance();
@@ -301,7 +302,7 @@ public class TownInterfaceBlock extends BaseEntityBlock {
 
     @Override
     public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, ItemStack tool) {
-        if (ConfigLoader.craftableTownInterface || player.isCreative()) {
+        if (GeneralConfig.get().craftableTownInterface || player.isCreative()) {
             super.playerDestroy(level, player, pos, state, blockEntity, tool);
         }
         // When config is false and player is not creative: do nothing (no drop)

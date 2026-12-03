@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.production.ProductionRecipe;
 import com.quackers29.businesscraft.production.ProductionRegistry;
@@ -51,10 +52,10 @@ class TownTourismRecipeOwnershipTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        savedTouristSystemEnabled = ConfigLoader.touristSystemEnabled;
-        savedProductionEnabled = ConfigLoader.productionEnabled;
-        ConfigLoader.touristSystemEnabled = true;
-        ConfigLoader.productionEnabled = false;
+        savedTouristSystemEnabled = TouristConfig.get().enabled;
+        savedProductionEnabled = ProductionConfig.get().enabled;
+        TouristConfig.get().enabled = true;
+        ProductionConfig.get().enabled = false;
 
         savedRecipes = snapshotRecipes();
         clearRecipes();
@@ -69,8 +70,8 @@ class TownTourismRecipeOwnershipTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        ConfigLoader.touristSystemEnabled = savedTouristSystemEnabled;
-        ConfigLoader.productionEnabled = savedProductionEnabled;
+        TouristConfig.get().enabled = savedTouristSystemEnabled;
+        ProductionConfig.get().enabled = savedProductionEnabled;
         restoreRecipes(savedRecipes);
     }
 
@@ -84,26 +85,27 @@ class TownTourismRecipeOwnershipTest {
     }
 
     @SuppressWarnings("unchecked")
-    private void restoreRecipes(Map<String, ProductionRecipe> snap) throws Exception {
+    private void setRecipes(Map<String, ProductionRecipe> recipes) throws Exception {
         Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
         f.setAccessible(true);
-        Map<String, ProductionRecipe> cur = (Map<String, ProductionRecipe>) f.get(null);
-        cur.clear();
-        cur.putAll(snap);
+        f.set(null, Collections.unmodifiableMap(new HashMap<>(recipes)));
     }
 
-    @SuppressWarnings("unchecked")
+    private void restoreRecipes(Map<String, ProductionRecipe> snap) throws Exception {
+        setRecipes(snap);
+    }
+
     private void clearRecipes() throws Exception {
-        Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
-        f.setAccessible(true);
-        ((Map<String, ProductionRecipe>) f.get(null)).clear();
+        setRecipes(Map.of());
     }
 
     @SuppressWarnings("unchecked")
     private void putRecipe(ProductionRecipe r) throws Exception {
         Field f = ProductionRegistry.class.getDeclaredField("RECIPES");
         f.setAccessible(true);
-        ((Map<String, ProductionRecipe>) f.get(null)).put(r.getId(), r);
+        Map<String, ProductionRecipe> cur = new HashMap<>((Map<String, ProductionRecipe>) f.get(null));
+        cur.put(r.getId(), r);
+        f.set(null, Collections.unmodifiableMap(cur));
     }
 
     private void putFreeTourismRecipe(float cycleMinutes) throws Exception {
@@ -144,26 +146,26 @@ class TownTourismRecipeOwnershipTest {
 
     @Test
     void townTick_touristsOff_grantsNothing() {
-        ConfigLoader.touristSystemEnabled = false;
-        ConfigLoader.productionEnabled = true; // even with production on
-        townStep();
+        TouristConfig.get().enabled = false;
+        ProductionConfig.get().enabled = true; // even with production on
+        town.tick();
         assertEquals(0, town.getPendingTouristSpawns());
     }
 
     @Test
     void productionTickAlone_doesNotRunTourismRecipe() {
-        ConfigLoader.touristSystemEnabled = false;
-        productionStep();
-        productionStep();
-        productionStep();
+        TouristConfig.get().enabled = false;
+        town.getProduction().tick();
+        town.getProduction().tick();
+        town.getProduction().tick();
         assertEquals(0, town.getPendingTouristSpawns());
     }
 
     @Test
     void townTick_bothSystemsOn_grantsOnlyOncePerCycle() {
         // Double-run guard: production.tick skips tourism; tourist path runs it once
-        ConfigLoader.touristSystemEnabled = true;
-        ConfigLoader.productionEnabled = true;
+        TouristConfig.get().enabled = true;
+        ProductionConfig.get().enabled = true;
         townStep();
         assertEquals(1, town.getPendingTouristSpawns());
     }

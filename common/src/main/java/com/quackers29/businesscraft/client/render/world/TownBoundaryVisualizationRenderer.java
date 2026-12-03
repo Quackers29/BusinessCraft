@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.client.render.world;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.VisualizationConfig;
 import com.quackers29.businesscraft.api.RenderHelper;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -17,6 +17,8 @@ import java.util.function.Consumer;
 
 /** Renders circular town boundaries from server-synced radius; integrates with {@link VisualizationManager}. */
 public class TownBoundaryVisualizationRenderer extends WorldVisualizationRenderer {
+    private static final int SYNC_INTERVAL_MILLIS = 2000;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(TownBoundaryVisualizationRenderer.class);
 
     private static final LineRenderer3D.Color BOUNDARY_COLOR = LineRenderer3D.Color.GREEN;
@@ -26,7 +28,7 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
 
     public TownBoundaryVisualizationRenderer() {
         super(new RenderConfig()
-                .maxRenderDistance(() -> ConfigLoader.boundaryRenderDistance));
+                .maxRenderDistance(() -> VisualizationConfig.get().boundaryRenderDistance));
     }
 
     @Override
@@ -85,7 +87,7 @@ public class TownBoundaryVisualizationRenderer extends WorldVisualizationRendere
 
         // Periodically request boundary sync for all active visualizations
         long currentTime = System.currentTimeMillis();
-        if (currentTime - lastGlobalSyncTime >= ConfigLoader.boundarySyncIntervalMillis) {
+        if (currentTime - lastGlobalSyncTime >= SYNC_INTERVAL_MILLIS) {
             requestBoundaryUpdatesForActiveVisualizations(level);
             lastGlobalSyncTime = currentTime;
         }

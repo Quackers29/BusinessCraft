@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.integration.jade;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.VisualizationConfig;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.entity.TouristDisplayFormat;
 import net.minecraft.nbt.CompoundTag;
@@ -17,7 +17,7 @@ public enum TouristEntityJadeProvider implements IEntityComponentProvider, IServ
 
     @Override
     public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
-        if (!ConfigLoader.jadeTouristTooltip || !config.get(BusinessCraftJadeIds.TOURIST)) {
+        if (!VisualizationConfig.get().jadeTouristTooltip || !config.get(BusinessCraftJadeIds.TOURIST)) {
             return;
         }
         if (!(accessor.getEntity() instanceof TouristEntity tourist)) {
@@ -47,7 +47,7 @@ public enum TouristEntityJadeProvider implements IEntityComponentProvider, IServ
 
     @Override
     public void appendServerData(CompoundTag data, EntityAccessor accessor) {
-        if (!ConfigLoader.jadeTouristTooltip) {
+        if (!VisualizationConfig.get().jadeTouristTooltip) {
             return;
         }
         if (!(accessor.getEntity() instanceof TouristEntity tourist)) {

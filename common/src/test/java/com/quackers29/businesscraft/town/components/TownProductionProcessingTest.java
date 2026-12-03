@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.town.service.TownStockService;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
@@ -52,8 +53,8 @@ class TownProductionProcessingTest {
     void setUp() {
         env = ProductionTestEnv.install(tempDir);
         env.loadBundledItems(); // wood, food, money, planks, ...
-        ConfigLoader.minStockPercent = 60;
-        ConfigLoader.excessStockPercent = 80;
+        ProductionConfig.get().minStockPercent = 60;
+        ProductionConfig.get().excessStockPercent = 80;
         town = new Town(UUID.fromString("44444444-4444-4444-4444-444444444444"), new BlockPos(0, 64, 0), "ProcTown");
         comp = town.getProduction();
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
@@ -94,11 +95,11 @@ class TownProductionProcessingTest {
 
     // --- cycle timing, consume, produce ---
 
-    private final int savedBorderRadius = ConfigLoader.defaultBorderRadius;
+    private final int savedBorderRadius = GeneralConfig.get().defaultBorderRadius;
 
     @org.junit.jupiter.api.AfterEach
     void restoreBorderRadius() {
-        ConfigLoader.defaultBorderRadius = savedBorderRadius;
+        GeneralConfig.get().defaultBorderRadius = savedBorderRadius;
     }
 
     @Test
@@ -572,7 +573,7 @@ class TownProductionProcessingTest {
 
     @Test
     void expandBorder_runsWhileCrowded_andStopsWhenTheTownHasRoom() throws Exception {
-        ConfigLoader.defaultBorderRadius = 10;
+        GeneralConfig.get().defaultBorderRadius = 10;
         recipes("border_expansion_production,Expand," + SIX + ",,pop>80%pop_cap;crowding>1,border:1\n");
         env.writeCsv("biomes.csv",
                 "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n"
@@ -596,8 +597,8 @@ class TownProductionProcessingTest {
 
     @Test
     void expandBorder_doesNotRunAtOrBelowEightyPercentOfPopCap() throws Exception {
-        ConfigLoader.defaultBorderRadius = 10;
-        recipes("border_expansion_production,Expand," + SIX + ",,pop>80%pop_cap;crowding>1,border:1\n");
+        GeneralConfig.get().defaultBorderRadius = 10;
+        recipes("border_expansion_production,Expand," + SIX + ",pop:>80%pop_cap;crowding:>1,border:1\n");
         env.writeCsv("biomes.csv",
                 "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n"
                         + "minecraft:plains,test,Test Town,d,10,,pop:10\n");

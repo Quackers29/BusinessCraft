@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town.utils;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.entity.TouristDisplayFormat;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.town.Town;
@@ -88,7 +88,7 @@ public class TownNotificationUtils {
 
         // Find nearby players to notify
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
-            if (player.level() == level && isNearPosition(player.blockPosition(), townPos, ConfigLoader.notificationRange)) {
+            if (player.level() == level && isNearPosition(player.blockPosition(), townPos, GeneralConfig.get().notificationRange)) {
                 player.sendSystemMessage(message);
             }
         }
@@ -153,7 +153,7 @@ public class TownNotificationUtils {
 
         // Find nearby players to notify
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
-            if (player.level() == level && isNearPosition(player.blockPosition(), platformPos, ConfigLoader.notificationRange)) {
+            if (player.level() == level && isNearPosition(player.blockPosition(), platformPos, GeneralConfig.get().notificationRange)) {
                 player.sendSystemMessage(message);
             }
         }
@@ -252,7 +252,7 @@ public class TownNotificationUtils {
 
         // Send arrival notification
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
-            if (player.level() == level && isNearPosition(player.blockPosition(), platformPos, ConfigLoader.notificationRange)) {
+            if (player.level() == level && isNearPosition(player.blockPosition(), platformPos, GeneralConfig.get().notificationRange)) {
                 player.sendSystemMessage(message);
             }
         }
@@ -270,7 +270,7 @@ public class TownNotificationUtils {
         Component message = Component.literal(townName + " is now known as a " + tierName + ".")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
-            if (player.level() == level && isNearPosition(player.blockPosition(), platformPos, ConfigLoader.notificationRange)) {
+            if (player.level() == level && isNearPosition(player.blockPosition(), platformPos, GeneralConfig.get().notificationRange)) {
                 player.sendSystemMessage(message);
             }
         }
@@ -319,7 +319,7 @@ public class TownNotificationUtils {
 
         // Find nearby players to notify
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
-            if (player.level() == level && isNearPosition(player.blockPosition(), platformPos, ConfigLoader.notificationRange)) {
+            if (player.level() == level && isNearPosition(player.blockPosition(), platformPos, GeneralConfig.get().notificationRange)) {
                 player.sendSystemMessage(milestoneMessage);
             }
         }

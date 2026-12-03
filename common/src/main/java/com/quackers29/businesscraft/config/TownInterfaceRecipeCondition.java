@@ -12,6 +12,6 @@ public final class TownInterfaceRecipeCondition {
     }
 
     public static boolean test() {
-        return ConfigLoader.craftableTownInterface;
+        return GeneralConfig.get().craftableTownInterface;
     }
 }

@@ -1,9 +1,9 @@
 package com.quackers29.businesscraft.command;
 
+import com.quackers29.businesscraft.config.NetworkConfig;
 import com.quackers29.businesscraft.debug.production.ProductionDebugCommand;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CommandPermissionTest {
-    private final int saved = ConfigLoader.adminPermissionLevel;
+    private final int saved = NetworkConfig.get().adminPermissionLevel;
 
     @BeforeAll
     static void boot() {
@@ -29,7 +29,7 @@ class CommandPermissionTest {
 
     @AfterEach
     void restore() {
-        ConfigLoader.adminPermissionLevel = saved;
+        NetworkConfig.get().adminPermissionLevel = saved;
     }
 
     private static CommandSourceStack source(int permissionLevel) {
@@ -53,7 +53,7 @@ class CommandPermissionTest {
 
         for (int level : new int[] { 1, 4 }) {
             // Changed after registration: the level is read when the command is used.
-            ConfigLoader.adminPermissionLevel = level;
+            NetworkConfig.get().adminPermissionLevel = level;
             for (List<String> path : commands) {
                 CommandNode<CommandSourceStack> node = dispatcher.findNode(path);
                 assertTrue(node.canUse(source(level)), path + " at " + level);

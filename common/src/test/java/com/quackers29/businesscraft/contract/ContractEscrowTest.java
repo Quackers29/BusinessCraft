@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
+import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.data.codec.ContractCodec;
 import com.quackers29.businesscraft.town.service.TownStockService;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
 import com.quackers29.businesscraft.town.Town;
@@ -53,10 +54,10 @@ class ContractEscrowTest {
     @BeforeEach
     void setUp(@TempDir Path tempDir) {
         env = ProductionTestEnv.install(tempDir); // registry helper so Town resource changes work
-        savedPop = ConfigLoader.defaultStartingPopulation;
-        savedAcceptMinutes = ConfigLoader.contractCourierAcceptanceMinutes;
-        savedSnailMinutes = ConfigLoader.contractSnailMailDeliveryMinutesPerMeter;
-        ConfigLoader.defaultStartingPopulation = 5;
+        savedPop = GeneralConfig.get().defaultStartingPopulation;
+        savedAcceptMinutes = ContractConfig.get().courierAcceptanceMinutes;
+        savedSnailMinutes = ContractConfig.get().snailMailDeliveryMinutesPerMeter;
+        GeneralConfig.get().defaultStartingPopulation = 5;
 
         seller = town("Seller", 0);
         bidderA = town("BidderA", 100);
@@ -66,9 +67,9 @@ class ContractEscrowTest {
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.defaultStartingPopulation = savedPop;
-        ConfigLoader.contractCourierAcceptanceMinutes = savedAcceptMinutes;
-        ConfigLoader.contractSnailMailDeliveryMinutesPerMeter = savedSnailMinutes;
+        GeneralConfig.get().defaultStartingPopulation = savedPop;
+        ContractConfig.get().courierAcceptanceMinutes = savedAcceptMinutes;
+        ContractConfig.get().snailMailDeliveryMinutesPerMeter = savedSnailMinutes;
         env.close();
     }
 
@@ -248,7 +249,7 @@ class ContractEscrowTest {
 
     @Test
     void B3_playerCourierThatNeverDelivers_fallsBackToSnailMailAndResolves() {
-        ConfigLoader.contractCourierAcceptanceMinutes = 10.0;
+        ContractConfig.get().courierAcceptanceMinutes = 10.0;
         bidderA.addResource(TownStockService.emeraldId(), 100);
         SellContract sc = listContract();
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);

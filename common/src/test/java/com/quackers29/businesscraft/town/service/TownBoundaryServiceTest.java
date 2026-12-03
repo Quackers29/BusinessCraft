@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.town.service;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.Town;
 import net.minecraft.core.BlockPos;
@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * T-008: Town Distance Validation — boundary math half.
  *
- * Radii are border-modifier based (ConfigLoader.defaultBorderRadius fallback).
+ * Radii are border-modifier based (GeneralConfig.get().defaultBorderRadius fallback).
  * Population is never used as a boundary. Placement threshold for two fresh
  * towns is defaultBorder + defaultBorder (100 with default 50).
  *
@@ -44,16 +44,16 @@ class TownBoundaryServiceTest {
     @BeforeEach
     void setUp() {
         service = new TownBoundaryService();
-        savedDefaultBorder = ConfigLoader.defaultBorderRadius;
+        savedDefaultBorder = GeneralConfig.get().defaultBorderRadius;
         savedRegistry = PlatformAccess.registry;
         PlatformAccess.registry = new TestRegistryHelper();
 
-        ConfigLoader.defaultBorderRadius = 50;
+        GeneralConfig.get().defaultBorderRadius = 50;
     }
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.defaultBorderRadius = savedDefaultBorder;
+        GeneralConfig.get().defaultBorderRadius = savedDefaultBorder;
         PlatformAccess.registry = savedRegistry;
     }
 
@@ -216,9 +216,9 @@ class TownBoundaryServiceTest {
 
     @Test
     void checkTownPlacement_customDefaultBorderRadius_affectsNewSideThreshold() {
-        int saved = ConfigLoader.defaultBorderRadius;
+        int saved = GeneralConfig.get().defaultBorderRadius;
         try {
-            ConfigLoader.defaultBorderRadius = 60; // new side 60; fresh town still falls back to 60 via getBoundaryRadius
+            GeneralConfig.get().defaultBorderRadius = 60; // new side 60; fresh town still falls back to 60 via getBoundaryRadius
             // Existing town was constructed while default was 50 — force its border via modifier path:
             // with defaultBorderRadius=60, fresh getBoundaryRadius() also returns 60.
             Town existing = makeTown(0, 64, 0, "Existing");
@@ -227,7 +227,7 @@ class TownBoundaryServiceTest {
             assertTrue(service.checkTownPlacement(new BlockPos(0, 64, 119), List.of(existing)).isPresent());
             assertTrue(service.checkTownPlacement(new BlockPos(0, 64, 120), List.of(existing)).isEmpty());
         } finally {
-            ConfigLoader.defaultBorderRadius = saved;
+            GeneralConfig.get().defaultBorderRadius = saved;
         }
     }
 

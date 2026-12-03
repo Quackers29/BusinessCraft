@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town.components;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.data.parsers.AmountExpression;
 import com.quackers29.businesscraft.data.parsers.Condition;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
@@ -59,6 +60,7 @@ public class TownProductionComponent implements TownComponent {
             return town.getUpgrades().getModifier(name);
         }
     };
+
 
 
     private ResolvedResource resolveDynamicAmount(ResourceAmount amount) {
@@ -459,10 +461,10 @@ public class TownProductionComponent implements TownComponent {
             }
 
             if (valStr.equalsIgnoreCase("min")) {
-                float minPct = com.quackers29.businesscraft.config.ConfigLoader.minStockPercent / 100.0f;
+                float minPct = ProductionConfig.get().minStockPercent / 100.0f;
                 threshold = cap * minPct;
             } else if (valStr.equalsIgnoreCase("excess")) {
-                float excessPct = com.quackers29.businesscraft.config.ConfigLoader.excessStockPercent / 100.0f;
+                float excessPct = ProductionConfig.get().excessStockPercent / 100.0f;
                 threshold = cap * excessPct;
             } else if (valStr.endsWith("%")) {
                 // e.g. 10%
@@ -615,7 +617,7 @@ public class TownProductionComponent implements TownComponent {
             cap = 1.0f;
 
         // User logic: 100% base happiness at "min stock level" (e.g. 60% of cap)
-        float minStockPct = com.quackers29.businesscraft.config.ConfigLoader.minStockPercent / 100.0f;
+        float minStockPct = ProductionConfig.get().minStockPercent / 100.0f;
         // Safety clamp to avoid divide by zero if user sets 0%
         if (minStockPct < 0.01f)
             minStockPct = 0.01f;
@@ -623,7 +625,7 @@ public class TownProductionComponent implements TownComponent {
         float minStockLevel = cap * minStockPct;
 
         float ratio = current / minStockLevel;
-        float maxBase = (float) com.quackers29.businesscraft.config.ConfigLoader.baseHappinessAtMinStock;
+        float maxBase = (float) ProductionConfig.get().baseHappinessAtMinStock;
         float baseHappiness = ratio * maxBase;
 
         // Clamp to the configured base (reached at minStockLevel)
@@ -799,8 +801,8 @@ public class TownProductionComponent implements TownComponent {
      * The comparison threshold lives in the recipe, for example {@code crowding:>1}.
      */
     private float crowdingRatio() {
-        float startPop = ConfigLoader.defaultStartingPopulation;
-        float startBorder = ConfigLoader.defaultBorderRadius;
+        float startPop = GeneralConfig.get().defaultStartingPopulation;
+        float startBorder = GeneralConfig.get().defaultBorderRadius;
         com.quackers29.businesscraft.world.BiomeRegistry.BiomeKit kit = com.quackers29.businesscraft.world.BiomeRegistry
                 .findExactKit(town.getBiome(), town.getBiomeVariant());
         if (kit != null && kit.startingValues != null) {

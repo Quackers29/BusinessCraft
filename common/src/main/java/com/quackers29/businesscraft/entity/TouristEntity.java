@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.entity;
 
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.compat.vehicle.VehicleBoardingRegistry;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;
@@ -7,7 +8,6 @@ import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
 import com.quackers29.businesscraft.town.utils.TouristAllocationTracker;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -51,6 +51,12 @@ import com.quackers29.businesscraft.entity.tourist.TouristLook;
 import com.quackers29.businesscraft.entity.tourist.TouristLooks;
 
 public class TouristEntity extends Villager {
+    private static final double MOVEMENT_THRESHOLD = 2.0;
+    private static final int POSITION_UPDATE_TICKS = 40;
+    private static final double STATIONARY_THRESHOLD = 0.5;
+    private static final double SPEED_THRESHOLD = 0.5;
+    private static final int SPEED_REACTION_COOLDOWN_TICKS = 100;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(TouristEntity.class);
     /** Lowers the humanoid model into minecarts and Create seats (villager default offset is too high). */
     private static final double RIDING_Y_OFFSET = -0.35D;
@@ -136,7 +142,7 @@ public class TouristEntity extends Villager {
         this.spawnTime = level.getGameTime();
 
         // Calculate expiry ticks from config at spawn time (not static to avoid class load order issues)
-        this.expiryTicks = TouristExpiry.initialTicks(ConfigLoader.touristExpiryMinutes);
+        this.expiryTicks = TouristExpiry.initialTicks(TouristConfig.get().expiryMinutes);
         this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.000001);
     }
 
@@ -226,7 +232,7 @@ public class TouristEntity extends Villager {
             double dz = this.getZ() - this.spawnPosZ;
             double distanceSquared = dx * dx + dy * dy + dz * dz;
 
-            if (distanceSquared > ConfigLoader.touristMovementThreshold * ConfigLoader.touristMovementThreshold) {
+            if (distanceSquared > MOVEMENT_THRESHOLD * MOVEMENT_THRESHOLD) {
                 hasMoved = true;
                 DebugConfig.debug(LOGGER, DebugConfig.TOURIST_ENTITY,
                         "Tourist has moved from spawn position, distance: {}", Math.sqrt(distanceSquared));
@@ -237,15 +243,15 @@ public class TouristEntity extends Villager {
         if (!this.level().isClientSide) {
             positionUpdateTicks++;
 
-            if (positionUpdateTicks >= ConfigLoader.touristPositionUpdateTicks) {
+            if (positionUpdateTicks >= POSITION_UPDATE_TICKS) {
                 double dx = this.getX() - this.recentPosX;
                 double dy = this.getY() - this.recentPosY;
                 double dz = this.getZ() - this.recentPosZ;
                 double recentMovementSquared = dx * dx + dy * dy + dz * dz;
                 double distanceMoved = Math.sqrt(recentMovementSquared);
-                double speed = distanceMoved / (ConfigLoader.touristPositionUpdateTicks / 20.0); // blocks per second
+                double speed = distanceMoved / (POSITION_UPDATE_TICKS / 20.0); // blocks per second
 
-                isCurrentlyStationary = recentMovementSquared < (ConfigLoader.touristStationaryThreshold * ConfigLoader.touristStationaryThreshold);
+                isCurrentlyStationary = recentMovementSquared < (STATIONARY_THRESHOLD * STATIONARY_THRESHOLD);
 
                 // Accumulate total distance traveled
                 totalDistanceTraveled += distanceMoved;
@@ -258,8 +264,8 @@ public class TouristEntity extends Villager {
 
                 // Speed-based reactions (celebrate when going fast)
                 int currentTick = this.tickCount;
-                if (speed > ConfigLoader.touristSpeedThreshold) {
-                    int cooldownRemaining = ConfigLoader.touristSpeedReactionCooldownTicks - (currentTick - lastSpeedReactionTick);
+                if (speed > SPEED_THRESHOLD) {
+                    int cooldownRemaining = SPEED_REACTION_COOLDOWN_TICKS - (currentTick - lastSpeedReactionTick);
                     if (cooldownRemaining > 0) {
                         DebugConfig.debug(LOGGER, DebugConfig.TOURIST_ENTITY,
                                 "Tourist {} fast ({}b/s) but cooldown remains: {} ticks",
@@ -294,7 +300,7 @@ public class TouristEntity extends Villager {
         }
 
         if (!this.level().isClientSide && TouristExpiry.countsDown(
-                ConfigLoader.enableTouristExpiry, ConfigLoader.touristExpiryMinutes, expiryTicks)) {
+                TouristConfig.get().expiryEnabled, TouristConfig.get().expiryMinutes, expiryTicks)) {
             if (isCurrentlyStationary) {
                 expiryTicks--;
 
@@ -330,7 +336,7 @@ public class TouristEntity extends Villager {
 
             Town originTown = TownNotificationUtils.removeTouristFromOrigin(serverLevel, originTownId);
 
-            if (hasMoved && ConfigLoader.notifyOnTouristDeparture && originTown != null) {
+            if (hasMoved && TouristConfig.get().notifyOnDeparture && originTown != null) {
                 TownNotificationUtils.displayTouristDepartureNotification(
                         serverLevel,
                         originTown,
@@ -359,7 +365,7 @@ public class TouristEntity extends Villager {
             if (this.level() instanceof ServerLevel serverLevel) {
                 Town originTown = TownNotificationUtils.removeTouristFromOrigin(serverLevel, originTownId);
 
-                if (ConfigLoader.notifyOnTouristDeparture && originTown != null) {
+                if (TouristConfig.get().notifyOnDeparture && originTown != null) {
                     TownNotificationUtils.displayTouristDepartureNotification(
                             serverLevel,
                             originTown,
@@ -559,7 +565,7 @@ public class TouristEntity extends Villager {
         }
         this.totalDistanceTraveled = Math.max(0.0, distance);
         this.entityData.set(DATA_DISTANCE_TRAVELED, (float) this.totalDistanceTraveled);
-        int rank = JourneyProgress.levelForDistance(this.totalDistanceTraveled, ConfigLoader.touristLevelDistances);
+        int rank = JourneyProgress.levelForDistance(this.totalDistanceTraveled, TouristConfig.get().levelDistances);
         this.setVillagerData(this.getVillagerData().setLevel(rank));
         syncSkinTierFromLevel();
         refreshSyncedLabels();
@@ -659,7 +665,7 @@ public class TouristEntity extends Villager {
     }
 
     private static int skinTierForLevel(int level) {
-        int max = Math.max(1, JourneyProgress.maxLevel(ConfigLoader.touristLevelDistances));
+        int max = Math.max(1, JourneyProgress.maxLevel(TouristConfig.get().levelDistances));
         return Math.min(Math.max(level, 1), max) - 1;
     }
 
@@ -867,11 +873,11 @@ public class TouristEntity extends Villager {
         if (boardedTransport && !hasReceivedRideExtension) {
             // Recalculate expiry ticks from current config value instead of using static
             // constant
-            this.expiryTicks = TouristExpiry.initialTicks(ConfigLoader.touristExpiryMinutes);
+            this.expiryTicks = TouristExpiry.initialTicks(TouristConfig.get().expiryMinutes);
             hasReceivedRideExtension = true;
             DebugConfig.debug(LOGGER, DebugConfig.TOURIST_ENTITY,
                     "Resetting expiry timer for tourist to {} minutes ({})",
-                    ConfigLoader.touristExpiryMinutes, this.expiryTicks);
+                    TouristConfig.get().expiryMinutes, this.expiryTicks);
         }
 
         return result;
@@ -969,7 +975,7 @@ public class TouristEntity extends Villager {
     public int getVillagerXp() {
         double distance = this.level().isClientSide ? this.entityData.get(DATA_DISTANCE_TRAVELED) : totalDistanceTraveled;
         int currentLevel = this.getVillagerData().getLevel();
-        return JourneyProgress.xpForDistance(distance, currentLevel, ConfigLoader.touristLevelDistances);
+        return JourneyProgress.xpForDistance(distance, currentLevel, TouristConfig.get().levelDistances);
     }
 
     @Override
@@ -988,9 +994,9 @@ public class TouristEntity extends Villager {
      * Update tourist level based on distance traveled
      */
     private void updateLevelFromDistance() {
-        int maxLevel = JourneyProgress.maxLevel(ConfigLoader.touristLevelDistances);
+        int maxLevel = JourneyProgress.maxLevel(TouristConfig.get().levelDistances);
         int targetLevel = Math.min(
-                JourneyProgress.levelForDistance(totalDistanceTraveled, ConfigLoader.touristLevelDistances),
+                JourneyProgress.levelForDistance(totalDistanceTraveled, TouristConfig.get().levelDistances),
                 maxLevel);
 
         int currentLevel = this.getVillagerData().getLevel();

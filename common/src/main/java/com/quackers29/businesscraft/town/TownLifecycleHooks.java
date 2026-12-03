@@ -1,10 +1,11 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.config.ConfigLoader;
+
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformPlacement;
@@ -121,9 +122,9 @@ public final class TownLifecycleHooks {
         if (pinned != null) {
             return pinned;
         }
-        if (ConfigLoader.townNames == null || ConfigLoader.townNames.isEmpty()) {
+        if (GeneralConfig.get().townNames == null || GeneralConfig.get().townNames.isEmpty()) {
             return "DefaultTown";
         }
-        return ConfigLoader.townNames.get(new Random().nextInt(ConfigLoader.townNames.size()));
+        return GeneralConfig.get().townNames.get(new Random().nextInt(GeneralConfig.get().townNames.size()));
     }
 }

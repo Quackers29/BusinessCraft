@@ -1,10 +1,11 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.town.service.TownStockService;
-import com.quackers29.businesscraft.config.ConfigLoader;
+
 import com.quackers29.businesscraft.town.Town;
 
 import java.util.HashMap;
@@ -39,7 +40,7 @@ public class TownResourceViewModelBuilder {
 
         // Calculate factor to convert daily rates to per-hour rates (SERVER-SIDE ONLY)
         // Rate/Day * (72000 ticks/hour / DailyTickInterval)
-        float hourFactor = 72000f / (float) ConfigLoader.dailyTickInterval;
+        float hourFactor = 72000f / (float) ProductionConfig.get().dailyTickInterval;
 
         int shortageCount = 0;
         int fullCapacityCount = 0;

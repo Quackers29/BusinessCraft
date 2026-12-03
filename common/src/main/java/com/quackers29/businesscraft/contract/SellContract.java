@@ -1,11 +1,15 @@
 package com.quackers29.businesscraft.contract;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 public class SellContract extends Contract {
+    public static final long MAX_QUANTITY = 10_000_000L;
+    public static final float MIN_UNIT_PRICE = 0.01f;
+    public static final float MAX_UNIT_PRICE = 1_000_000.0f;
+
     private String resourceId;
     private long quantity;
     private float pricePerUnit;
@@ -38,12 +42,12 @@ public class SellContract extends Contract {
     }
 
     private static long clampQuantity(long quantity) {
-        return Math.max(1L, Math.min(ConfigLoader.contractMaxQuantity, quantity));
+        return Math.max(1L, Math.min(MAX_QUANTITY, quantity));
     }
 
     private static float clampUnitPrice(float price) {
-        return Math.max((float) ConfigLoader.contractMinUnitPrice,
-                Math.min((float) ConfigLoader.contractMaxUnitPrice, price));
+        return Math.max(MIN_UNIT_PRICE,
+                Math.min(MAX_UNIT_PRICE, price));
     }
 
     public SellContract(UUID issuerTownId, String issuerTownName, long duration, String resourceId, long quantity,

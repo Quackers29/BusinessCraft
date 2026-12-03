@@ -1,9 +1,10 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.api.ITownDataProvider;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.economy.TouristPaymentCalculator;
 import com.quackers29.businesscraft.entity.TouristEntity;
@@ -32,6 +33,10 @@ import java.util.stream.Collectors;
  * while maintaining separation from the main block entity.
  */
 public class VisitorProcessingHelper {
+    /** Ticks a visitor must stand still in a platform area before the arrival is paid. */
+    public static final int ARRIVAL_DWELL_TICKS = 40;
+    private static final double ARRIVAL_STILL_THRESHOLD = 0.001;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(VisitorProcessingHelper.class);
 
     // Constants
@@ -131,8 +136,8 @@ public class VisitorProcessingHelper {
                 tourist.getUUID(),
                 tourist.position(),
                 serverLevel.getGameTime(),
-                ConfigLoader.touristArrivalDwellTicks,
-                ConfigLoader.touristArrivalStillThreshold);
+                ARRIVAL_DWELL_TICKS,
+                ARRIVAL_STILL_THRESHOLD);
 
         if (observation == VisitorDwellTracker.Observation.MOVED) {
             tourist.clearRideThroughTownId();
@@ -237,7 +242,7 @@ public class VisitorProcessingHelper {
                 // Payable path length, before payment clears the buffer's distance map.
                 double averageDistance = visitBuffer.getAverageDistance(record.getOriginTownId());
                 int tierBefore = JourneyProgress.townLevel(
-                        thisTown.getTotalTouristDistance(), ConfigLoader.notorietyDistances);
+                        thisTown.getTotalTouristDistance(), EconomyConfig.get().notorietyDistances);
                 if (provider == thisTown) {
                     thisTown.recordVisit(record.getOriginTownId(), record.getCount(),
                             record.getOriginPos(), averageDistance);
@@ -245,7 +250,7 @@ public class VisitorProcessingHelper {
                     provider.recordVisit(record.getOriginTownId(), record.getCount(), record.getOriginPos());
                 }
                 int tierAfter = JourneyProgress.townLevel(
-                        thisTown.getTotalTouristDistance(), ConfigLoader.notorietyDistances);
+                        thisTown.getTotalTouristDistance(), EconomyConfig.get().notorietyDistances);
 
                 // Each visitor should be processed by adding them to the town's tally
                 for (int i = 0; i < record.getCount(); i++) {
@@ -272,12 +277,12 @@ public class VisitorProcessingHelper {
                 }
 
                 // Send grouped notification with payment and milestone information
-                if (serverLevel != null && ConfigLoader.notifyOnTouristDeparture) {
+                if (serverLevel != null && TouristConfig.get().notifyOnDeparture) {
                     String progress = JourneyProgress.arrivalDetail(
                             averageDistance,
-                            ConfigLoader.touristLevelDistances,
+                            TouristConfig.get().levelDistances,
                             thisTown.getTotalTouristDistance(),
-                            ConfigLoader.notorietyDistances);
+                            EconomyConfig.get().notorietyDistances);
                     TownNotificationUtils.notifyTouristArrivals(
                             serverLevel,
                             townBlockPos,
@@ -313,7 +318,7 @@ public class VisitorProcessingHelper {
      * @return the payable distance
      */
     public static double clampTraveledDistance(double traveledDistance, double straightLineDistance) {
-        return Math.min(traveledDistance, ConfigLoader.touristMaxTravelDistanceMultiplier * straightLineDistance);
+        return Math.min(traveledDistance, TouristConfig.get().maxTravelDistanceMultiplier * straightLineDistance);
     }
 
     /**
@@ -329,12 +334,12 @@ public class VisitorProcessingHelper {
                 "PAYMENT CALCULATION - Processing visitor from townId: {}, Visitors stored in buffer: {}, Average distance: {}",
                 record.getOriginTownId(), visitBuffer.getVisitorCount(), averageDistance);
 
-        if (averageDistance > 0 && averageDistance < ConfigLoader.minPayoutDistance) {
+        if (averageDistance > 0 && averageDistance < EconomyConfig.get().minPayoutDistance) {
             // Trip too short to earn anything — blocks adjacent-town farming of the
             // 1-emerald floor. Distance is still cleared so it can't linger.
             DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING,
                     "Tourist payment skipped: averageDistance={} below minPayoutDistance={}",
-                    averageDistance, ConfigLoader.minPayoutDistance);
+                    averageDistance, EconomyConfig.get().minPayoutDistance);
             visitBuffer.clearSavedDistance(record.getOriginTownId());
             return 0;
         }
@@ -342,7 +347,7 @@ public class VisitorProcessingHelper {
         if (averageDistance > 0) {
             DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING,
                     "Tourist payment calculation: averageDistance={}, metersPerEmerald={}, curveExponent={}, touristCount={}",
-                    averageDistance, ConfigLoader.metersPerEmerald, ConfigLoader.payoutCurveExponent,
+                    averageDistance, EconomyConfig.get().metersPerEmerald, EconomyConfig.get().payoutCurveExponent,
                     record.getCount());
 
             int payment = TouristPaymentCalculator.computeBatchPayment(averageDistance, record.getCount());

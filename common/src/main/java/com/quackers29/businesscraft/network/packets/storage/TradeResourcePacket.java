@@ -1,10 +1,10 @@
 package com.quackers29.businesscraft.network.packets.storage;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.util.ItemStackTags;
 import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.menu.TradeMenu;
@@ -78,7 +78,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
             if (player == null || pos == null || itemToTrade.isEmpty()) {
                 return;
             }
-            if (!ConfigLoader.tradingEnabled) {
+            if (!EconomyConfig.get().tradingEnabled) {
                 player.sendSystemMessage(Component.literal("Trading is disabled on this server."));
                 return;
             }
@@ -117,7 +117,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
 
             Settlement settlement = settle(menu.getInputSlot(), itemToTrade, unitPrice * unitValue,
                     (long) (town.getResourceCount(currencyId) / (double) currencyValue),
-                    ConfigLoader.tradingMaxPaymentPerTrade);
+                    EconomyConfig.get().tradingMaxPaymentPerTrade);
             if (settlement == null) {
                 // Client and server disagree about the input slot, or the stack cannot be sold.
                 menu.broadcastFullState();
@@ -202,10 +202,10 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
     }
 
     private static Item resolveCurrencyItem() {
-        ResourceLocation location = BCIds.tryParse(ConfigLoader.currencyItem);
+        ResourceLocation location = BCIds.tryParse(EconomyConfig.get().currencyItem);
         Item configured = location == null ? Items.AIR : BuiltInRegistries.ITEM.get(location);
         if (configured == Items.AIR) {
-            LOGGER.warn("Configured currency item '{}' not found, defaulting to Emerald", ConfigLoader.currencyItem);
+            LOGGER.warn("Configured currency item '{}' not found, defaulting to Emerald", EconomyConfig.get().currencyItem);
             return Items.EMERALD;
         }
         return configured;

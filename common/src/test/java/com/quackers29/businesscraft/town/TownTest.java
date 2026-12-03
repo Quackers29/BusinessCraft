@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.api.ITownDataProvider;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.components.TownUpgradeComponent;
 import net.minecraft.core.BlockPos;
@@ -48,11 +49,11 @@ class TownTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        savedDefaultPop = ConfigLoader.defaultStartingPopulation;
-        savedDefaultBorder = ConfigLoader.defaultBorderRadius;
-        ConfigLoader.defaultStartingPopulation = 5; // match other Town-using tests for ctor determinism
+        savedDefaultPop = GeneralConfig.get().defaultStartingPopulation;
+        savedDefaultBorder = GeneralConfig.get().defaultBorderRadius;
+        GeneralConfig.get().defaultStartingPopulation = 5; // match other Town-using tests for ctor determinism
         // Geometry tests below use a base of 50; that is a fixture, not the shipped default (10).
-        ConfigLoader.defaultBorderRadius = 50;
+        GeneralConfig.get().defaultBorderRadius = 50;
 
         town = new Town(TOWN_ID, TOWN_POS, "TestTown");
         // Fresh town starts at 0 WU (field init) and wu_cap modifier absent (0)
@@ -60,8 +61,8 @@ class TownTest {
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.defaultStartingPopulation = savedDefaultPop;
-        ConfigLoader.defaultBorderRadius = savedDefaultBorder;
+        GeneralConfig.get().defaultStartingPopulation = savedDefaultPop;
+        GeneralConfig.get().defaultBorderRadius = savedDefaultBorder;
     }
 
     // --- reflection helper to inject wu_cap without going through full upgrade research ---
@@ -278,7 +279,7 @@ class TownTest {
 
     @Test
     void getBoundaryRadius_freshTown_isTheConfiguredBase() {
-        assertEquals(ConfigLoader.defaultBorderRadius, town.getBoundaryRadius());
+        assertEquals(GeneralConfig.get().defaultBorderRadius, town.getBoundaryRadius());
         assertEquals(50, town.getBoundaryRadius());
     }
 
@@ -297,9 +298,9 @@ class TownTest {
     @Test
     void getBoundaryRadius_zeroOrNegativeBonus_staysAtTheBase() throws Exception {
         setBorder(0.0f);
-        assertEquals(ConfigLoader.defaultBorderRadius, town.getBoundaryRadius());
+        assertEquals(GeneralConfig.get().defaultBorderRadius, town.getBoundaryRadius());
         setBorder(-7.5f);
-        assertEquals(ConfigLoader.defaultBorderRadius, town.getBoundaryRadius());
+        assertEquals(GeneralConfig.get().defaultBorderRadius, town.getBoundaryRadius());
     }
 
     // --- isPositionInside ---
@@ -551,15 +552,15 @@ class TownTest {
 
     /** Spawning rules read the config, so each tourist test pins it and puts it back. */
     private void withTouristLimits(int minPop, int globalCap, Runnable body) {
-        int savedMinPop = ConfigLoader.minPopForTourists;
-        int savedGlobalCap = ConfigLoader.maxTouristsPerTown;
+        int savedMinPop = TouristConfig.get().minPopulation;
+        int savedGlobalCap = TouristConfig.get().maxPerTown;
         try {
-            ConfigLoader.minPopForTourists = minPop;
-            ConfigLoader.maxTouristsPerTown = globalCap;
+            TouristConfig.get().minPopulation = minPop;
+            TouristConfig.get().maxPerTown = globalCap;
             body.run();
         } finally {
-            ConfigLoader.minPopForTourists = savedMinPop;
-            ConfigLoader.maxTouristsPerTown = savedGlobalCap;
+            TouristConfig.get().minPopulation = savedMinPop;
+            TouristConfig.get().maxPerTown = savedGlobalCap;
         }
     }
 

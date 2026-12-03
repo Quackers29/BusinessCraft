@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.config.ResearchConfig;
+import com.quackers29.businesscraft.config.ProductionConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import java.util.Map;
@@ -12,7 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import java.util.HashMap;
-import com.quackers29.businesscraft.config.ConfigLoader;
+
 import com.quackers29.businesscraft.town.service.TownBoundaryService;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
@@ -60,7 +62,7 @@ public class TownManager {
                 TownSavedData::create,
                 TownSavedData.NAME);
         this.boundaryService = new TownBoundaryService();
-        com.quackers29.businesscraft.config.ConfigLoader.setReloadExecutor(level.getServer());
+        com.quackers29.businesscraft.config.DomainConfigs.setReloadExecutor(level.getServer());
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "TownManager initialized for level: {}",
                 level.dimension().location());
     }
@@ -151,7 +153,7 @@ public class TownManager {
     public static void clearInstances() {
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Clearing {} TownManager instances", INSTANCES.size());
         INSTANCES.clear();
-        com.quackers29.businesscraft.config.ConfigLoader.setReloadExecutor(null);
+        com.quackers29.businesscraft.config.DomainConfigs.setReloadExecutor(null);
     }
 
     /** Forgets the manager of an unloaded level; its data belongs to that level's storage. */
@@ -251,7 +253,7 @@ public class TownManager {
                 }
 
                 // Tourism Option C needs basic_settlement even when research is off
-                if (!ConfigLoader.researchEnabled && !"basic_settlement".equals(nodeId)) {
+                if (!ResearchConfig.get().enabled && !"basic_settlement".equals(nodeId)) {
                     continue;
                 }
 
@@ -274,7 +276,7 @@ public class TownManager {
                     town.addPendingTouristSpawns((int) value);
                 } else if (key.endsWith("_cap") || key.endsWith("_modifier")) {
                     town.getUpgrades().addFlatModifier(key, value);
-                } else if (!ConfigLoader.productionEnabled) {
+                } else if (!ProductionConfig.get().enabled) {
                     // Resource stock only feeds production/trading loops — skip when production off
                     continue;
                 } else {

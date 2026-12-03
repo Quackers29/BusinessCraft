@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town.ai;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -42,7 +42,7 @@ class TownResearchAITest {
     void setUp() {
         env = ProductionTestEnv.install(tempDir);
         town = new Town(UUID.fromString("66666666-6666-6666-6666-666666666666"), new BlockPos(0, 64, 0), "AiTown");
-        ConfigLoader.dailyTickInterval = 24000;
+        ProductionConfig.get().dailyTickInterval = 24000;
     }
 
     @AfterEach
@@ -262,7 +262,7 @@ class TownResearchAITest {
         assertNull(TownResearchAI.selectBestResearch(town, scores, 100));
 
         // after a full day the threshold has decayed to 0 and the affordable node is taken
-        assertEquals("low", TownResearchAI.selectBestResearch(town, scores, ConfigLoader.dailyTickInterval));
+        assertEquals("low", TownResearchAI.selectBestResearch(town, scores, ProductionConfig.get().dailyTickInterval));
     }
 
     @Test
@@ -282,7 +282,7 @@ class TownResearchAITest {
         town.addResource("food", 1000);
         Map<String, Float> scores = TownResearchAI.calculatePriorities(town);
 
-        ConfigLoader.dailyTickInterval = 100;
+        ProductionConfig.get().dailyTickInterval = 100;
         assertEquals("low", TownResearchAI.selectBestResearch(town, scores, 100));
     }
 

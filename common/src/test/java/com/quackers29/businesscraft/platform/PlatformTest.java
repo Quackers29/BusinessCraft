@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.core.BlockCoord;
 import com.quackers29.businesscraft.data.codec.PlatformCodec;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
@@ -249,14 +249,14 @@ class PlatformTest {
         destTag.putUUID("Dest0", DEST_A);
         tag.put("Destinations", destTag);
 
-        DestinationMode previous = ConfigLoader.defaultDestinationMode;
+        DestinationMode previous = TouristConfig.get().defaultDestinationMode;
         try {
-            ConfigLoader.defaultDestinationMode = DestinationMode.ANY;
+            TouristConfig.get().defaultDestinationMode = DestinationMode.ANY;
             Platform loaded = PlatformCodec.read(tag);
             assertEquals(DestinationMode.ANY, loaded.getDestinationMode());
             assertTrue(loaded.isDestinationEnabled(DEST_A));
         } finally {
-            ConfigLoader.defaultDestinationMode = previous;
+            TouristConfig.get().defaultDestinationMode = previous;
         }
     }
 

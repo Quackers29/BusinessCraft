@@ -65,4 +65,24 @@ class DomainImportCleanlinessTest {
         }
         assertAbsent(Pattern.compile("net\\.minecraft"), files);
     }
+
+    @Test
+    void configHoldersAreFreeOfMinecraftAndTheTomlLibrary() throws IOException {
+        List<Path> files = new ArrayList<>();
+        for (String holder : new String[] { "ConfigDomain", "ConfigReader", "ConfigWriter", "DomainConfigs",
+                "GeneralConfig", "PlatformConfig", "TouristConfig", "EconomyConfig", "ContractConfig",
+                "ProductionConfig", "ResearchConfig", "NetworkConfig", "VisualizationConfig" }) {
+            files.add(ROOT.resolve("config/" + holder + ".java"));
+        }
+        assertAbsent(Pattern.compile("net\\.minecraft|nightconfig|ConfigLoader\\."), files);
+    }
+
+    @Test
+    void domainPackagesReadSettingsFromTheHoldersOnly() throws IOException {
+        List<Path> files = new ArrayList<>();
+        for (String domain : new String[] { "town", "economy", "contract", "production" }) {
+            files.addAll(sources(domain));
+        }
+        assertAbsent(Pattern.compile("nightconfig|\\bConfigLoader\\b"), files);
+    }
 }

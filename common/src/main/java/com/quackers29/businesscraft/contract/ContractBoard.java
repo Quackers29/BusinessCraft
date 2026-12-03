@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.data.ContractSavedData;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -16,6 +17,10 @@ import java.util.ArrayList;
 import java.util.UUID;
 
 public class ContractBoard {
+    public static final int COURIER_PICKUP_MARGIN = 10;
+    /** Delivered contracts kept in the world save; the oldest are pruned beyond this. */
+    public static final int MAX_STORED_HISTORY = 500;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(ContractBoard.class);
     private static final Map<ServerLevel, ContractBoard> INSTANCES = new HashMap<>();
 
@@ -292,10 +297,10 @@ public class ContractBoard {
         return false;
     }
 
-    /** Drops the oldest delivered contracts beyond {@code contracts.maxStoredHistory}. */
+    /** Drops the oldest delivered contracts beyond {@link #MAX_STORED_HISTORY}. */
     private void pruneHistory() {
         List<Contract> removed = ContractHistoryPruner.prune(contracts,
-                com.quackers29.businesscraft.config.ConfigLoader.contractMaxStoredHistory);
+                MAX_STORED_HISTORY);
         if (!removed.isEmpty()) {
             removed.forEach(c -> inTransit.remove(c.getId()));
             markDirty();
@@ -380,7 +385,7 @@ public class ContractBoard {
 
     /**
      * A courier collects cargo only in the town's dimension, within its boundary plus
-     * {@code contracts.courierPickupMargin} blocks.
+     * {@link #COURIER_PICKUP_MARGIN} blocks.
      */
     static <D> boolean canCollectCargo(D townDimension, D playerDimension, net.minecraft.core.BlockPos playerPos,
             net.minecraft.core.BlockPos townPos, int boundaryRadius) {
@@ -388,7 +393,7 @@ public class ContractBoard {
             return false;
         }
         double maxDist = (double) boundaryRadius
-                + Math.max(0, com.quackers29.businesscraft.config.ConfigLoader.contractCourierPickupMargin);
+                + COURIER_PICKUP_MARGIN;
         return playerPos.distSqr(townPos) <= maxDist * maxDist;
     }
 
@@ -424,7 +429,7 @@ public class ContractBoard {
             distance = Math.sqrt(sellerTown.getPosition().distSqr(destTown.getPosition()));
         }
         long deliveryDuration = (long) (distance
-                * com.quackers29.businesscraft.config.ConfigLoader.contractCourierDeliveryMinutesPerMeter * 60000L);
+                * ContractConfig.get().courierDeliveryMinutesPerMeter * 60000L);
 
         sc.extendExpiry(deliveryDuration);
         String destTownName = sc.getWinningTownName() != null ? sc.getWinningTownName() : "Unknown";
@@ -515,7 +520,7 @@ public class ContractBoard {
                             refundLosingBidders(sc);
 
                             sc.extendExpiry(
-                                    (long) (com.quackers29.businesscraft.config.ConfigLoader.contractCourierAcceptanceMinutes
+                                    (long) (ContractConfig.get().courierAcceptanceMinutes
                                             * 60000L));
 
                             markDirty();
@@ -558,7 +563,7 @@ public class ContractBoard {
                         distance = Math.sqrt(seller.getPosition().distSqr(winner.getPosition()));
                     }
                     long smDuration = (long) (distance
-                            * com.quackers29.businesscraft.config.ConfigLoader.contractSnailMailDeliveryMinutesPerMeter
+                            * ContractConfig.get().snailMailDeliveryMinutesPerMeter
                             * 60000L);
 
                     sc.extendExpiry(smDuration);
@@ -758,6 +763,6 @@ public class ContractBoard {
             return 0;
         }
         double distance = Math.sqrt(town1.getPosition().distSqr(town2.getPosition()));
-        return (int) Math.ceil(distance / com.quackers29.businesscraft.config.ConfigLoader.contractCourierBlocksPerEmerald);
+        return (int) Math.ceil(distance / ContractConfig.get().courierBlocksPerEmerald);
     }
 }

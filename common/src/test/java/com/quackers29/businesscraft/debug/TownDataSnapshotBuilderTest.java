@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.debug;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.data.TownSavedData;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -37,13 +37,13 @@ class TownDataSnapshotBuilderTest {
 
     @BeforeEach
     void setUp() {
-        savedDefaultPop = ConfigLoader.defaultStartingPopulation;
-        ConfigLoader.defaultStartingPopulation = 5;
+        savedDefaultPop = GeneralConfig.get().defaultStartingPopulation;
+        GeneralConfig.get().defaultStartingPopulation = 5;
     }
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.defaultStartingPopulation = savedDefaultPop;
+        GeneralConfig.get().defaultStartingPopulation = savedDefaultPop;
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
@@ -24,7 +24,7 @@ class TownBorderExpansionTest {
     @TempDir
     Path dir;
 
-    private final int savedRadius = ConfigLoader.defaultBorderRadius;
+    private final int savedRadius = GeneralConfig.get().defaultBorderRadius;
     private ProductionTestEnv env;
     private Town town;
 
@@ -36,7 +36,7 @@ class TownBorderExpansionTest {
     @BeforeEach
     void setUp() throws Exception {
         env = ProductionTestEnv.install(dir);
-        ConfigLoader.defaultBorderRadius = 50;
+        GeneralConfig.get().defaultBorderRadius = 50;
         env.writeCsv("upgrades.csv",
                 "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n"
                         + "grow,general,Grow,max=infinite,,d,0,,stat:border:5;stat:pop_cap:3\n"
@@ -47,7 +47,7 @@ class TownBorderExpansionTest {
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.defaultBorderRadius = savedRadius;
+        GeneralConfig.get().defaultBorderRadius = savedRadius;
         env.close();
     }
 

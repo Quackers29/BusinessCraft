@@ -36,6 +36,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 ### Town System (`com.quackers29.businesscraft.town`)
 - `Town.java` (major class with component architecture)
 - Components: Economy, Production, Trading, Contracts, Upgrades (several gated off in default config)
+- Settings come from per-domain holders in `config` (`TouristConfig`, `EconomyConfig`, ...); `ConfigLoader` only adapts `businesscraft.toml` to them
 - Multi-tier storage, population growth from tourism, milestone tracking
 - Boundary = `defaultBorderRadius` + upgrade `border` bonus (not population growth)
 
@@ -68,7 +69,6 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - **Claim buffer**: the loader handler from `ItemHandlerHelper#createBufferHandler` holds no stacks; it reads and writes the town's `SlotBasedStorage` through `TownBufferManager`.
 - **Dev-only code**: release JARs are built from the `main` sourceSets. The showcase harness and the production telemetry (`debug/production`) live in `common/src/showcase` and plug in through `ServiceLoader` hooks (`DevShowcaseHooks`, `ProductionTelemetry`) that do nothing when no implementation is present.
 - **World rendering**: each loader builds a `RenderHelper.WorldRenderContextRecord` after translucent blocks and passes it to the common renderers. No reflection or stage strings.
-
 ## Architecture Principles
 - Common-first (all logic in `common/`)
 - Component and Provider patterns for clean separation

@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.ui.theme.UiTheme;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.town.data.TownLeaderboardData;
 import com.quackers29.businesscraft.ui.modal.specialized.BCModalGridScreen;
@@ -52,7 +52,7 @@ public class TownDetailScreen extends BCModalGridScreen<TownDetailEntry> {
         String notoriety = townData.notorietyLabel();
         if (notoriety == null || notoriety.isEmpty()) {
             notoriety = JourneyProgress.formatTownNotoriety(
-                    townData.journeyDistance(), ConfigLoader.notorietyDistances);
+                    townData.journeyDistance(), EconomyConfig.get().notorietyDistances);
         }
         details.add(new TownDetailEntry("Notoriety", notoriety));
         details.add(new TownDetailEntry("Coordinates", formatPosition(townData.position())));

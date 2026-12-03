@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.mc.McIds;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.util.HandlerSlots;
 import com.quackers29.businesscraft.util.TownInputSlot;
@@ -107,6 +107,9 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 
 public class TownInterfaceEntity extends BlockEntity
         implements MenuProvider, BlockEntityTicker<TownInterfaceEntity>, WorldlyContainer {
+    private static final int SLOT_SYNC_INTERVAL_TICKS = 10;
+    private static final double MENU_SYNC_RADIUS = 64.0;
+
     private final Object itemHandler = PlatformAccess.getItemHandlers()
             .createFilteredItemStackHandler(1, TownInputSlot::accepts, this::setChanged);
 
@@ -510,7 +513,7 @@ public ViewModelCache getVmCache() {
     public void tick(Level level, BlockPos pos, BlockState state, TownInterfaceEntity blockEntity) {
         foundTownIfUnbound(level);
         processResourcesInSlot();
-        if (slotSync.takeDue(level.getGameTime(), ConfigLoader.slotSyncIntervalTicks)) {
+        if (slotSync.takeDue(level.getGameTime(), SLOT_SYNC_INTERVAL_TICKS)) {
             syncTownData();
         }
         syncChangedPlatforms();
@@ -769,7 +772,7 @@ public ViewModelCache getVmCache() {
         if (isViewingThisTown(player, pos)) {
             return true;
         }
-        return player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= ConfigLoader.townInterfaceSyncRadius * ConfigLoader.townInterfaceSyncRadius;
+        return player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= MENU_SYNC_RADIUS * MENU_SYNC_RADIUS;
     }
 
     private boolean hasSyncRecipient(ServerLevel serverLevel) {
@@ -811,7 +814,7 @@ public ViewModelCache getVmCache() {
                     if (action != com.quackers29.businesscraft.util.ContractItemHelper.SlotAction.NOT_CONTRACT) {
                         // Contract cargo is never a plain resource: deliver it to its own town or leave it intact.
                         if (action == com.quackers29.businesscraft.util.ContractItemHelper.SlotAction.DELIVER
-                                && ConfigLoader.contractsEnabled) {
+                                && ContractConfig.get().enabled) {
                             UUID contractId = com.quackers29.businesscraft.util.ContractItemHelper.getContractId(stack);
                             if (ContractBoard.get(sLevel).processCourierDelivery(contractId, 1L)) {
                                 stack.shrink(1);

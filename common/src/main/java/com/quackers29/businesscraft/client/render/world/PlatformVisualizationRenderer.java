@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.client.render.world;
 
+import com.quackers29.businesscraft.config.VisualizationConfig;
 import com.quackers29.businesscraft.mc.McCoords;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.api.RenderHelper;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -45,7 +45,7 @@ public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
 
     public PlatformVisualizationRenderer() {
         super(new RenderConfig()
-                .maxRenderDistance(() -> ConfigLoader.platformRenderDistance));
+                .maxRenderDistance(() -> VisualizationConfig.get().platformRenderDistance));
     }
 
     @Override

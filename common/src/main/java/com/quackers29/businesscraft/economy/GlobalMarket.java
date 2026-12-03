@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.economy;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +9,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class GlobalMarket {
+    /** Lowest global market price an item can fall to. */
+    public static final double MIN_PRICE = 0.0001;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(GlobalMarket.class);
     private static final GlobalMarket INSTANCE = new GlobalMarket();
 
@@ -28,7 +31,7 @@ public class GlobalMarket {
 
     /** Price floor ({@code economy.marketMinPrice}) so prices never collapse to zero. */
     private static float minPrice() {
-        return (float) ConfigLoader.marketMinPrice;
+        return (float) MIN_PRICE;
     }
 
     public static GlobalMarket get() {
@@ -74,7 +77,7 @@ public class GlobalMarket {
         // Update price (weighted average or simple learning)
         // For now, simple convergence towards the traded price
         float currentPrice = getPrice(resourceId);
-        float rate = (float) ConfigLoader.marketPriceLearningRate;
+        float rate = (float) EconomyConfig.get().marketPriceLearningRate;
         float newPrice = (currentPrice * (1 - rate)) + (unitPrice * rate);
         // Enforce minimum price floor
         newPrice = Math.max(newPrice, minPrice());
@@ -86,7 +89,7 @@ public class GlobalMarket {
 
     public void recordFailedAuction(String resourceId) {
         float currentPrice = getPrice(resourceId);
-        float dropRate = (float) ConfigLoader.marketFailedAuctionDropRate;
+        float dropRate = (float) EconomyConfig.get().marketFailedAuctionDropRate;
         float newPrice = Math.max(currentPrice * (1 - dropRate), minPrice());
         prices.put(resourceId, newPrice);
 

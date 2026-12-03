@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.network;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
+import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.api.NetworkMessages;
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.network.packets.debug.RequestTownDataPacket;
 import com.quackers29.businesscraft.network.packets.debug.TownDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
@@ -43,10 +44,10 @@ class C2sHandlerContractTest {
     @BeforeEach
     void setUp() {
         savedMessages = PlatformAccess.networkMessages;
-        savedContracts = ConfigLoader.contractsEnabled;
-        savedTrading = ConfigLoader.tradingEnabled;
-        ConfigLoader.contractsEnabled = true;
-        ConfigLoader.tradingEnabled = true;
+        savedContracts = ContractConfig.get().enabled;
+        savedTrading = EconomyConfig.get().tradingEnabled;
+        ContractConfig.get().enabled = true;
+        EconomyConfig.get().tradingEnabled = true;
         PlatformAccess.networkMessages = (NetworkMessages) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[] { NetworkMessages.class }, (proxy, method, args) -> {
                     sent.add(args);
@@ -57,8 +58,8 @@ class C2sHandlerContractTest {
     @AfterEach
     void restore() {
         PlatformAccess.networkMessages = savedMessages;
-        ConfigLoader.contractsEnabled = savedContracts;
-        ConfigLoader.tradingEnabled = savedTrading;
+        ContractConfig.get().enabled = savedContracts;
+        EconomyConfig.get().tradingEnabled = savedTrading;
     }
 
     /** Handlers that read saved data directly and so need a real level behind the player. */
@@ -167,7 +168,7 @@ class C2sHandlerContractTest {
 
     @Test
     void aTradeOnAServerWithTradingOffIsRefusedWithAMessage() {
-        ConfigLoader.tradingEnabled = false;
+        EconomyConfig.get().tradingEnabled = false;
         BareWorld.BarePlayer player = BareWorld.player(BareWorld.level(null));
 
         run(new TradeResourcePacket(BlockPos.ZERO, new ItemStack(Items.BREAD, 1), 0), player);

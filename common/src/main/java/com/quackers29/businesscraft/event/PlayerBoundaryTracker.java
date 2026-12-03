@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.event;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.api.EventCallbacks;
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.ChatFormatting;
@@ -18,6 +18,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class PlayerBoundaryTracker {
+    private static final int MESSAGE_COOLDOWN_MILLIS = 2000;
+    private static final int TRACKING_INTERVAL_TICKS = 10;
+    private static final double MIN_MOVE_DISTANCE = 4.0;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(PlayerBoundaryTracker.class);
     private static final Map<UUID, PlayerBoundaryState> playerStates = new ConcurrentHashMap<>();
 
@@ -31,7 +35,7 @@ public class PlayerBoundaryTracker {
         }
 
         public boolean canSendNotification() {
-            return System.currentTimeMillis() - lastNotificationTime >= ConfigLoader.boundaryMessageCooldownMillis;
+            return System.currentTimeMillis() - lastNotificationTime >= MESSAGE_COOLDOWN_MILLIS;
         }
 
         public void markNotificationSent() {
@@ -46,11 +50,11 @@ public class PlayerBoundaryTracker {
     }
 
     private static void onPlayerTick(ServerPlayer player, ServerLevel level, BlockPos position) {
-        if (!ConfigLoader.playerTracking || !ConfigLoader.townBoundaryMessages) {
+        if (!GeneralConfig.get().townBoundaryMessages) {
             return;
         }
 
-        if (!TickIntervals.isDue(player.tickCount, ConfigLoader.boundaryTrackingIntervalTicks)) {
+        if (!TickIntervals.isDue(player.tickCount, TRACKING_INTERVAL_TICKS)) {
             return;
         }
 
@@ -60,7 +64,7 @@ public class PlayerBoundaryTracker {
         PlayerBoundaryState state = playerStates.computeIfAbsent(playerId, 
             k -> new PlayerBoundaryState(currentPos));
 
-        double minMove = ConfigLoader.boundaryMinMoveDistance;
+        double minMove = MIN_MOVE_DISTANCE;
         if (state.lastPosition != null && state.lastPosition.distSqr(currentPos) < minMove * minMove) {
             return;
         }

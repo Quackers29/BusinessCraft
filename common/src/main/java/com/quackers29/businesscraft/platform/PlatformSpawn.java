@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.config.PlatformConfig;
 import net.minecraft.core.BlockPos;
 
 /**
@@ -19,7 +20,7 @@ public final class PlatformSpawn {
 
     /** Highest search radius a platform may use. Spread is capped by the platform's own radius, not by a second config. */
     public static int maxRadius() {
-        int configured = com.quackers29.businesscraft.config.ConfigLoader.maxPlatformSearchRadius;
+        int configured = PlatformConfig.get().maxSearchRadius;
         if (configured < MIN_RADIUS) {
             return DEFAULT_MAX_RADIUS;
         }

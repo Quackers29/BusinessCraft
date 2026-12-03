@@ -1,7 +1,8 @@
 package com.quackers29.businesscraft.client.showcase;
 
+import com.quackers29.businesscraft.config.ResearchConfig;
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
@@ -30,7 +31,7 @@ final class ShowcaseProductionWorld {
 
     /** Places and seeds every town at height {@code surface}. Returns the summary for the ready file. */
     String build(ServerLevel level, int surface) {
-        if (!ConfigLoader.productionEnabled || !ConfigLoader.researchEnabled) {
+        if (!ProductionConfig.get().enabled || !ResearchConfig.get().enabled) {
             throw new IllegalStateException("[production] and [research] must be enabled in businesscraft.toml; "
                     + "start this world with: bash tools/showcase-play.sh start --production");
         }

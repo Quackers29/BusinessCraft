@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.testutil;
 
+import com.quackers29.businesscraft.config.ResearchConfig;
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.api.RegistryHelper;
@@ -49,11 +51,11 @@ public final class ProductionTestEnv implements AutoCloseable {
         this.configRoot = configRoot;
         this.savedPlatform = PlatformAccess.platform;
         this.savedRegistry = PlatformAccess.registry;
-        this.savedProductionEnabled = ConfigLoader.productionEnabled;
-        this.savedResearchEnabled = ConfigLoader.researchEnabled;
-        this.savedMin = ConfigLoader.minStockPercent;
-        this.savedExcess = ConfigLoader.excessStockPercent;
-        this.savedDaily = ConfigLoader.dailyTickInterval;
+        this.savedProductionEnabled = ProductionConfig.get().enabled;
+        this.savedResearchEnabled = ResearchConfig.get().enabled;
+        this.savedMin = ProductionConfig.get().minStockPercent;
+        this.savedExcess = ProductionConfig.get().excessStockPercent;
+        this.savedDaily = ProductionConfig.get().dailyTickInterval;
         snapshotRegistries();
         PlatformAccess.platform = new TempPlatform(configRoot);
         PlatformAccess.registry = new VanillaItemRegistry();
@@ -121,11 +123,11 @@ public final class ProductionTestEnv implements AutoCloseable {
         }
         PlatformAccess.platform = savedPlatform;
         PlatformAccess.registry = savedRegistry;
-        ConfigLoader.productionEnabled = savedProductionEnabled;
-        ConfigLoader.researchEnabled = savedResearchEnabled;
-        ConfigLoader.minStockPercent = savedMin;
-        ConfigLoader.excessStockPercent = savedExcess;
-        ConfigLoader.dailyTickInterval = savedDaily;
+        ProductionConfig.get().enabled = savedProductionEnabled;
+        ResearchConfig.get().enabled = savedResearchEnabled;
+        ProductionConfig.get().minStockPercent = savedMin;
+        ProductionConfig.get().excessStockPercent = savedExcess;
+        ProductionConfig.get().dailyTickInterval = savedDaily;
         ValidationReport.reset();
     }
 

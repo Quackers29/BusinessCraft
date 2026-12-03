@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
 import com.quackers29.businesscraft.network.BCPacket;
@@ -103,15 +102,15 @@ public class RequestContractListPacket implements BCPacket {
     }
 
     /**
-     * History defaults to {@code contracts.historyLimit} entries, or the whole board with
-     * showAll. Both stay within {@code network.maxContractPageSize}.
+     * History defaults to {@link ContractSummaryViewModelBuilder#HISTORY_LIMIT} entries, or the whole board with
+     * showAll. Both stay within {@link ServerPacketGuards#MAX_CONTRACT_PAGE_SIZE}.
      */
     static int effectivePageSize(ContractSummaryViewModelBuilder.Tab tab, boolean showAll,
             int requestedPageSize, int boardSize) {
         if (tab != ContractSummaryViewModelBuilder.Tab.HISTORY) {
             return ServerPacketGuards.clampContractPageSize(requestedPageSize);
         }
-        return ServerPacketGuards.clampContractPageSize(showAll ? boardSize : ConfigLoader.contractHistoryLimit);
+        return ServerPacketGuards.clampContractPageSize(showAll ? boardSize : ContractSummaryViewModelBuilder.HISTORY_LIMIT);
     }
 
     private static ContractSummaryViewModelBuilder.Tab parseTab(String tab) {

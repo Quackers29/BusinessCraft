@@ -1,6 +1,5 @@
 package com.quackers29.businesscraft.town.components;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
@@ -286,10 +285,10 @@ class TownUpgradeModifiersTest {
 
     @Test
     void startResearch_refusedWhenPrereqMissing_unaffordable_orMaxed() throws Exception {
-        nodes("base,cat,Base,,,d,0,,stat:pop_cap:1\n"
-                + "need,cat,Need,,base,d,1,,unlock:farming\n"
-                + "pricey,cat,Pricey,,,d,1,wood:100,unlock:farming\n"
-                + "twice,cat,Twice,max=2,,d,1,,stat:pop_cap:1\n");
+        nodes("base,cat,Base,,,d,0,,pop_cap:1\n"
+                + "need,cat,Need,,base,d,1,,farming\n"
+                + "pricey,cat,Pricey,,,d,1,wood:100,farming\n"
+                + "twice,cat,Twice,2:1.0,,d,1,,pop_cap:1\n");
         town.addResource("wood", 10);
 
         up.startResearch("need");
@@ -366,23 +365,18 @@ class TownUpgradeModifiersTest {
 
     @Test
     void idleAiRunsAgainAfterTheConfiguredTicks() throws Exception {
-        int saved = ConfigLoader.researchAiCheckIntervalTicks;
-        ConfigLoader.researchAiCheckIntervalTicks = 100;
-        try {
-            nodes("farm,cat,Farm,,,d,1,wood:10,unlock:farming\n");
-            tick(1); // nothing affordable on the first check
-            town.addResource("wood", 10);
+        nodes("farm,cat,Farm,,,d,1,wood:10,unlock:farming\n");
+        tick(1); // nothing affordable on the first check
+        town.addResource("wood", 10);
 
-            tick(4);
-            assertNull(up.getCurrentResearchNode());
-            tick(1);
-            assertEquals("farm", up.getCurrentResearchNode(), "next check is 100 ticks after the first");
-        } finally {
-            ConfigLoader.researchAiCheckIntervalTicks = saved;
-        }
+        // research.aiCheckIntervalTicks is now a fixed 200, rounded up to a 20-tick step
+        tick(9);
+        assertNull(up.getCurrentResearchNode());
+        tick(1);
+        assertEquals("farm", up.getCurrentResearchNode(), "next check is 200 ticks after the first");
     }
 
-    // --- persistence ---
+// --- persistence ---
 
     @Test
     void nbtRoundTrip_restoresLevelsResearchFlatModifiersAndRecomputesModifiers() throws Exception {

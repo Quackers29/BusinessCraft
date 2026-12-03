@@ -2,7 +2,7 @@ package com.quackers29.businesscraft.service;
 
 import com.quackers29.businesscraft.compat.vehicle.VehicleBoardingAdapter;
 import com.quackers29.businesscraft.compat.vehicle.VehicleBoardingRegistry;
-import com.quackers29.businesscraft.config.ConfigLoader;
+
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import net.minecraft.core.BlockPos;
@@ -19,10 +19,12 @@ import java.util.*;
  * Boards a town's waiting tourists onto stopped vehicles from the {@link VehicleBoardingRegistry}.
  */
 public class TouristVehicleManager {
-    private static final Logger LOGGER = LoggerFactory.getLogger(TouristVehicleManager.class);
-    // Note: Access config values through ConfigLoader static fields directly to support hot-reloading
-    // and avoid class load order issues with static constants that cache values
+    /** A vehicle that moved less than this many blocks since the last check counts as stopped. */
+    private static final double STOPPED_THRESHOLD = 0.001;
+    private static final int POSITION_RETENTION_SECONDS = 60;
+    private static final int MAX_TRACKED_VEHICLES = 256;
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(TouristVehicleManager.class);
     private final VehicleBoardingRegistry vehicles;
 
     // Maps to track vehicle positions for movement detection
@@ -115,13 +117,13 @@ public class TouristVehicleManager {
         }
         double positionChange = currentPos.distanceTo(lastPos);
         DebugConfig.debug(LOGGER, DebugConfig.ENTITY_SYSTEM, "Vehicle {} position change: {} (Threshold: {})",
-                vehicle.getUUID(), positionChange, ConfigLoader.minecartStopThreshold);
-        return positionChange < ConfigLoader.minecartStopThreshold;
+                vehicle.getUUID(), positionChange, STOPPED_THRESHOLD);
+        return positionChange < STOPPED_THRESHOLD;
     }
 
     private Vec3 rememberPosition(Entity vehicle, Vec3 position) {
         return lastVehiclePositions.update(vehicle.getUUID(), position, vehicle.level().getGameTime(),
-                ConfigLoader.vehiclePositionRetentionSeconds * 20L, ConfigLoader.maxTrackedVehicles);
+                POSITION_RETENTION_SECONDS * 20L, MAX_TRACKED_VEHICLES);
     }
 
     /**

@@ -46,10 +46,8 @@ class ConfigurationServiceTest {
     @Test
     void aBurstOfChangesReloadsOnceAfterTheLast_andLaterChangesReloadAgain() throws IOException {
         Path file = Files.writeString(dir.resolve("burst.toml"), "a = 1\n");
-        int saved = ConfigLoader.configReloadDebounceMillis;
         ConfigurationService service = service();
         try {
-            ConfigLoader.configReloadDebounceMillis = 1000;
             AtomicInteger reloads = new AtomicInteger();
             assertTrue(service.registerConfiguration("burst", file, path -> reloads.incrementAndGet()).isEmpty());
 
@@ -59,7 +57,7 @@ class ConfigurationServiceTest {
             assertEquals(4, scheduled.size());
             assertEquals(3, scheduled.stream().filter(FutureTask::isCancelled).count(),
                     "every change restarts the quiet period");
-            assertEquals(1000L, delays.get(delays.size() - 1));
+            assertEquals((long) ConfigurationService.RELOAD_DEBOUNCE_MILLIS, delays.get(delays.size() - 1));
 
             elapse();
             assertEquals(1, reloads.get(), "only one reload per burst");
@@ -68,7 +66,6 @@ class ConfigurationServiceTest {
             elapse();
             assertEquals(2, reloads.get(), "a later edit reloads again");
         } finally {
-            ConfigLoader.configReloadDebounceMillis = saved;
             service.shutdown();
         }
     }
@@ -88,17 +85,14 @@ class ConfigurationServiceTest {
     @Test
     void aFileEditReachesTheReloadCallback() throws Exception {
         Path file = Files.writeString(dir.resolve("watched.toml"), "a = 1\n");
-        int saved = ConfigLoader.configReloadDebounceMillis;
         ConfigurationService service = new ConfigurationService();
         try {
-            ConfigLoader.configReloadDebounceMillis = 20;
             CompletableFuture<Path> reloaded = new CompletableFuture<>();
             assertTrue(service.registerConfiguration("watched", file, reloaded::complete).isEmpty());
 
             Files.writeString(file, "a = 2\n");
             assertEquals(file, reloaded.get(20, TimeUnit.SECONDS));
         } finally {
-            ConfigLoader.configReloadDebounceMillis = saved;
             service.shutdown();
         }
     }

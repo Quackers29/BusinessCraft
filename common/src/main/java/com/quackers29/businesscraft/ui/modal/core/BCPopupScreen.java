@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.modal.core;
 
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.ui.builders.BCComponentFactory;
 import com.quackers29.businesscraft.ui.components.basic.BCPanel;
@@ -175,7 +176,7 @@ public class BCPopupScreen extends BCPanel {
             );
             
             // Configure the vanilla EditBox
-            vanillaEditBox.setMaxLength(com.quackers29.businesscraft.config.ConfigLoader.maxTownNameLength);
+            vanillaEditBox.setMaxLength(ServerPacketGuards.MAX_TOWN_NAME_LENGTH);
             vanillaEditBox.setBordered(true);
             vanillaEditBox.setTextColor(0xFFFFFFFF); // White text
             vanillaEditBox.setValue(currentInputValue);

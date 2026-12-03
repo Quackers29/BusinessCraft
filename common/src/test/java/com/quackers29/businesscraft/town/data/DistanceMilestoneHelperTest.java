@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -58,9 +58,9 @@ class DistanceMilestoneHelperTest {
 
     @BeforeEach
     void setUp() {
-        savedEnableMilestones = ConfigLoader.enableMilestones;
+        savedEnableMilestones = EconomyConfig.get().milestonesEnabled;
         savedMilestoneRewards = new HashMap<>();
-        for (var e : ConfigLoader.milestoneRewards.entrySet()) {
+        for (var e : EconomyConfig.get().milestoneRewards.entrySet()) {
             savedMilestoneRewards.put(e.getKey(), new ArrayList<>(e.getValue()));
         }
         savedRegistry = PlatformAccess.registry;
@@ -70,14 +70,14 @@ class DistanceMilestoneHelperTest {
         PlatformAccess.registry = new TestRegistryHelper();
 
         // Start each test from a clean, deterministic config state
-        ConfigLoader.enableMilestones = true;
-        ConfigLoader.milestoneRewards = new HashMap<>();
+        EconomyConfig.get().milestonesEnabled = true;
+        EconomyConfig.get().milestoneRewards = new HashMap<>();
     }
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.enableMilestones = savedEnableMilestones;
-        ConfigLoader.milestoneRewards = savedMilestoneRewards;
+        EconomyConfig.get().milestonesEnabled = savedEnableMilestones;
+        EconomyConfig.get().milestoneRewards = savedMilestoneRewards;
         PlatformAccess.registry = savedRegistry;
     }
 
@@ -159,9 +159,9 @@ class DistanceMilestoneHelperTest {
 
     @Test
     void getMilestoneDistances_returnsSortedAscending() {
-        ConfigLoader.milestoneRewards.put(200, List.of("minecraft:gold:1"));
-        ConfigLoader.milestoneRewards.put(10, List.of("minecraft:bread:1"));
-        ConfigLoader.milestoneRewards.put(50, List.of("minecraft:emerald:2"));
+        EconomyConfig.get().milestoneRewards.put(200, List.of("minecraft:gold:1"));
+        EconomyConfig.get().milestoneRewards.put(10, List.of("minecraft:bread:1"));
+        EconomyConfig.get().milestoneRewards.put(50, List.of("minecraft:emerald:2"));
 
         List<Integer> dists = DistanceMilestoneHelper.getMilestoneDistances();
         assertEquals(List.of(10, 50, 200), dists);
@@ -169,7 +169,7 @@ class DistanceMilestoneHelperTest {
 
     @Test
     void getMilestoneRewards_returnsConfiguredListOrEmpty() {
-        ConfigLoader.milestoneRewards.put(100, List.of("minecraft:bread:1", "minecraft:experience_bottle:2"));
+        EconomyConfig.get().milestoneRewards.put(100, List.of("minecraft:bread:1", "minecraft:experience_bottle:2"));
         assertEquals(List.of("minecraft:bread:1", "minecraft:experience_bottle:2"),
                 DistanceMilestoneHelper.getMilestoneRewards(100));
         assertTrue(DistanceMilestoneHelper.getMilestoneRewards(999).isEmpty());
@@ -179,8 +179,8 @@ class DistanceMilestoneHelperTest {
 
     @Test
     void checkMilestones_disabled_returnsNegativeAndEmpty() {
-        ConfigLoader.enableMilestones = false;
-        ConfigLoader.milestoneRewards.put(10, List.of("minecraft:bread:1"));
+        EconomyConfig.get().milestonesEnabled = false;
+        EconomyConfig.get().milestoneRewards.put(10, List.of("minecraft:bread:1"));
 
         var r = check(500.0, 3);
         assertEquals(500.0, r.actualDistance);
@@ -200,8 +200,8 @@ class DistanceMilestoneHelperTest {
 
     @Test
     void checkMilestones_distanceBelowAllThresholds_returnsNegative() {
-        ConfigLoader.milestoneRewards.put(100, List.of("minecraft:bread:1"));
-        ConfigLoader.milestoneRewards.put(50, List.of("minecraft:emerald:1"));
+        EconomyConfig.get().milestoneRewards.put(100, List.of("minecraft:bread:1"));
+        EconomyConfig.get().milestoneRewards.put(50, List.of("minecraft:emerald:1"));
 
         var r = check(49.9, 1);
         assertEquals(-1, r.milestoneAchieved);
@@ -210,7 +210,7 @@ class DistanceMilestoneHelperTest {
 
     @Test
     void checkMilestones_zeroOrNegativeDistance_returnsNegative() {
-        ConfigLoader.milestoneRewards.put(10, List.of("minecraft:bread:1"));
+        EconomyConfig.get().milestoneRewards.put(10, List.of("minecraft:bread:1"));
 
         assertEquals(-1, check(0.0, 5).milestoneAchieved);
         assertEquals(-1, check(-5.0, 1).milestoneAchieved);
@@ -233,7 +233,7 @@ class DistanceMilestoneHelperTest {
     @Test
     void checkMilestones_singleMilestone_distanceAtOrAbove_thresholdAchieved_scaledByCount() {
         // Default-like config: 10 blocks → 1 bread + 2 exp bottles per tourist
-        ConfigLoader.milestoneRewards.put(10, List.of("minecraft:bread:1", "minecraft:experience_bottle:2"));
+        EconomyConfig.get().milestoneRewards.put(10, List.of("minecraft:bread:1", "minecraft:experience_bottle:2"));
 
         // 15 >= 10, count=3
         // bread:1 *3 =3; exp:2 *3=6
@@ -253,9 +253,9 @@ class DistanceMilestoneHelperTest {
 
     @Test
     void checkMilestones_multipleThresholds_selectsHighestQualifying() {
-        ConfigLoader.milestoneRewards.put(200, List.of("minecraft:gold_ingot:1"));
-        ConfigLoader.milestoneRewards.put(50, List.of("minecraft:iron_ingot:1"));
-        ConfigLoader.milestoneRewards.put(10, List.of("minecraft:bread:1"));
+        EconomyConfig.get().milestoneRewards.put(200, List.of("minecraft:gold_ingot:1"));
+        EconomyConfig.get().milestoneRewards.put(50, List.of("minecraft:iron_ingot:1"));
+        EconomyConfig.get().milestoneRewards.put(10, List.of("minecraft:bread:1"));
 
         // 120 >= 10 and >=50, but not 200 → highest is 50
         var r120 = check(120.0, 1);
@@ -279,7 +279,7 @@ class DistanceMilestoneHelperTest {
 
     @Test
     void checkMilestones_exactThresholdMatch_achievesMilestone() {
-        ConfigLoader.milestoneRewards.put(100, List.of("minecraft:emerald:1"));
+        EconomyConfig.get().milestoneRewards.put(100, List.of("minecraft:emerald:1"));
         var r = check(100.0, 5);
         assertEquals(100, r.milestoneAchieved);
         assertEquals(1 * 5, r.rewards.get(0).getCount());
@@ -288,7 +288,7 @@ class DistanceMilestoneHelperTest {
     @Test
     void checkMilestones_rewardString_defaultCountAndExplicitCount() {
         // "minecraft:bread" → count defaults to 1; "minecraft:emerald:3" → explicit 3
-        ConfigLoader.milestoneRewards.put(10, List.of("minecraft:bread", "minecraft:emerald:3"));
+        EconomyConfig.get().milestoneRewards.put(10, List.of("minecraft:bread", "minecraft:emerald:3"));
 
         var r = check(10.0, 2);
         assertEquals(2, r.rewards.size());
@@ -303,7 +303,7 @@ class DistanceMilestoneHelperTest {
     @Test
     void checkMilestones_mixedGoodAndBadRewardStrings_onlyGoodContribute_milestoneStillRecorded() {
         // One good, one bad namespace/item, one good — partial success path
-        ConfigLoader.milestoneRewards.put(25, List.of(
+        EconomyConfig.get().milestoneRewards.put(25, List.of(
                 "minecraft:bread:1",
                 "minecraft:nonexistent_item_xyz:10",   // will warn + drop
                 "minecraft:experience_bottle:2"
@@ -326,7 +326,7 @@ class DistanceMilestoneHelperTest {
         // (0 * baseCount), list is non-empty so hasRewards()=true. Unreachable via
         // normal VisitBuffer (records have count>=1), but the math has no early guard.
         // This pins current behavior; if it changes, update vault note.
-        ConfigLoader.milestoneRewards.put(10, List.of("minecraft:bread:1", "minecraft:emerald:1"));
+        EconomyConfig.get().milestoneRewards.put(10, List.of("minecraft:bread:1", "minecraft:emerald:1"));
 
         var r = check(15.0, 0);
         assertEquals(10, r.milestoneAchieved);
@@ -341,7 +341,7 @@ class DistanceMilestoneHelperTest {
 
     @Test
     void checkMilestones_positiveResult_hasRewards_true() {
-        ConfigLoader.milestoneRewards.put(5, List.of("minecraft:bread:1"));
+        EconomyConfig.get().milestoneRewards.put(5, List.of("minecraft:bread:1"));
         var r = check(5.0, 1);
         assertTrue(r.hasRewards());
         assertFalse(r.rewards.isEmpty());
@@ -349,7 +349,7 @@ class DistanceMilestoneHelperTest {
 
     @Test
     void checkMilestones_belowThreshold_evenWithItemsConfigured_returnsNegative() {
-        ConfigLoader.milestoneRewards.put(1000, List.of("minecraft:diamond:1"));
+        EconomyConfig.get().milestoneRewards.put(1000, List.of("minecraft:diamond:1"));
         var r = check(50.0, 10);
         assertEquals(-1, r.milestoneAchieved);
         assertTrue(r.rewards.isEmpty());

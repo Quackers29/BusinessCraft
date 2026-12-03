@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.client.showcase;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.network.packets.ui.ClientTownMapCache;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
@@ -145,7 +145,7 @@ public final class ShowcaseTwoTowns {
                 return;
             }
             Showcase.setActiveTownBlockPos(townA);
-            defaultBorderRadius = ConfigLoader.defaultBorderRadius;
+            defaultBorderRadius = GeneralConfig.get().defaultBorderRadius;
             Town town = findTownAt(level, townA);
             townABoundaryRadius = town != null ? town.getBoundaryRadius() : defaultBorderRadius;
             requiredDistanceBlocks = defaultBorderRadius + townABoundaryRadius;

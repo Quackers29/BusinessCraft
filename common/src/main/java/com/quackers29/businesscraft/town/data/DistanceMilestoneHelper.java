@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.core.ResourceId;
 import java.util.ArrayList;
@@ -11,7 +12,6 @@ import com.mojang.logging.LogUtils;
 
 import net.minecraft.world.item.ItemStack;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.debug.DebugConfig;
 
@@ -52,18 +52,18 @@ public class DistanceMilestoneHelper {
      */
     public static MilestoneResult checkMilestones(double distance, int touristCount) {
         DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING, "MILESTONE CHECK - Starting check for distance: {} blocks, tourists: {}", distance, touristCount);
-        DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING, "MILESTONE CHECK - enableMilestones: {}", ConfigLoader.enableMilestones);
-        DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING, "MILESTONE CHECK - Available milestones: {}", ConfigLoader.milestoneRewards.keySet());
+        DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING, "MILESTONE CHECK - enableMilestones: {}", EconomyConfig.get().milestonesEnabled);
+        DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING, "MILESTONE CHECK - Available milestones: {}", EconomyConfig.get().milestoneRewards.keySet());
         
         // Return empty result if milestones are disabled
-        if (!ConfigLoader.enableMilestones) {
+        if (!EconomyConfig.get().milestonesEnabled) {
             DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING, "Milestones disabled in config, skipping check for distance: {}", distance);
             return new MilestoneResult(distance, -1, new ArrayList<>(), touristCount);
         }
         
         // Find the highest milestone that this distance achieves
         int achievedMilestone = -1;
-        for (int milestoneDistance : ConfigLoader.milestoneRewards.keySet()) {
+        for (int milestoneDistance : EconomyConfig.get().milestoneRewards.keySet()) {
             DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING, "MILESTONE CHECK - Checking milestone: {} blocks, distance >= milestone: {}", 
                             milestoneDistance, distance >= milestoneDistance);
             if (distance >= milestoneDistance && milestoneDistance > achievedMilestone) {
@@ -79,7 +79,7 @@ public class DistanceMilestoneHelper {
         }
         
         // Process rewards for achieved milestone
-        List<String> rewardStrings = ConfigLoader.milestoneRewards.get(achievedMilestone);
+        List<String> rewardStrings = EconomyConfig.get().milestoneRewards.get(achievedMilestone);
         List<ItemStack> rewards = parseRewards(rewardStrings, touristCount);
         
         DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING, "Milestone achieved! Distance: {} blocks, Milestone: {} blocks, Rewards: {}", 
@@ -207,7 +207,7 @@ public class DistanceMilestoneHelper {
      * @return List of milestone distances in ascending order
      */
     public static List<Integer> getMilestoneDistances() {
-        return ConfigLoader.milestoneRewards.keySet().stream()
+        return EconomyConfig.get().milestoneRewards.keySet().stream()
                 .sorted()
                 .toList();
     }
@@ -219,6 +219,6 @@ public class DistanceMilestoneHelper {
      * @return List of reward strings, or empty list if milestone doesn't exist
      */
     public static List<String> getMilestoneRewards(int distance) {
-        return ConfigLoader.milestoneRewards.getOrDefault(distance, new ArrayList<>());
+        return EconomyConfig.get().milestoneRewards.getOrDefault(distance, new ArrayList<>());
     }
 }

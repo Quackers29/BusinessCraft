@@ -1,19 +1,23 @@
 package com.quackers29.businesscraft.util;
 
+import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.testutil.VanillaRegistryExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.block.PlacementRefund;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
 import com.quackers29.businesscraft.testutil.McBootstrap;
+import com.quackers29.businesscraft.testutil.SimpleItemHandlers;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.data.RewardEntry;
 import com.quackers29.businesscraft.town.data.RewardSource;
+import com.quackers29.businesscraft.town.data.TownBufferManager;
 import com.quackers29.businesscraft.town.data.TownPaymentBoard;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -140,6 +144,47 @@ class ItemSafetyRegressionTest {
         assertTrue(board.removeFromBuffer(McIds.id(Items.IRON_INGOT), 70));
 
         assertEquals(30L, board.getBufferStorage().get(McIds.id(Items.IRON_INGOT)));
+    }
+
+    // --- A4: buffer sync marks the town dirty ---
+
+    @Test
+    void A4_bufferSync_marksTownDirtyWhenSlotsChange() {
+        var savedHandlers = PlatformAccess.itemHandlers;
+        PlatformAccess.itemHandlers = new SimpleItemHandlers();
+        try {
+        GeneralConfig.get().defaultStartingPopulation = Math.max(1, GeneralConfig.get().defaultStartingPopulation);
+        Town town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Dirty");
+        TownBufferManager manager = new TownBufferManager(() -> town, () -> { }, t -> { });
+        SimpleContainer hopperView = (SimpleContainer) manager.getBufferHandler();
+        int before = town.getRevision();
+
+        hopperView.setItem(2, new ItemStack(Items.EMERALD, 5));
+
+        assertTrue(town.getRevision() > before, "town must be marked dirty so the buffer is saved");
+        assertEquals(5, town.getPaymentBoard().getBufferStorageSlots().getSlot(2).getCount());
+        } finally {
+            PlatformAccess.itemHandlers = savedHandlers;
+        }
+    }
+
+    @Test
+    void A4_bufferSync_unchangedSlotsDoNotDirtyTheTown() {
+        var savedHandlers = PlatformAccess.itemHandlers;
+        PlatformAccess.itemHandlers = new SimpleItemHandlers();
+        try {
+        Town town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Clean");
+        TownBufferManager manager = new TownBufferManager(() -> town, () -> { }, t -> { });
+        SimpleContainer hopperView = (SimpleContainer) manager.getBufferHandler();
+        int before = town.getRevision();
+
+        hopperView.setItem(0, hopperView.getItem(0).copy());
+        hopperView.setItem(5, ItemStack.EMPTY);
+
+        assertEquals(before, town.getRevision());
+        } finally {
+            PlatformAccess.itemHandlers = savedHandlers;
+        }
     }
 
     // --- A5: NBT and durability are preserved ---

@@ -1,6 +1,5 @@
 package com.quackers29.businesscraft.contract.viewmodel;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.util.BCTimeUtils;
@@ -13,6 +12,9 @@ import java.util.List;
 import java.util.UUID;
 
 public class ContractSummaryViewModelBuilder {
+    public static final int PAGE_SIZE = 20;
+    /** History rows shown before Show All. */
+    public static final int HISTORY_LIMIT = 50;
 
     private static final ThreadLocal<DecimalFormat> PRICE_FORMAT =
             ThreadLocal.withInitial(() -> new DecimalFormat("#,##0.##"));
@@ -39,7 +41,7 @@ public class ContractSummaryViewModelBuilder {
             ServerPlayer player,
             long serverTime) {
 
-        if (pageSize <= 0) pageSize = Math.max(1, ConfigLoader.contractPageSize);
+        if (pageSize <= 0) pageSize = PAGE_SIZE;
         if (page < 0) page = 0;
 
         List<Contract> filtered = filterByTab(allContracts, tab);

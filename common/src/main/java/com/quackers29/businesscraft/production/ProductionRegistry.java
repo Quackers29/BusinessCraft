@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 public class ProductionRegistry {
+    private static final double ESTIMATED_PRICE_PER_EFFORT = 20.0;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(ProductionRegistry.class);
     // Immutable snapshots; a reload publishes new maps, so readers never see a partial one.
     private static volatile Map<String, ProductionRecipe> RECIPES = Map.of();
@@ -89,7 +91,7 @@ public class ProductionRegistry {
         // Calculate for all known outputs
         for (String resourceId : producers.keySet()) {
             float effort = recursiveGetEffort(resourceId, producers, effortCache, visiting);
-            float estimatedPrice = (float) com.quackers29.businesscraft.config.ConfigLoader.estimatedPricePerEffort * effort;
+            float estimatedPrice = (float) ESTIMATED_PRICE_PER_EFFORT * effort;
             estimated.put(resourceId, estimatedPrice);
             efforts.put(resourceId, effort);
 

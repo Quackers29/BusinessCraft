@@ -1,9 +1,10 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
+import com.quackers29.businesscraft.town.data.TouristDestinationLearning;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
@@ -144,13 +145,13 @@ public class RefreshDestinationsPacket implements BCPacket {
                 : townCentrePos;
 
         long tick = serverLevel.getGameTime();
-        platform.getLearnedRoutes().applyDecay(tick, ConfigLoader.touristAutoScoreHalfLifeTicks,
-                ConfigLoader.touristAutoFadeTripMultiplier, ConfigLoader.touristAutoPruneFloor);
+        platform.getLearnedRoutes().applyDecay(tick, TouristConfig.get().scoreHalfLifeTicks(),
+                TouristDestinationLearning.FADE_TRIP_MULTIPLIER, TouristDestinationLearning.PRUNE_FLOOR);
 
         UUID originId = originTown != null ? originTown.getId() : null;
         var valid = new java.util.HashSet<>(TownManager.get(serverLevel).getAllTowns().keySet());
         double total = platform.getLearnedRoutes().totalScoreFor(valid, originId);
-        int show = ConfigLoader.touristAutoMaxLearnedTowns;
+        int show = TouristDestinationLearning.MAX_LEARNED_TOWNS;
         for (var entry : platform.getLearnedRoutes().topRoutes(show, valid, originId)) {
             UUID destId = entry.getKey();
             double score = entry.getValue();

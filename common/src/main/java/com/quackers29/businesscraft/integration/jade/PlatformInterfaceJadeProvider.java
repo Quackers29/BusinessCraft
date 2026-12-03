@@ -1,7 +1,10 @@
 package com.quackers29.businesscraft.integration.jade;
 
+import com.quackers29.businesscraft.town.data.TouristDestinationLearning;
+import com.quackers29.businesscraft.config.VisualizationConfig;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
-import com.quackers29.businesscraft.config.ConfigLoader;
+
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;
@@ -22,11 +25,14 @@ import java.util.Map;
 import java.util.UUID;
 
 public enum PlatformInterfaceJadeProvider implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+
     INSTANCE;
+
+    private static final int MAX_LEARNED_ROUTES = 3;
 
     @Override
     public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
-        if (!ConfigLoader.jadePlatformInterfaceTooltip || !config.get(BusinessCraftJadeIds.PLATFORM_INTERFACE)) {
+        if (!VisualizationConfig.get().jadePlatformInterfaceTooltip || !config.get(BusinessCraftJadeIds.PLATFORM_INTERFACE)) {
             return;
         }
         CompoundTag data = accessor.getServerData();
@@ -66,7 +72,7 @@ public enum PlatformInterfaceJadeProvider implements IBlockComponentProvider, IS
 
     @Override
     public void appendServerData(CompoundTag data, BlockAccessor accessor) {
-        if (!ConfigLoader.jadePlatformInterfaceTooltip) {
+        if (!VisualizationConfig.get().jadePlatformInterfaceTooltip) {
             return;
         }
         BlockEntity be = accessor.getBlockEntity();
@@ -104,11 +110,11 @@ public enum PlatformInterfaceJadeProvider implements IBlockComponentProvider, IS
         if (mode == DestinationMode.AUTO) {
             UUID originId = originTown.getId();
             long tick = serverLevel.getGameTime();
-            platform.getLearnedRoutes().applyDecay(tick, ConfigLoader.touristAutoScoreHalfLifeTicks,
-                    ConfigLoader.touristAutoFadeTripMultiplier, ConfigLoader.touristAutoPruneFloor);
+            platform.getLearnedRoutes().applyDecay(tick, TouristConfig.get().scoreHalfLifeTicks(),
+                    TouristDestinationLearning.FADE_TRIP_MULTIPLIER, TouristDestinationLearning.PRUNE_FLOOR);
             var valid = new java.util.HashSet<>(TownManager.get(serverLevel).getAllTowns().keySet());
             double total = platform.getLearnedRoutes().totalScoreFor(valid, originId);
-            int limit = Math.max(1, ConfigLoader.jadeMaxLearnedRoutesInTooltip);
+            int limit = MAX_LEARNED_ROUTES;
             List<Map.Entry<UUID, Double>> top = platform.getLearnedRoutes().topRoutes(limit, valid, originId);
             List<LearnedRoutesTooltipHelper.LearnedRouteLine> lines = LearnedRoutesTooltipHelper.buildLines(top, total,
                     id -> {

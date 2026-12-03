@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.integration.jade;
 
+import com.quackers29.businesscraft.config.VisualizationConfig;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.town.Town;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -19,7 +19,7 @@ public enum TownInterfaceJadeProvider implements IBlockComponentProvider, IServe
 
     @Override
     public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
-        if (!ConfigLoader.jadeTownInterfaceTooltip || !config.get(BusinessCraftJadeIds.TOWN_INTERFACE)) {
+        if (!VisualizationConfig.get().jadeTownInterfaceTooltip || !config.get(BusinessCraftJadeIds.TOWN_INTERFACE)) {
             return;
         }
         CompoundTag data = accessor.getServerData();
@@ -38,7 +38,7 @@ public enum TownInterfaceJadeProvider implements IBlockComponentProvider, IServe
 
     @Override
     public void appendServerData(CompoundTag data, BlockAccessor accessor) {
-        if (!ConfigLoader.jadeTownInterfaceTooltip) {
+        if (!VisualizationConfig.get().jadeTownInterfaceTooltip) {
             return;
         }
         BlockEntity be = accessor.getBlockEntity();

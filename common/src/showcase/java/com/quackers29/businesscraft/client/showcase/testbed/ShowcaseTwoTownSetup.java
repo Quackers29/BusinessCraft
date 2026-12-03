@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.client.showcase.testbed;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.client.showcase.Showcase;
 import com.quackers29.businesscraft.client.showcase.ShowcaseWorldBuild;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.core.BlockPos;
@@ -33,8 +33,8 @@ public final class ShowcaseTwoTownSetup {
             return false;
         }
         Town townAData = findTownAt(level, townA);
-        int required = ConfigLoader.defaultBorderRadius
-                + (townAData != null ? townAData.getBoundaryRadius() : ConfigLoader.defaultBorderRadius);
+        int required = GeneralConfig.get().defaultBorderRadius
+                + (townAData != null ? townAData.getBoundaryRadius() : GeneralConfig.get().defaultBorderRadius);
         BlockPos townB = townA.offset(required, 0, 0);
         ShowcaseWorldBuild.PlaceAttemptResult b = ShowcaseWorldBuild.placeTownInterfaceLikePlayer(player, level, townB);
         if (!b.blockRemains() || b.townCountAfter() != 2 || b.townIdAtPos() == null) {

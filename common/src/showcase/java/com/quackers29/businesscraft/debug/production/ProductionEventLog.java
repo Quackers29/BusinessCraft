@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.debug.production;
 
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.server.MinecraftServer;
@@ -87,7 +88,7 @@ public final class ProductionEventLog implements ProductionEventListener {
      * {@link #ENABLED_PROPERTY} is true.
      */
     public static void onServerStarted(Path runDirectory) {
-        if (!Boolean.getBoolean(ENABLED_PROPERTY) || isOpen()) {
+        if (!ProductionConfig.get().eventLog || isOpen()) {
             return;
         }
         Path dir = resolveDirectory(runDirectory);
@@ -103,7 +104,7 @@ public final class ProductionEventLog implements ProductionEventListener {
     }
 
     public static Path resolveDirectory(Path runDirectory) {
-        String configured = System.getProperty(DIRECTORY_PROPERTY);
+        String configured = ProductionConfig.get().eventLogDir;
         if (configured != null && !configured.isBlank()) {
             return Path.of(configured);
         }

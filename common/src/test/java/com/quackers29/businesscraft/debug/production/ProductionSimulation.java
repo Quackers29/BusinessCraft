@@ -1,12 +1,15 @@
 package com.quackers29.businesscraft.debug.production;
 
+import com.quackers29.businesscraft.config.ResearchConfig;
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.GeneralConfig;
+import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.client.showcase.ShowcaseProductionLayout;
 import com.quackers29.businesscraft.client.showcase.ShowcaseProductionSeed;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
@@ -86,10 +89,11 @@ public final class ProductionSimulation {
 
         PlatformHelper previousPlatform = PlatformAccess.platform;
         RegistryHelper previousRegistry = PlatformAccess.registry;
-        boolean production = ConfigLoader.productionEnabled;
-        boolean research = ConfigLoader.researchEnabled;
-        boolean contracts = ConfigLoader.contractsEnabled;
-        int border = ConfigLoader.defaultBorderRadius;
+        boolean production = ProductionConfig.get().enabled;
+        boolean research = ResearchConfig.get().enabled;
+        boolean contracts = ContractConfig.get().enabled;
+        boolean eventLog = ProductionConfig.get().eventLog;
+        int border = GeneralConfig.get().defaultBorderRadius;
         Map<String, ?> recipes = copyMap(ProductionRegistry.class, "RECIPES");
         Map<String, ?> estimated = copyMap(ProductionRegistry.class, "ESTIMATED_VALUES");
         Map<String, ?> effort = copyMap(ProductionRegistry.class, "EFFORT_VALUES");
@@ -108,10 +112,11 @@ public final class ProductionSimulation {
             UpgradeRegistry.load();
             BiomeRegistry.load();
 
-            ConfigLoader.productionEnabled = true;
-            ConfigLoader.researchEnabled = true;
-            ConfigLoader.contractsEnabled = true;
-            ConfigLoader.defaultBorderRadius = ShowcaseProductionLayout.BORDER_RADIUS;
+            ProductionConfig.get().enabled = true;
+            ResearchConfig.get().enabled = true;
+            ContractConfig.get().enabled = true;
+            ProductionConfig.get().eventLog = true;
+            GeneralConfig.get().defaultBorderRadius = ShowcaseProductionLayout.BORDER_RADIUS;
 
             BcRandom.reseed(request.seed());
             GlobalMarket.get().reset();
@@ -165,10 +170,11 @@ public final class ProductionSimulation {
             GlobalMarket.get().reset();
             TownManager.clearInstances();
             ContractBoard.clearInstances();
-            ConfigLoader.productionEnabled = production;
-            ConfigLoader.researchEnabled = research;
-            ConfigLoader.contractsEnabled = contracts;
-            ConfigLoader.defaultBorderRadius = border;
+            ProductionConfig.get().enabled = production;
+            ResearchConfig.get().enabled = research;
+            ContractConfig.get().enabled = contracts;
+            ProductionConfig.get().eventLog = eventLog;
+            GeneralConfig.get().defaultBorderRadius = border;
             restoreMap(ProductionRegistry.class, "RECIPES", recipes);
             restoreMap(ProductionRegistry.class, "ESTIMATED_VALUES", estimated);
             restoreMap(ProductionRegistry.class, "EFFORT_VALUES", effort);

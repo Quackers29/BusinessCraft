@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.menu;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.entity.TouristExpiry;
@@ -64,7 +64,7 @@ public final class TouristScreenData {
         tourist.ensurePersonalName();
         int level = tourist.getVillagerData().getLevel();
         double distance = tourist.getTotalDistanceTraveled();
-        int[] thresholds = ConfigLoader.touristLevelDistances;
+        int[] thresholds = TouristConfig.get().levelDistances;
         int meters = (int) Math.round(Math.max(0.0, distance));
         String lookId = tourist.getLookId();
         List<TradeDef> deals = TouristTradeCatalog.forLook(lookId);

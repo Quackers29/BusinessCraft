@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town.components;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.ResearchConfig;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.data.parsers.Effect;
 import com.quackers29.businesscraft.production.UpgradeNode;
@@ -15,6 +16,8 @@ import java.util.*;
 import java.util.function.Supplier;
 
 public class TownUpgradeComponent implements TownComponent {
+    private static final int AI_CHECK_INTERVAL_TICKS = 200;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(TownUpgradeComponent.class);
 
     private final Town town;
@@ -73,7 +76,7 @@ public class TownUpgradeComponent implements TownComponent {
 
             // Research progress logic
             float speedModifier = 1.0f + getModifier("research");
-            float minSpeed = (float) ConfigLoader.researchMinSpeedModifier;
+            float minSpeed = (float) ResearchConfig.get().minSpeedModifier;
             if (speedModifier < minSpeed)
                 speedModifier = minSpeed;
 
@@ -93,7 +96,7 @@ public class TownUpgradeComponent implements TownComponent {
             // The idle clock rides along with the next real change or the shutdown save
             idleTicks += CoarseStep.TICKS;
             if (aiCheckCooldown <= 0) {
-                aiCheckCooldown = ConfigLoader.researchAiCheckIntervalTicks;
+                aiCheckCooldown = AI_CHECK_INTERVAL_TICKS;
 
                 // Update scores
                 Map<String, Float> scores = com.quackers29.businesscraft.town.ai.TownResearchAI
@@ -321,7 +324,7 @@ public class TownUpgradeComponent implements TownComponent {
 
     /** True when adding {@code growth} to the border bonus keeps clear of every other town. */
     public boolean canGrowBorderBy(float growth) {
-        int proposed = ConfigLoader.defaultBorderRadius + Math.max(0, (int) (getModifier(BORDER) + growth));
+        int proposed = GeneralConfig.get().defaultBorderRadius + Math.max(0, (int) (getModifier(BORDER) + growth));
         return boundaryService.checkBorderExpansion(town, proposed, neighbourTowns.get()).isEmpty();
     }
 
