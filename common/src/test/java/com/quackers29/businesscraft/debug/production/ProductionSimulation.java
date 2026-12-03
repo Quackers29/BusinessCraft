@@ -97,6 +97,7 @@ public final class ProductionSimulation {
         Map<String, ?> resources = copyMap(ResourceRegistry.class, "RESOURCES");
         Map<String, List<?>> kits = copyKitMap();
         List<?> globalKits = copyGlobalKits();
+        List<?> tagKits = copyTagKits();
 
         ProductionEventLog log = null;
         try {
@@ -175,6 +176,7 @@ public final class ProductionSimulation {
             restoreMap(ResourceRegistry.class, "RESOURCES", resources);
             restoreKitMap(kits);
             restoreGlobalKits(globalKits);
+            restoreTagKits(tagKits);
             PlatformAccess.platform = previousPlatform;
             PlatformAccess.registry = previousRegistry;
             deleteTree(configDir);
@@ -233,6 +235,14 @@ public final class ProductionSimulation {
 
     private static void restoreKitMap(Map<String, List<?>> saved) {
         RegistryFields.set(BiomeRegistry.class, "GEN_KITS", saved);
+    }
+
+    private static List<?> copyTagKits() {
+        return RegistryFields.get(BiomeRegistry.class, "TAG_KITS");
+    }
+
+    private static void restoreTagKits(List<?> saved) {
+        RegistryFields.set(BiomeRegistry.class, "TAG_KITS", saved);
     }
 
     private static List<?> copyGlobalKits() {

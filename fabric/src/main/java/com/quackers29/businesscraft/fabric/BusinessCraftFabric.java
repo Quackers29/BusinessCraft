@@ -134,6 +134,11 @@ public class BusinessCraftFabric implements ModInitializer {
             com.quackers29.businesscraft.contract.ContractBoard.tickIfAnchor(level);
         });
 
+        // items.csv and biomes.csv may name #tags, which exist only after the datapacks load
+        net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents.TAGS_LOADED.register(
+                (registries, client) -> com.quackers29.businesscraft.config.ConfigLoader
+                        .onTagsLoaded(client ? null : registries));
+
         // Register server lifecycle events to capture server instance
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             FabricModMessages.setServer(server);

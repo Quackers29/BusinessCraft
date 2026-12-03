@@ -108,6 +108,13 @@ public class BusinessCraftForge {
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.addListener(this::onAddReloadListeners);
 
+        // items.csv and biomes.csv may name #tags, which exist only after the datapacks load
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TagsUpdatedEvent event) ->
+                ConfigLoader.onTagsLoaded(
+                        event.getUpdateCause() == net.minecraftforge.event.TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD
+                                ? event.getRegistryAccess()
+                                : null));
+
         // Register server lifecycle events
         MinecraftForge.EVENT_BUS.addListener(this::onServerStopping);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);

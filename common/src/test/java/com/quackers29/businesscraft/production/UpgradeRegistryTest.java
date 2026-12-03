@@ -45,12 +45,12 @@ class UpgradeRegistryTest {
         savedPlatform = PlatformAccess.platform;
         // Install test double before any load() call
         PlatformAccess.platform = new TestPlatformHelper(tempDir);
-        com.quackers29.businesscraft.config.ConfigWarnings.clear();
+        com.quackers29.businesscraft.config.ValidationReport.reset();
     }
 
     @AfterEach
     void tearDown() throws Exception {
-        com.quackers29.businesscraft.config.ConfigWarnings.clear();
+        com.quackers29.businesscraft.config.ValidationReport.reset();
         // Restore platform first
         PlatformAccess.platform = savedPlatform;
         // Restore exact prior NODES contents
@@ -124,7 +124,7 @@ class UpgradeRegistryTest {
         Files.createDirectories(bcDir);
         Path csv = bcDir.resolve("upgrades.csv");
         String custom = "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n"
-                + "mine,cat,Mine,,,d,1,,e:1\n";
+                + "mine,cat,Mine,,,d,1,,stat:e:1\n";
         Files.writeString(csv, custom);
 
         UpgradeRegistry.load();
@@ -180,11 +180,11 @@ class UpgradeRegistryTest {
         Path csv = bcDir.resolve("upgrades.csv");
         String custom =
                 "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n" +
-                "good_one,housing,Good Node,, ,Desc,2.5,iron:5,pop_cap:3\n" +
+                "good_one,housing,Good Node,, ,Desc,2.5,iron:5,stat:pop_cap:3\n" +
                 "bad_short,only,three,fields\n" +                    // <9 columns -> skipped with a warning
-                "weird_minutes,housing,Weird Min,, ,Desc,not_a_float, ,happiness:10\n" +  // bad minutes -> 0
-                ",,Name,, , ,1, ,effect:1\n" +                       // empty id -> skipped with a warning
-                "good_two,farming,Good Two,basic,good_one, ,0,wood:2, \n"; // prereqs + costs + empty effects ok
+                "weird_minutes,housing,Weird Min,, ,Desc,not_a_float, ,stat:happiness:10\n" +  // bad minutes -> 0
+                ",,Name,, , ,1, ,stat:effect:1\n" +                       // empty id -> skipped with a warning
+                "good_two,farming,Good Two,max=3,good_one, ,0,wood:2, \n"; // prereqs + costs + empty effects ok
         Files.writeString(csv, custom);
 
         UpgradeRegistry.load();
@@ -236,7 +236,7 @@ class UpgradeRegistryTest {
         Files.createDirectories(bcDir);
         Files.writeString(csv,
                 "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n" +
-                "only_this,cat,Only,, ,d,3, ,e:1\n");
+                "only_this,cat,Only,, ,d,3, ,stat:e:1\n");
 
         UpgradeRegistry.load();
 
@@ -254,8 +254,8 @@ class UpgradeRegistryTest {
         Path csv = bcDir.resolve("upgrades.csv");
         Files.writeString(csv,
                 "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n" +
-                "multi_prereq,cat,MP,,a;b;c ,d,1, ,e:2\n" +
-                "no_prereq,cat,NP,,,,0,,effect:0\n");
+                "multi_prereq,cat,MP,,a;b;c ,d,1, ,stat:e:2\n" +
+                "no_prereq,cat,NP,,,,0,,stat:effect:0\n");
         UpgradeRegistry.load();
 
         UpgradeNode mp = UpgradeRegistry.get("multi_prereq");
@@ -296,7 +296,7 @@ class UpgradeRegistryTest {
     void load_quotedDescriptionWithComma_doesNotShiftColumns() throws Exception {
         Files.createDirectories(tempDir.resolve("businesscraft"));
         Files.writeString(tempDir.resolve("businesscraft").resolve("upgrades.csv"),
-                UP_HEADER + "quoted,cat,Quoted,,,\"Bigger, better farms\",2.5,wood:5,pop_cap:3\n");
+                UP_HEADER + "quoted,cat,Quoted,,,\"Bigger, better farms\",2.5,wood:5,stat:pop_cap:3\n");
 
         UpgradeRegistry.load();
 
@@ -311,19 +311,19 @@ class UpgradeRegistryTest {
     void load_commentAndBlankLinesAreSkipped() throws Exception {
         Files.createDirectories(tempDir.resolve("businesscraft"));
         Files.writeString(tempDir.resolve("businesscraft").resolve("upgrades.csv"),
-                UP_HEADER + "# === housing ===\n\nn1,cat,One,,,d,1,,pop_cap:1\n   # trailing note\n");
+                UP_HEADER + "# === housing ===\n\nn1,cat,One,,,d,1,,stat:pop_cap:1\n   # trailing note\n");
 
         UpgradeRegistry.load();
 
         assertEquals(1, UpgradeRegistry.getAll().size());
-        assertTrue(com.quackers29.businesscraft.config.ConfigWarnings.all().isEmpty());
+        assertTrue(com.quackers29.businesscraft.config.ValidationReport.current().isClean());
     }
 
     @Test
-    void load_repeatColumnParsedIntoNode() throws Exception {
-        Files.createDirectories(tempDir.resolve("businesscraft"));
-        Files.writeString(tempDir.resolve("businesscraft").resolve("upgrades.csv"),
-                UP_HEADER + "rep,cat,Rep,5:1.1:1.2,,d,1,,pop_cap:1\n");
+    void load_namedRepeatPartsInAnyOrder() throws Exception {
+        writeUpgrades("rep,cat,Rep,benefit=1.2; max=5 ;cost=1.1,,d,1,,stat:pop_cap:1\n"
+                + "inf,cat,Inf,max=infinite,,d,1,,stat:pop_cap:1\n"
+                + "once,cat,Once,,,d,1,,stat:pop_cap:1\n");
 
         UpgradeRegistry.load();
 
@@ -331,5 +331,62 @@ class UpgradeRegistryTest {
         assertEquals(5, n.getMaxRepeats());
         assertEquals(1.1f, n.getCostMultiplier(), 1e-6f);
         assertEquals(1.2f, n.getBenefitMultiplier(), 1e-6f);
+        UpgradeNode inf = UpgradeRegistry.get("inf");
+        assertEquals(-1, inf.getMaxRepeats());
+        assertEquals(1f, inf.getCostMultiplier(), 1e-6f);
+        assertEquals(1f, inf.getBenefitMultiplier(), 1e-6f);
+        assertFalse(UpgradeRegistry.get("once").isRepeatable());
+    }
+
+    @Test
+    void load_badRepeatSkipsTheRowAndReportsIt() throws Exception {
+        List<String> bad = List.of("5:1.1:1.2", "infinite:1.2", "max=infinte", "max=0", "cost=1.2", "max=5;cost=abc",
+                "max=5;max=6", "max=5;speed=2", "max=5;cost=0", "max");
+        StringBuilder rows = new StringBuilder();
+        for (int i = 0; i < bad.size(); i++) {
+            rows.append("n").append(i).append(",cat,N,").append(bad.get(i)).append(",,d,1,,stat:pop_cap:1\n");
+        }
+        writeUpgrades(rows.toString());
+        com.quackers29.businesscraft.config.ValidationReport.reset();
+
+        UpgradeRegistry.load();
+
+        assertTrue(UpgradeRegistry.getAll().isEmpty(), "no bad repeat silently becomes one-shot");
+        assertEquals(bad.size(), com.quackers29.businesscraft.config.ValidationReport.current().errors().size());
+    }
+
+    @Test
+    void load_badEffectOrCostSkipsTheRow() throws Exception {
+        writeUpgrades("typo,cat,N,,,d,1,,stat:pop_cap:1OO\n"
+                + "cost,cat,N,,,d,1,wood:1OO,stat:pop_cap:1\n"
+                + "ok,cat,N,,,d,1,wood:100,stat:pop_cap:1\n");
+        com.quackers29.businesscraft.config.ValidationReport.reset();
+
+        UpgradeRegistry.load();
+
+        assertEquals(1, UpgradeRegistry.getAll().size());
+        assertNotNull(UpgradeRegistry.get("ok"));
+        assertEquals(2, com.quackers29.businesscraft.config.ValidationReport.current().errors().size());
+    }
+
+    @Test
+    void load_oldHeaderLoadsNothingAndSaysToDeleteTheFile() throws Exception {
+        Path csv = tempDir.resolve("businesscraft").resolve("upgrades.csv");
+        Files.createDirectories(csv.getParent());
+        Files.writeString(csv, "node_id,category,display_name,repeat,prereqs,effects\nold,c,Old,,,pop_cap:1\n");
+        com.quackers29.businesscraft.config.ValidationReport.reset();
+
+        UpgradeRegistry.load();
+
+        assertTrue(UpgradeRegistry.getAll().isEmpty());
+        List<String> lines = com.quackers29.businesscraft.config.ValidationReport.current().lines();
+        assertEquals(1, lines.size(), lines.toString());
+        assertTrue(lines.get(0).contains("upgrades.csv") && lines.get(0).contains("Delete " + csv.toFile().getAbsolutePath()),
+                lines.get(0));
+    }
+
+    private void writeUpgrades(String rows) throws IOException {
+        Files.createDirectories(tempDir.resolve("businesscraft"));
+        Files.writeString(tempDir.resolve("businesscraft").resolve("upgrades.csv"), UP_HEADER + rows);
     }
 }

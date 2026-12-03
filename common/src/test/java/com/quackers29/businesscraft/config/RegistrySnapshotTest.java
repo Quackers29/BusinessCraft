@@ -64,6 +64,7 @@ class RegistrySnapshotTest {
         found.add(RegistryFields.get(ProductionRegistry.class, "EFFORT_VALUES"));
         found.add(RegistryFields.get(UpgradeRegistry.class, "NODES"));
         found.add(RegistryFields.get(BiomeRegistry.class, "GEN_KITS"));
+        found.add(RegistryFields.get(BiomeRegistry.class, "TAG_KITS"));
         found.add(RegistryFields.get(BiomeRegistry.class, "GLOBAL_KITS"));
         return found;
     }

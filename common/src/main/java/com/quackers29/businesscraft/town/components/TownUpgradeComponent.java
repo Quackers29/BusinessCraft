@@ -347,8 +347,9 @@ public class TownUpgradeComponent implements TownComponent {
         if (node != null) {
             for (Effect effect : node.getEffects()) {
                 String target = effect.getTarget();
-                // An effect naming another upgrade node raises that node too
-                if (!chain.contains(target) && UpgradeRegistry.get(target) != null) {
+                // grant:<node> raises that node too
+                if (effect.getVerb() == Effect.Verb.GRANT && !chain.contains(target)
+                        && UpgradeRegistry.get(target) != null) {
                     raiseLevel(target, chain);
                 }
             }
@@ -395,6 +396,10 @@ public class TownUpgradeComponent implements TownComponent {
                 continue;
 
             for (Effect effect : node.getEffects()) {
+                // A grant only raises a node. A mistyped grant:<recipe> must not unlock that recipe.
+                if (effect.getVerb() == Effect.Verb.GRANT && UpgradeRegistry.get(effect.getTarget()) == null) {
+                    continue;
+                }
                 float value = node.calculateEffectValue(effect, level);
                 modifiers.merge(effect.getTarget(), value, Float::sum);
             }
