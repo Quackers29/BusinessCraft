@@ -11,6 +11,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Existing worlds keep their own CSV files; delete `productions.csv` and `upgrades.csv` from `config/businesscraft/` to get the new defaults.
 
 #### Changed
+- Farming uses work units instead of making food for free, and `farming_basic` is priced in work units. Every settlement now makes work units from the start; `work_units` (now "Organised Labour") speeds them up and raises the cap. No starting food is added.
+- A work unit recipe fills up to `wu_cap` instead of stalling when one cycle would overshoot it.
+- `upgrades.csv` costs may name `wu`.
 - `pop_cap_upgrade` costs wood only; the 2 tourist arrivals requirement is gone, so a town nobody visits can raise its population cap.
 
 ### Economy mechanics fixes (master plan M2.5, M2.6, M2.9, M2.10)

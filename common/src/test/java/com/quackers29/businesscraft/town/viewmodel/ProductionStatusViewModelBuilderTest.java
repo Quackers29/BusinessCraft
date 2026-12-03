@@ -28,7 +28,7 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         assertEquals("Basic Wheat Farming", farming.getDisplayName());
         assertEquals("Ready", farming.getStatusText());
         assertEquals("Not Started", farming.getProgressText());
-        assertEquals("None", farming.getInputsText());
+        assertEquals("Wu: 1", farming.getInputsText());
         assertEquals("Food: 40", farming.getOutputsText());
         assertEquals("0.0 hours/cycle", farming.getCycleTimeText());
         assertFalse(farming.isActive());

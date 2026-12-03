@@ -112,8 +112,8 @@ class UpgradeRegistryTest {
         UpgradeNode farm = UpgradeRegistry.get("farming_basic");
         assertNotNull(farm);
         assertEquals(1, farm.getCosts().size());
-        assertEquals("food", farm.getCosts().get(0).resourceId);
-        assertEquals(100, farm.getCosts().get(0).amount);
+        assertEquals("wu", farm.getCosts().get(0).resourceId);
+        assertEquals(50, farm.getCosts().get(0).amount);
         // the old hardcoded fallback ids no longer exist
         assertNull(UpgradeRegistry.get("basic_taxes"));
     }

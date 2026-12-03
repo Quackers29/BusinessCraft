@@ -355,12 +355,14 @@ class TownProductionProcessingTest {
 
         tick(6);
         assertEquals(5, town.getWorkUnits());
+        tick(6);
+        assertEquals(7, town.getWorkUnits(), "the second cycle fills the 2 units of room");
         tick(12);
-        assertEquals(5, town.getWorkUnits(), "5 + 5 > wu_cap 7 stalls");
+        assertEquals(7, town.getWorkUnits(), "a full cap stalls");
 
         unlock("use");
         tick(6);
-        assertEquals(2, town.getWorkUnits() , "make stalled, use consumed 3");
+        assertEquals(4, town.getWorkUnits(), "make stalled, use consumed 3");
         assertEquals(1, count("wood"));
     }
 
@@ -570,6 +572,21 @@ class TownProductionProcessingTest {
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         tick(6);
         assertEquals(1, count("wood"));
+    }
+
+    @Test
+    void workUnits_fillUpToTheCap_whenOneCycleMakesMoreThanFits() throws Exception {
+        recipes("labour,Labour," + SIX + ",,,wu:1*pop\n");
+        unlock("labour");
+        town.getUpgrades().addFlatModifier("wu_cap", 20f);
+        town.setPopulation(50);
+
+        tick(6);
+        assertEquals(20, town.getWorkUnits(), "a populous town must not stall on its own output");
+
+        town.addWorkUnits(-5);
+        tick(6);
+        assertEquals(20, town.getWorkUnits());
     }
 
     @Test

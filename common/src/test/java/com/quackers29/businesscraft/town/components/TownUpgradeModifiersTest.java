@@ -199,9 +199,12 @@ class TownUpgradeModifiersTest {
     @Test
     void workUnitNodes_unlockRecipeAndRaiseCap() {
         bundled();
-        up.unlockNode("work_units");
+        up.unlockNode("basic_settlement");
         assertEquals(1f, up.getModifier("work_unit_production"));
-        assertEquals(1000f, up.getModifier("wu_cap"));
+        assertEquals(200f, up.getModifier("wu_cap"));
+        up.unlockNode("work_units");
+        assertEquals(1.25f, up.getModifier("work_unit_production"), 1e-6f);
+        assertEquals(500f, up.getModifier("wu_cap"));
     }
 
     // --- flat modifiers ---

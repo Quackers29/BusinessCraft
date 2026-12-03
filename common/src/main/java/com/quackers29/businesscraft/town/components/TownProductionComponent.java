@@ -394,6 +394,10 @@ public class TownProductionComponent implements TownComponent {
             // Stats keep their fraction as a modifier; everything else is counted in whole units
             long applied = stat ? (long) amount : carry.take(outputKey(recipe, resId), amount);
 
+            if (resId.equals("wu")) {
+                applied = Math.min(applied, workUnitRoom());
+            }
+
             if (resId.equals("pop")) {
                 int add = populationRoom(applied);
                 applied = add;
@@ -675,6 +679,10 @@ public class TownProductionComponent implements TownComponent {
         return recipe.getId() + "|out|" + resourceId;
     }
 
+    private long workUnitRoom() {
+        return Math.max(0L, (long) town.getUpgrades().getModifier("wu_cap") - town.getWorkUnits());
+    }
+
     private int populationRoom(float amount) {
         int add = (int) amount;
         if (add <= 0) {
@@ -735,7 +743,8 @@ public class TownProductionComponent implements TownComponent {
                 }
                 fits = town.getTouristCount() + town.getPendingTouristSpawns() + incoming <= town.getStorageCap(resId);
             } else if (resId.equals("wu")) {
-                fits = town.getWorkUnits() + incoming <= town.getUpgrades().getModifier("wu_cap");
+                // A big town makes more in one cycle than the cap holds, so any room is enough
+                fits = workUnitRoom() > 0;
             } else if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resId) != null) {
                 fits = town.getStockService().fits(resId, incoming, town.getInTransitResourceCount(resId));
             } else {

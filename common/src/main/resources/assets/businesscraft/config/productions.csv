@@ -2,7 +2,7 @@ prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs
 population_maintenance,Food Consumption,0.4,food:1*pop,,
 population_growth,Natural Population Growth,0.6,,happiness>60;surplus:food;pop<pop_cap,pop:1
 tourism,Tourist Generation,0.2,,,tourist:1
-farming,Basic Wheat Farming,0.02,,,food:40
+farming,Basic Wheat Farming,0.02,wu:1,,food:40
 woodcutting,Woodcutting,0.05,,,wood:50
 sawmill,Sawmill,0.01,wu:20;wood:25;money:1,wood>min,planks:100
 taxes,Taxes,0.4,,,money:1*pop
