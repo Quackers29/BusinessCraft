@@ -42,6 +42,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 ### Tourist System (`com.quackers29.businesscraft.entity`)
 - `TouristEntity` — ride extension, expiry, origin/destination tracking
 - **Looks**: datapack `tourist_looks` + layered textures (`docs/TOURIST_MODELS.md`)
+- **Trades**: `config/businesscraft/tourist_trades.csv`, loaded by `TouristTradeCatalog`; the server sends the resolved rows in the tourist menu open data (`TouristScreenData`)
 - **Movement**: effectively stationary on foot in 0.9 (player transport required)
 
 ### Platform & Transport
@@ -52,8 +53,15 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - Vehicles are adapters in `compat/vehicle/VehicleBoardingRegistry` (minecart, boat, Create seated contraptions; Create is reflective and optional). A loader can register its own adapter or Create method signature
 
 ### UI & Supporting Systems
-- UI framework (tabbed town screen, grid lists, modals) rendering server-built view models
+- UI framework (tabbed town screen, grid lists, modals) rendering server-built view models; colours come from `UiTheme`
+- Town map: `TownMapModal` wires `TownMapState` (layout, camera, selection, projection, hit tests; unit tested), `TownMapRenderer` and `TownMapInputHandler`
 - Network layer (platform/town/storage/UI packets), debug system (`DebugConfig`), data helpers
+
+## Loader boundaries
+- **Automation**: `TownInterfaceEntity` is a vanilla `WorldlyContainer`; its face rules are the only definition of what goes in and out. Loaders only register access to it (Forge: `TownInterfaceItemCapability` via `AttachCapabilitiesEvent`; Fabric: `ItemStorage.SIDED`). No loader subclasses the block entity, and common APIs expose no capability types.
+- **Claim buffer**: the loader handler from `ItemHandlerHelper#createBufferHandler` holds no stacks; it reads and writes the town's `SlotBasedStorage` through `TownBufferManager`.
+- **Dev-only code**: release JARs are built from the `main` sourceSets. The showcase harness and the production telemetry (`debug/production`) live in `common/src/showcase` and plug in through `ServiceLoader` hooks (`DevShowcaseHooks`, `ProductionTelemetry`) that do nothing when no implementation is present.
+- **World rendering**: each loader builds a `RenderHelper.WorldRenderContextRecord` after translucent blocks and passes it to the common renderers. No reflection or stage strings.
 
 ## Architecture Principles
 - Common-first (all logic in `common/`)

@@ -277,10 +277,6 @@
     maxLearnedRoutesInTooltip = 3
 
 [debug]
-    # CSV of production, research, and contract stage changes. Off by default.
-    productionEventLog = false
-    # Directory for that CSV. Empty uses <server run dir>/businesscraft-debug
-    productionEventLogDir = ""
     # Client ticks between data requests while the F4 town debug overlay is open
     overlayRefreshTicks = 20
     # Pixels the F4 town debug overlay moves per mouse wheel notch

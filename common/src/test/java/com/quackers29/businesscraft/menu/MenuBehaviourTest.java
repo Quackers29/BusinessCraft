@@ -4,9 +4,14 @@ import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.MenuTypeHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.init.CommonModMenuTypes;
+import java.util.List;
+import java.util.ArrayList;
+import com.quackers29.businesscraft.entity.TouristTradeCatalog.TradeDef;
 import com.quackers29.businesscraft.testutil.BareWorld;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.SimpleItemHandlers;
+import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.data.TownBufferManager;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -20,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -99,6 +105,26 @@ class MenuBehaviourTest {
         assertTrue(menu.slots.subList(0, 18).stream().noneMatch(slot -> slot.hasItem()));
     }
 
+    /** MA.20: a partial shift-click out of the live buffer view lands in, and dirties, the town. */
+    @Test
+    void aPartialShiftClickFromTheBufferIsRecordedOnTheTown() {
+        Town town = new Town(UUID.randomUUID(), TOWN, "Claims");
+        town.getPaymentBoard().getBufferStorageSlots().setSlot(0, new ItemStack(Items.BREAD, 10));
+        for (int i = 0; i < inventory.items.size(); i++) {
+            inventory.setItem(i, new ItemStack(Items.DIRT, 64));
+        }
+        inventory.setItem(9, new ItemStack(Items.BREAD, 60));
+        TownBufferManager buffer = new TownBufferManager(() -> town, () -> { }, t -> { });
+        PaymentBoardMenu menu = new PaymentBoardMenu(1, inventory, buffer.getBufferHandler());
+        int before = town.getRevision();
+
+        menu.quickMoveStack(player, 0);
+
+        assertEquals(6, town.getPaymentBoard().getBufferStorageSlots().getSlot(0).getCount());
+        assertEquals(64, inventory.getItem(9).getCount());
+        assertTrue(town.getRevision() > before);
+    }
+
     @Test
     void menusReadTheTownPositionFromTheirOpeningData() {
         assertEquals(TOWN, new TradeMenu(1, inventory, posData(TOWN)).getTownBlockPos());
@@ -118,7 +144,7 @@ class MenuBehaviourTest {
     @Test
     void theClientTouristMenuShowsTheOpeningSnapshot() {
         TouristScreenData data = new TouristScreenData("Home", "Away", false, "Hiker", "Look", "Sam", "default",
-                new int[] { 100, 500 }, 3, 70_000, 5, 120, 600, true);
+                new int[] { 100, 500 }, 3, 70_000, 5, 120, 600, true, java.util.List.of());
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         data.write(buf);
 
@@ -134,5 +160,26 @@ class MenuBehaviourTest {
         assertFalse(menu.anyTown());
         assertTrue(menu.quickMoveStack(player, 0).isEmpty());
         assertFalse(menu.clickMenuButton(player, 0), "the client never trades on its own");
+    }
+
+    @Test
+    void theClientTouristMenuShowsOnlyTheSyncedRows_andKeepsAllMaskBits() {
+        List<TradeDef> rows = new ArrayList<>();
+        for (int i = 1; i <= 31; i++) {
+            rows.add(new TradeDef("server" + i, Items.BREAD, i, Items.TORCH, 1, 1, 0.05f, "Torch " + i, "detail"));
+        }
+        int used = (1 << 30) | (1 << 15) | 1;
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        new TouristScreenData("Home", "Away", false, "Pilgrim", "Desert Guide", "Sam", "desert_guide",
+                new int[] { 500 }, 1, 10, used, 0, 0, true, rows).write(buf);
+
+        TouristMenu menu = new TouristMenu(1, inventory, buf);
+
+        assertEquals(rows, menu.deals(), "no tourist_trades.csv is loaded here");
+        assertEquals(used, menu.usesMask());
+        // vanilla sends data slots as signed shorts
+        menu.setData(TouristMenu.DATA_USES, (short) (used & 0xFFFF));
+        menu.setData(TouristMenu.DATA_USES_HI, (short) (used >>> 16));
+        assertEquals(used, menu.usesMask());
     }
 }

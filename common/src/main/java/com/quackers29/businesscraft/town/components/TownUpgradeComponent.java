@@ -245,7 +245,7 @@ public class TownUpgradeComponent implements TownComponent {
         this.researchProgress = 0;
         this.researchSaveTicks = 0;
         this.idleTicks = 0;
-        com.quackers29.businesscraft.debug.production.ProductionEvents.researchStarted(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().researchStarted(
                 town, nodeId, currentLevel + 1, paid);
 
         // Notification
@@ -278,7 +278,7 @@ public class TownUpgradeComponent implements TownComponent {
                 displayName += " " + newLevel;
             }
 
-            com.quackers29.businesscraft.debug.production.ProductionEvents.researchCompleted(
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().researchCompleted(
                     town, nodeId, newLevel);
             unlockNode(nodeId); // Increments level
             currentResearchNode = null;
@@ -351,7 +351,7 @@ public class TownUpgradeComponent implements TownComponent {
         upgradeLevels.put(nodeId, lvl + 1);
         unlockedNodes.add(nodeId);
         if (!town.isLoading()) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.upgradeLevel(town, nodeId, lvl + 1);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().upgradeLevel(town, nodeId, lvl + 1);
         }
 
         // Check for chained unlocks (Upgrade unlocking another Upgrade)
@@ -359,8 +359,9 @@ public class TownUpgradeComponent implements TownComponent {
         if (node != null) {
             for (Effect effect : node.getEffects()) {
                 String target = effect.getTarget();
-                // An effect naming another upgrade node raises that node too
-                if (!chain.contains(target) && UpgradeRegistry.get(target) != null) {
+                // grant:<node> raises that node too
+                if (effect.getVerb() == Effect.Verb.GRANT && !chain.contains(target)
+                        && UpgradeRegistry.get(target) != null) {
                     raiseLevel(target, chain);
                 }
             }
@@ -407,6 +408,10 @@ public class TownUpgradeComponent implements TownComponent {
                 continue;
 
             for (Effect effect : node.getEffects()) {
+                // A grant only raises a node. A mistyped grant:<recipe> must not unlock that recipe.
+                if (effect.getVerb() == Effect.Verb.GRANT && UpgradeRegistry.get(effect.getTarget()) == null) {
+                    continue;
+                }
                 float value = node.calculateEffectValue(effect, level);
                 modifiers.merge(effect.getTarget(), value, Float::sum);
             }
@@ -430,7 +435,7 @@ public class TownUpgradeComponent implements TownComponent {
         if (radius != publishedBorder) {
             int before = publishedBorder;
             publishedBorder = radius;
-            com.quackers29.businesscraft.debug.production.ProductionEvents.border(town, before, radius);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().border(town, before, radius);
         }
     }
 

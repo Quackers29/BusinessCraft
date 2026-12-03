@@ -163,12 +163,27 @@ public class TownProductionComponent implements TownComponent {
         }
     }
 
+    /**
+     * Call once per town tick, after the recipes. Progress creeps without marking the town, so
+     * while any recipe advances the save is flagged at a coarse interval.
+     */
+    public void markProgressForSave() {
+        if (!progressAdvanced) {
+            return;
+        }
+        progressAdvanced = false;
+        if (++progressSaveTicks >= PROGRESS_SAVE_INTERVAL_TICKS) {
+            progressSaveTicks = 0;
+            town.markSaveNeeded();
+        }
+    }
+
     private void transitionStall(String recipeId, String reason) {
         String previous = stallState.get(recipeId);
         if (reason == null) {
             if (previous != null) {
                 stallState.remove(recipeId);
-                com.quackers29.businesscraft.debug.production.ProductionEvents.recipeStall(
+                com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeStall(
                         town, recipeId, previous, null);
             }
             return;
@@ -177,7 +192,7 @@ public class TownProductionComponent implements TownComponent {
             return;
         }
         stallState.put(recipeId, reason);
-        com.quackers29.businesscraft.debug.production.ProductionEvents.recipeStall(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeStall(
                 town, recipeId, previous, reason);
     }
 
@@ -285,7 +300,7 @@ public class TownProductionComponent implements TownComponent {
                         }
                     }
 
-                    com.quackers29.businesscraft.debug.production.ProductionEvents.recipeCompleted(
+                    com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeCompleted(
                             town, recipe.getId(), produced.values().stream().mapToLong(Long::longValue).sum(),
                             consumed, produced);
                     currentProgress = 0f;
@@ -400,7 +415,7 @@ public class TownProductionComponent implements TownComponent {
             outputUnits += applied;
         }
 
-        com.quackers29.businesscraft.debug.production.ProductionEvents.recipeCompleted(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeCompleted(
                 town, recipe.getId(), outputUnits, consumed, produced);
         town.markDirty();
     }

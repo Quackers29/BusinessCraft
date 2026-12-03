@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.production;
 
-import com.quackers29.businesscraft.config.ConfigWarnings;
+import com.quackers29.businesscraft.config.ValidationReport;
 import com.quackers29.businesscraft.data.parsers.Condition;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -17,10 +17,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** ProductionRegistry.load(): install of the bundled file and parsing of the mixed inputs column. */
+/** ProductionRegistry.load(): install of the bundled file, the typed columns and the header check. */
 class ProductionRegistryLoadTest {
 
-    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,outputs\n";
+    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
 
     @TempDir
     Path tempDir;
@@ -71,7 +71,7 @@ class ProductionRegistryLoadTest {
 
     @Test
     void existingFile_isNotOverwritten() throws Exception {
-        String custom = HEADER + "only,Only,1,,food:1\n";
+        String custom = HEADER + "only,Only,1,,,food:1\n";
         env.writeCsv("productions.csv", custom);
 
         ProductionRegistry.load();
@@ -82,7 +82,7 @@ class ProductionRegistryLoadTest {
 
     @Test
     void simpleRecipe_resourceInputsAndOutputs() throws Exception {
-        ProductionRecipe r = loadOne("sawmill,Sawmill,0.5,wood:4,planks:16", "sawmill");
+        ProductionRecipe r = loadOne("sawmill,Sawmill,0.5,wood:4,,planks:16", "sawmill");
 
         assertEquals("Sawmill", r.getDisplayName());
         assertEquals(0.5f, r.getBaseCycleTimeMinutes(), 1e-6f);
@@ -95,10 +95,10 @@ class ProductionRegistryLoadTest {
     }
 
     @Test
-    void conditionsMixedIntoInputsColumn_areSplitOut() throws Exception {
-        ProductionRecipe r = loadOne("growth,Growth,0.6,happiness:>60;surplus:food;pop:<pop_cap,pop:1", "growth");
+    void conditionsColumn_isReadSeparatelyFromInputs() throws Exception {
+        ProductionRecipe r = loadOne("growth,Growth,0.6,wood:25,happiness>60;surplus:food;pop<pop_cap,pop:1", "growth");
 
-        assertTrue(r.getInputs().isEmpty());
+        assertEquals(List.of("wood"), r.getInputs().stream().map(a -> a.resourceId).toList());
         List<Condition> c = r.getConditions();
         assertEquals(3, c.size());
         assertEquals("happiness", c.get(0).getTarget());
@@ -112,40 +112,67 @@ class ProductionRegistryLoadTest {
     }
 
     @Test
-    void explicitOperatorOnResource_isCondition_notInput() throws Exception {
-        ProductionRecipe r = loadOne("mill,Mill,1,wu:20;wood:25;wood:>min;money:1,planks:100", "mill");
+    void popInInputs_isAConsumedCost_notACondition() throws Exception {
+        ProductionRecipe r = loadOne("draft,Draft,1,pop:5,,wu:1", "draft");
 
-        assertEquals(List.of("wu", "wood", "money"), r.getInputs().stream().map(a -> a.resourceId).toList());
-        assertEquals(1, r.getConditions().size());
-        assertEquals("wood", r.getConditions().get(0).getTarget());
-        assertEquals("min", r.getConditions().get(0).getValue());
+        assertEquals("pop", r.getInputs().get(0).resourceId);
+        assertTrue(r.getConditions().isEmpty());
     }
 
     @Test
-    void globalModifierMin_addsGreaterThanConditionForEveryResourceInput() throws Exception {
-        ProductionRecipe r = loadOne("g,G,1,wood:25;food:2;min,planks:1", "g");
+    void oldStyleTokens_skipTheRowWithAnError_soNoRecipeRunsWithoutItsCondition() throws Exception {
+        env.writeCsv("productions.csv", HEADER
+                + "a,A,1,wood:25;wood:>min,,planks:1\n"
+                + "b,B,1,wood:25;min,,planks:1\n"
+                + "c,C,1,,happiness:>60,pop:1\n"
+                + "d,D,1,,happiness>60:x,pop:1\n"
+                + "ok,Ok,1,wood:25,wood>min,planks:1\n");
+        ValidationReport.reset();
 
-        assertEquals(2, r.getInputs().size());
-        assertEquals(2, r.getConditions().size());
-        for (Condition c : r.getConditions()) {
-            assertEquals(">", c.getOperator());
-            assertEquals("min", c.getValue());
-        }
-        assertEquals("wood", r.getConditions().get(0).getTarget());
-        assertEquals("food", r.getConditions().get(1).getTarget());
+        ProductionRegistry.load();
+
+        assertEquals(1, ProductionRegistry.getAll().size());
+        assertEquals(4, ValidationReport.current().errors().size(), ValidationReport.current().lines().toString());
     }
 
     @Test
-    void globalModifierPercentAndExcess() throws Exception {
-        ProductionRecipe pct = loadOne("p,P,1,wood:5;10%,planks:1", "p");
-        assertEquals("10%", pct.getConditions().get(0).getValue());
-        ProductionRecipe exc = loadOne("x,X,1,wood:5;Excess,planks:1", "x");
-        assertEquals("Excess", exc.getConditions().get(0).getValue());
+    void oldFiveColumnFile_loadsNothingAndSaysToDeleteIt() throws Exception {
+        env.writeCsv("productions.csv", "prod_id,display_name,base_cycle_time_minutes,inputs,outputs\n"
+                + "farm,Farm,1,,food:1\n");
+        ValidationReport.reset();
+
+        ProductionRegistry.load();
+
+        assertTrue(ProductionRegistry.getAll().isEmpty());
+        assertEquals(1, ValidationReport.current().errors().size());
+        assertTrue(ValidationReport.current().lines().get(0).contains("to regenerate the bundled default"));
+    }
+
+    @Test
+    void headerWithBomAndTrailingCommas_isAccepted() throws Exception {
+        env.writeCsv("productions.csv", "\uFEFF" + HEADER.trim() + ",,\nfarm,Farm,1,,,food:1,,\n");
+        ValidationReport.reset();
+
+        ProductionRegistry.load();
+
+        assertNotNull(ProductionRegistry.get("farm"));
+        assertTrue(ValidationReport.current().isClean(), ValidationReport.current().lines().toString());
+    }
+
+    @Test
+    void extraColumnFromAnUnquotedComma_isAnError() throws Exception {
+        env.writeCsv("productions.csv", HEADER + "q,Mill, big,2,wood:1,,planks:2\n");
+        ValidationReport.reset();
+
+        ProductionRegistry.load();
+
+        assertTrue(ProductionRegistry.getAll().isEmpty());
+        assertTrue(ValidationReport.current().lines().get(0).contains("expected 6 columns, found 7"));
     }
 
     @Test
     void expressionAmounts_keepExpressionAndZeroNumericAmount() throws Exception {
-        ProductionRecipe r = loadOne("tax,Tax,0.4,food:1*pop,money:2*pop*happiness", "tax");
+        ProductionRecipe r = loadOne("tax,Tax,0.4,food:1*pop,,money:2*pop*happiness", "tax");
 
         ResourceAmount in = r.getInputs().get(0);
         assertEquals("1*pop", in.amountExpression);
@@ -155,23 +182,23 @@ class ProductionRegistryLoadTest {
 
     @Test
     void outputAliases_populationAndTouristCount() throws Exception {
-        ProductionRecipe r = loadOne("a,A,1,,population:1;tourist_count:2", "a");
+        ProductionRecipe r = loadOne("a,A,1,,,population:1;tourist_count:2", "a");
         assertEquals("pop", r.getOutputs().get(0).resourceId);
         assertEquals("tourist", r.getOutputs().get(1).resourceId);
     }
 
     @Test
     void multipleOutputs_andEmptyOutputsAllowed() throws Exception {
-        env.writeCsv("productions.csv", HEADER + "two,Two,1,,food:1;wood:2\neat,Eat,1,food:1,\n");
+        env.writeCsv("productions.csv", HEADER + "two,Two,1,,,food:1;wood:2\neat,Eat,1,food:1,,\n");
         ProductionRegistry.load();
         assertEquals(2, ProductionRegistry.get("two").getOutputs().size());
         assertTrue(ProductionRegistry.get("eat").getOutputs().isEmpty());
-        assertTrue(ConfigWarnings.all().isEmpty(), ConfigWarnings.all().toString());
+        assertTrue(ValidationReport.current().isClean(), ValidationReport.current().lines().toString());
     }
 
     @Test
     void quotedDisplayNameWithComma_keepsColumnsAligned() throws Exception {
-        ProductionRecipe r = loadOne("q,\"Mill, big\",2,wood:1,planks:2", "q");
+        ProductionRecipe r = loadOne("q,\"Mill, big\",2,wood:1,,planks:2", "q");
         assertEquals("Mill, big", r.getDisplayName());
         assertEquals(2f, r.getBaseCycleTimeMinutes(), 1e-6f);
         assertEquals("planks", r.getOutputs().get(0).resourceId);
@@ -179,19 +206,19 @@ class ProductionRegistryLoadTest {
 
     @Test
     void commentAndBlankLinesSkipped_shortRowDroppedWithWarning() throws Exception {
-        env.writeCsv("productions.csv", HEADER + "# note\n\nok,Ok,1,,food:1\nshort,Short,1\n");
+        env.writeCsv("productions.csv", HEADER + "# note\n\nok,Ok,1,,,food:1\nshort,Short,1\n");
         ProductionRegistry.load();
 
         assertEquals(1, ProductionRegistry.getAll().size());
-        assertEquals(1, ConfigWarnings.all().size());
-        assertTrue(ConfigWarnings.all().get(0).contains("line 5"));
+        assertEquals(1, ValidationReport.current().issues().size());
+        assertTrue(ValidationReport.current().lines().get(0).contains("line 5"));
     }
 
     @Test
     void reload_replacesPreviousRecipes() throws Exception {
-        env.writeCsv("productions.csv", HEADER + "one,One,1,,food:1\n");
+        env.writeCsv("productions.csv", HEADER + "one,One,1,,,food:1\n");
         ProductionRegistry.load();
-        env.writeCsv("productions.csv", HEADER + "two,Two,1,,food:1\n");
+        env.writeCsv("productions.csv", HEADER + "two,Two,1,,,food:1\n");
         ProductionRegistry.load();
         assertNull(ProductionRegistry.get("one"));
         assertNotNull(ProductionRegistry.get("two"));
@@ -199,7 +226,7 @@ class ProductionRegistryLoadTest {
 
     @Test
     void estimatedValuesCalculatedFromLoadedRecipes() throws Exception {
-        env.writeCsv("productions.csv", HEADER + "farm,Farm,2,,food:4\n");
+        env.writeCsv("productions.csv", HEADER + "farm,Farm,2,,,food:4\n");
         ProductionRegistry.load();
         // effort = cycle / yield = 0.5 min per unit, price = 20 * effort
         assertEquals(0.5f, ProductionRegistry.getEffort("food"), 1e-6f);

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *   - otherwise → exponential: baseValue * (benefitMult ^ (level-1))
  *
  * The method is public and depends only on Effect (plain data) + int level + the
- * node's parsed benefitMultiplier. No registries, no Level, no Town, no static
+ * node's benefitMultiplier. No registries, no Level, no Town, no static
  * config — pure logic.
  *
  * Documentation:
@@ -28,8 +28,7 @@ class UpgradeNodeTest {
     // --- helpers to construct a node with a specific benefit multiplier via repeatConfig ---
 
     private UpgradeNode nodeWithBenefitMult(float mult) {
-        // repeatConfig format: "count:costMult:benefitMult" (we only care about benefit segment)
-        String repeat = "1:1:" + mult;
+        RepeatSpec repeat = new RepeatSpec(1, 1f, mult);
         List<String> prereqs = Collections.emptyList();
         List<Effect> effects = Collections.emptyList();
         return new UpgradeNode("test_node", "test", "Test Node", repeat, prereqs, "desc", effects);
@@ -39,21 +38,17 @@ class UpgradeNodeTest {
         // No benefit segment or 1.0 → linear
         List<String> prereqs = Collections.emptyList();
         List<Effect> effects = Collections.emptyList();
-        return new UpgradeNode("lin", "cat", "Linear", "1", prereqs, "desc", effects);
+        return new UpgradeNode("lin", "cat", "Linear", RepeatSpec.ONCE, prereqs, "desc", effects);
     }
 
     private UpgradeNode nodeWithExplicitLinear() {
         List<String> prereqs = Collections.emptyList();
         List<Effect> effects = Collections.emptyList();
-        return new UpgradeNode("lin2", "cat", "Linear2", "1:1:1.0", prereqs, "desc", effects);
+        return new UpgradeNode("lin2", "cat", "Linear2", RepeatSpec.parse("max=1;cost=1;benefit=1.0"), prereqs, "desc", effects);
     }
 
     private Effect effect(float value) {
-        return new Effect("some_target", value, false);
-    }
-
-    private Effect effectPercent(float value) {
-        return new Effect("pct_target", value, true);
+        return Effect.stat("some_target", value);
     }
 
     // --- happy paths ---
@@ -145,14 +140,6 @@ class UpgradeNodeTest {
     }
 
     @Test
-    void calculateEffectValue_isPercentageFlag_doesNotAffectNumericResult() {
-        UpgradeNode node = nodeLinearDefault();
-        // isPercentage true vs false with same value must return identical scaled number
-        assertEquals(12.0f, node.calculateEffectValue(effectPercent(3.0f), 4), 1e-6f);
-        assertEquals(12.0f, node.calculateEffectValue(effect(3.0f), 4), 1e-6f);
-    }
-
-    @Test
     void calculateEffectValue_benefitMultiplierVeryCloseToOne_usesExponentialPath() {
         // The epsilon check: abs(mult - 1.0) > 0.0001 triggers exponential even for "almost 1"
         UpgradeNode node = nodeWithBenefitMult(1.0002f);
@@ -165,7 +152,7 @@ class UpgradeNodeTest {
         // border_expansion is 5:2:2 with effects border:2 and a bare unlock.
         // Level 3 used to turn the unlock 1 into 1 * 2^(3-1) = 4, which divided the recipe time by 4.
         UpgradeNode node = nodeWithBenefitMult(2.0f);
-        Effect unlock = new Effect("border_expansion_production", 1.0f, false, true);
+        Effect unlock = Effect.unlock("border_expansion_production");
         Effect border = effect(2.0f);
 
         assertEquals(1.0f, node.calculateEffectValue(unlock, 1), 1e-6f);
@@ -181,7 +168,7 @@ class UpgradeNodeTest {
     @Test
     void calculateEffectValue_unlock_doesNotMultiplyByLevelOnLinearPath() {
         UpgradeNode node = nodeLinearDefault();
-        Effect unlock = new Effect("farming", 1.0f, false, true);
+        Effect unlock = Effect.grant("farming");
         assertEquals(0.0f, node.calculateEffectValue(unlock, 0), 1e-6f);
         assertEquals(1.0f, node.calculateEffectValue(unlock, 1), 1e-6f);
         assertEquals(1.0f, node.calculateEffectValue(unlock, 4), 1e-6f);
@@ -189,9 +176,9 @@ class UpgradeNodeTest {
 
     @Test
     void calculateEffectValue_explicitValueOne_stillCompounds() {
-        // "border:1" is a number, not a bare unlock. Only the bare name stays put.
+        // "stat:border:1" is a number, not an unlock. Only unlock and grant stay put.
         UpgradeNode node = nodeWithBenefitMult(2.0f);
-        Effect numericOne = new Effect("border", 1.0f, false, false);
+        Effect numericOne = Effect.stat("border", 1.0f);
         assertEquals(4.0f, node.calculateEffectValue(numericOne, 3), 1e-6f);
     }
 }

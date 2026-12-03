@@ -120,8 +120,6 @@ public class PaymentBoardClaimPacket implements BCPacket {
                                 }
 
                                 if (inventoryFull) {
-                                    // Notify town block entity that buffer has changed due to overflow
-                                    townInterfaceEntity.onTownBufferChanged();
                                     player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
                                             droppedSome
                                                     ? "Inventory and buffer storage full - some items were dropped at your feet"
@@ -132,8 +130,7 @@ public class PaymentBoardClaimPacket implements BCPacket {
                             // Mark town as dirty for saving
                             town.markDirty();
 
-                            // Notify town block entity that buffer has changed
-                            townInterfaceEntity.onTownBufferChanged();
+                            townInterfaceEntity.setChanged();
 
                             // Send updated payment board data to client
                             var rewards = town.getPaymentBoard().getUnclaimedRewards();

@@ -1,16 +1,14 @@
 package com.quackers29.businesscraft.production;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.config.ConfigWarnings;
 import com.quackers29.businesscraft.config.CsvConfig;
+import com.quackers29.businesscraft.config.ValidationReport;
 import com.quackers29.businesscraft.data.parsers.DataParser;
 import com.quackers29.businesscraft.data.parsers.Effect;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.File;
-import java.io.IOException;
 import java.util.*;
 
 public class UpgradeRegistry {
@@ -18,75 +16,54 @@ public class UpgradeRegistry {
     /** Immutable snapshot; a reload publishes a new map, so readers never see a partial one. */
     private static volatile Map<String, UpgradeNode> NODES = Map.of();
     private static final String UPGRADES_FILE = "upgrades.csv";
+    private static final String HEADER = "node_id,category,display_name,repeat,prereq_nodes,benefit_description,"
+            + "research_minutes,required_items,effects";
 
     public static void load() {
         Map<String, UpgradeNode> loaded = new HashMap<>();
-        File file = CsvConfig.ensureInstalled(PlatformAccess.platform.getConfigDirectory(), UPGRADES_FILE);
+        ValidationReport report = ValidationReport.current();
 
-        try {
-            // node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects
-            for (CsvConfig.Row row : CsvConfig.readRows(file)) {
-                String[] parts = row.columns();
-                if (parts.length < 9) {
-                    ConfigWarnings.warn(UPGRADES_FILE, row.lineNumber(),
-                            "expected 9 columns, found " + parts.length + "; row skipped");
-                    continue;
-                }
+        for (CsvConfig.Row row : CsvConfig.readTable(PlatformAccess.platform.getConfigDirectory(), UPGRADES_FILE,
+                HEADER, 9)) {
+            String[] parts = row.columns();
+            String id = parts[0];
+            String category = parts[1];
+            String name = parts[2];
+            String desc = parts[5];
+            String minutesRaw = parts[6];
+
+            if (id.isEmpty()) {
+                report.error(UPGRADES_FILE, row.lineNumber(), "empty node_id; row skipped");
+                continue;
+            }
+            if (loaded.containsKey(id)) {
+                report.warning(UPGRADES_FILE, row.lineNumber(),
+                        "duplicate node_id '" + id + "'; later row replaces the earlier one");
+            }
+
+            float minutes = 0;
+            if (!minutesRaw.isEmpty()) {
                 try {
-                    String id = parts[0];
-                    String category = parts[1];
-                    String name = parts[2];
-                    String repeat = parts[3];
-                    String prereqsRaw = parts[4];
-                    String desc = parts[5];
-                    String minutesRaw = parts[6];
-                    String costsRaw = parts[7];
-                    String effectsRaw = parts[8];
-
-                    if (id.isEmpty()) {
-                        ConfigWarnings.warn(UPGRADES_FILE, row.lineNumber(), "empty node_id; row skipped");
-                        continue;
-                    }
-                    if (loaded.containsKey(id)) {
-                        ConfigWarnings.warn(UPGRADES_FILE, row.lineNumber(),
-                                "duplicate node_id '" + id + "'; later row replaces the earlier one");
-                    }
-
-                    List<String> prereqs = new ArrayList<>();
-                    for (String p : prereqsRaw.split(";")) {
-                        if (!p.trim().isEmpty())
-                            prereqs.add(p.trim());
-                    }
-
-                    List<Effect> effects = DataParser.parseEffects(effectsRaw);
-
-                    float minutes = 0;
-                    try {
-                        if (!minutesRaw.isEmpty())
-                            minutes = Float.parseFloat(minutesRaw);
-                    } catch (NumberFormatException e) {
-                        ConfigWarnings.warn(UPGRADES_FILE, row.lineNumber(),
-                                "invalid research minutes '" + minutesRaw + "' for " + id + "; using 0");
-                    }
-                    List<ResourceAmount> costs = DataParser.parseResources(costsRaw);
-                    long wantedCosts = java.util.Arrays.stream(costsRaw.split(";")).filter(t -> !t.trim().isEmpty())
-                            .count();
-                    if (costs.size() != wantedCosts) {
-                        ConfigWarnings.warn(UPGRADES_FILE, row.lineNumber(),
-                                "required_items '" + costsRaw + "' of " + id + " are not all in resource:amount form");
-                    }
-
-                    UpgradeNode node = new UpgradeNode(id, category, name, repeat, prereqs, desc, effects);
-                    node.setRequirements(minutes, costs);
-                    loaded.put(id, node);
-
-                    LOGGER.info("Registered upgrade node: {}", id);
-                } catch (Exception e) {
-                    ConfigWarnings.warn(UPGRADES_FILE, row.lineNumber(), "could not parse row: " + e);
+                    minutes = DataParser.number(minutesRaw, "research_minutes");
+                } catch (IllegalArgumentException e) {
+                    report.warning(UPGRADES_FILE, row.lineNumber(),
+                            "invalid research minutes '" + minutesRaw + "' for " + id + "; using 0");
                 }
             }
-        } catch (IOException e) {
-            LOGGER.error("Failed to load {}", UPGRADES_FILE, e);
+
+            try {
+                RepeatSpec repeat = RepeatSpec.parse(parts[3]);
+                List<String> prereqs = DataParser.tokens(parts[4]);
+                List<ResourceAmount> costs = DataParser.parseFixedResources(parts[7]);
+                List<Effect> effects = DataParser.parseEffects(parts[8]);
+
+                UpgradeNode node = new UpgradeNode(id, category, name, repeat, prereqs, desc, effects);
+                node.setRequirements(minutes, costs);
+                loaded.put(id, node);
+                LOGGER.info("Registered upgrade node: {}", id);
+            } catch (IllegalArgumentException e) {
+                report.error(UPGRADES_FILE, row.lineNumber(), id + ": " + e.getMessage() + "; row skipped");
+            }
         }
         NODES = Collections.unmodifiableMap(loaded);
     }

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
@@ -36,7 +37,7 @@ public class TradingViewModelBuilder {
         String currencyName = "Emeralds";
         Item currencyItem = Items.EMERALD;
         try {
-            ResourceLocation currencyLoc = new ResourceLocation(ConfigLoader.currencyItem);
+            ResourceLocation currencyLoc = BCIds.parse(ConfigLoader.currencyItem);
             Item item = BuiltInRegistries.ITEM.get(currencyLoc);
             if (item != Items.AIR) {
                 currencyName = item.getDescription().getString();

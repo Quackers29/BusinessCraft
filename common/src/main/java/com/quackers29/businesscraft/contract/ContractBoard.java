@@ -84,9 +84,9 @@ public class ContractBoard {
         markDirty();
         if (contract instanceof SellContract sc) {
             com.quackers29.businesscraft.town.Town issuer = town(sc.getIssuerTownId());
-            com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                     issuer, sc.getIssuerTownName(), sc.getIssuerTownId().toString(),
-                    com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_LISTED,
+                    com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.LISTED,
                     sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                     "", "");
         }
@@ -108,10 +108,10 @@ public class ContractBoard {
         markDirty();
         if (existing instanceof SellContract sc && !sc.isCompleted()) {
             com.quackers29.businesscraft.town.Town issuer = town(sc.getIssuerTownId());
-            String type = sc.isExpired() && sc.getWinningTownId() == null
-                    ? com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_EXPIRED
-                    : com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_CANCELLED;
-            com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+            com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage type = sc.isExpired() && sc.getWinningTownId() == null
+                    ? com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.EXPIRED
+                    : com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.CANCELLED;
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                     issuer, sc.getIssuerTownName(),
                     sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                     type, sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
@@ -428,9 +428,9 @@ public class ContractBoard {
 
         sc.extendExpiry(deliveryDuration);
         String destTownName = sc.getWinningTownName() != null ? sc.getWinningTownName() : "Unknown";
-        com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                 sellerTown, sellerTown.getName(), sellerTown.getId().toString(),
-                com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_COURIER_DISPATCHED,
+                com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.COURIER_DISPATCHED,
                 sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                 sc.getWinningTownId() == null ? courierId.toString() : sc.getWinningTownId().toString(),
                 destTown == null ? destTownName : destTown.getName());
@@ -519,10 +519,10 @@ public class ContractBoard {
                                             * 60000L));
 
                             markDirty();
-                            com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+                            com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                                     winnerTown, winnerTown.getName(),
                                     highestBidder.toString(),
-                                    com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_WON,
+                                    com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.WON,
                                     sc.getId().toString(), sc.getResourceId(), sc.getQuantity(),
                                     sc.getQuantity() == 0 ? 0 : highestBid / sc.getQuantity(),
                                     sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
@@ -563,10 +563,10 @@ public class ContractBoard {
 
                     sc.extendExpiry(smDuration);
 
-                    com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+                    com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                             seller, seller == null ? sc.getIssuerTownName() : seller.getName(),
                             sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
-                            com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_COURIER_DISPATCHED,
+                            com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.COURIER_DISPATCHED,
                             sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                             SellContract.SNAIL_MAIL_UUID.toString(), "snail_mail");
 
@@ -653,10 +653,10 @@ public class ContractBoard {
                 buyerTown.addResource(sc.getResourceId(), amountRemaining);
             }
         }
-        com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                 buyerTown, buyerTown == null ? "" : buyerTown.getName(),
                 sc.getWinningTownId().toString(),
-                com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_DELIVERED,
+                com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.DELIVERED,
                 sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
                 sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                 sellerTown == null ? sc.getIssuerTownName() : sellerTown.getName());
@@ -742,9 +742,9 @@ public class ContractBoard {
                 }
 
                 markDirty();
-                com.quackers29.businesscraft.debug.production.ProductionEvents.contract(
+                com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                         bidderTown, bidderTown.getName(), bidderTown.getId().toString(),
-                        com.quackers29.businesscraft.debug.production.ProductionEvent.CONTRACT_BID,
+                        com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.BID,
                         sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), roundedAmount / Math.max(1L, sc.getQuantity()),
                         sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                         sellerTown == null ? sc.getIssuerTownName() : sellerTown.getName());
