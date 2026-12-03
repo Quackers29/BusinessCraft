@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.showcase;
 
+import com.quackers29.businesscraft.ui.modal.specialized.BCModalInventoryScreen;
 import com.quackers29.businesscraft.block.TownInterfaceBlock;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.entity.TouristEntity;
@@ -96,7 +97,8 @@ public final class ShowcaseNavigator {
             }
             return null;
         }
-        if (step.startsWith("wait-for-screen:") || step.startsWith("wait-for-popup:")) {
+        if (step.startsWith("wait-for-screen:") || step.startsWith("wait-for-popup:")
+                || step.startsWith("wait-for-trade-offer:")) {
             return null;
         }
         if (step.startsWith("open-tourist:")) {
@@ -162,6 +164,11 @@ public final class ShowcaseNavigator {
             }
             return tab.equals(town.getTabPanel().getActiveTabId());
         }
+        if (step.startsWith("wait-for-trade-offer:")) {
+            // Met once the server's offers have arrived and the row is selected
+            return minecraft.screen instanceof BCModalInventoryScreen trade
+                    && trade.showcaseSelectOffer(Integer.parseInt(step.split(":")[1]));
+        }
         if (step.startsWith("wait-for-contracts:")) {
             return minecraft.screen instanceof ContractBoardScreen board && board.showcaseHasAuctionContracts();
         }
@@ -189,7 +196,7 @@ public final class ShowcaseNavigator {
         if (step.startsWith("wait-for-screen:") || step.startsWith("wait-tab:")
                 || step.startsWith("wait-for-popup:") || step.startsWith("wait-for-contracts:")
                 || step.startsWith("wait-for-platforms:") || step.startsWith("wait-for-platform-block:")
-                || step.startsWith("wait-for-production-tooltip:")) {
+                || step.startsWith("wait-for-production-tooltip:") || step.startsWith("wait-for-trade-offer:")) {
             String[] parts = step.split(":");
             String timeout = parts.length >= 3 ? parts[2] : parts.length == 2 ? parts[1] : "";
             if (!timeout.isEmpty()) {
@@ -208,7 +215,7 @@ public final class ShowcaseNavigator {
         return step.startsWith("wait-for-screen:") || step.startsWith("wait-tab:")
                 || step.startsWith("wait-for-popup:") || step.startsWith("wait-for-contracts:")
                 || step.startsWith("wait-for-platforms:") || step.startsWith("wait-for-platform-block:")
-                || step.startsWith("wait-for-production-tooltip:");
+                || step.startsWith("wait-for-production-tooltip:") || step.startsWith("wait-for-trade-offer:");
     }
 
     private static boolean pressButton(Minecraft minecraft, String id, String label) {

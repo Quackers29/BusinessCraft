@@ -4,12 +4,15 @@ import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
+import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.slf4j.Logger;
@@ -108,6 +111,38 @@ public final class ShowcaseSetup {
             boolean enabled = step.equals("setup:trading-on");
             server.execute(() -> EconomyConfig.get().tradingEnabled = enabled);
         }
+        if (step.equals("setup:trade-stock")) {
+            server.execute(() -> seedTradeStock(server, townPos));
+        }
+        if (step.equals("setup:trade-input")) {
+            server.execute(() -> fillTradeInput(server));
+        }
         return null;
+    }
+
+    /** Stock for the town to sell, money for it to buy with, and emeralds for the player. */
+    private static void seedTradeStock(MinecraftServer server, BlockPos townPos) {
+        if (!(server.overworld().getBlockEntity(townPos) instanceof TownInterfaceEntity townInterface)
+                || townInterface.getTown() == null) {
+            LOGGER.warn("Showcase setup: no town to stock at {}", townPos);
+            return;
+        }
+        Town town = townInterface.getTown();
+        town.addResource("wood", 240);
+        town.addResource("food", 128);
+        town.addResource("iron", 40);
+        town.addResource(TownStockService.emeraldId(), 500);
+        townInterface.setChanged();
+        server.getPlayerList().getPlayers()
+                .forEach(player -> player.getInventory().add(new ItemStack(Items.EMERALD, 64)));
+    }
+
+    private static void fillTradeInput(MinecraftServer server) {
+        server.getPlayerList().getPlayers().forEach(player -> {
+            if (player.containerMenu instanceof TradeMenu menu) {
+                menu.getInputSlot().set(new ItemStack(Items.BREAD, 32));
+                menu.broadcastChanges();
+            }
+        });
     }
 }
