@@ -20,7 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvents;
 
@@ -227,7 +226,7 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
             ContractSummaryViewModel vm = contracts.get(i);
 
             // Col 0: Icon with tooltip
-            ItemStack icon = getResourceIcon(vm.getResourceId());
+            ItemStack icon = getResourceIcon(vm.getIconItemId());
             long quantity = vm.getQuantity();
             String tooltip = buildContractTooltip(vm);
 
@@ -313,43 +312,10 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
         return sb.toString();
     }
 
-    /**
-     * Phase 5: Get resource icon from resource ID (used by view-model).
-     */
-    private ItemStack getResourceIcon(String resourceId) {
-        if (resourceId == null || resourceId.isEmpty()) {
-            return new ItemStack(Items.BARRIER);
-        }
-
-        // Look up resource from ResourceRegistry dynamically
-        ItemStack stack;
-        com.quackers29.businesscraft.economy.ResourceType resourceType =
-                com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId);
-
-        if (resourceType != null) {
-            // Get the canonical item for this resource
-            Item item = com.quackers29.businesscraft.mc.McIds.item(resourceType.getCanonicalItemId());
-            if (item != null && item != Items.AIR) {
-                stack = new ItemStack(item);
-            } else {
-                stack = new ItemStack(Items.BARRIER);
-            }
-        } else {
-            // Try direct item lookup as fallback
-            try {
-                ResourceLocation loc = BCIds.parse(resourceId);
-                net.minecraft.world.item.Item item = BuiltInRegistries.ITEM.get(loc);
-                if (item != Items.AIR) {
-                    stack = new ItemStack(item);
-                } else {
-                    stack = new ItemStack(Items.BARRIER);
-                }
-            } catch (Exception e) {
-                stack = new ItemStack(Items.BARRIER);
-            }
-        }
-
-        return stack;
+    /** The icon the server chose, or a barrier when it had none. */
+    private ItemStack getResourceIcon(String iconItemId) {
+        Item item = iconItemId.isEmpty() ? Items.AIR : BuiltInRegistries.ITEM.get(BCIds.parse(iconItemId));
+        return new ItemStack(item == Items.AIR ? Items.BARRIER : item);
     }
 
     // Legacy methods removed - tooltip/details now built from view-model

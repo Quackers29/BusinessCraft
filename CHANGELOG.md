@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Viewer-scoped town screens (master plan M2.15, MA.10, MA.13)
+
+#### Changed
+- Town view-models (resources, overview, trading, production, upgrades) are sent only to players with a screen of that town open, not to everyone nearby. Opening another town's trade screen no longer picks up a neighbour's prices.
+
+#### Fixed
+- Notoriety ranks and resource icons are worked out by the server, so a client whose config or `items.csv` differs from the server's shows the server's values. The trade screen prices each item by its unit value (a block worth nine units is quoted as nine).
+- Production and research progress now moves on open screens (refreshed every second).
+- Research priority scores keep updating while a research is running.
+- Screens read exact numbers from the server instead of re-parsing display text, so large Work Unit stocks are no longer rounded (`1.2K`) in the Resources list, and contract delivery progress turns green when complete.
+
 ### Honest Production, Upgrades and Resources screens (master plan M2.11 to M2.14)
 
 #### Fixed

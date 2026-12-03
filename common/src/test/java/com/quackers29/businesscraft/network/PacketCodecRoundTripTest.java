@@ -229,11 +229,11 @@ class PacketCodecRoundTripTest {
             // Entry 1: unknown item
             buf.writeResourceLocation(new ResourceLocation("businesscraft", "missing_crop"));
             new TownResourceViewModel.ResourceDisplayInfo(
-                    "Ghost", "10", "+1/hr", "0", "100", "10%", "", "OK", false, false, List.of("Bonus")).toBytes(buf);
+                    "Ghost", "10", 10L, "+1/hr", "0", "100", "10%", "", "OK", false, false, List.of("Bonus")).toBytes(buf);
             // Entry 2: valid item
             buf.writeResourceLocation(new ResourceLocation("minecraft", "wheat"));
             new TownResourceViewModel.ResourceDisplayInfo(
-                    "Wheat", "42", "+5/hr", "-2/hr", "200", "21%", "+3", "Surplus", false, false, List.of("Farm +1")).toBytes(buf);
+                    "Wheat", "42", 42L, "+5/hr", "-2/hr", "200", "21%", "+3", "Surplus", false, false, List.of("Farm +1")).toBytes(buf);
             buf.writeUtf("1 resource");
             buf.writeUtf("Healthy");
             buf.writeUtf("Growing");
@@ -631,7 +631,7 @@ class PacketCodecRoundTripTest {
         addSample(m, ResourceViewModelSyncPacket.class,
                 () -> {
                     var info = new TownResourceViewModel.ResourceDisplayInfo(
-                            "Wheat", "120", "+6/hr", "-2/hr", "500", "24%", "+10", "Surplus",
+                            "Wheat", "1.2K", 1234L, "+6/hr", "-2/hr", "500", "24%", "+10", "Surplus",
                             false, false, List.of("Granary +50"));
                     var vm = new TownResourceViewModel(
                             Map.of(McIds.id(Items.WHEAT), info), "1 resource", "Healthy", "Growing", 14L, 5L, 20L);
@@ -652,6 +652,7 @@ class PacketCodecRoundTripTest {
                     assertNotNull(ib);
                     assertEquals(ia.getDisplayName(), ib.getDisplayName());
                     assertEquals(ia.getCurrentAmount(), ib.getCurrentAmount());
+                    assertEquals(ia.getAmount(), ib.getAmount());
                     assertEquals(ia.getActiveEffects(), ib.getActiveEffects());
                 });
 
@@ -723,10 +724,11 @@ class PacketCodecRoundTripTest {
                     var vm = new TownInterfaceViewModel(
                             "Oakville", "Plains", "Balanced Hamlet",
                             "10/20", "3/6", "85%", "4/10",
+                            new TownInterfaceViewModel.Figures(10, 20, 3, 6, 84.6f, 4, 10),
                             TownInterfaceViewModel.Status.NORMAL,
                             TownInterfaceViewModel.Status.NORMAL,
                             TownInterfaceViewModel.Status.WARNING,
-                            true, false, 42, 12345.5, 18.0f,
+                            true, false, 42, 12345.5, 18.0f, "Known · 12.3km",
                             "", "3 waiting", "2 recent");
                     return new TownInterfaceViewModelSyncPacket(POS_A, vm);
                 },
@@ -738,6 +740,8 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getBiomeFormatted(), vb.getBiomeFormatted());
                     assertEquals(va.getPopulationDisplay(), vb.getPopulationDisplay());
                     assertEquals(va.getWorkUnitsStatus(), vb.getWorkUnitsStatus());
+                    assertEquals(va.getFigures(), vb.getFigures());
+                    assertEquals(va.getNotorietyDisplay(), vb.getNotorietyDisplay());
                     assertEquals(va.isSpawningEnabled(), vb.isSpawningEnabled());
                     assertEquals(va.getTotalTouristsArrived(), vb.getTotalTouristsArrived());
                     assertEquals(va.getTotalTouristDistance(), vb.getTotalTouristDistance(), 1e-6);
@@ -749,7 +753,9 @@ class PacketCodecRoundTripTest {
                     var info = new TradingViewModel.TradingResourceInfo(
                             "food", "Food", "100/500", 100f, 500f, 1.5f, "1.5E",
                             true, true, "Available", "Click to trade");
-                    var vm = new TradingViewModel(Map.of("food", info), "Emeralds", "Just now");
+                    var vm = new TradingViewModel(Map.of("food", info),
+                            Map.of("minecraft:bread", new TradingViewModel.ItemQuote("food", 1.5f)),
+                            "Emeralds", "Just now");
                     return new TradingViewModelSyncPacket(vm);
                 },
                 (a, b) -> {
@@ -758,13 +764,14 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getCurrencyName(), vb.getCurrencyName());
                     assertEquals(va.getLastUpdatedText(), vb.getLastUpdatedText());
                     assertEquals(va.getResourceInfo(), vb.getResourceInfo());
+                    assertEquals(va.getItemQuotes(), vb.getItemQuotes());
                 });
 
         addSample(m, ContractListSyncPacket.class,
                 () -> {
                     var summary = new ContractSummaryViewModel(
-                            UUID_A, "sell", "food", 50L, UUID_B, "Oakville",
-                            "2m", "80E", "Open", "1.6E", true, false, false, false);
+                            UUID_A, "sell", "food", "minecraft:bread", 50L, UUID_B, "Oakville",
+                            "2m", "80E", "Open", "1.6E", 80f, true, false, false, false);
                     return new ContractListSyncPacket(
                             "auction", List.of(summary), 0, 20, 1, false, 123456L);
                 },
@@ -777,6 +784,8 @@ class PacketCodecRoundTripTest {
                     assertEquals(a.getServerCurrentTime(), b.getServerCurrentTime());
                     assertEquals(1, b.getContracts().size());
                     assertEquals(a.getContracts().get(0).getContractId(), b.getContracts().get(0).getContractId());
+                    assertEquals(80f, b.getContracts().get(0).getHighestBid());
+                    assertEquals("minecraft:bread", b.getContracts().get(0).getIconItemId());
                 });
 
         addSample(m, ContractDetailSyncPacket.class,
@@ -785,7 +794,7 @@ class PacketCodecRoundTripTest {
                             UUID_A, "sell", "food", 50, UUID_B, "Oakville",
                             "2m", "80E", "Open", "1.6E", "Today", "Tomorrow",
                             null, "CourierBob", "Riverside", "Tooltip",
-                            "Riverside", "10E", "80E",
+                            "Riverside", "10E", "80E", 80f, 12L,
                             true, false, false, false, false,
                             List.of(new ContractDetailViewModel.BidDisplayInfo("Riverside", "80E", true)));
                     return new ContractDetailSyncPacket(detail, 987654L);
@@ -793,6 +802,8 @@ class PacketCodecRoundTripTest {
                 (a, b) -> {
                     assertEquals(a.getServerCurrentTime(), b.getServerCurrentTime());
                     assertEquals(a.getDetail().getContractId(), b.getDetail().getContractId());
+                    assertEquals(80f, b.getDetail().getHighestBid());
+                    assertEquals(12L, b.getDetail().getDeliveredAmount());
                     assertEquals(a.getDetail().getDeliveryProgressDisplay(), b.getDetail().getDeliveryProgressDisplay());
                     assertEquals(a.getDetail().getCourierName(), b.getDetail().getCourierName());
                     assertEquals(a.getDetail().getBids(), b.getDetail().getBids());

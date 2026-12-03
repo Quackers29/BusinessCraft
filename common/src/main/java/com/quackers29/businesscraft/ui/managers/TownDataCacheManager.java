@@ -218,22 +218,10 @@ public class TownDataCacheManager {
         return (vm != null) ? vm.getTotalTouristDistance() : 0.0;
     }
 
-    /**
-     * Replaced by TownInterfaceViewModel.getHappinessDisplay() /
-     * getHappinessStatus()
-     * Returning raw float for compatibility where needed, parsed from display if
-     * possible or 50f
-     */
+    /** Town happiness, 0-100; 50 before the first view-model arrives. */
     public float getCachedHappiness() {
         var vm = getInterfaceViewModel();
-        if (vm != null) {
-            try {
-                String disp = vm.getHappinessDisplay().replace("%", "").trim();
-                return Float.parseFloat(disp);
-            } catch (Exception e) {
-            }
-        }
-        return 50f;
+        return (vm != null) ? vm.getFigures().happiness() : 50f;
     }
 
     public String getCachedBiome() {
@@ -256,16 +244,7 @@ public class TownDataCacheManager {
 
     public float getCachedPopulationCap() {
         var vm = getInterfaceViewModel();
-        if (vm != null) {
-            try {
-                String disp = vm.getPopulationDisplay(); // "5/10"
-                if (disp.contains("/")) {
-                    return Float.parseFloat(disp.split("/")[1].trim());
-                }
-            } catch (Exception e) {
-            }
-        }
-        return 10f; // Default cap
+        return (vm != null) ? vm.getFigures().populationCap() : 10f;
     }
 
     /**

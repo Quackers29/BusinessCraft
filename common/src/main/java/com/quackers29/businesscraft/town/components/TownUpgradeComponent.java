@@ -50,6 +50,8 @@ public class TownUpgradeComponent implements TownComponent {
     }
 
     private int aiCheckCooldown = 0;
+    /** Ticks until the scores shown beside running research are recalculated. */
+    private int scoreRefreshCooldown = 0;
     private long idleTicks = 0;
     /** Ticks between persistence marks while research is advancing. */
     private static final int RESEARCH_SAVE_INTERVAL_TICKS = 100;
@@ -74,6 +76,13 @@ public class TownUpgradeComponent implements TownComponent {
                 return;
             }
 
+            // Nothing is picked while research runs, but players still read the scores
+            if (scoreRefreshCooldown <= 0) {
+                scoreRefreshCooldown = AI_CHECK_INTERVAL_TICKS;
+                refreshAiScores();
+            }
+            scoreRefreshCooldown -= CoarseStep.TICKS;
+
             // Research progress logic
             researchProgress += getResearchSpeed() * CoarseStep.MINUTES;
 
@@ -93,11 +102,7 @@ public class TownUpgradeComponent implements TownComponent {
             if (aiCheckCooldown <= 0) {
                 aiCheckCooldown = AI_CHECK_INTERVAL_TICKS;
 
-                // Update scores
-                Map<String, Float> scores = com.quackers29.businesscraft.town.ai.TownResearchAI
-                        .calculatePriorities(town);
-                this.aiScores.clear();
-                this.aiScores.putAll(scores);
+                Map<String, Float> scores = refreshAiScores();
 
                 // Pick best
                 String nextNode = com.quackers29.businesscraft.town.ai.TownResearchAI.selectBestResearch(town, scores,
@@ -109,6 +114,13 @@ public class TownUpgradeComponent implements TownComponent {
             }
             aiCheckCooldown -= CoarseStep.TICKS;
         }
+    }
+
+    private Map<String, Float> refreshAiScores() {
+        Map<String, Float> scores = com.quackers29.businesscraft.town.ai.TownResearchAI.calculatePriorities(town);
+        aiScores.clear();
+        aiScores.putAll(scores);
+        return scores;
     }
 
     /** Research minutes earned per real minute: the town's own speed, floored, times the global dial. */
@@ -250,6 +262,7 @@ public class TownUpgradeComponent implements TownComponent {
         this.currentResearchNode = nodeId;
         this.researchProgress = 0;
         this.researchSaveTicks = 0;
+        this.scoreRefreshCooldown = 0;
         this.idleTicks = 0;
         com.quackers29.businesscraft.api.ProductionTelemetry.get().researchStarted(
                 town, nodeId, currentLevel + 1, paid);

@@ -16,7 +16,7 @@ import net.minecraft.core.BlockPos;
 import java.util.List;
 import java.util.function.Consumer;
 
-public class TradeMenu extends AbstractContainerMenu {
+public class TradeMenu extends AbstractContainerMenu implements TownViewMenu {
     // Constants for the number of slots
     private static final int INVENTORY_SIZE = 2; // 1 input slot, 1 output slot
     public static final int SLOT_INPUT = 0;
@@ -190,5 +190,9 @@ public class TradeMenu extends AbstractContainerMenu {
     public BlockPos getTownBlockPos() {
         return this.townBlockPos;
     }
-    
-} 
+
+    @Override
+    public BlockPos getViewedTownPos() {
+        return getTownBlockPos();
+    }
+}

@@ -2,6 +2,8 @@ package com.quackers29.businesscraft.contract.viewmodel;
 
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.SellContract;
+import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.util.BCTimeUtils;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -118,6 +120,7 @@ public class ContractSummaryViewModelBuilder {
                 contract.getId(),
                 contract.getType(),
                 "unknown",
+                "",
                 0,
                 contract.getIssuerTownId(),
                 contract.getIssuerTownName(),
@@ -125,6 +128,7 @@ public class ContractSummaryViewModelBuilder {
                 "N/A",
                 "Unknown",
                 "N/A",
+                0f,
                 false,
                 false,
                 contract.getExpiryTime() < serverTime,
@@ -161,6 +165,7 @@ public class ContractSummaryViewModelBuilder {
                 contractId,
                 "sell",
                 resourceId,
+                iconItemId(resourceId),
                 quantity,
                 issuerTownId,
                 issuerTownName,
@@ -168,11 +173,17 @@ public class ContractSummaryViewModelBuilder {
                 highestBidDisplay,
                 statusDisplay,
                 priceDisplay,
+                highestBid,
                 canBid,
                 canAcceptCourier,
                 isExpired,
                 isDelivered
         );
+    }
+
+    private static String iconItemId(String resourceId) {
+        ResourceId item = TownStockService.itemIdFor(resourceId);
+        return item == null ? "" : item.toString();
     }
 
     private static String calculateStatus(SellContract sc) {

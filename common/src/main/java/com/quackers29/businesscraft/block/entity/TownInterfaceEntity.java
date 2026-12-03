@@ -17,6 +17,7 @@ import com.quackers29.businesscraft.contract.SellContract;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
+import com.quackers29.businesscraft.town.viewmodel.TownViewers;
 import com.quackers29.businesscraft.town.viewmodel.ViewModelPushGate;
 import com.quackers29.businesscraft.util.SyncCoalescer;
 import com.quackers29.businesscraft.util.LoadedBlockEntities;
@@ -108,7 +109,6 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 public class TownInterfaceEntity extends BlockEntity
         implements MenuProvider, BlockEntityTicker<TownInterfaceEntity>, WorldlyContainer {
     private static final int SLOT_SYNC_INTERVAL_TICKS = 10;
-    private static final double MENU_SYNC_RADIUS = 64.0;
 
     private final Object itemHandler = PlatformAccess.getItemHandlers()
             .createFilteredItemStackHandler(1, TownInputSlot::accepts, this::setChanged);
@@ -124,6 +124,7 @@ public class TownInterfaceEntity extends BlockEntity
     private ITownDataProvider townDataProvider;
 
     private final ViewModelPushGate viewModelPushGate = new ViewModelPushGate();
+    private final TownViewers townViewers = new TownViewers();
     /** Holds back client syncs while items drain through slot 0. */
     private final SyncCoalescer slotSync = new SyncCoalescer();
     /** Platform revision last sent to clients in a block update. */
@@ -160,7 +161,7 @@ public class TownInterfaceEntity extends BlockEntity
         }
     }
 
-    public void updateInterfaceVM() {
+    private void updateInterfaceVM() {
         Town town = getTown();
         if (town != null) {
             com.quackers29.businesscraft.town.viewmodel.TownInterfaceViewModel vm = com.quackers29.businesscraft.town.viewmodel.TownInterfaceViewModelBuilder.build(town, this);
@@ -189,11 +190,10 @@ public class TownInterfaceEntity extends BlockEntity
     }
 
     /**
-     * Builds and sends every view-model to one player, dirty or not. Periodic builds are skipped
-     * while nobody is around, so a player opening the screen needs a fresh set.
+     * Builds and sends every view-model to one viewer, dirty or not. Nothing is built while nobody
+     * views the town, so a player opening a screen needs a fresh set.
      */
-    public void syncAllTownVMsTo(ServerPlayer player) {
-        if (level == null || level.isClientSide() || player == null) return;
+    private void syncAllTownVMsTo(ServerPlayer player) {
         updateAllTownVMs();
         BlockPos pos = getBlockPos();
         for (Class<?> type : new Class<?>[] { TownResourceViewModel.class, ProductionStatusViewModel.class,
@@ -204,81 +204,77 @@ public class TownInterfaceEntity extends BlockEntity
                 PlatformAccess.getNetworkMessages().sendToPlayer(packet, player);
             }
         }
+        syncTradingViewModelToPlayer(player);
     }
 
-    public void syncAllDirtyTownVMsToPlayers() {
-        if (level == null || level.isClientSide()) return;
+    /** Sends newcomers a full set and keeps progress moving for everyone still viewing. */
+    private void syncViewers(ServerLevel serverLevel) {
+        List<ServerPlayer> viewers = viewers(serverLevel);
+        for (ServerPlayer player : townViewers.takeNewcomers(viewers, ServerPlayer::getUUID,
+                player -> player.containerMenu)) {
+            syncAllTownVMsTo(player);
+        }
+        if (townViewers.takeProgressRefresh(serverLevel.getGameTime(), !viewers.isEmpty())) {
+            updateProductionVM();
+            updateUpgradeVM();
+            syncAllDirtyTownVMsToViewers();
+        }
+    }
+
+    private List<ServerPlayer> viewers(ServerLevel serverLevel) {
+        return TownViewers.of(serverLevel.players(), player -> player.containerMenu, getBlockPos());
+    }
+
+    private void syncAllDirtyTownVMsToViewers() {
         if (!(level instanceof ServerLevel serverLevel)) return;
 
         BlockPos pos = getBlockPos();
+        List<ServerPlayer> viewers = viewers(serverLevel);
 
         vmCache.syncAllDirty(vm -> {
             Object packet = viewModelPacket(pos, vm);
             if (packet != null) {
-                Object toSend = packet;
-                for (ServerPlayer player : serverLevel.players()) {
-                    if (shouldSyncTo(player, pos)) {
-                        PlatformAccess.getNetworkMessages().sendToPlayer(toSend, player);
-                    }
+                for (ServerPlayer player : viewers) {
+                    PlatformAccess.getNetworkMessages().sendToPlayer(packet, player);
                 }
             }
         });
     }
 
-public ViewModelCache getVmCache() {
-    return vmCache;
-}
+    public ViewModelCache getVmCache() {
+        return vmCache;
+    }
 
     public ClientSyncHelper getClientSyncHelper() {
         return clientSyncHelper;
     }
 
-    /**
-     * Syncs the trading view-model to nearby players.
-     * This ensures the client has the latest stock levels and prices before opening
-     * the UI.
-     */
-    public void syncTradingViewModelToNearbyPlayers() {
-        if (level == null || level.isClientSide())
+    /** Sends the trading view-model, with current stock and prices, to everyone viewing the town. */
+    private void syncTradingViewModelToViewers() {
+        if (townId == null || !(level instanceof ServerLevel serverLevel))
             return;
-        if (!(level instanceof ServerLevel serverLevel))
-            return;
-        if (townId == null || !hasSyncRecipient(serverLevel))
+        List<ServerPlayer> viewers = viewers(serverLevel);
+        if (viewers.isEmpty())
             return;
 
         Town town = TownManager.get(serverLevel).getTown(townId);
         if (town == null)
             return;
 
-        TradingViewModel viewModel = TradingViewModelBuilder.build(town);
-
-        TradingViewModelSyncPacket packet = new TradingViewModelSyncPacket(viewModel);
-
-        BlockPos pos = getBlockPos();
-
-        for (ServerPlayer player : serverLevel.players()) {
-            if (shouldSyncTo(player, pos)) {
-                PlatformAccess.getNetworkMessages().sendToPlayer(packet, player);
-            }
+        TradingViewModelSyncPacket packet = new TradingViewModelSyncPacket(TradingViewModelBuilder.build(town));
+        for (ServerPlayer player : viewers) {
+            PlatformAccess.getNetworkMessages().sendToPlayer(packet, player);
         }
     }
 
-    /**
-     * SERVER-SIDE: Sends updated trading view-model to a specific player.
-     * This eliminates client-side stock calculations and logic.
-     */
-    public void syncTradingViewModelToPlayer(ServerPlayer player) {
-        if (level == null || level.isClientSide())
-            return;
-
+    private void syncTradingViewModelToPlayer(ServerPlayer player) {
         Town town = this.getTown();
         if (town == null)
             return;
 
         TradingViewModel viewModel = TradingViewModelBuilder.build(town);
 
-        TradingViewModelSyncPacket packet = new TradingViewModelSyncPacket(viewModel);
-        PlatformAccess.getNetworkMessages().sendToPlayer(packet, player);
+        PlatformAccess.getNetworkMessages().sendToPlayer(new TradingViewModelSyncPacket(viewModel), player);
 
         DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,
                 "Sent trading view-model to player {} - Resources: {}",
@@ -517,6 +513,9 @@ public ViewModelCache getVmCache() {
             syncTownData();
         }
         syncChangedPlatforms();
+        if (level instanceof ServerLevel serverLevel && !level.isClientSide) {
+            syncViewers(serverLevel);
+        }
 
         if (level.getGameTime() % 10 == 0) {
             boolean fieldsChanged = updateFromTownProvider();
@@ -527,10 +526,10 @@ public ViewModelCache getVmCache() {
             if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
                 Town town = townId == null ? null : TownManager.get(serverLevel).getTown(townId);
                 int revision = town == null ? 0 : town.getRevision();
-                if (viewModelPushGate.takeDue(fieldsChanged, revision, () -> hasSyncRecipient(serverLevel))) {
+                if (viewModelPushGate.takeDue(fieldsChanged, revision, () -> !viewers(serverLevel).isEmpty())) {
                     updateAllTownVMs();
-                    syncAllDirtyTownVMsToPlayers();
-                    syncTradingViewModelToNearbyPlayers();
+                    syncAllDirtyTownVMsToViewers();
+                    syncTradingViewModelToViewers();
                 }
             }
 
@@ -675,9 +674,7 @@ public ViewModelCache getVmCache() {
         if (level != null && !level.isClientSide()) {
             updateFromTownProvider();
 
-            if (level instanceof ServerLevel) {
-                syncTradingViewModelToNearbyPlayers();
-            }
+            syncTradingViewModelToViewers();
 
             // Sends the block update that refreshes the client resource cache
             setChanged();
@@ -763,42 +760,6 @@ public ViewModelCache getVmCache() {
             changed = true;
         }
         return changed;
-    }
-
-    private boolean shouldSyncTo(ServerPlayer player, BlockPos pos) {
-        if (player == null || player.level() != this.level) {
-            return false;
-        }
-        if (isViewingThisTown(player, pos)) {
-            return true;
-        }
-        return player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= MENU_SYNC_RADIUS * MENU_SYNC_RADIUS;
-    }
-
-    private boolean hasSyncRecipient(ServerLevel serverLevel) {
-        for (ServerPlayer player : serverLevel.players()) {
-            if (shouldSyncTo(player, getBlockPos())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean isViewingThisTown(ServerPlayer player, BlockPos pos) {
-        var menu = player.containerMenu;
-        if (menu instanceof TownInterfaceMenu townMenu) {
-            return pos.equals(townMenu.getBlockPos());
-        }
-        if (menu instanceof com.quackers29.businesscraft.menu.PaymentBoardMenu paymentMenu) {
-            return pos.equals(paymentMenu.getTownBlockPos());
-        }
-        if (menu instanceof com.quackers29.businesscraft.menu.TradeMenu tradeMenu) {
-            return pos.equals(tradeMenu.getTownBlockPos());
-        }
-        if (menu instanceof com.quackers29.businesscraft.menu.ContractBoardMenu contractMenu) {
-            return pos.equals(contractMenu.getTownBlockPos());
-        }
-        return false;
     }
 
     public void processResourcesInSlot() {
