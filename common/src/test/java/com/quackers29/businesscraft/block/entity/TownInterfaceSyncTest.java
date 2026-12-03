@@ -92,10 +92,6 @@ class TownInterfaceSyncTest {
         savedTrading = ConfigLoader.tradingEnabled;
         PlatformAccess.itemHandlers = new SimpleItemHandlers() {
             @Override
-            public Object createLazyOptional(Object itemHandler) {
-                return itemHandler;
-            }
-
             @Override
             public Object serializeNBT(Object handler) {
                 return new CompoundTag();
@@ -247,5 +243,30 @@ class TownInterfaceSyncTest {
         entity.saveAdditional(saved);
         assertFalse(saved.contains("platforms"));
         assertEquals(1, entity.getPlatforms().size(), "read straight from the town");
+    }
+    @Test
+    void anUnboundTownCentreAdoptsTheTownAtItsPosition() {
+        BareWorld.setField(TownInterfaceEntity.class, entity, "townId", null);
+
+        entity.tick(level, POS, entity.getBlockState(), entity);
+
+        assertEquals(town.getId(), entity.getTownId());
+        assertEquals(1, TownManager.get(level).getAllTowns().size());
+    }
+
+    @Test
+    void anUnboundTownCentreFoundsOneTownOnItsFirstTick() {
+        // A manager with no world attached, so founding has no biome to read and nobody to tell
+        TownManager manager = TownManager.createHeadless();
+        com.quackers29.businesscraft.testutil.RegistryFields
+                .<java.util.Map<net.minecraft.server.level.ServerLevel, TownManager>>get(TownManager.class, "INSTANCES")
+                .put(level, manager);
+        BareWorld.setField(TownInterfaceEntity.class, entity, "townId", null);
+
+        entity.tick(level, POS, entity.getBlockState(), entity);
+        entity.tick(level, POS, entity.getBlockState(), entity);
+
+        assertEquals(1, manager.getAllTowns().size());
+        assertEquals(POS, manager.getTown(entity.getTownId()).getPosition());
     }
 }

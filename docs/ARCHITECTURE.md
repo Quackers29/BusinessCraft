@@ -47,12 +47,20 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 ### Platform & Transport
 - `Platform.java` data is owned by `Town` (`PlatformManager`) and saved in `TownSavedData`; the **Platform Interface** block entity only remembers which town and platform it edits
 - Town Centre block entity keeps a client copy for the read-only platform list in UI
+- Loaded Platform Interface blocks drive tourists: each reports its platform from its tick and the level's `PlatformTouristService` (owned by `TownManager`) runs spawning, boarding and arrivals once per town
+- `TownLifecycleHooks` founds towns and links platforms (player placement, or first server tick for blocks that arrived otherwise)
 - Integration point for Create and minecarts
 
 ### UI & Supporting Systems
 - UI framework (tabbed town screen, grid lists, modals) rendering server-built view models; colours come from `UiTheme`
 - Town map: `TownMapModal` wires `TownMapState` (layout, camera, selection, projection, hit tests; unit tested), `TownMapRenderer` and `TownMapInputHandler`
 - Network layer (platform/town/storage/UI packets), debug system (`DebugConfig`), data helpers
+
+## Loader boundaries
+- **Automation**: `TownInterfaceEntity` is a vanilla `WorldlyContainer`; its face rules are the only definition of what goes in and out. Loaders only register access to it (Forge: `TownInterfaceItemCapability` via `AttachCapabilitiesEvent`; Fabric: `ItemStorage.SIDED`). No loader subclasses the block entity, and common APIs expose no capability types.
+- **Claim buffer**: the loader handler from `ItemHandlerHelper#createBufferHandler` holds no stacks; it reads and writes the town's `SlotBasedStorage` through `TownBufferManager`.
+- **Dev-only code**: release JARs are built from the `main` sourceSets. The showcase harness and the production telemetry (`debug/production`) live in `common/src/showcase` and plug in through `ServiceLoader` hooks (`DevShowcaseHooks`, `ProductionTelemetry`) that do nothing when no implementation is present.
+- **World rendering**: each loader builds a `RenderHelper.WorldRenderContextRecord` after translucent blocks and passes it to the common renderers. No reflection or stage strings.
 
 ## Architecture Principles
 - Common-first (all logic in `common/`)

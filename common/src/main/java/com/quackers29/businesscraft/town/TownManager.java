@@ -19,6 +19,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.core.Holder;
 import net.minecraft.world.item.Items;
+import com.quackers29.businesscraft.town.data.PlatformTouristService;
 import com.quackers29.businesscraft.town.data.TouristDestinationLearning;
 import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
 import net.minecraft.network.chat.Component;
@@ -29,6 +30,18 @@ public class TownManager {
     private final TownSavedData savedData;
     private final TownBoundaryService boundaryService;
     private final ServerLevel level;
+
+    private final PlatformTouristService platformTourists = new PlatformTouristService();
+    /** Bumps whenever a town is added, so unlinked Platform Interfaces know to try again. */
+    private int townAdditions;
+
+    public PlatformTouristService getPlatformTourists() {
+        return platformTourists;
+    }
+
+    public int getTownAdditions() {
+        return townAdditions;
+    }
 
     // Static reference to the current level for context
     private static final Map<ServerLevel, TownManager> INSTANCES = new HashMap<>();
@@ -113,6 +126,7 @@ public class TownManager {
             return;
         }
         savedData.putTown(town);
+        townAdditions++;
         markDirty();
     }
 
@@ -170,7 +184,7 @@ public class TownManager {
         savedData.putTown(town);
         com.quackers29.businesscraft.world.BiomeRegistry.BiomeKit kit = null;
         if (level != null) {
-            com.quackers29.businesscraft.debug.production.ProductionEventContext.setGameTick(level.getGameTime());
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().setGameTick(level.getGameTime());
             // Read the block biome before town_created, so the row is not the Town default.
             String biomeIdString = level.getBiome(pos).unwrapKey().map(k -> k.location().toString())
                     .orElse("minecraft:plains");
@@ -187,11 +201,12 @@ public class TownManager {
                 town.setBiomeVariant(kit.variantName);
             }
         }
-        com.quackers29.businesscraft.debug.production.ProductionEvents.townCreated(town);
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().townCreated(town);
         if (kit != null) {
             applyBiomeKit(town, kit);
         }
 
+        townAdditions++;
         savedData.setDirty();
 
         // Notify players in the new town boundary
@@ -348,7 +363,7 @@ public class TownManager {
 
     public void onServerStopping() {
         if (level != null) {
-            com.quackers29.businesscraft.block.entity.TownInterfaceEntity.flushPendingVisits(level);
+            platformTourists.flushPendingVisits(level);
         }
         if (savedData != null) {
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Server stopping, marking {} towns as dirty",
@@ -378,6 +393,9 @@ public class TownManager {
     }
 
     public void tick() {
+        if (level != null) {
+            platformTourists.tick(level);
+        }
         // The multiplayer smoke seeds a fixed scene, then waits while two clients boot.
         // Town recipes (tourism, starvation) would move population during that wait and
         // make the two clients disagree. The property is set only on that dedicated server.
@@ -385,7 +403,7 @@ public class TownManager {
             return;
         }
         if (level != null) {
-            com.quackers29.businesscraft.debug.production.ProductionEventContext.setGameTick(level.getGameTime());
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().setGameTick(level.getGameTime());
         }
         for (Town town : savedData.getTowns().values()) {
             town.tick();

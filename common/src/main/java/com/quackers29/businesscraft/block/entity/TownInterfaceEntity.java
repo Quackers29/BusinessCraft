@@ -6,8 +6,8 @@ import com.quackers29.businesscraft.util.HandlerSlots;
 import com.quackers29.businesscraft.util.TownInputSlot;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
 import com.quackers29.businesscraft.platform.Platform;
-import com.quackers29.businesscraft.service.TouristVehicleManager;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.TownLifecycleHooks;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.contract.ContractBoard;
@@ -37,8 +37,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.Container;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.npc.Villager;
@@ -52,7 +50,6 @@ import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 
-import java.util.Random;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.List;
@@ -77,7 +74,6 @@ import com.google.gson.JsonObject;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.ArrayList;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.world.phys.Vec3;
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
 import com.quackers29.businesscraft.platform.Platform;
@@ -89,13 +85,10 @@ import com.quackers29.businesscraft.api.ITouristHelper.TouristInfo;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
-import com.quackers29.businesscraft.town.data.VisitBuffer;
-import com.quackers29.businesscraft.town.data.TouristSpawningHelper;
 import com.quackers29.businesscraft.town.data.PlatformManager;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModelBuilder;
 import com.quackers29.businesscraft.network.packets.TradingViewModelSyncPacket;
-import com.quackers29.businesscraft.town.data.VisitorProcessingHelper;
 import com.quackers29.businesscraft.town.data.ClientSyncHelper;
 import com.quackers29.businesscraft.town.viewmodel.ViewModelCache;
 import com.quackers29.businesscraft.town.viewmodel.TownResourceViewModel;
@@ -117,14 +110,11 @@ public class TownInterfaceEntity extends BlockEntity
         implements MenuProvider, BlockEntityTicker<TownInterfaceEntity>, WorldlyContainer {
     private final Object itemHandler = PlatformAccess.getItemHandlers()
             .createFilteredItemStackHandler(1, TownInputSlot::accepts, this::setChanged);
-    private Object lazyItemHandler = PlatformAccess.getItemHandlers().getEmptyLazyOptional();
 
     private TownBufferManager bufferManager;
-    private Object lazyBufferHandler = PlatformAccess.getItemHandlers().getEmptyLazyOptional();
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TownInterfaceEntity.class);
     private Map<String, Integer> visitingPopulation = new HashMap<>();
-    private final Random random = new Random();
     private boolean touristSpawningEnabled = true;
     private UUID townId;
     private String name;
@@ -140,11 +130,8 @@ public class TownInterfaceEntity extends BlockEntity
     /** Platform revision last sent to clients in a block update. */
     private int sentPlatformRevision = -1;
 
-    private final TouristVehicleManager touristVehicleManager = new TouristVehicleManager();
-
-    private final VisitBuffer visitBuffer = new VisitBuffer();
-    /** Server-side entities holding arrivals that have not been paid out yet. */
-    private static final Set<TownInterfaceEntity> PENDING_VISITS = ConcurrentHashMap.newKeySet();
+    /** One founding attempt per load; a refused position is tried again when the chunk next loads. */
+    private boolean foundingAttempted;
 
     private final ClientSyncHelper clientSyncHelper = new ClientSyncHelper();
 
@@ -302,9 +289,6 @@ public ViewModelCache getVmCache() {
     /** The client's copy of the platforms, built from sync data. The server reads them from the {@link Town}. */
     private final PlatformManager clientPlatforms = new PlatformManager();
 
-    private final TouristSpawningHelper touristSpawningHelper = new TouristSpawningHelper();
-
-    private final VisitorProcessingHelper visitorProcessingHelper = new VisitorProcessingHelper();
 
     private final NBTDataHelper nbtDataHelper = new NBTDataHelper();
 
@@ -317,8 +301,6 @@ public ViewModelCache getVmCache() {
 
         this.bufferManager = new TownBufferManager(this, null);
 
-        this.lazyItemHandler = PlatformAccess.getItemHandlers().createLazyOptional(itemHandler);
-        this.lazyBufferHandler = PlatformAccess.getItemHandlers().createLazyOptional(bufferManager.getBufferHandler());
 
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY, "TownInterfaceEntity created at position: {}", pos);
     }
@@ -332,16 +314,6 @@ public ViewModelCache getVmCache() {
     @Override
     public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new TownInterfaceMenu(id, inventory, this.getBlockPos());
-    }
-
-    public @NotNull <T> Object getCapabilityCommon(@NotNull Object cap, @Nullable Direction side) {
-        if (PlatformAccess.getItemHandlers().isItemHandlerCapability(cap)) {
-            if (side == Direction.DOWN && bufferManager != null) {
-                return PlatformAccess.getItemHandlers().castLazyOptional(lazyBufferHandler, cap);
-            }
-            return PlatformAccess.getItemHandlers().castLazyOptional(lazyItemHandler, cap);
-        }
-        return PlatformAccess.getItemHandlers().getEmptyLazyOptional();
     }
 
     /**
@@ -482,49 +454,6 @@ public ViewModelCache getVmCache() {
         HandlerSlots.clear(PlatformAccess.getItemHandlers(), getBufferHandler());
     }
 
-    /**
-     * Gets the container for hopper interactions
-     * This is needed for Fabric's hopper logic
-     */
-    public Container getContainer() {
-        return new SimpleContainer(getContainerSize()) {
-            @Override
-            public ItemStack getItem(int slot) {
-                return TownInterfaceEntity.this.getItem(slot);
-            }
-
-            @Override
-            public void setItem(int slot, ItemStack stack) {
-                TownInterfaceEntity.this.setItem(slot, stack);
-            }
-
-            @Override
-            public ItemStack removeItem(int slot, int amount) {
-                return TownInterfaceEntity.this.removeItem(slot, amount);
-            }
-
-            @Override
-            public ItemStack removeItemNoUpdate(int slot) {
-                return TownInterfaceEntity.this.removeItemNoUpdate(slot);
-            }
-
-            @Override
-            public boolean canPlaceItem(int slot, ItemStack stack) {
-                return TownInterfaceEntity.this.canPlaceItem(slot, stack);
-            }
-
-            @Override
-            public int getMaxStackSize() {
-                return TownInterfaceEntity.this.getMaxStackSize();
-            }
-
-            @Override
-            public boolean isEmpty() {
-                return TownInterfaceEntity.this.isEmpty();
-            }
-        };
-    }
-
     @Override
     public void setLevel(Level level) {
         super.setLevel(level);
@@ -583,6 +512,7 @@ public ViewModelCache getVmCache() {
 
     @Override
     public void tick(Level level, BlockPos pos, BlockState state, TownInterfaceEntity blockEntity) {
+        foundTownIfUnbound(level);
         processResourcesInSlot();
         if (slotSync.takeDue(level.getGameTime(), ConfigLoader.slotSyncIntervalTicks)) {
             syncTownData();
@@ -605,73 +535,17 @@ public ViewModelCache getVmCache() {
                 }
             }
 
-            if (bufferManager != null) {
-                bufferManager.setLevel(level);
-                bufferManager.tick();
-            }
-        }
-
-        if (!level.isClientSide && townId != null) {
-            if (level instanceof ServerLevel sLevel1) {
-                Town town = TownManager.get(sLevel1).getTown(townId);
-                if (town != null) {
-                    if (!ConfigLoader.touristSystemEnabled) return; // Phase 11 global toggle
-                    if (touristSpawningEnabled && town.canSpawnTourists() &&
-                            town.getPlatformManager().getPlatformCount() > 0 &&
-                            town.getPendingTouristSpawns() > 0 &&
-                            level.getGameTime() % 20 == 0) { // Check every second
-
-                        List<Platform> platforms = town.getPlatformManager().getEnabledPlatforms();
-                        if (!platforms.isEmpty()) {
-                            Platform platform = platforms.get(random.nextInt(platforms.size()));
-                            if (touristSpawningHelper.spawnTouristOnPlatform(level, town, platform, townId)) {
-                                town.addPendingTouristSpawns(-1);
-                            }
-                        }
-                    }
-
-                    if (level.getGameTime() % 40 == 0) {
-                        visitorProcessingHelper.processVisitors(
-                                level,
-                                pos,
-                                townId,
-                                visitBuffer,
-                                name,
-                                this::setChanged);
-                        if (visitBuffer.getVisitorCount() > 0) {
-                            PENDING_VISITS.add(this);
-                        } else {
-                            PENDING_VISITS.remove(this);
-                        }
-                    }
-                }
-            }
-        }
-
-        if (level.getGameTime() % 20 == 0) { // Every 1 second
-            if (!ConfigLoader.touristSystemEnabled) return; // Phase 11 global toggle
-            if (touristSpawningEnabled && townId != null) {
-                Town currentTown = null;
-                if (level instanceof ServerLevel sLevel) {
-                    currentTown = TownManager.get(sLevel).getTown(townId);
-                }
-
-                if (currentTown != null && currentTown.canSpawnTourists()) {
-                    for (Platform platform : currentTown.getPlatformManager().getEnabledPlatforms()) {
-                        touristVehicleManager.mountTouristsToVehicles(
-                                level,
-                                platform.getStartPos(),
-                                platform.getEndPos(),
-                                platform.getSearchRadius(),
-                                townId);
-                    }
-                }
-            }
-
         }
 
     }
 
+    /** A Town Centre placed by anything but a player gets its town on its first server tick. */
+    private void foundTownIfUnbound(Level level) {
+        if (townId == null && !foundingAttempted && !level.isClientSide && level instanceof ServerLevel serverLevel) {
+            foundingAttempted = true;
+            TownLifecycleHooks.foundTown(serverLevel, this);
+        }
+    }
     /** Sends clients a block update after the town's platforms changed anywhere, such as route learning. */
     private void syncChangedPlatforms() {
         Town town = getTown();
@@ -982,33 +856,10 @@ public ViewModelCache getVmCache() {
         slotSync.markPending();
     }
 
-    /** Pays out every buffered arrival in {@code serverLevel}. Run while the server is stopping. */
-    public static void flushPendingVisits(ServerLevel serverLevel) {
-        for (TownInterfaceEntity entity : new ArrayList<>(PENDING_VISITS)) {
-            if (entity.level == serverLevel) {
-                entity.flushVisitBuffer();
-            }
-        }
-    }
-
-    private void flushVisitBuffer() {
-        PENDING_VISITS.remove(this);
-        if (visitBuffer.getVisitorCount() > 0 && townId != null && level instanceof ServerLevel serverLevel) {
-            visitorProcessingHelper.flushVisitBuffer(visitBuffer, TownManager.get(serverLevel).getTown(townId),
-                    serverLevel, worldPosition);
-        }
-    }
-
     @Override
     public void setRemoved() {
-        // Covers chunk unload; breaking the block removes the town first, so nothing is paid then
-        flushVisitBuffer();
         super.setRemoved();
-        touristVehicleManager.clearTrackedVehicles();
-        visitorProcessingHelper.clearAll();
         clientSyncHelper.clearAll();
-        DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY,
-                "Cleared visitor position tracking and client caches on block removal");
     }
 
     /**
@@ -1132,17 +983,7 @@ public ViewModelCache getVmCache() {
      */
     public boolean canAddMorePlatforms() {
         return platforms().canAddMorePlatforms();
-    }
 
-    /**
-     * Called when items are added to town buffer storage externally (e.g., from
-     * claim system)
-     * Forces a buffer sync to ensure ItemStackHandler reflects the new items
-     */
-    public void onTownBufferChanged() {
-        if (bufferManager != null) {
-            bufferManager.onTownBufferChanged();
-        }
     }
 
     /**

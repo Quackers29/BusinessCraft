@@ -34,8 +34,6 @@
     minSeparation = 5
     # Players within this many blocks are told when a Platform Interface goes inactive. Default 32.0.
     inactiveNoticeRadius = 32.0
-    # Ticks between Platform Interface re-checks of its town link. Default 40.
-    linkRefreshTicks = 40
     # Client ticks between data requests while the Platform Interface screen is open
     screenRefreshTicks = 40
 
@@ -281,10 +279,6 @@
     maxLearnedRoutesInTooltip = 3
 
 [debug]
-    # CSV of production, research, and contract stage changes. Off by default.
-    productionEventLog = false
-    # Directory for that CSV. Empty uses <server run dir>/businesscraft-debug
-    productionEventLogDir = ""
     # Client ticks between data requests while the F4 town debug overlay is open
     overlayRefreshTicks = 20
     # Pixels the F4 town debug overlay moves per mouse wheel notch
