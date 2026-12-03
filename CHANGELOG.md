@@ -4,7 +4,45 @@ All notable changes to BusinessCraft are documented in this file.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.9.0-beta] — release notes (not yet tagged)
+
+A summary of the entries under Unreleased, for the release page. Minecraft 1.20.1, Forge and Fabric.
+
+**Beta:** saves, config and data files may break between beta versions, and nothing is migrated. Back up your world, and start a new one if you come from an earlier build. Existing config files are never overwritten: delete `productions.csv`, `upgrades.csv` and `items.csv` from `config/businesscraft/` to get the new defaults. Existing values in `config/businesscraft.toml` are kept. Feedback: [GitHub Issues](https://github.com/Quackers29/BusinessCraft/issues).
+
+**Quick start:** tourists do not walk. Carry them by minecart, boat or Create seat between towns. See the guides in `vault/Guides/`.
+
+### Highlights
+- Production, research and contracts are on by default. Manual trading is off; its Trade button is greyed out.
+- Towns run themselves at a slow default pace and pick their own research. `production.speedMultiplier` and `research.speedMultiplier` change the pace.
+- Production, Upgrades and Resources screens show real recipe states, times, amounts and per-minute rates.
+- Reworked autonomous contract pricing and bidding, with `base_price` in `items.csv` and a separate courier job.
+- Rebuilt trade screen (when enabled): buy and sell at global market prices with a daily limit per player.
+- Destination towns get a small arrival bonus.
+- Tourists also board stopped boats and free seats on stopped Create contraptions (Create not yet verified in game).
+- Tourists spawn, board and arrive from loaded Platform Interfaces; the Town Centre chunk need not be loaded.
+
+### Config and data
+- `businesscraft.toml` is split into clear domains and cut to the settings an owner would change.
+- Typed CSV formats with one validation report, tourist deals in `tourist_trades.csv`, hot reload, `/bc validate` and `/bc reload`.
+- Town stock is kept by resource id, so equivalent items (for example every log) share one balance.
+
+### Fixes and performance
+- Equivalent items no longer get stranded or swapped in auctions.
+- Production cycles keep their written rates; idle towns no longer flag the save every tick; fewer and smaller client syncs.
+- Many UI, persistence and loader-parity fixes. Full detail is under Unreleased.
+
 ## [Unreleased]
+
+### Beta documentation (master plan M1.9, M1.10, M1.11 preparation)
+
+#### Added
+- Starter player guides in `vault/Guides/`: town founding, Platform Interfaces, AUTO routes and Payment Board payouts.
+- Modrinth and CurseForge listing drafts in `docs/listings/`, and `0.9.0-beta` release notes above.
+
+#### Changed
+- `README.md` rewritten.
+- The Forge and Fabric mod descriptions now describe the 1.20.1 beta.
 
 ### Trade screen: buy and sell with daily limits (master plan MA.15, part 2; U1=B)
 
@@ -537,9 +575,9 @@ Existing worlds keep their own CSV files; delete `productions.csv` and `upgrades
 ### Removed
 - `production.tickInterval` is gone from `businesscraft.toml`. Nothing read it. An existing value in a config file is ignored.
 
-## [0.9.0-beta] — 2026-07-16
+## 0.9 baseline — 2026-07-16 (never tagged)
 
-First public beta. Focus: polished core tourism loop on Forge and Fabric 1.20.1.
+First packaging of the core tourism loop on Forge and Fabric 1.20.1.
 
 **Note:** This is a beta. Saved worlds and config may not carry forward to v1.0. Report issues on [GitHub Issues](https://github.com/Quackers29/BusinessCraft/issues).
 

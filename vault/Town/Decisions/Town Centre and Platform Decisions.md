@@ -19,7 +19,7 @@ Captures intentional design choices so overview docs and future work do not drif
 | Platforms | **Platform Interface** blocks inside the boundary; max **10**. Town Centre platform UI is **read-only**. |
 | Save compatibility | **No** `createLegacyPlatform` / "Main Platform" one-shot migration. Platforms without `interfacePos` are **dropped on load**. Pre-alpha worlds are not specially back-ported. |
 | Tourist movement | **Never walk** — wait for minecarts / boats / Create seats (`TouristEntity` near-zero speed). |
-| Subsystems | Originally defaulted off during 0.9 stabilisation; production, upgrades/research, and contracts are targeted to ship enabled for v1.0. |
+| Subsystems | From the 0.9 beta, production, research and contracts default on; manual trading defaults off. |
 | Player trading & takeover | Towns trade and upgrade autonomously by default; future player trading and town influence (0% → 100% company takeover) are planned post-v1.0. |
 | VIP / transport contracts | Planned milestone; **parked**, not implemented. |
 | CI | `.github/workflows/build.yml` is **`workflow_dispatch` only** (manual builds). |

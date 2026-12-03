@@ -5,6 +5,13 @@ High-level documentation of BusinessCraft's systems, design decisions, and futur
 ## Start here
 - **[[Mod Overview]]** — executive summary and core gameplay loop.
 
+## Player guides
+Starter wiki pages for players:
+- [[Guides/Founding a Town|Founding a Town]]
+- [[Guides/Platform Interfaces|Platform Interfaces]]
+- [[Guides/AUTO Routes|AUTO Routes]]
+- [[Guides/Payment Board Payouts|Payment Board Payouts]]
+
 ## Areas
 - **[[Economy/Economy Overview|Economy]]** — tourist payments, milestones, global market, resources
 - **[[Trade/Trade Overview|Trade]]** — sell contracts, bidding, courier/snail-mail delivery, global market
