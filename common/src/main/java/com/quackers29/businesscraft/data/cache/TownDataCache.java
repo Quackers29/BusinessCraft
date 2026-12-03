@@ -3,11 +3,7 @@ package com.quackers29.businesscraft.data.cache;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import net.minecraft.world.item.Item;
 import java.util.Map;
-import java.util.UUID;
-import java.util.List;
 import java.util.HashMap;
-import java.util.ArrayList;
-import net.minecraft.core.BlockPos;
 import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,16 +43,6 @@ public class TownDataCache {
     }
     public Map<Item, Long> getAllResources() {
         return getOrFetchValue("allResources", dataProvider::getAllResources, DEFAULT_TTL);
-    }
-    public Map<Item, Long> getAllCommunalStorageItems() {
-        return getOrFetchValue("communalStorage", dataProvider::getAllCommunalStorageItems, DEFAULT_TTL);
-    }
-    public List<ITownDataProvider.VisitHistoryRecord> getVisitHistory() {
-        return getOrFetchValue("visitHistory", dataProvider::getVisitHistory, DEFAULT_TTL);
-    }
-    public Map<Item, Long> getPersonalStorageItems(UUID playerId) {
-        return getOrFetchValue("personalStorage:" + playerId,
-                () -> dataProvider.getPersonalStorageItems(playerId), DEFAULT_TTL);
     }
     public void invalidate(String key) {
         LOGGER.debug("Invalidating cache entry: {}", key);

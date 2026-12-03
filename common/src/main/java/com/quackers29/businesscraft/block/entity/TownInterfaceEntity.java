@@ -109,7 +109,6 @@ import com.quackers29.businesscraft.network.packets.TradingViewModelSyncPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import com.quackers29.businesscraft.town.data.NBTDataHelper;
-import com.quackers29.businesscraft.town.data.ContainerDataHelper;
 import com.quackers29.businesscraft.town.data.TownBufferManager;
 import com.quackers29.businesscraft.debug.DebugConfig;
 
@@ -120,15 +119,6 @@ public class TownInterfaceEntity extends BlockEntity
 
     private TownBufferManager bufferManager;
 
-    private final ContainerDataHelper containerData = ContainerDataHelper.builder("TownBlock")
-
-            .addReadOnlyField("population", this::getPopulationFromTown, "Current town population")
-            .addField("spawn_enabled", this::getTouristSpawningEnabledAsInt, this::setTouristSpawningEnabledFromInt,
-                    "Tourist spawning enabled flag")
-            .addReadOnlyField("can_spawn", this::getCanSpawnTouristsAsInt, "Whether town can currently spawn tourists")
-            .addReadOnlyField("tourist_count", this::getTouristCountFromTown, "Current number of tourists in town")
-            .addReadOnlyField("max_tourists", this::getMaxTouristsFromTown, "Maximum tourists allowed in town")
-            .build();
     private static final Logger LOGGER = LoggerFactory.getLogger(TownInterfaceEntity.class);
     private Map<String, Integer> visitingPopulation = new HashMap<>();
     private final Random random = new Random();
@@ -315,46 +305,6 @@ public ViewModelCache getVmCache() {
 
     private static final UUID ANY_TOWN_DESTINATION = new UUID(0, 0);
     private static final String ANY_TOWN_NAME = "Any Town";
-
-    private int getPopulationFromTown() {
-        if (townId != null && level instanceof ServerLevel sLevel) {
-            Town town = TownManager.get(sLevel).getTown(townId);
-            return town != null ? (int) town.getPopulation() : 0;
-        }
-        return 0;
-    }
-
-    private int getTouristSpawningEnabledAsInt() {
-        return touristSpawningEnabled ? 1 : 0;
-    }
-
-    private void setTouristSpawningEnabledFromInt(int value) {
-        setTouristSpawningEnabled(value != 0);
-    }
-
-    private int getCanSpawnTouristsAsInt() {
-        if (townId != null && level instanceof ServerLevel sLevel) {
-            Town town = TownManager.get(sLevel).getTown(townId);
-            return town != null && town.canSpawnTourists() ? 1 : 0;
-        }
-        return 0;
-    }
-
-    private int getTouristCountFromTown() {
-        if (townId != null && level instanceof ServerLevel sLevel) {
-            Town town = TownManager.get(sLevel).getTown(townId);
-            return town != null ? (int) town.getTouristCount() : 0;
-        }
-        return 0;
-    }
-
-    private int getMaxTouristsFromTown() {
-        if (townId != null && level instanceof ServerLevel sLevel) {
-            Town town = TownManager.get(sLevel).getTown(townId);
-            return town != null ? (int) town.getMaxTourists() : 0;
-        }
-        return 0;
-    }
 
     public TownInterfaceEntity(BlockPos pos, BlockState state) {
         super((net.minecraft.world.level.block.entity.BlockEntityType<TownInterfaceEntity>) PlatformAccess
@@ -562,10 +512,6 @@ public ViewModelCache getVmCache() {
                 loadResourcesFromTag(tag);
             }
 
-            if (tag.contains("visitHistory")) {
-                clientSyncHelper.loadVisitHistoryFromTag(tag);
-            }
-
             if (tag.contains("clientWantedResources")) {
                 clientSyncHelper.loadWantedResourcesFromTag(tag);
             }
@@ -719,16 +665,6 @@ public ViewModelCache getVmCache() {
         super.setChanged();
         if (level != null && !level.isClientSide()) {
             DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_SYSTEM, "[PLATFORM] setChanged called on SERVER");
-            if (townId != null && level instanceof ServerLevel serverLevel) {
-                Town town = TownManager.get(serverLevel).getTown(townId);
-                if (town != null) {
-                    clientSyncHelper.updateClientResourcesFromTown(town);
-                    DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_SYSTEM,
-                            "[PLATFORM] Updated client resources from town, resource count: {}",
-                            town.getAllResources().size());
-                }
-            }
-
             refreshOpenMenus();
 
             level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
@@ -737,7 +673,7 @@ public ViewModelCache getVmCache() {
     }
 
     /**
-     * Refreshes ContainerData for any open TownInterfaceMenu instances
+     * Refreshes the town reference of any open TownInterfaceMenu
      * This ensures population and tourist values are updated in real-time
      */
     private void refreshOpenMenus() {
@@ -787,8 +723,6 @@ public ViewModelCache getVmCache() {
                 clientSyncHelper.syncWantedResourcesForClient(tag, town);
                 clientSyncHelper.syncEscrowedResourcesForClient(tag, town);
             }
-
-            clientSyncHelper.syncVisitHistoryForClient(tag, provider, level);
         }
     }
 
@@ -800,10 +734,6 @@ public ViewModelCache getVmCache() {
         DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_SYSTEM, "[PLATFORM] loadResourcesFromTag called");
         clientSyncHelper.loadResourcesFromTag(tag);
         clientSyncHelper.loadEscrowedResourcesFromTag(tag);
-    }
-
-    public ContainerData getContainerData() {
-        return containerData;
     }
 
     public Map<String, Integer> getVisitingPopulation() {
@@ -818,25 +748,15 @@ public ViewModelCache getVmCache() {
         return townId;
     }
 
-    public int getBreadCount() {
-        return containerData.getValue("bread_count");
-    }
-
-    public int getPopulation() {
-        return containerData.getValue("population");
-    }
-
     public void syncTownData() {
         if (level != null && !level.isClientSide()) {
             updateFromTownProvider();
-
-            containerData.markAllDirty();
 
             if (level instanceof ServerLevel) {
                 syncTradingViewModelToNearbyPlayers();
             }
 
-            // Refreshes the client resource cache and sends the block update
+            // Sends the block update that refreshes the client resource cache
             setChanged();
         }
     }
@@ -871,10 +791,6 @@ public ViewModelCache getVmCache() {
         if (provider != null) {
             provider.setTouristSpawningEnabled(enabled);
             provider.markDirty();
-        }
-
-        if (level != null && !level.isClientSide()) {
-            containerData.markDirty("spawn_enabled");
         }
 
         setChanged();
@@ -999,8 +915,6 @@ public ViewModelCache getVmCache() {
                         Item item = stack.getItem();
                         stack.shrink(1);
                         town.addResource(item, 1);
-                        setChanged();
-
                         queueSlotSync();
                     }
                 }
@@ -1053,35 +967,6 @@ public ViewModelCache getVmCache() {
     }
 
     /**
-     * Gets the client-side cached communal storage items
-     * 
-     * @return Map of communal storage items
-     */
-    public Map<Item, Long> getClientCommunalStorage() {
-        return clientSyncHelper.getClientCommunalStorage();
-    }
-
-    /**
-     * Gets the client-side cached personal storage items for a specific player
-     * 
-     * @param playerId UUID of the player
-     * @return Map of personal storage items for that player
-     */
-    public Map<Item, Long> getClientPersonalStorage(UUID playerId) {
-        return clientSyncHelper.getClientPersonalStorage(playerId);
-    }
-
-    /**
-     * Updates the client-side personal storage cache for a player
-     * 
-     * @param playerId UUID of the player
-     * @param items    Map of items in the player's personal storage
-     */
-    public void updateClientPersonalStorage(UUID playerId, Map<Item, Long> items) {
-        clientSyncHelper.updateClientPersonalStorage(playerId, items);
-    }
-
-    /**
      * Creates the update packet for sending to clients
      * 
      */
@@ -1092,17 +977,6 @@ public ViewModelCache getVmCache() {
         DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_SYSTEM, "[PLATFORM] getUpdatePacket created packet: {}",
                 packet != null);
         return packet;
-    }
-
-    /**
-     * Gets the visit history for client-side display
-     */
-    public List<VisitHistoryRecord> getVisitHistory() {
-        return clientSyncHelper.getVisitHistory(level, getTownDataProvider());
-    }
-
-    public String getTownNameFromId(UUID townId) {
-        return clientSyncHelper.getTownNameFromId(townId, level);
     }
 
     /**

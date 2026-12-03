@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Packet to sync paginated contract summaries from server to client.
- * Replaces ContractSyncPacket for list view with lightweight summaries.
+ * Carries lightweight summaries for the list view.
  */
 public class ContractListSyncPacket implements BCPacket {
 

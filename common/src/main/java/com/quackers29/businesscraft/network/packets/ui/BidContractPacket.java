@@ -1,6 +1,5 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
@@ -96,8 +95,6 @@ public class BidContractPacket implements BCPacket {
                             player.getName().getString());
                     return;
                 }
-                PlatformAccess.getNetworkMessages().sendToPlayer(
-                        new ContractSyncPacket(board.getContracts()), player);
             }
         });
     }
