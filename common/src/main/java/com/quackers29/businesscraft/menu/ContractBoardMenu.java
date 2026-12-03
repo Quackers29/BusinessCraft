@@ -7,9 +7,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.core.BlockPos;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
 public class ContractBoardMenu extends AbstractContainerMenu {
     private BlockPos townBlockPos;
     /** Level the owning player was in when the menu opened. */
@@ -23,7 +20,7 @@ public class ContractBoardMenu extends AbstractContainerMenu {
         }
     }
 
-    // Server-side constructor. OpenContractBoardPacket sends the contracts once the screen is open.
+    // Server-side constructor. The screen requests its own contract list.
     public ContractBoardMenu(int containerId, Inventory playerInventory, BlockPos townBlockPos) {
         this(containerId, playerInventory);
         this.townBlockPos = townBlockPos;
@@ -66,26 +63,4 @@ public class ContractBoardMenu extends AbstractContainerMenu {
         return townBlockPos;
     }
 
-    // Client-side contract list
-    private java.util.List<com.quackers29.businesscraft.contract.Contract> contracts = new java.util.ArrayList<>();
-
-    public void setContracts(java.util.List<com.quackers29.businesscraft.contract.Contract> contracts) {
-        this.contracts = contracts;
-    }
-
-    public java.util.List<com.quackers29.businesscraft.contract.Contract> getContracts() {
-        return contracts;
-    }
-
-    public List<com.quackers29.businesscraft.contract.Contract> getAvailableContracts() {
-        return contracts.stream().filter(c -> !c.isExpired() && !c.isCompleted()).collect(Collectors.toList());
-    }
-
-    public List<com.quackers29.businesscraft.contract.Contract> getActiveContracts() {
-        return contracts.stream().filter(c -> !c.isExpired() && c.isCompleted()).collect(Collectors.toList());
-    }
-
-    public List<com.quackers29.businesscraft.contract.Contract> getHistoryContracts() {
-        return contracts.stream().filter(c -> c.isExpired() || c.isCompleted()).collect(Collectors.toList());
-    }
 }

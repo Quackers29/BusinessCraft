@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.client.TownDebugOverlay;
-import com.quackers29.businesscraft.contract.Contract;
-import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
 import com.quackers29.businesscraft.network.packets.MarketViewModelSyncPacket;
@@ -37,7 +35,6 @@ import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractDetailSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractListSyncPacket;
-import com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenContractBoardPacket;
@@ -143,7 +140,7 @@ class PacketCodecRoundTripTest {
 
     @Test
     void allPacketIdsAndTypesAreUniqueAndLookupMatches() {
-        assertEquals(47, CommonPackets.ALL.size(), "Expected all 47 concrete packets in CommonPackets.ALL");
+        assertEquals(46, CommonPackets.ALL.size(), "Expected all 46 concrete packets in CommonPackets.ALL");
         Set<ResourceLocation> ids = new HashSet<>();
         Set<Class<?>> types = new HashSet<>();
 
@@ -753,20 +750,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getCurrencyName(), vb.getCurrencyName());
                     assertEquals(va.getLastUpdatedText(), vb.getLastUpdatedText());
                     assertEquals(va.getResourceInfo(), vb.getResourceInfo());
-                });
-
-        addSample(m, ContractSyncPacket.class,
-                () -> {
-                    SellContract contract = new SellContract(UUID_A, "Oakville", 60_000L, "food", 40L, 1.5f);
-                    return new ContractSyncPacket(List.of(contract));
-                },
-                (a, b) -> {
-                    assertEquals(1, b.getContracts().size());
-                    Contract ca = a.getContracts().get(0);
-                    Contract cb = b.getContracts().get(0);
-                    assertEquals(ca.getId(), cb.getId());
-                    assertEquals(ca.getIssuerTownId(), cb.getIssuerTownId());
-                    assertEquals(ca.getIssuerTownName(), cb.getIssuerTownName());
                 });
 
         addSample(m, ContractListSyncPacket.class,

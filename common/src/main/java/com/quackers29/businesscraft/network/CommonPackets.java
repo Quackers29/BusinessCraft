@@ -30,7 +30,6 @@ import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractDetailSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractListSyncPacket;
-import com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenContractBoardPacket;
@@ -202,9 +201,6 @@ public final class CommonPackets {
                     TradingViewModelSyncPacket::encode, TradingViewModelSyncPacket::decode,
                     TradingViewModelSyncPacket::handle),
 
-            s2c("contract_sync", ContractSyncPacket.class,
-                    ContractSyncPacket::encode, ContractSyncPacket::decode,
-                    ContractSyncPacket::handle),
             s2c("contract_list_sync", ContractListSyncPacket.class,
                     ContractListSyncPacket::encode, ContractListSyncPacket::decode,
                     ContractListSyncPacket::handle),

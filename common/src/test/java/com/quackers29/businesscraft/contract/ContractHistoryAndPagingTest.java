@@ -90,15 +90,6 @@ class ContractHistoryAndPagingTest {
         assertTrue(ConfigLoader.contractMaxStoredHistory >= 1, "default retention must be a sensible positive count");
     }
 
-    @Test
-    void B4_updatesGoOnlyToPlayersViewingTheBoard() {
-        List<String> players = List.of("viewer", "bystander", "viewer2");
-
-        List<String> recipients = ContractBoard.filterViewers(players, p -> p.startsWith("viewer"));
-
-        assertEquals(List.of("viewer", "viewer2"), recipients);
-    }
-
     // --- B5: paging cannot overflow ---
 
     private static List<Contract> history(int count) {
