@@ -6,6 +6,26 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Typed CSV config (master plan M2.1, M2.2)
+
+**Delete `config/businesscraft/items.csv`, `productions.csv` and `upgrades.csv` from older installs** (and `biomes.csv` to get the forest tag) so the new defaults are written. There is no migration.
+
+#### Changed
+- `productions.csv` has a separate `conditions` column (`happiness>60;surplus:food`). The row-wide `min`, `excess` and `N%` input modifiers are removed; write `wood>min`.
+- `upgrades.csv` effects use verbs: `stat:`, `unlock:`, `grant:`, `speed:`. Percent effect values are rejected.
+- `upgrades.csv` `repeat` is named: `max=5;cost=1.1;benefit=1.2` or `max=infinite;cost=1.2`.
+- `items.csv` has a new `equivalents` column (item ids and `#item_tags`). Wood now comes from `#minecraft:logs` instead of matching item names.
+- The bundled forest biome kits use `#minecraft:is_forest`, so they also apply to birch forests, groves and tagged modded forests.
+- A bad token skips its row with an error instead of being dropped or guessed. A file with an old header loads nothing and says which file to delete.
+- All CSV problems are collected in one validation report with errors and warnings.
+
+#### Added
+- `#tag` entries in `biomes.csv` `biome_ids`.
+
+#### Fixed
+- Planks other than oak now count as planks.
+- Town creation no longer crashes when every applicable biome kit has weight 0.
+
 ### Dead wrapper cleanup (master plan MA.19)
 
 #### Removed
