@@ -6,6 +6,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Loader-neutral container and render APIs (M1.3, MA.4)
+
+#### Changed
+- The Town Centre is reached by automation through its vanilla `WorldlyContainer` on both loaders. Forge attaches an item-handler capability over it; Fabric registers item storage for it. `ForgeTownInterfaceEntity` and `FabricTownInterfaceEntity` are gone; both loaders register `TownInterfaceEntity` itself (same block entity id).
+- Forge: pipes can no longer pull items back out of the Town Centre input slot from the top or sides, matching vanilla hoppers and Fabric. The claim buffer still empties from below only.
+- World outlines receive a typed `RenderHelper.WorldRenderContextRecord` (pose stack, camera, partial tick) from each loader once translucent blocks are drawn.
+
+#### Fixed
+- Fabric no longer looks up the render event's pose stack and stage by reflection (`WorldRenderContext` has no stage method).
+
+#### Removed
+- Forge `LazyOptional`/`Capability` methods on `ItemHandlerHelper`, and the unused stage-string and world-render-callback methods on `RenderHelper`.
+
 ### Documentation
 - Recorded Gareth's verification of master-plan milestones `M1`, `M2` and `MA` in `docs/VERIFIED_MASTER_PLAN.md` (amendments to `M1.4`, `M1.9`, `M2.8`, `M2.16`, `M2.19` and `MA.15`; `M2.18` dropped). Pre-beta `MA` effort is now about 25–40.5 days.
 - Recorded Gareth's verification of master-plan milestones `M3`, `M4` and `M5` in `docs/VERIFIED_MASTER_PLAN.md` (amendments to `M3.1`, `M3.2`, `M3.4`, `M3.8` and `M5.3`; `M3.5` dropped; `M3.8` and `M5.3` need a design pass).
