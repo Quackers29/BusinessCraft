@@ -29,29 +29,17 @@ final class GridState {
     int borderColor = 0xA0AAAAAA;
     boolean drawBackground = true;
     boolean drawBorder = true;
-    boolean horizontalScrollEnabled = false;
-    int horizontalScrollOffset = 0;
-    int maxHorizontalScrollOffset = 0;
-    int scrollBarHeight = 10;
-    boolean horizontalScrolling = false;
-    int visibleColumns = 0;
-    int totalColumns = 0;
-    int scrollButtonSize = 20;
-    boolean useScrollButtons = false;
     boolean verticalScrollEnabled = false;
     int verticalScrollOffset = 0;
     int maxVerticalScrollOffset = 0;
     int scrollBarWidth = UiTheme.SCROLLBAR;
-    boolean verticalScrolling = false;
     int visibleRows = 0;
     int totalRows = 0;
     boolean autoVisibleRows = false;
     Integer customRowHeight = 14;
     float[] columnWeights;
     boolean isDraggingVertical = false;
-    boolean isDraggingHorizontal = false;
     double lastMouseY = 0;
-    double lastMouseX = 0;
     long lastGridCreateLogTime = 0;
     long lastGridRenderLogTime = 0;
     /** Showcase pins a row tooltip. -1 uses the real cursor. */
@@ -71,7 +59,7 @@ final class GridState {
         int gaps = horizontalSpacing * Math.max(0, count - 1);
         int usable = Math.max(0, cellsWidth - gaps);
         int[] widths = new int[count];
-        boolean weighted = columnWeights != null && columnWeights.length == count && !horizontalScrollEnabled;
+        boolean weighted = columnWeights != null && columnWeights.length == count;
         if (!weighted) {
             int cell = count == 0 ? usable : usable / count;
             java.util.Arrays.fill(widths, cell);

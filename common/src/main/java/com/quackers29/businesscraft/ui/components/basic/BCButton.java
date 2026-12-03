@@ -361,35 +361,7 @@ public class BCButton extends BCComponent {
         this.shadow = shadow;
         return this;
     }
-    
-    public BCButton withIcon(ResourceLocation texture, int u, int v, int width, int height) {
-        this.iconTexture = texture;
-        this.iconU = u;
-        this.iconV = v;
-        this.iconWidth = width;
-        this.iconHeight = height;
-        return this;
-    }
-    
-    public BCButton withIconPadding(int padding) {
-        this.iconPadding = padding;
-        return this;
-    }
-    
-    public BCButton withBackground(boolean drawBackground) {
-        this.drawBackground = drawBackground;
-        return this;
-    }
-    
-    public BCButton withText(Component text) {
-        this.text = text;
-        return this;
-    }
-    
-    public BCButton withText(String translationKey) {
-        this.text = Component.translatable(translationKey);
-        return this;
-    }
+
     
     public Component getText() {
         return this.text;

@@ -1,7 +1,6 @@
-package com.quackers29.businesscraft.ui.managers;
+package com.quackers29.businesscraft.ui.screens.town;
 
 import com.quackers29.businesscraft.ui.theme.UiTheme;
-import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
 import com.quackers29.businesscraft.ui.components.containers.BCTabPanel;
 import com.quackers29.businesscraft.ui.tabs.BaseTownTab;
 import com.quackers29.businesscraft.ui.tabs.OverviewTab;
@@ -13,31 +12,10 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Manages tab creation, life cycle, and configuration for the Town Interface.
- * Extracted from TownInterfaceScreen to improve code organization.
  */
 public class TownTabController {
 
-    // Tab configuration interface
-    public interface TabDataProvider {
-        // Screen positioning
-        int getLeftPos();
-
-        int getTopPos();
-
-        int getScreenPadding();
-
-        int getImageWidth();
-
-        int getImageHeight();
-
-        // Widget registration
-        void addRenderableWidget(Button widget);
-
-        // Tab content provider (for tab implementations)
-        Object getTabContentProvider();
-    }
-
-    private final TabDataProvider dataProvider;
+    private final TownInterfaceScreen screen;
     private BCTabPanel tabPanel;
 
     // Tab instances for lifecycle management
@@ -46,13 +24,8 @@ public class TownTabController {
     private ProductionTab productionTab;
     private SettingsTab settingsTab;
 
-    /**
-     * Creates a new tab controller.
-     * 
-     * @param dataProvider Provider for tab data and configuration
-     */
-    public TownTabController(TabDataProvider dataProvider) {
-        this.dataProvider = dataProvider;
+    TownTabController(TownInterfaceScreen screen) {
+        this.screen = screen;
     }
 
     /**
@@ -81,15 +54,15 @@ public class TownTabController {
      */
     private void createTabPanel() {
         // Calculate screen dimensions and padding
-        int screenPadding = dataProvider.getScreenPadding();
-        int screenContentWidth = dataProvider.getImageWidth() - (screenPadding * 2);
-        int screenContentHeight = dataProvider.getImageHeight() - (screenPadding * 2);
+        int screenPadding = screen.getScreenPadding();
+        int screenContentWidth = screen.getImageWidth() - (screenPadding * 2);
+        int screenContentHeight = screen.getImageHeight() - (screenPadding * 2);
 
         // Create tab panel with proper dimensions, positioned with padding
         this.tabPanel = new BCTabPanel(screenContentWidth, screenContentHeight, 20);
         this.tabPanel.position(
-                dataProvider.getLeftPos() + screenPadding,
-                dataProvider.getTopPos() + screenPadding);
+                screen.getLeftPos() + screenPadding,
+                screen.getTopPos() + screenPadding);
 
         // Set tab styling with theme colors
         this.tabPanel.withTabStyle(UiTheme.BUTTON, UiTheme.SECTION, UiTheme.TEXT)
@@ -105,18 +78,11 @@ public class TownTabController {
         int tabWidth = this.tabPanel.getWidth();
         int tabHeight = this.tabPanel.getHeight() - 20; // Account for tab header
 
-        // Get the content provider for tab implementations
-        Object provider = dataProvider.getTabContentProvider();
-        if (!(provider instanceof TownInterfaceScreen)) {
-            throw new IllegalStateException("Tab content provider must be a TownInterfaceScreen instance");
-        }
-        TownInterfaceScreen contentProvider = (TownInterfaceScreen) provider;
-
         // Create and configure each tab
-        createOverviewTab(contentProvider, tabWidth, tabHeight);
-        createResourcesTab(contentProvider, tabWidth, tabHeight);
-        createProductionTab(contentProvider, tabWidth, tabHeight);
-        createSettingsTab(contentProvider, tabWidth, tabHeight);
+        createOverviewTab(tabWidth, tabHeight);
+        createResourcesTab(tabWidth, tabHeight);
+        createProductionTab(tabWidth, tabHeight);
+        createSettingsTab(tabWidth, tabHeight);
     }
 
     /**
@@ -128,7 +94,7 @@ public class TownTabController {
      */
     private void createTab(String tabId, String tabTitle, BaseTownTab tabInstance) {
         // Initialize the tab
-        tabInstance.init(dataProvider::addRenderableWidget);
+        tabInstance.init(screen::addRenderableWidget);
 
         // Add the tab to the tab panel
         tabPanel.addTab(tabId, Component.literal(tabTitle), tabInstance.getPanel());
@@ -137,32 +103,32 @@ public class TownTabController {
     /**
      * Creates and configures the Overview tab.
      */
-    private void createOverviewTab(TownInterfaceScreen contentProvider, int width, int height) {
-        overviewTab = new OverviewTab(contentProvider, width, height);
+    private void createOverviewTab(int width, int height) {
+        overviewTab = new OverviewTab(screen, width, height);
         createTab("overview", "Overview", overviewTab);
     }
 
     /**
      * Creates and configures the Resources tab.
      */
-    private void createResourcesTab(TownInterfaceScreen contentProvider, int width, int height) {
-        resourcesTab = new ResourcesTab(contentProvider, width, height);
+    private void createResourcesTab(int width, int height) {
+        resourcesTab = new ResourcesTab(screen, width, height);
         createTab("resources", "Resources", resourcesTab);
     }
 
     /**
      * Creates and configures the Production tab.
      */
-    private void createProductionTab(TownInterfaceScreen contentProvider, int width, int height) {
-        productionTab = new ProductionTab(contentProvider, width, height);
+    private void createProductionTab(int width, int height) {
+        productionTab = new ProductionTab(screen, width, height);
         createTab("production", "Production", productionTab);
     }
 
     /**
      * Creates and configures the Settings tab.
      */
-    private void createSettingsTab(TownInterfaceScreen contentProvider, int width, int height) {
-        settingsTab = new SettingsTab(contentProvider, width, height);
+    private void createSettingsTab(int width, int height) {
+        settingsTab = new SettingsTab(screen, width, height);
         createTab("settings", "Settings", settingsTab);
     }
 
@@ -181,16 +147,7 @@ public class TownTabController {
      */
     private void initializeTabPanel() {
         // Initialize the tab panel
-        this.tabPanel.init(dataProvider::addRenderableWidget);
-    }
-
-    /**
-     * Gets the configured tab panel.
-     * 
-     * @return The tab panel
-     */
-    public BCTabPanel getTabPanel() {
-        return tabPanel;
+        this.tabPanel.init(screen::addRenderableWidget);
     }
 
     /**
@@ -199,7 +156,7 @@ public class TownTabController {
      * @param tabId The tab ID
      * @return The tab instance, or null if not found
      */
-    public Object getTab(String tabId) {
+    public BaseTownTab getTab(String tabId) {
         switch (tabId) {
             case "overview":
                 return overviewTab;
@@ -215,23 +172,6 @@ public class TownTabController {
     }
 
     /**
-     * Refreshes a specific tab's content.
-     * 
-     * @param tabId The tab ID to refresh
-     */
-    public void refreshTab(String tabId) {
-        Object tab = getTab(tabId);
-        if (tab != null) {
-            // Each tab type should implement a refresh method
-            // For now, we'll use the visibility toggle approach
-            if (tab instanceof OverviewTab) {
-                ((OverviewTab) tab).update();
-            }
-            // Add refresh methods for other tab types as needed
-        }
-    }
-
-    /**
      * Forces a refresh of all tabs.
      * Useful when data has changed and all tabs need to update their display.
      */
@@ -242,18 +182,18 @@ public class TownTabController {
         }
 
         // Refresh resources tab
-        if (resourcesTab != null && resourcesTab instanceof ResourcesTab) {
-            ((ResourcesTab) resourcesTab).forceRefresh();
+        if (resourcesTab != null) {
+            resourcesTab.forceRefresh();
         }
 
         // Refresh production tab
-        if (productionTab != null && productionTab instanceof ProductionTab) {
-            ((ProductionTab) productionTab).update();
+        if (productionTab != null) {
+            productionTab.update();
         }
 
         // Refresh settings tab
-        if (settingsTab != null && settingsTab instanceof SettingsTab) {
-            ((SettingsTab) settingsTab).update();
+        if (settingsTab != null) {
+            settingsTab.update();
         }
     }
 
@@ -267,10 +207,6 @@ public class TownTabController {
         productionTab = null;
         settingsTab = null;
 
-        // Clean up tab panel
-        if (tabPanel != null) {
-            // Tab panel cleanup would go here if needed
-            tabPanel = null;
-        }
+        tabPanel = null;
     }
 }

@@ -98,7 +98,7 @@ public class ContractListSyncPacket implements BCPacket {
 
     public void handle(PacketContext context) {
         context.enqueueWork(() -> {
-            com.quackers29.businesscraft.ui.managers.TownDataCacheManager
+            com.quackers29.businesscraft.data.cache.TownDataCacheManager
                     .updateContractList(tab, contracts, page, pageSize, totalCount, hasMore, serverCurrentTime);
         });
     }

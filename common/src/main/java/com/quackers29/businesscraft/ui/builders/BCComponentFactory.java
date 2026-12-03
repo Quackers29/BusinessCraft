@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.builders;
 
+import com.quackers29.businesscraft.ui.grid.TextAlignment;
 import com.quackers29.businesscraft.ui.components.basic.BCButton;
 import com.quackers29.businesscraft.ui.components.basic.BCLabel;
 import com.quackers29.businesscraft.ui.modal.core.BCPopupScreen;
@@ -52,7 +53,7 @@ public class BCComponentFactory {
     public static BCLabel createHeaderLabel(String translationKey, int width) {
         BCLabel label = new BCLabel(translationKey, width, 12);
         label.withTextColor(UiTheme.GOLD)
-              .withAlignment(BCLabel.TextAlignment.CENTER)
+              .withAlignment(TextAlignment.CENTER)
               .withShadow(false);
         return label;
     }

@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Town screen code collapsed onto one pattern (master plan MA.15, part 1)
+
+No gameplay or visual changes intended.
+
+#### Changed
+- The 14 `ui/managers` classes are replaced by a few town screen controllers (`TownTabController`, `TownBottomBar`, `TownScreenActions`, `TownNamePopup`, `VisitHistoryOpener`), with rendering and input routing in `BaseTownScreen`. The client view-model cache moved to `data/cache`.
+- The retained widget tree (`ui/components`) is frozen; `docs/UI_STYLE.md` records the screen pattern.
+
+#### Removed
+- Grid horizontal scrolling, which no screen enabled, and unused methods in the grid and widget classes.
+
 ### Beta subsystem defaults (master plan M5.10)
 
 Existing worlds keep the values already written in their `businesscraft.toml`.

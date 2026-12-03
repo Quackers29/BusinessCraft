@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.components.basic;
 
+import com.quackers29.businesscraft.ui.grid.TextAlignment;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -12,12 +13,7 @@ import java.util.function.Supplier;
  * Provides text display with styling and alignment options.
  */
 public class BCLabel extends BCComponent {
-    public enum TextAlignment {
-        LEFT,
-        CENTER,
-        RIGHT
-    }
-    
+
     private Component text;
     private Supplier<Component> textSupplier;
     private int textColor = 0xFFFFFF;
@@ -85,14 +81,7 @@ public class BCLabel extends BCComponent {
         this.text = text;
         this.textSupplier = null;
     }
-    
-    /**
-     * Set the text supplier
-     */
-    public void setTextSupplier(Supplier<Component> textSupplier) {
-        this.text = null;
-        this.textSupplier = textSupplier;
-    }
+
     
     /**
      * Get the current text

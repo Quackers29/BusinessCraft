@@ -9,7 +9,7 @@ import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
 import com.quackers29.businesscraft.menu.ContractBoardMenu;
 import com.quackers29.businesscraft.network.packets.ui.RequestContractListPacket;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
-import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
+import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;
 import com.quackers29.businesscraft.ui.util.Pagination;
 import com.quackers29.businesscraft.ui.util.ScreenNavigationHelper;

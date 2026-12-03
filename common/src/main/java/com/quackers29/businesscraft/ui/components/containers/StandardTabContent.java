@@ -122,15 +122,6 @@ public class StandardTabContent extends BCComponent {
         return this;
     }
 
-    /**
-     * Configure custom click handler for button grids (for special cases like
-     * right-click)
-     */
-    public StandardTabContent withCustomClickHandler(java.util.function.Function<Integer, Boolean> clickHandler) {
-        this.customClickHandler = clickHandler;
-        return this;
-    }
-
     @Override
     protected void renderContent(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         switch (contentType) {

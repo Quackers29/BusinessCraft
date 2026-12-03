@@ -24,6 +24,13 @@ Spacing is 4, 8, 12, 16. Buttons are 20 tall, or 16 when the panel is shorter th
 
 Titles are scale 1, gold, with no shadow, and they do not repeat the tab name. Page sizes, history length, visible bids, platform radius steps, the platform screen refresh interval, and the debug overlay interval and scroll step come from `businesscraft.toml`. Defaults match the previous hardcoded numbers (20, 50, 2, 1, and 5).
 
+## Screen pattern
+
+- A screen owns its chrome, input routing and lifecycle, and delegates to a few package-private or screen-owned controllers next to it. The town screen is `BaseTownScreen` (panel, layout, tab memory, popup, input order) plus `TownInterfaceScreen`, `TownTabController` (tabs), `TownBottomBar` (button row) and `TownScreenActions` (what the buttons do). Do not add coordinator, dependency container or manager layers between them.
+- Lists, tables and button rows are `UIGridBuilder` grids. It scrolls vertically only. It is the only grid API; the other classes in `ui/grid/` are its internals and cell types.
+- The retained widget tree (`ui/components/`, `ui/builders/`, `ui/layout/BC*`) is frozen. New screens draw with `GuiGraphics`, `UiTheme` and `UIGridBuilder`. `UiScreenPatternTest` fails if another file imports the frozen packages.
+- Client copies of server view-models live in `data/cache/TownDataCacheManager`.
+
 ## Drawing text
 
 Use `drawString(..., false)`. `drawCenteredString` always draws a shadow. Shorten labels with `UiTextWrap.ellipsize` measured by the font, not by a character count.

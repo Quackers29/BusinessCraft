@@ -28,47 +28,6 @@ final class GridInput {
         this.state = state;
     }
 
-
-
-    /**
-     * Sets the current horizontal scroll offset
-     * 
-     * @param offset The new offset
-     */
-    void setHorizontalScrollOffset(int offset) {
-        if (!state.horizontalScrollEnabled)
-            return;
-
-        // Clamp scroll offset
-        if (offset < 0) {
-            offset = 0;
-        } else if (offset > state.maxHorizontalScrollOffset) {
-            offset = state.maxHorizontalScrollOffset;
-        }
-
-        state.horizontalScrollOffset = offset;
-    }
-
-
-
-    /**
-     * Scroll left by one column
-     */
-    void scrollLeft() {
-        setHorizontalScrollOffset(state.horizontalScrollOffset - 1);
-    }
-
-
-
-    /**
-     * Scroll right by one column
-     */
-    void scrollRight() {
-        setHorizontalScrollOffset(state.horizontalScrollOffset + 1);
-    }
-
-
-
     /**
      * Sets the current vertical scroll offset
      * 
@@ -206,43 +165,6 @@ final class GridInput {
      * @return true if a click was handled
      */
     boolean mouseClicked(int mouseX, int mouseY, int button) {
-        // Check for scroll button clicks first
-        if (state.horizontalScrollEnabled && state.useScrollButtons) {
-            // Check left button
-            if (mouseX >= state.x + state.horizontalMargin && mouseX < state.x + state.horizontalMargin + state.scrollButtonSize &&
-                    mouseY >= state.y + state.height / 2 - state.scrollButtonSize / 2 && mouseY < state.y + state.height / 2 + state.scrollButtonSize / 2) {
-                if (state.horizontalScrollOffset > 0) {
-                    scrollLeft();
-                    return true;
-                }
-            }
-
-            // Check right button
-            if (mouseX >= state.x + state.width - state.horizontalMargin - state.scrollButtonSize && mouseX < state.x + state.width - state.horizontalMargin &&
-                    mouseY >= state.y + state.height / 2 - state.scrollButtonSize / 2 && mouseY < state.y + state.height / 2 + state.scrollButtonSize / 2) {
-                if (state.horizontalScrollOffset < state.maxHorizontalScrollOffset) {
-                    scrollRight();
-                    return true;
-                }
-            }
-        }
-
-        // Check for horizontal scrollbar drag
-        if (state.horizontalScrollEnabled && !state.useScrollButtons) {
-            int availableWidth = state.width - (2 * state.horizontalMargin) - ((state.columns - 1) * state.horizontalSpacing);
-
-            if (mouseY >= state.y + state.height - state.verticalMargin - state.scrollBarHeight &&
-                    mouseY < state.y + state.height - state.verticalMargin &&
-                    mouseX >= state.x + state.horizontalMargin &&
-                    mouseX < state.x + state.horizontalMargin + availableWidth) {
-
-                // Calculate new scroll position based on click position
-                float relativeX = (float) (mouseX - (state.x + state.horizontalMargin)) / availableWidth;
-                setHorizontalScrollOffset((int) (relativeX * state.maxHorizontalScrollOffset));
-                return true;
-            }
-        }
-
         // Check for vertical scrollbar drag - must use the same position as in
         // rendering
         if (state.verticalScrollEnabled && state.totalRows > state.visibleRows) {
@@ -270,25 +192,9 @@ final class GridInput {
                         "[GRID CALC] Grid at (%d,%d) size (%dx%d): width=%d, horizontalMargin=%d, initialWidth=%d",
                         state.x, state.y, state.width, state.height, state.width, state.horizontalMargin, initialWidth));
 
-        if (state.visibleColumns > 0 && state.horizontalScrollEnabled) {
-            availableWidth -= ((state.visibleColumns - 1) * state.horizontalSpacing);
-            DebugConfig.debug(LOGGER, DebugConfig.UI_GRID_BUILDER,
-                    String.format(
-                            "[GRID CALC] Horizontal scroll spacing: visibleColumns=%d, horizontalSpacing=%d, deducted=%d",
-                            state.visibleColumns, state.horizontalSpacing, (state.visibleColumns - 1) * state.horizontalSpacing));
-        } else {
-            availableWidth -= ((state.columns - 1) * state.horizontalSpacing);
-            DebugConfig.debug(LOGGER, DebugConfig.UI_GRID_BUILDER,
-                    String.format("[GRID CALC] Normal spacing: columns=%d, horizontalSpacing=%d, deducted=%d",
-                            state.columns, state.horizontalSpacing, (state.columns - 1) * state.horizontalSpacing));
-        }
+        availableWidth -= ((state.columns - 1) * state.horizontalSpacing);
 
         int availableHeight = state.height - (2 * state.verticalMargin);
-
-        // Adjust height for horizontal scrollbar if needed
-        if (state.horizontalScrollEnabled && !state.useScrollButtons) {
-            availableHeight -= state.scrollBarHeight;
-        }
 
         // Always reserve space for vertical scrollbar when scrolling is enabled (even
         // when not visible)
@@ -310,7 +216,7 @@ final class GridInput {
         }
 
         // Calculate column width
-        int columnCount = state.horizontalScrollEnabled ? state.visibleColumns : state.columns;
+        int columnCount = state.columns;
         int cellWidth = availableWidth / columnCount;
         int cellsWidth = availableWidth + (state.horizontalSpacing * Math.max(0, columnCount - 1));
         int[] columnWidths = state.columnPixelWidths(cellsWidth, columnCount);
@@ -328,14 +234,6 @@ final class GridInput {
 
         // Check each element
         for (GridElement element : state.elements) {
-            // Skip elements outside the visible range when using horizontal scrolling
-            if (state.horizontalScrollEnabled) {
-                if (element.column < state.horizontalScrollOffset ||
-                        element.column >= state.horizontalScrollOffset + state.visibleColumns) {
-                    continue;
-                }
-            }
-
             // Skip elements outside the visible range when using vertical scrolling
             if (state.verticalScrollEnabled) {
                 if (element.row < state.verticalScrollOffset ||
@@ -345,19 +243,8 @@ final class GridInput {
             }
 
             // Calculate element position and size, adjusting for scroll offsets
-            int elementX;
+            int elementX = state.x + state.horizontalMargin + state.columnOffset(columnWidths, element.column);
             int elementY;
-
-            if (state.horizontalScrollEnabled) {
-                int adjustedColumn = element.column - state.horizontalScrollOffset;
-                int startX = state.x + state.horizontalMargin;
-                if (state.useScrollButtons) {
-                    startX += state.scrollButtonSize; // Account for left scroll button
-                }
-                elementX = startX + state.columnOffset(columnWidths, adjustedColumn);
-            } else {
-                elementX = state.x + state.horizontalMargin + state.columnOffset(columnWidths, element.column);
-            }
 
             if (state.verticalScrollEnabled) {
                 int adjustedRow = element.row - state.verticalScrollOffset;
@@ -366,9 +253,7 @@ final class GridInput {
                 elementY = state.y + state.verticalMargin + (element.row * (cellHeight + state.verticalSpacing));
             }
 
-            int elementWidth = state.spanWidth(columnWidths,
-                    state.horizontalScrollEnabled ? element.column - state.horizontalScrollOffset : element.column,
-                    element.colSpan);
+            int elementWidth = state.spanWidth(columnWidths, element.column, element.colSpan);
             int elementHeight = (cellHeight * element.rowSpan) + ((element.rowSpan - 1) * state.verticalSpacing);
 
             // Check if click is within this element
@@ -450,21 +335,6 @@ final class GridInput {
             return true;
         }
 
-        // For horizontal scrolling if vertical scrolling is not enabled
-        if (state.horizontalScrollEnabled && state.maxHorizontalScrollOffset > 0) {
-            // Apply scrolling directly based on delta sign
-            state.horizontalScrollOffset -= (int) Math.signum(delta);
-
-            // Clamp scroll position
-            if (state.horizontalScrollOffset < 0) {
-                state.horizontalScrollOffset = 0;
-            }
-            if (state.horizontalScrollOffset > state.maxHorizontalScrollOffset) {
-                state.horizontalScrollOffset = state.maxHorizontalScrollOffset;
-            }
-
-            return true;
-        }
 
         return false;
     }
@@ -513,38 +383,9 @@ final class GridInput {
             }
         }
 
-        // Handle horizontal scrollbar dragging
-        if (state.isDraggingHorizontal) {
-            if (state.horizontalScrollEnabled && state.maxHorizontalScrollOffset > 0) {
-                int scrollTrackWidth = state.width - (state.horizontalMargin * 2);
-
-                // Calculate drag amount in columns
-                float columnsPerPixel = (float) state.totalColumns / scrollTrackWidth;
-
-                // Calculate how many columns to scroll based on the drag distance
-                int columnsToScroll = (int) Math.signum(mouseX - state.lastMouseX);
-
-                // If the drag is significant enough, apply it
-                if (Math.abs(mouseX - state.lastMouseX) > 5) {
-                    state.horizontalScrollOffset += columnsToScroll;
-
-                    // Clamp scroll position
-                    if (state.horizontalScrollOffset < 0) {
-                        state.horizontalScrollOffset = 0;
-                    }
-                    if (state.horizontalScrollOffset > state.maxHorizontalScrollOffset) {
-                        state.horizontalScrollOffset = state.maxHorizontalScrollOffset;
-                    }
-
-                    state.lastMouseX = mouseX;
-                }
-
-                return true;
-            }
-        }
 
         // Check if this is the start of a drag on the scrollbar area
-        if (!state.isDraggingVertical && !state.isDraggingHorizontal) {
+        if (!state.isDraggingVertical) {
             // Check vertical scrollbar area
             if (state.verticalScrollEnabled && state.totalRows > state.visibleRows) {
                 int scrollBarX = state.x + state.width - state.scrollBarWidth - 2; // Match rendering position - inside grid
@@ -559,19 +400,6 @@ final class GridInput {
                 }
             }
 
-            // Check horizontal scrollbar area
-            if (state.horizontalScrollEnabled && !state.useScrollButtons) {
-                int scrollTrackX = state.x + state.horizontalMargin;
-                int scrollTrackY = state.y + state.height - state.verticalMargin - state.scrollBarHeight;
-                int scrollTrackWidth = state.width - (state.horizontalMargin * 2);
-
-                if (mouseX >= scrollTrackX && mouseX < scrollTrackX + scrollTrackWidth &&
-                        mouseY >= scrollTrackY && mouseY < scrollTrackY + state.scrollBarHeight) {
-                    state.isDraggingHorizontal = true;
-                    state.lastMouseX = mouseX;
-                    return true;
-                }
-            }
 
             // Check content area for dragging (direct dragging)
             if (state.verticalScrollEnabled &&
@@ -593,9 +421,8 @@ final class GridInput {
      */
     boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            boolean wasDragging = state.isDraggingVertical || state.isDraggingHorizontal;
+            boolean wasDragging = state.isDraggingVertical;
             state.isDraggingVertical = false;
-            state.isDraggingHorizontal = false;
             return wasDragging;
         }
         return false;

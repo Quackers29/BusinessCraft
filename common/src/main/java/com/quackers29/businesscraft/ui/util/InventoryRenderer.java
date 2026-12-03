@@ -251,26 +251,7 @@ public class InventoryRenderer {
             guiGraphics.drawString(font, text, textX, y, color);
         }
     }
-    
-    /**
-     * Draws an arrow pointing from start to end coordinates.
-     *
-     * @param guiGraphics The GuiGraphics instance
-     * @param startX The starting x position
-     * @param startY The starting y position
-     * @param endX The ending x position
-     * @param endY The ending y position
-     * @param color The arrow color
-     */
-    public static void drawArrow(GuiGraphics guiGraphics, int startX, int startY, int endX, int endY, int color) {
-        // Draw the arrow line
-        guiGraphics.fill(startX, startY - 1, endX, startY + 1, color);
-        
-        // Draw the arrow head
-        for (int i = 0; i < 4; i++) {
-            guiGraphics.fill(endX - i, startY - i - 1, endX - i + 1, startY + i + 2, color);
-        }
-    }
+
     
     /**
      * Utility method to check if the mouse is over a UI element like a button
@@ -289,26 +270,5 @@ public class InventoryRenderer {
                                            int elementX, int elementY, int elementWidth, int elementHeight) {
         return mouseX >= screenX + elementX && mouseX < screenX + elementX + elementWidth &&
                mouseY >= screenY + elementY && mouseY < screenY + elementY + elementHeight;
-    }
-    
-    /**
-     * Utility method to check if the mouse is over a UI element in a centered screen
-     * 
-     * @param mouseX The mouse X position
-     * @param mouseY The mouse Y position
-     * @param screenWidth The total screen width
-     * @param screenHeight The total screen height
-     * @param elementX The element X position (relative to the centered screen)
-     * @param elementY The element Y position (relative to the centered screen)
-     * @param elementWidth The element width
-     * @param elementHeight The element height
-     * @return true if the mouse is over the element, false otherwise
-     */
-    public static boolean isMouseOverElementCentered(int mouseX, int mouseY, int screenWidth, int screenHeight,
-                                                    int elementX, int elementY, int elementWidth, int elementHeight) {
-        int x = (screenWidth - elementWidth) / 2;
-        int y = (screenHeight - elementHeight) / 2;
-        
-        return isMouseOverElement(mouseX, mouseY, x, y, elementX, elementY, elementWidth, elementHeight);
     }
 } 

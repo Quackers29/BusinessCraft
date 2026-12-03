@@ -35,14 +35,6 @@ public class GridContent {
             return content;
         }
 
-        // Constructor for item with quantity
-        public static GridContent itemWithQuantity(net.minecraft.world.item.Item item, int quantity) {
-            GridContent content = new GridContent();
-            content.type = GridContentType.ITEM_WITH_QUANTITY;
-            content.value = new Object[] { item, quantity };
-            return content;
-        }
-
         // Constructor for a toggle in the standard colours: green when on, red when off
         public static GridContent toggle(String text, boolean initialState, Consumer<Boolean> onToggle) {
             return toggle(text, initialState, onToggle, UiTheme.ON_BG, UiTheme.OFF_BG);
@@ -78,12 +70,6 @@ public class GridContent {
         // Add tooltip to any content type
         public GridContent withTooltip(String tooltip) {
             this.tooltip = tooltip;
-            return this;
-        }
-
-        // Add click handler to any content type
-        public GridContent withClickHandler(Consumer<Void> onClick) {
-            this.onClick = onClick;
             return this;
         }
     }

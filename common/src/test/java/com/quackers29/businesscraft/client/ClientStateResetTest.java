@@ -7,7 +7,7 @@ import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.viewmodel.MarketViewModel;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
-import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
+import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
 import com.quackers29.businesscraft.ui.screens.TownTabMemory;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.BeforeAll;

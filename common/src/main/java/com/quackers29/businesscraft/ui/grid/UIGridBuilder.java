@@ -84,7 +84,7 @@ public static UIGridBuilder create(int x, int y, int width, int height, int colu
 
     /**
      * Relative column widths. The last column absorbs rounding so the row still
-     * fills the grid. Ignored while horizontal scrolling is on.
+     * fills the grid.
      */
     public UIGridBuilder withColumnWeights(float[] weights) {
         state.columnWeights = weights == null ? null : weights.clone();
@@ -141,39 +141,6 @@ public static UIGridBuilder create(int x, int y, int width, int height, int colu
         state.drawBorder = draw;
         return this;
     }
-
-
-
-    /**
-     * Enables horizontal scrolling with a specific number of visible columns
-     * 
-     * @param visibleColumns Number of columns to show at once
-     * @param totalColumns   Total number of columns in the data (can be more than
-     *                       grid columns)
-     * @return This builder for chaining
-     */
-    public UIGridBuilder withHorizontalScroll(int visibleColumns, int totalColumns) {
-        state.horizontalScrollEnabled = true;
-        state.visibleColumns = visibleColumns;
-        state.totalColumns = totalColumns;
-        state.maxHorizontalScrollOffset = Math.max(0, totalColumns - visibleColumns);
-        return this;
-    }
-
-
-
-    /**
-     * Use buttons for scrolling instead of a scrollbar
-     * 
-     * @param useButtons Whether to use buttons for scrolling
-     * @return This builder for chaining
-     */
-    public UIGridBuilder useScrollButtons(boolean useButtons) {
-        state.useScrollButtons = useButtons;
-        return this;
-    }
-
-
 
     /**
      * Sets a custom fixed row height
@@ -292,81 +259,6 @@ public static UIGridBuilder create(int x, int y, int width, int height, int colu
         DebugConfig.debug(LOGGER, DebugConfig.UI_GRID_BUILDER, "Cleared all elements, preserving scroll state");
     }
 
-
-
-    /**
-     * Gets the number of visible rows in the grid (accounting for scrolling)
-     * 
-     * @return Number of rows currently displayed
-     */
-    public int getVisibleRowCount() {
-        return state.verticalScrollEnabled ? state.visibleRows : state.totalRows;
-    }
-
-
-
-    /**
-     * Gets the total number of rows in the grid
-     * 
-     * @return Total number of rows
-     */
-    public int getTotalRowCount() {
-        return state.totalRows;
-    }
-
-
-
-    /**
-     * Gets the current vertical scroll offset
-     *
-     * @return Current scroll offset in rows
-     */
-    public int getVerticalScrollOffset() {
-        return state.verticalScrollOffset;
-    }
-
-
-
-    /**
-     * Creates a grid with label-value pairs, which is a very common pattern
-     * 
-     * @param x          X position
-     * @param y          Y position
-     * @param width      Width
-     * @param height     Height
-     * @param labelColor Color for labels
-     * @param valueColor Color for values
-     * @param pairs      Map of label-value pairs
-     * @return A new grid builder with the pairs added
-     */
-    public static UIGridBuilder createLabelValueGrid(
-            int x, int y, int width, int height,
-            int labelColor, int valueColor,
-            Map<String, String> pairs) {
-
-        UIGridBuilder grid = create(x, y, width, height, 2)
-                .withRowHeight(26); // Use consistent row height
-
-        // Create column data arrays
-        @SuppressWarnings("unchecked")
-        List<GridContent>[] columnData = new List[2];
-        columnData[0] = new ArrayList<>(); // Label column
-        columnData[1] = new ArrayList<>(); // Value column
-
-        // Add pairs
-        for (Map.Entry<String, String> entry : pairs.entrySet()) {
-            columnData[0].add(GridContent.text(entry.getKey(), labelColor));
-            columnData[1].add(GridContent.text(entry.getValue(), valueColor));
-        }
-
-        // Use the column data
-        grid.withColumnData(columnData);
-
-        return grid;
-    }
-
-
-
     /**
      * Creates a grid with label-button pairs, which is a common pattern
      * 
@@ -411,37 +303,6 @@ public static UIGridBuilder create(int x, int y, int width, int height, int colu
 
         return grid;
     }
-
-
-
-    /**
-     * Sets the current horizontal scroll offset
-     * 
-     * @param offset The new offset
-     */
-    public void setHorizontalScrollOffset(int offset) {
-        input.setHorizontalScrollOffset(offset);
-    }
-
-
-
-    /**
-     * Scroll left by one column
-     */
-    public void scrollLeft() {
-        input.scrollLeft();
-    }
-
-
-
-    /**
-     * Scroll right by one column
-     */
-    public void scrollRight() {
-        input.scrollRight();
-    }
-
-
 
     /**
      * Sets the current vertical scroll offset

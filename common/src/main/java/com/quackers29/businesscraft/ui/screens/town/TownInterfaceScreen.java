@@ -2,7 +2,9 @@ package com.quackers29.businesscraft.ui.screens.town;
 
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
 import com.quackers29.businesscraft.platform.Platform;
-import com.quackers29.businesscraft.ui.managers.*;
+import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
+import com.quackers29.businesscraft.ui.components.containers.BCTabPanel;
+import com.quackers29.businesscraft.ui.tabs.BaseTownTab;
 import com.quackers29.businesscraft.ui.screens.BaseTownScreen;
 import com.quackers29.businesscraft.ui.util.ChangeWatcher;
 import com.quackers29.businesscraft.ui.tabs.ProductionTab;
@@ -20,20 +22,14 @@ import com.quackers29.businesscraft.ui.screens.platform.PlatformManagementScreen
 import com.quackers29.businesscraft.debug.DebugConfig;
 
 /**
- * The Town Interface Screen showcases the BusinessCraft UI system capabilities.
- * This screen demonstrates various UI components and layouts using the enhanced
- * BCTabPanel.
- * Refactored to use dependency injection and extracted managers for better
- * separation of concerns.
+ * The town screen: tabbed panel, the bottom button row, and the child screens they open.
  */
-public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
-        implements BottomButtonManager.ButtonActionHandler {
+public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu> {
 
-    // Manager instances specific to this screen
-    private BottomButtonManager buttonManager;
-
-    // Dependency container for coordinated functionality
-    private TownScreenDependencies dependencies;
+    // Rebuilt by createControllers() each time the screen is shown again
+    private TownTabController tabController;
+    private TownBottomBar bottomBar;
+    private TownScreenActions actions;
 
     private final ChangeWatcher<String> townNameWatcher = new ChangeWatcher<>();
 
@@ -42,35 +38,24 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
     }
 
     @Override
-    protected void initializeSpecificManagers() {
-        try {
-            // Create dependency container with all coordinated functionality
-            this.dependencies = TownScreenDependencies.create(menu, this, cacheManager);
-
-            // Initialize managers specific to TownInterfaceScreen
-            this.buttonManager = new BottomButtonManager(this);
-            this.eventHandler = new TownScreenEventHandler(this, this, this.buttonManager);
-            this.renderManager = new TownScreenRenderManager(this, this, this);
-
-            DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN,
-                    "TownInterfaceScreen managers initialized successfully");
-        } catch (Exception e) {
-            LOGGER.error("Failed to initialize TownInterfaceScreen managers", e);
-            throw new RuntimeException("Screen initialization failed", e);
-        }
+    protected void createControllers() {
+        this.tabController = new TownTabController(this);
+        this.actions = new TownScreenActions(this);
+        this.bottomBar = new TownBottomBar(actions);
     }
 
     @Override
-    protected void performAdditionalInit() {
-        syncBottomButtonLayout();
-        buttonManager.createBottomButtonsGrid();
+    protected BCTabPanel createTabPanel() {
+        return tabController.initializeTabs();
     }
 
     @Override
     protected void onTownLayoutApplied() {
-        syncBottomButtonLayout();
-        if (tabPanel != null && buttonManager != null) {
-            buttonManager.updateBottomButtons(tabPanel.getActiveTabId());
+        if (bottomBar != null) {
+            syncBottomBarLayout();
+            if (tabPanel != null) {
+                bottomBar.updateBottomButtons(tabPanel.getActiveTabId());
+            }
         }
     }
 
@@ -83,19 +68,31 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
         }
     }
 
-    private void syncBottomButtonLayout() {
-        buttonManager.updateScreenPosition(this.leftPos, this.topPos, this.imageWidth, this.imageHeight,
+    private void syncBottomBarLayout() {
+        bottomBar.updateScreenPosition(this.leftPos, this.topPos, this.imageWidth, this.imageHeight,
                 getBottomButtonGap(), getBottomButtonRowHeight());
+    }
+
+    @Override
+    protected void renderBottomBar(GuiGraphics graphics, int mouseX, int mouseY) {
+        syncBottomBarLayout();
+        bottomBar.updateBottomButtons(tabPanel.getActiveTabId());
+        bottomBar.render(graphics, mouseX, mouseY);
+    }
+
+    @Override
+    protected boolean clickBottomBar(double mouseX, double mouseY, int button) {
+        return bottomBar != null && bottomBar.mouseClicked((int) mouseX, (int) mouseY, button);
     }
 
     @Override
     protected void performAdditionalCleanup() {
         try {
-            // Clean up dependencies first
-            if (dependencies != null) {
-                dependencies.cleanup();
-                dependencies = null;
-                DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Dependencies cleaned up successfully");
+            if (tabController != null) {
+                tabController.cleanup();
+            }
+            if (actions != null) {
+                actions.close();
             }
 
             // Send a packet to register the player exit UI to show platform indicators
@@ -109,23 +106,6 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
         } catch (Exception e) {
             LOGGER.warn("Error during additional cleanup", e);
         }
-    }
-
-    // ===== Interface Implementations =====
-
-    // ButtonActionHandler implementation - delegates to ButtonActionCoordinator
-    @Override
-    public void onEditDetails() {
-        if (dependencies != null) {
-            dependencies.getButtonCoordinator().handleEditDetails();
-        } else {
-            LOGGER.warn("Dependencies not available for onEditDetails");
-        }
-    }
-
-    @Override
-    public boolean isTradingEnabled() {
-        return this.menu.isTradingEnabled();
     }
 
     private boolean showcaseHoverTrade;
@@ -145,74 +125,20 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
         super.render(graphics, mouseX, mouseY, partialTicks);
     }
 
-    @Override
-    public void onTradeResources() {
-        if (dependencies != null) {
-            dependencies.getButtonCoordinator().handleTradeResources();
-        } else {
-            LOGGER.warn("Dependencies not available for onTradeResources");
-        }
+    public TownBottomBar getBottomBar() {
+        return bottomBar;
     }
 
-    @Override
-    public void onManageStorage() {
-        if (dependencies != null) {
-            dependencies.getButtonCoordinator().handleManageStorage();
-        } else {
-            LOGGER.warn("Dependencies not available for onManageStorage");
-        }
+    public TownTabController getTabController() {
+        return tabController;
     }
 
-    @Override
-    public void onViewVisitorHistory() {
-        if (dependencies != null) {
-            dependencies.getButtonCoordinator().handleViewVisitorHistory();
-        } else {
-            LOGGER.warn("Dependencies not available for onViewVisitorHistory");
+    /** The tab object behind the selected tab, or null before the tabs exist. */
+    BaseTownTab activeTab() {
+        if (tabPanel == null || tabController == null || tabPanel.getActiveTabId() == null) {
+            return null;
         }
-    }
-
-    @Override
-    public void onManagePlatforms() {
-        if (dependencies != null) {
-            dependencies.getButtonCoordinator().handleManagePlatforms();
-        } else {
-            openPlatformManagementScreen(); // Fallback to legacy method
-        }
-    }
-
-    @Override
-    public void onGenericAction(String action) {
-        if (dependencies != null) {
-            dependencies.getButtonCoordinator().handleGenericAction(action);
-        } else {
-            sendChatMessage("Action: " + action);
-        }
-    }
-
-    @Override
-    public void onContractBoard() {
-        if (dependencies != null) {
-            dependencies.getButtonCoordinator().handleContractBoard();
-        } else {
-            LOGGER.warn("Dependencies not available for onContractBoard");
-        }
-    }
-
-    @Override
-    public void onViewLeaderboard() {
-        if (dependencies != null) {
-            dependencies.getButtonCoordinator().handleViewLeaderboard();
-        } else {
-            LOGGER.warn("Dependencies not available for onViewLeaderboard");
-        }
-    }
-
-    // ===== Specific Interface Implementations =====
-
-    @Override
-    public BottomButtonManager getButtonManager() {
-        return buttonManager;
+        return tabController.getTab(tabPanel.getActiveTabId());
     }
 
     /**
@@ -257,20 +183,11 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
      */
     public void forceRefreshResourcesTab() {
         if (tabController != null) {
-            Object resourcesTab = tabController.getTab("resources");
+            BaseTownTab resourcesTab = tabController.getTab("resources");
             if (resourcesTab instanceof ResourcesTab) {
                 ((ResourcesTab) resourcesTab).forceRefresh();
             }
         }
-    }
-
-    /**
-     * Gets the cache manager for external access
-     * 
-     * @return The cache manager instance
-     */
-    public TownDataCacheManager getCacheManager() {
-        return cacheManager;
     }
 
     public boolean showcaseProductionTooltipReady() {
@@ -295,7 +212,7 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
         if (tabController == null) {
             return null;
         }
-        Object tab = tabController.getTab("production");
+        BaseTownTab tab = tabController.getTab("production");
         return tab instanceof ProductionTab production ? production : null;
     }
 
