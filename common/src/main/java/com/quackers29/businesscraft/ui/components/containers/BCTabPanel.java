@@ -144,13 +144,7 @@ public class BCTabPanel extends BCComponent {
     public String getActiveTabId() {
         return activeTabId;
     }
-    
-    /**
-     * Get the active content panel
-     */
-    public BCPanel getActiveTabPanel() {
-        return contentPanels.get(activeTabId);
-    }
+
     
     /**
      * Get a tab panel by ID
@@ -158,20 +152,7 @@ public class BCTabPanel extends BCComponent {
     public BCPanel getTabPanel(String tabId) {
         return contentPanels.get(tabId);
     }
-    
-    /**
-     * Check if the panel has a tab with the given ID
-     */
-    public boolean hasTab(String tabId) {
-        return contentPanels.containsKey(tabId);
-    }
-    
-    /**
-     * Get the number of tabs
-     */
-    public int getTabCount() {
-        return tabButtons.size();
-    }
+
     
     /**
      * Render the tab panel and its content

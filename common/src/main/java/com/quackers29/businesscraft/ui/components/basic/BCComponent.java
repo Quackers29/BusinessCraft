@@ -112,14 +112,7 @@ public abstract class BCComponent implements UIComponent {
         this.cornerRadius = radius;
         return this;
     }
-    
-    /**
-     * Set the component's ID (useful for finding components in a parent container)
-     */
-    public BCComponent withId(String id) {
-        this.id = id;
-        return this;
-    }
+
     
     /**
      * Enable or disable the component
@@ -128,14 +121,7 @@ public abstract class BCComponent implements UIComponent {
         this.enabled = enabled;
         return this;
     }
-    
-    /**
-     * Set the component's opacity (0.0 - 1.0)
-     */
-    public BCComponent withAlpha(float alpha) {
-        this.alpha = Math.max(0, Math.min(1, alpha));
-        return this;
-    }
+
     
     /**
      * Start an animation for a property
@@ -292,14 +278,7 @@ public abstract class BCComponent implements UIComponent {
         triggerEvent("click");
         return true;
     }
-    
-    /**
-     * Add an event handler
-     */
-    public BCComponent addEventListener(String event, Consumer<BCComponent> handler) {
-        eventHandlers.computeIfAbsent(event, k -> new ArrayList<>()).add(handler);
-        return this;
-    }
+
     
     /**
      * Trigger a custom event for this component
@@ -469,53 +448,7 @@ public abstract class BCComponent implements UIComponent {
     public int getY() {
         return y;
     }
-    
-    /**
-     * Position the component at the specified coordinates and update any children
-     */
-    public BCComponent positionWithChildren(int x, int y) {
-        int deltaX = x - this.x;
-        int deltaY = y - this.y;
-        
-        // Update this component's position
-        this.x = x;
-        this.y = y;
-        
-        // Update all child components if this is a container
-        if (this instanceof BCPanel) {
-            BCPanel panel = (BCPanel) this;
-            for (UIComponent child : panel.getChildren()) {
-                if (child instanceof BCComponent) {
-                    BCComponent component = (BCComponent) child;
-                    component.position(component.getX() + deltaX, component.getY() + deltaY);
-                }
-            }
-        }
-        
-        return this;
-    }
-    
-    /**
-     * Set the component's size and update internal state
-     */
-    public BCComponent sizeWithUpdates(int width, int height) {
-        this.width = width;
-        this.height = height;
-        
-        // Trigger resize event
-        triggerEvent("resize");
-        
-        return this;
-    }
-    
-    /**
-     * Center this component within the specified width and height
-     */
-    public BCComponent centerIn(int containerWidth, int containerHeight) {
-        int x = (containerWidth - this.width) / 2;
-        int y = (containerHeight - this.height) / 2;
-        return this.position(x, y);
-    }
+
     
     /**
      * Show this component with optional animation

@@ -141,20 +141,6 @@ public abstract class BaseTownTab {
     }
 
     /**
-     * Called when the tab is activated/becomes visible.
-     */
-    public void onActivate() {
-        // Default implementation does nothing
-    }
-
-    /**
-     * Called when the tab is deactivated/hidden.
-     */
-    public void onDeactivate() {
-        // Default implementation does nothing
-    }
-
-    /**
      * Handle the tab's rendering if needed.
      * In most cases, the panel handles this automatically.
      */

@@ -58,40 +58,6 @@ public class BCPanel extends BCComponent {
     }
 
     /**
-     * Remove a child component from this panel
-     */
-    public BCPanel removeChild(UIComponent child) {
-        children.remove(child);
-
-        // Remove from named children if present
-        if (child instanceof BCComponent) {
-            BCComponent bcChild = (BCComponent) child;
-            String id = bcChild.getId();
-            if (id != null && !id.isEmpty() && namedChildren.get(id) == child) {
-                namedChildren.remove(id);
-            }
-        }
-
-        return this;
-    }
-
-    /**
-     * Clear all child components
-     */
-    public BCPanel clearChildren() {
-        children.clear();
-        namedChildren.clear();
-        return this;
-    }
-
-    /**
-     * Find a child component by ID
-     */
-    public Optional<UIComponent> findChildById(String id) {
-        return Optional.ofNullable(namedChildren.get(id));
-    }
-
-    /**
      * Find child components matching a predicate
      */
     public List<UIComponent> findChildren(Predicate<UIComponent> predicate) {
@@ -123,37 +89,6 @@ public class BCPanel extends BCComponent {
     public BCPanel withPadding(int padding) {
         this.padding = padding;
         return this;
-    }
-
-    /**
-     * Set whether to clip children to the panel's bounds
-     */
-    public BCPanel withClipChildren(boolean clip) {
-        this.clipChildren = clip;
-        return this;
-    }
-
-    /**
-     * Set whether this panel is scrollable
-     */
-    public BCPanel withScrollable(boolean scrollable) {
-        this.scrollable = scrollable;
-        return this;
-    }
-
-    /**
-     * Set whether to automatically layout children on render
-     */
-    public BCPanel withAutomaticLayout(boolean automatic) {
-        this.automaticLayout = automatic;
-        return this;
-    }
-
-    /**
-     * Get the current scroll offset
-     */
-    public int getScrollOffset() {
-        return scrollOffset;
     }
 
     /**

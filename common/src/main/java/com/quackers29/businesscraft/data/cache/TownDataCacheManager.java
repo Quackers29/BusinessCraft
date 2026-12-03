@@ -211,11 +211,6 @@ public class TownDataCacheManager {
         return (vm != null) ? vm.getTotalTouristsArrived() : 0;
     }
 
-    public double getCachedTotalTouristDistance() {
-        var vm = getInterfaceViewModel();
-        return (vm != null) ? vm.getTotalTouristDistance() : 0.0;
-    }
-
     /** Town happiness, 0-100; 50 before the first view-model arrives. */
     public float getCachedHappiness() {
         var vm = getInterfaceViewModel();

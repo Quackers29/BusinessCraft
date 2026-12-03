@@ -146,12 +146,9 @@ final class GridPopulation {
 
         // Store current scroll state
         int savedVerticalScrollOffset = grid.state.verticalScrollOffset;
-        int savedHorizontalScrollOffset = grid.state.horizontalScrollOffset;
         boolean wasVerticalScrollEnabled = grid.state.verticalScrollEnabled;
-        boolean wasHorizontalScrollEnabled = grid.state.horizontalScrollEnabled;
         int savedVisibleRows = grid.state.visibleRows;
         int savedMaxVerticalScrollOffset = grid.state.maxVerticalScrollOffset;
-        int savedMaxHorizontalScrollOffset = grid.state.maxHorizontalScrollOffset;
 
         // Clear existing elements and rebuild with new data
         grid.state.elements.clear();
@@ -176,11 +173,6 @@ final class GridPopulation {
             grid.state.verticalScrollOffset = Math.min(savedVerticalScrollOffset, grid.state.maxVerticalScrollOffset);
         }
 
-        if (wasHorizontalScrollEnabled) {
-            grid.state.horizontalScrollEnabled = true;
-            grid.state.horizontalScrollOffset = Math.min(savedHorizontalScrollOffset, savedMaxHorizontalScrollOffset);
-            grid.state.maxHorizontalScrollOffset = savedMaxHorizontalScrollOffset;
-        }
 
         // Add all content elements to the grid
         for (int colIndex = 0; colIndex < columnData.length; colIndex++) {
@@ -348,12 +340,9 @@ final class GridPopulation {
             int textColor) {
         // Store current scroll state
         int savedVerticalScrollOffset = grid.state.verticalScrollOffset;
-        int savedHorizontalScrollOffset = grid.state.horizontalScrollOffset;
         boolean wasVerticalScrollEnabled = grid.state.verticalScrollEnabled;
-        boolean wasHorizontalScrollEnabled = grid.state.horizontalScrollEnabled;
         int savedVisibleRows = grid.state.visibleRows;
         int savedMaxVerticalScrollOffset = grid.state.maxVerticalScrollOffset;
-        int savedMaxHorizontalScrollOffset = grid.state.maxHorizontalScrollOffset;
 
         // Clear existing elements and rebuild with new data
         grid.state.elements.clear();
@@ -444,9 +433,6 @@ final class GridPopulation {
         // Clear existing elements
         grid.state.elements.clear();
 
-        boolean wasHorizontalScrollEnabled = grid.state.horizontalScrollEnabled;
-        int savedHorizontalScrollOffset = grid.state.horizontalScrollOffset;
-        int savedMaxHorizontalScrollOffset = grid.state.maxHorizontalScrollOffset;
 
         // Reset scroll state if columns changed significantly or if forced
         if (grid.state.visibleRows == 0 || grid.state.autoVisibleRows) {
@@ -458,11 +444,6 @@ final class GridPopulation {
             grid.state.verticalScrollOffset = 0; // Start at top for new data
         }
 
-        if (wasHorizontalScrollEnabled) {
-            grid.state.horizontalScrollEnabled = true;
-            grid.state.maxHorizontalScrollOffset = savedMaxHorizontalScrollOffset; // Assuming horizontal columns don't change
-            grid.state.horizontalScrollOffset = Math.min(savedHorizontalScrollOffset, grid.state.maxHorizontalScrollOffset);
-        }
 
         // Sort items? No, assume map is ordered (e.g. LinkedHashMap)
         List<Map.Entry<net.minecraft.world.item.Item, Integer>> sortedEntries = new ArrayList<>(items.entrySet());

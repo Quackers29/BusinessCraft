@@ -75,42 +75,7 @@ public class BCRenderUtils {
             drawRoundedRectOutline(graphics, left, top, width, height, cornerRadius, borderColor);
         }
     }
-    
-    /**
-     * Draw a rectangle with a gradient fill from top to bottom
-     * 
-     * @param graphics The GuiGraphics context
-     * @param x1 Starting X coordinate
-     * @param y1 Starting Y coordinate
-     * @param x2 Ending X coordinate
-     * @param y2 Ending Y coordinate
-     * @param colorTop Top gradient color
-     * @param colorBottom Bottom gradient color
-     * @param borderColor Border color, or -1 for no border
-     */
-    public static void drawGradientBox(GuiGraphics graphics, int x1, int y1, int x2, int y2, 
-                                      int colorTop, int colorBottom, int borderColor) {
-        // Ensure correct coordinate order
-        int left = Math.min(x1, x2);
-        int top = Math.min(y1, y2);
-        int right = Math.max(x1, x2);
-        int bottom = Math.max(y1, y2);
-        
-        // Fill with gradient
-        graphics.fillGradient(left, top, right, bottom, colorTop, colorBottom);
-        
-        // Draw border if needed
-        if (borderColor != -1) {
-            // Top border
-            graphics.hLine(left, right - 1, top, borderColor);
-            // Bottom border
-            graphics.hLine(left, right - 1, bottom - 1, borderColor);
-            // Left border
-            graphics.vLine(left, top, bottom - 1, borderColor);
-            // Right border
-            graphics.vLine(right - 1, top, bottom - 1, borderColor);
-        }
-    }
+
     
     /**
      * Draw a filled rounded rectangle
@@ -228,25 +193,7 @@ public class BCRenderUtils {
             graphics.fill(drawX, drawY, drawX + 1, drawY + 1, color);
         }
     }
-    
-    /**
-     * Draw a complete circle
-     * 
-     * @param graphics The GuiGraphics context
-     * @param centerX X coordinate of circle center
-     * @param centerY Y coordinate of circle center
-     * @param radius Circle radius
-     * @param color Circle color
-     */
-    public static void drawCircle(GuiGraphics graphics, int centerX, int centerY, int radius, int color) {
-        for (int y = -radius; y <= radius; y++) {
-            for (int x = -radius; x <= radius; x++) {
-                if (x * x + y * y <= radius * radius) {
-                    graphics.fill(centerX + x, centerY + y, centerX + x + 1, centerY + y + 1, color);
-                }
-            }
-        }
-    }
+
     
     /**
      * Draw a circle outline
@@ -265,39 +212,7 @@ public class BCRenderUtils {
             graphics.fill(centerX + x, centerY + y, centerX + x + 1, centerY + y + 1, color);
         }
     }
-    
-    /**
-     * Draw a texture with tiled scaling
-     * 
-     * @param graphics The GuiGraphics context
-     * @param texture The texture resource location
-     * @param x Left position
-     * @param y Top position
-     * @param width Width to draw
-     * @param height Height to draw
-     * @param u Texture U coordinate
-     * @param v Texture V coordinate
-     * @param regionWidth Width of the texture region
-     * @param regionHeight Height of the texture region
-     */
-    public static void drawTiledTexture(GuiGraphics graphics, ResourceLocation texture, 
-                                       int x, int y, int width, int height,
-                                       int u, int v, int regionWidth, int regionHeight) {
-        // Calculate number of tiles needed
-        int tilesX = (int) Math.ceil((double) width / regionWidth);
-        int tilesY = (int) Math.ceil((double) height / regionHeight);
-        
-        for (int tileY = 0; tileY < tilesY; tileY++) {
-            for (int tileX = 0; tileX < tilesX; tileX++) {
-                int drawX = x + tileX * regionWidth;
-                int drawY = y + tileY * regionHeight;
-                int drawWidth = Math.min(regionWidth, x + width - drawX);
-                int drawHeight = Math.min(regionHeight, y + height - drawY);
-                
-                graphics.blit(texture, drawX, drawY, u, v, drawWidth, drawHeight);
-            }
-        }
-    }
+
     
     /**
      * Apply alpha to a color value

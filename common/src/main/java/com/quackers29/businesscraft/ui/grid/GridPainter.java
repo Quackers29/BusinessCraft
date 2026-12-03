@@ -69,7 +69,7 @@ final class GridPainter {
         }
 
         // Calculate individual cell dimensions
-        int effectiveColumns = state.horizontalScrollEnabled ? Math.min(state.columns, state.visibleColumns) : state.columns;
+        int effectiveColumns = state.columns;
         int effectiveRows = state.verticalScrollEnabled ? Math.min(state.visibleRows, state.rows) : state.rows;
 
         int cellWidth = (cellsWidth - (state.horizontalSpacing * (effectiveColumns - 1))) / effectiveColumns;
@@ -94,11 +94,7 @@ final class GridPainter {
 
         // Render all visible elements
         for (GridElement element : state.elements) {
-            // Skip elements outside the visible range for horizontal scrolling
-            if (state.horizontalScrollEnabled && (element.column < state.horizontalScrollOffset ||
-                    element.column >= state.horizontalScrollOffset + state.visibleColumns)) {
-                continue;
-            }
+
 
             // Skip elements outside the visible range for vertical scrolling
             if (state.verticalScrollEnabled && (element.row < state.verticalScrollOffset ||
@@ -106,14 +102,13 @@ final class GridPainter {
                 continue;
             }
 
-            // Calculate adjusted column and row positions for scrolling
-            int adjustedColumn = state.horizontalScrollEnabled ? element.column - state.horizontalScrollOffset : element.column;
+            // Row position after scrolling
             int adjustedRow = state.verticalScrollEnabled ? element.row - state.verticalScrollOffset : element.row;
 
             // Calculate element position and size, accounting for spans
-            int elementX = state.x + state.horizontalMargin + state.columnOffset(columnWidths, adjustedColumn);
+            int elementX = state.x + state.horizontalMargin + state.columnOffset(columnWidths, element.column);
             int elementY = state.y + state.verticalMargin + (adjustedRow * (rowHeight + state.verticalSpacing));
-            int elementWidth = state.spanWidth(columnWidths, adjustedColumn, element.colSpan);
+            int elementWidth = state.spanWidth(columnWidths, element.column, element.colSpan);
             int elementHeight = rowHeight * element.rowSpan + (element.rowSpan - 1) * state.verticalSpacing;
 
             // Check if element is hovered
@@ -157,10 +152,6 @@ final class GridPainter {
             }
         }
 
-        // Render scrollbars
-        if (state.horizontalScrollEnabled) {
-            renderHorizontalScrollbar(graphics, mouseX, mouseY);
-        }
 
         if (state.verticalScrollEnabled) {
             renderVerticalScrollbar(graphics, mouseX, mouseY);
@@ -631,44 +622,6 @@ final class GridPainter {
                 mouseY >= thumbY && mouseY <= thumbY + thumbHeight;
     }
 
-
-
-    /**
-     * Renders the horizontal scrollbar
-     */
-    void renderHorizontalScrollbar(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (!state.horizontalScrollEnabled)
-            return;
-
-        // Calculate scroll area dimensions
-        int scrollTrackX = state.x + state.horizontalMargin;
-        int scrollTrackY = state.y + state.height - state.verticalMargin - state.scrollBarHeight;
-        int scrollTrackWidth = state.width - (state.horizontalMargin * 2);
-
-        // Draw scrollbar background
-        graphics.fill(scrollTrackX, scrollTrackY,
-                scrollTrackX + scrollTrackWidth, scrollTrackY + state.scrollBarHeight,
-                0x40000000);
-
-        // Calculate thumb width and position
-        float thumbRatio = (float) state.visibleColumns / (float) state.totalColumns;
-        int thumbWidth = Math.max(20, (int) (scrollTrackWidth * thumbRatio));
-
-        // Calculate thumb position based on current scroll offset
-        float scrollProgress = (state.totalColumns <= state.visibleColumns) ? 0
-                : (float) state.horizontalScrollOffset / (state.totalColumns - state.visibleColumns);
-        int thumbX = scrollTrackX + Math.round((scrollTrackWidth - thumbWidth) * scrollProgress);
-
-        // Draw the thumb
-        boolean isThumbHovered = isMouseOverHorizontalScrollThumb(mouseX, mouseY);
-        int thumbColor = isThumbHovered ? 0xCCAAAAAA : 0x80AAAAAA;
-        graphics.fill(thumbX, scrollTrackY,
-                thumbX + thumbWidth, scrollTrackY + state.scrollBarHeight,
-                thumbColor);
-    }
-
-
-
     /**
      * Renders the vertical scrollbar
      */
@@ -704,33 +657,5 @@ final class GridPainter {
         graphics.fill(scrollTrackX, thumbY,
                 scrollTrackX + state.scrollBarWidth, thumbY + thumbHeight,
                 thumbColor);
-    }
-
-
-
-    /**
-     * Checks if the mouse is over the horizontal scrollbar thumb
-     */
-    boolean isMouseOverHorizontalScrollThumb(int mouseX, int mouseY) {
-        if (!state.horizontalScrollEnabled)
-            return false;
-
-        // Calculate scroll thumb dimensions and position
-        int scrollTrackX = state.x + state.horizontalMargin;
-        int scrollTrackY = state.y + state.height - state.verticalMargin - state.scrollBarHeight;
-        int scrollTrackWidth = state.width - (state.horizontalMargin * 2);
-
-        // Calculate thumb size and position
-        float thumbRatio = (float) state.visibleColumns / (float) state.totalColumns;
-        int thumbWidth = Math.max(20, (int) (scrollTrackWidth * thumbRatio));
-
-        // Calculate thumb position
-        float scrollProgress = (state.totalColumns <= state.visibleColumns) ? 0
-                : (float) state.horizontalScrollOffset / (state.totalColumns - state.visibleColumns);
-        int thumbX = scrollTrackX + Math.round((scrollTrackWidth - thumbWidth) * scrollProgress);
-
-        // Check if mouse is over thumb
-        return mouseX >= thumbX && mouseX < thumbX + thumbWidth &&
-                mouseY >= scrollTrackY && mouseY < scrollTrackY + state.scrollBarHeight;
     }
 }
