@@ -48,6 +48,20 @@ public final class ConfigReader {
         return invalid(key, fallback);
     }
 
+    /** One of the constants of an enum, written in any case. */
+    public <E extends Enum<E>> E choice(String key, E fallback) {
+        Object raw = source.apply(key);
+        if (raw == null) {
+            return fallback;
+        }
+        for (E value : fallback.getDeclaringClass().getEnumConstants()) {
+            if (value.name().equalsIgnoreCase(String.valueOf(raw).trim())) {
+                return value;
+            }
+        }
+        return reject(key + "=" + raw + " is unknown", fallback);
+    }
+
     public int integer(String key, int fallback) {
         Object raw = source.apply(key);
         if (raw == null) {

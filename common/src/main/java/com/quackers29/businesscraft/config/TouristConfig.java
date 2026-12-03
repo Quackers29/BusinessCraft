@@ -1,9 +1,11 @@
 package com.quackers29.businesscraft.config;
 
 import java.util.Arrays;
+import java.util.Locale;
 
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.platform.DestinationMode;
+import com.quackers29.businesscraft.town.data.ArrivalRewardMode;
 
 /** Tourist spawning, travel, learned routes and the vehicles they board. */
 public final class TouristConfig implements ConfigDomain {
@@ -35,6 +37,10 @@ public final class TouristConfig implements ConfigDomain {
     public double autoDistanceBias = 0.75;
     public double autoRandomness = 0.35;
     public double maxTravelDistanceMultiplier = 2.0;
+    /** What a destination town itself gets when a paying tourist batch arrives. */
+    public ArrivalRewardMode arrivalReward = ArrivalRewardMode.TREASURY;
+    /** Percent of the fare (treasury) or happiness points (happiness), 0 to 100; 0 turns the reward off. */
+    public int arrivalRewardSize = 10;
     public boolean createSeatsEnabled = true;
     public boolean minecartsEnabled = true;
     public boolean boatsEnabled = true;
@@ -57,6 +63,8 @@ public final class TouristConfig implements ConfigDomain {
         autoDistanceBias = in.nonNegativeDecimal("tourists.autoDistanceBias", autoDistanceBias);
         autoRandomness = in.share("tourists.autoRandomness", autoRandomness);
         maxTravelDistanceMultiplier = in.positiveDecimal("tourists.maxTravelDistanceMultiplier", maxTravelDistanceMultiplier);
+        arrivalReward = in.choice("tourists.arrivalReward", arrivalReward);
+        arrivalRewardSize = Math.min(100, in.nonNegativeInt("tourists.arrivalRewardSize", arrivalRewardSize));
         createSeatsEnabled = in.bool("vehicles.enableCreateSeats", createSeatsEnabled);
         minecartsEnabled = in.bool("vehicles.enableMinecarts", minecartsEnabled);
         boatsEnabled = in.bool("vehicles.enableBoats", boatsEnabled);
@@ -94,6 +102,10 @@ public final class TouristConfig implements ConfigDomain {
                 " AUTO: random jitter on learned spawn weights (0-1, fraction of weight)");
         out.set("tourists.maxTravelDistanceMultiplier", maxTravelDistanceMultiplier,
                 " Paid distance is capped at this times the straight-line distance.");
+        out.set("tourists.arrivalReward", arrivalReward.name().toLowerCase(Locale.ROOT),
+                " Bonus for a town when paying tourists arrive, on top of the fare on its payment board: treasury (emeralds into the town's own stock), happiness (a boost that fades) or none");
+        out.set("tourists.arrivalRewardSize", arrivalRewardSize,
+                " Size of the arrival bonus (0-100, 0 = off). treasury: percent of the fare. happiness: points, which do not stack");
         out.set("vehicles.enableCreateSeats", createSeatsEnabled,
                 " Tourists board seats on stopped Create contraptions, including trains");
         out.set("vehicles.enableMinecarts", minecartsEnabled,
