@@ -4,7 +4,7 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.config.ConfigLoader;
-import com.quackers29.businesscraft.config.ConfigWarnings;
+import com.quackers29.businesscraft.config.ValidationReport;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
@@ -55,7 +55,7 @@ public final class ProductionTestEnv implements AutoCloseable {
         snapshotRegistries();
         PlatformAccess.platform = new TempPlatform(configRoot);
         PlatformAccess.registry = new VanillaItemRegistry();
-        ConfigWarnings.clear();
+        ValidationReport.reset();
     }
 
     /** Installs the fixture. {@code configRoot} is normally a JUnit {@code @TempDir}. */
@@ -75,7 +75,7 @@ public final class ProductionTestEnv implements AutoCloseable {
 
     /** Loads items, productions, upgrades and biomes the way a fresh install does (bundled CSVs). */
     public void loadBundledRegistries() {
-        ConfigWarnings.clear();
+        ValidationReport.reset();
         ResourceRegistry.load();
         ProductionRegistry.load();
         UpgradeRegistry.load();
@@ -123,7 +123,7 @@ public final class ProductionTestEnv implements AutoCloseable {
         ConfigLoader.minStockPercent = savedMin;
         ConfigLoader.excessStockPercent = savedExcess;
         ConfigLoader.dailyTickInterval = savedDaily;
-        ConfigWarnings.clear();
+        ValidationReport.reset();
     }
 
     private record TempPlatform(Path configDir) implements PlatformHelper {

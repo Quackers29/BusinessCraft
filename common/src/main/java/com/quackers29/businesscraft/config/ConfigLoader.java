@@ -594,13 +594,29 @@ public class ConfigLoader {
     }
 
     private static void loadRegistries() {
-        ConfigWarnings.clear();
+        ValidationReport report = ValidationReport.reset();
         // Load registries for both integrated servers and display mapping
         com.quackers29.businesscraft.economy.ResourceRegistry.load();
         com.quackers29.businesscraft.production.ProductionRegistry.load();
         com.quackers29.businesscraft.production.UpgradeRegistry.load();
         com.quackers29.businesscraft.world.BiomeRegistry.load();
         ConfigValidator.validate();
+        if (!report.isClean()) {
+            LOGGER.warn("CSV config validation found {}", report.summary());
+        }
+    }
+
+    /**
+     * Called by each loader when datapack tags have loaded or changed, which is after the CSV
+     * files are first read.
+     *
+     * @param serverRegistries the server's registries, or null when a client received the tags
+     */
+    public static void onTagsLoaded(net.minecraft.core.RegistryAccess serverRegistries) {
+        com.quackers29.businesscraft.economy.ResourceRegistry.refreshTags();
+        if (serverRegistries != null) {
+            com.quackers29.businesscraft.world.BiomeRegistry.bindRegistries(serverRegistries);
+        }
     }
 
     private static List<String> getDefaultTownNames() {

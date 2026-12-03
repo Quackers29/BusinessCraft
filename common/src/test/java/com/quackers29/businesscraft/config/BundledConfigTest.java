@@ -48,7 +48,7 @@ class BundledConfigTest {
         env.loadBundledRegistries();
         ConfigValidator.validate();
 
-        assertEquals(java.util.List.of(), ConfigWarnings.all(), "bundled CSVs must be warning-free");
+        assertEquals(java.util.List.of(), ValidationReport.current().lines(), "bundled CSVs must be warning-free");
     }
 
     @Test

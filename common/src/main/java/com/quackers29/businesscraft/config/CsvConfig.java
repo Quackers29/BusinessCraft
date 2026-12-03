@@ -11,7 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Shared helpers for the editable CSV config files ({@code items.csv}, {@code productions.csv},
@@ -23,6 +25,9 @@ public final class CsvConfig {
 
     /** Classpath folder holding the bundled default config files. */
     public static final String BUNDLED_CONFIG_DIR = "/assets/businesscraft/config/";
+
+    /** A data row that starts with a {@code #namespace:tag} first column, which is not a comment. */
+    private static final Pattern TAG_ROW = Pattern.compile("^#[a-z0-9_.-]+:[a-z0-9_./-]+[;,].*");
 
     private CsvConfig() {
     }
@@ -72,7 +77,10 @@ public final class CsvConfig {
         return raw;
     }
 
-    /** Reads all data rows: skips the header (first line), blank lines and {@code #} comment lines. */
+    /**
+     * Reads all data rows: skips the header (first line), blank lines and {@code #} comment lines.
+     * A line starting with a {@code #namespace:tag} column is a data row.
+     */
     public static List<Row> readRows(File file) throws IOException {
         List<Row> rows = new ArrayList<>();
         try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
@@ -84,12 +92,72 @@ public final class CsvConfig {
                     continue;
                 }
                 String trimmed = line.trim();
-                if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                if (trimmed.isEmpty() || (trimmed.startsWith("#") && !TAG_ROW.matcher(trimmed).matches())) {
                     continue;
                 }
                 rows.add(new Row(lineNumber, splitLine(trimmed)));
             }
         }
         return rows;
+    }
+
+    /**
+     * The typed loader behind all four registries: installs the bundled file if missing, checks
+     * that the header is the current one and returns the rows, each padded or trimmed to the
+     * header's column count. Problems go to {@link ValidationReport#current()}. There is no
+     * migration: a file with another header loads nothing until the owner deletes it.
+     *
+     * @param header          the exact expected header line
+     * @param requiredColumns fewest columns a row may have; missing later columns read as empty
+     */
+    public static List<Row> readTable(Path configDir, String fileName, String header, int requiredColumns) {
+        ValidationReport report = ValidationReport.current();
+        File file = ensureInstalled(configDir, fileName);
+        String[] expected = splitLine(header);
+        try {
+            String found;
+            try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+                found = reader.readLine();
+            }
+            if (found == null || !Arrays.equals(expected, withoutTrailingEmpty(splitLine(stripBom(found)), 0))) {
+                report.error(fileName, "header does not match the current format (expected '" + header
+                        + "'); nothing was loaded from it. Delete " + file.getAbsolutePath()
+                        + " to regenerate the bundled default");
+                return List.of();
+            }
+            List<Row> rows = new ArrayList<>();
+            for (Row row : readRows(file)) {
+                String[] columns = withoutTrailingEmpty(row.columns(), expected.length);
+                if (row.columns().length < requiredColumns || columns.length > expected.length) {
+                    String wanted = requiredColumns == expected.length ? String.valueOf(expected.length)
+                            : requiredColumns + " to " + expected.length;
+                    report.error(fileName, row.lineNumber(), "expected " + wanted + " columns, found "
+                            + row.columns().length + "; row skipped");
+                    continue;
+                }
+                String[] padded = Arrays.copyOf(columns, expected.length);
+                for (int i = columns.length; i < padded.length; i++) {
+                    padded[i] = "";
+                }
+                rows.add(new Row(row.lineNumber(), padded));
+            }
+            return rows;
+        } catch (IOException e) {
+            report.error(fileName, "could not be read: " + e);
+            return List.of();
+        }
+    }
+
+    private static String stripBom(String line) {
+        return line.startsWith("\uFEFF") ? line.substring(1) : line;
+    }
+
+    /** Drops empty columns beyond {@code keep}, as spreadsheet editors like to append them. */
+    private static String[] withoutTrailingEmpty(String[] columns, int keep) {
+        int length = columns.length;
+        while (length > keep && columns[length - 1].isEmpty()) {
+            length--;
+        }
+        return length == columns.length ? columns : Arrays.copyOf(columns, length);
     }
 }

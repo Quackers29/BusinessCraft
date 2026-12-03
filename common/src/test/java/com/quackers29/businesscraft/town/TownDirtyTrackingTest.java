@@ -169,7 +169,7 @@ class TownDirtyTrackingTest {
     @Test
     void activeResearchTick_dirtiesOnlyOnTransitionsAndCoarseInterval(@TempDir Path dir) {
         try (ProductionTestEnv env = ProductionTestEnv.install(dir)) {
-            UpgradeNode node = new UpgradeNode("test_node", "test", "Test Node", "", List.of(), "", List.of());
+            UpgradeNode node = new UpgradeNode("test_node", "test", "Test Node", com.quackers29.businesscraft.production.RepeatSpec.ONCE, List.of(), "", List.of());
             node.setRequirements(1.0f, List.of()); // 1200 ticks
             RegistryFields.set(UpgradeRegistry.class, "NODES", Map.of("test_node", node));
             data.setDirty(false);
@@ -203,7 +203,7 @@ class TownDirtyTrackingTest {
     void advancingRecipe_flagsTheSaveAtACoarseInterval(@TempDir Path dir) throws IOException {
         try (ProductionTestEnv env = ProductionTestEnv.install(dir)) {
             env.writeCsv("productions.csv",
-                    "prod_id,display_name,base_cycle_time_minutes,inputs,outputs\nslow,Slow,5,,\n");
+                    "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\nslow,Slow,5,,,\n");
             ProductionRegistry.load();
             assertNotNull(ProductionRegistry.get("slow"));
             town.getUpgrades().addFlatModifier("slow", 1f);

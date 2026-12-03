@@ -390,16 +390,10 @@ public class UpgradeStatusViewModelBuilder {
             String target = formatResourceName(effect.getTarget());
             
             String valueStr;
-            if (effect.isPercentage()) {
-                // Percentage-based effects (e.g., production speed multipliers)
-                valueStr = String.format("%+.0f%%", value * 100);
+            if (value == (int) value) {
+                valueStr = String.format("%+d", (int) value);
             } else {
-                // Flat value effects (e.g., storage capacity)
-                if (value == (int) value) {
-                    valueStr = String.format("%+d", (int) value);
-                } else {
-                    valueStr = String.format("%+.1f", value);
-                }
+                valueStr = String.format("%+.1f", value);
             }
             
             effectStrings.add(target + ": " + valueStr);
