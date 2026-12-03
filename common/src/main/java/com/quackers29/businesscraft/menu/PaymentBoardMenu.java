@@ -166,11 +166,9 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
             
-            if (slotStack.isEmpty()) {
-                slot.set(ItemStack.EMPTY);
-            } else {
-                slot.setChanged();
-            }
+            // Always write back: Forge's SlotItemHandler.setChanged never reaches the handler, which
+            // would leave a partial move out of the buffer unsaved
+            slot.set(slotStack.isEmpty() ? ItemStack.EMPTY : slotStack);
             
             slot.onTake(player, slotStack);
         }
@@ -344,8 +342,10 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
                                 "Directly removed {} {} from payment board buffer storage: {}", 
                                 itemStack.getCount(), itemStack.getItem(), success);
                             
-                            // Trigger buffer change notification to sync UI
-                            townInterfaceEntity.onTownBufferChanged();
+                            if (success) {
+                                town.markDirty();
+                                townInterfaceEntity.setChanged();
+                            }
                             
                             return success;
                         }

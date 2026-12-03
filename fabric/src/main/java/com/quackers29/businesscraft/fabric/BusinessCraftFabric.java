@@ -140,12 +140,12 @@ public class BusinessCraftFabric implements ModInitializer {
         });
 
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            com.quackers29.businesscraft.debug.production.ProductionEventLog.onServerStarted(
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().onServerStarted(
                     server.getServerDirectory().toPath());
         });
 
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            com.quackers29.businesscraft.debug.production.ProductionEventLog.onServerStopping();
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().onServerStopping();
             LOGGER.info("Server stopping, saving town data...");
             server.getAllLevels().forEach(level -> {
                 TownManager.get(level).onServerStopping();

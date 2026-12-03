@@ -89,7 +89,6 @@ public final class ProductionSimulation {
         boolean production = ConfigLoader.productionEnabled;
         boolean research = ConfigLoader.researchEnabled;
         boolean contracts = ConfigLoader.contractsEnabled;
-        boolean eventLog = ConfigLoader.productionEventLog;
         int border = ConfigLoader.defaultBorderRadius;
         Map<String, ?> recipes = copyMap(ProductionRegistry.class, "RECIPES");
         Map<String, ?> estimated = copyMap(ProductionRegistry.class, "ESTIMATED_VALUES");
@@ -111,7 +110,6 @@ public final class ProductionSimulation {
             ConfigLoader.productionEnabled = true;
             ConfigLoader.researchEnabled = true;
             ConfigLoader.contractsEnabled = true;
-            ConfigLoader.productionEventLog = true;
             ConfigLoader.defaultBorderRadius = ShowcaseProductionLayout.BORDER_RADIUS;
 
             BcRandom.reseed(request.seed());
@@ -169,7 +167,6 @@ public final class ProductionSimulation {
             ConfigLoader.productionEnabled = production;
             ConfigLoader.researchEnabled = research;
             ConfigLoader.contractsEnabled = contracts;
-            ConfigLoader.productionEventLog = eventLog;
             ConfigLoader.defaultBorderRadius = border;
             restoreMap(ProductionRegistry.class, "RECIPES", recipes);
             restoreMap(ProductionRegistry.class, "ESTIMATED_VALUES", estimated);

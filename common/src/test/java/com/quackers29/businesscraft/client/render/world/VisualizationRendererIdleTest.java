@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.render.world;
 
+import com.quackers29.businesscraft.api.ClientHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RenderHelper;
 import net.minecraft.core.BlockPos;
@@ -15,44 +16,48 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class VisualizationRendererIdleTest {
 
-    private final List<String> renderCalls = new ArrayList<>();
-    private RenderHelper previous;
+    private static final RenderHelper.WorldRenderContextRecord FRAME =
+            new RenderHelper.WorldRenderContextRecord(null, null, 0f);
+
+    private final List<String> clientCalls = new ArrayList<>();
+    private ClientHelper previous;
 
     @BeforeEach
-    void recordRenderHelperUse() {
-        previous = PlatformAccess.render;
-        PlatformAccess.render = (RenderHelper) Proxy.newProxyInstance(
-                RenderHelper.class.getClassLoader(), new Class<?>[] {RenderHelper.class},
+    void recordClientUse() {
+        previous = PlatformAccess.client;
+        PlatformAccess.client = (ClientHelper) Proxy.newProxyInstance(
+                ClientHelper.class.getClassLoader(), new Class<?>[] {ClientHelper.class},
                 (proxy, method, args) -> {
-                    renderCalls.add(method.getName());
-                    return method.getReturnType() == boolean.class ? false : null;
+                    clientCalls.add(method.getName());
+                    return null;
                 });
         VisualizationManager.getInstance().clearAll();
     }
 
     @AfterEach
     void restore() {
-        PlatformAccess.render = previous;
+        PlatformAccess.client = previous;
         VisualizationManager.getInstance().clearAll();
     }
 
     @Test
     void idleRenderersReturnBeforeTouchingTheClient() {
-        new PlatformVisualizationRenderer().render("stage", 0f, new Object());
-        new TownBoundaryVisualizationRenderer().render("stage", 0f, new Object());
+        new PlatformVisualizationRenderer().render(FRAME);
+        new TownBoundaryVisualizationRenderer().render(FRAME);
 
-        assertEquals(List.of(), renderCalls);
+        assertEquals(List.of(), clientCalls);
     }
 
     @Test
     void activeVisualizationWakesOnlyItsOwnRenderer() {
         VisualizationManager.getInstance()
                 .showVisualization(VisualizationManager.TYPE_PLATFORM, BlockPos.ZERO, null);
+        clientCalls.clear();
 
-        new TownBoundaryVisualizationRenderer().render("stage", 0f, new Object());
-        assertEquals(List.of(), renderCalls);
+        new TownBoundaryVisualizationRenderer().render(FRAME);
+        assertEquals(List.of(), clientCalls);
 
-        new PlatformVisualizationRenderer().render("stage", 0f, new Object());
-        assertEquals(List.of("isRenderStage"), renderCalls);
+        new PlatformVisualizationRenderer().render(FRAME);
+        assertEquals(List.of("getClientLevel"), clientCalls);
     }
 }

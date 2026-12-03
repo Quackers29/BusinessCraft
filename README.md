@@ -80,8 +80,8 @@ Shared client code under `common/.../ui/`:
 
 - `components/basic/` (`BCButton`, `BCLabel`, `BCPanel`, `BCComponent`) and `components/containers/` (`BCTabPanel`, `StandardTabContent`)
 - `grid/`: the scrolling grid (`UIGridBuilder`, `GridState`, `GridInput`, `GridPopulation`, `GridPainter`) used by lists and modals
-- `layout/` (`BCFlowLayout`, `TownScreenLayout`), `theme/` and `templates/` (colours and tooltips)
-- `modal/`: popups (`BCPopupScreen`), `BCModalGridScreen`, `BCModalInventoryScreen`, `TownMapModal`
+- `layout/` (`BCFlowLayout`, `TownScreenLayout`) and `theme/` (`UiTheme` colour, spacing and size tokens; tooltips)
+- `modal/`: popups (`BCPopupScreen`), `BCModalGridScreen`, `BCModalInventoryScreen`, `TownMapModal` (with `TownMapState`, `TownMapRenderer`, `TownMapInputHandler`)
 - `managers/`: town screen coordination (`TownScreenDependencies`, `TownTabController`, `BottomButtonManager`, `TownDataCacheManager`, `ModalCoordinator`, `TradeModalManager`, `StorageModalManager`, `VisitorHistoryManager`)
 
 ---
