@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Tourist trades in config (master plan M2.21)
+
+#### Changed
+- Tourist trade deals are read from the new `config/businesscraft/tourist_trades.csv`. The bundled file has the same deals and titles as before. A `look:` list replaces its type's deals; the Travel Ticket is always the first row.
+- The server sends the tourist screen its trade rows, so clients no longer need matching deals.
+
+#### Added
+- Validation for `tourist_trades.csv`: unknown items, bad counts or levels, unknown list names, clashing rows and lists over 31 rows are reported, and the affected tourists fall back to their type's deals or the ticket alone.
+
 ### Typed CSV config (master plan M2.1, M2.2)
 
 **Delete `config/businesscraft/items.csv`, `productions.csv` and `upgrades.csv` from older installs** (and `biomes.csv` to get the forest tag) so the new defaults are written. There is no migration.
