@@ -45,7 +45,6 @@ import com.quackers29.businesscraft.network.packets.ui.RequestContractListPacket
 import com.quackers29.businesscraft.network.packets.ui.RequestTownMapDataPacket;
 import com.quackers29.businesscraft.network.packets.ui.RequestTownPlatformDataPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket;
-import com.quackers29.businesscraft.network.packets.ui.TownOverviewSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownPlatformDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryResponsePacket;
@@ -212,9 +211,6 @@ public final class CommonPackets {
             s2c("contract_detail_sync", ContractDetailSyncPacket.class,
                     ContractDetailSyncPacket::encode, ContractDetailSyncPacket::decode,
                     ContractDetailSyncPacket::handle),
-            s2c("town_overview_sync", TownOverviewSyncPacket.class,
-                    TownOverviewSyncPacket::encode, TownOverviewSyncPacket::decode,
-                    TownOverviewSyncPacket::handle),
             s2c("leaderboard_data_response", LeaderboardDataResponsePacket.class,
                     LeaderboardDataResponsePacket::encode, LeaderboardDataResponsePacket::decode,
                     LeaderboardDataResponsePacket::handle),

@@ -151,6 +151,13 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     /** Bumps on every {@link #markDirty()} so block entities can sync only after a real change. */
     private int revision;
 
+    /** Flags the owning saved data for writing; null until the town is stored in one. */
+    private transient Runnable dirtyCallback;
+
+    public void setDirtyCallback(Runnable dirtyCallback) {
+        this.dirtyCallback = dirtyCallback;
+    }
+
     public boolean isLoading() {
         return loading;
     }
@@ -200,6 +207,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         if (ConfigLoader.touristSystemEnabled) {
             production.tickTourismRecipe();
         }
+        production.markProgressForSave();
         if (ConfigLoader.contractsEnabled) contracts.tick(); // Phase 11 global toggle
         if (ConfigLoader.researchEnabled) upgrades.tick(); // Phase 11 global toggle
 
@@ -933,31 +941,21 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
      * creep every tick (research progress, restocking) and must not trigger a client sync each time.
      */
     public void markSaveNeeded() {
-        for (TownManager manager : TownManager.getAllInstances()) {
-            if (manager.getTown(id) == this) {
-                manager.markDirty();
-            }
+        if (dirtyCallback != null) {
+            dirtyCallback.run();
         }
     }
 
     @Override
     public void markDirty() {
         revision++;
-        // Find the TownManager for all loaded levels and mark the town data as dirty
-        // Platform-agnostic: iterate through all TownManager instances
-        boolean foundInAnyLevel = false;
-        for (TownManager manager : TownManager.getAllInstances()) {
-            if (manager.getTown(id) == this) {
-                manager.markDirty();
-                foundInAnyLevel = true;
-                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                        "Successfully marked town '{}' (id: {}) as dirty",
-                        this.name, this.id);
-            }
-        }
-
-        if (!foundInAnyLevel) {
-            LOGGER.warn("Failed to mark town '{}' (id: {}) as dirty - not found in any loaded level",
+        if (dirtyCallback != null) {
+            dirtyCallback.run();
+            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
+                    "Marked town '{}' (id: {}) as dirty", this.name, this.id);
+        } else {
+            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
+                    "Town '{}' (id: {}) marked dirty without a save callback (not stored yet)",
                     this.name, this.id);
         }
     }

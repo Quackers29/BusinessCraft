@@ -65,24 +65,4 @@ public class FabricClientHelper implements ClientHelper {
         }
     }
 
-    @Override
-    public void updateTownOverviewData(
-            float happiness, String biome, String biomeVariant, String currentResearch,
-            float researchProgress, int dailyTickInterval,
-            java.util.Map<String, Float> activeProductions,
-            java.util.Map<String, Integer> upgradeLevels,
-            float populationCap, int totalTouristsArrived,
-            double totalTouristDistance, float borderRadius,
-            java.util.Map<String, Float> aiScores) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen screen) {
-            com.quackers29.businesscraft.ui.managers.TownDataCacheManager cache = screen.getCacheManager();
-            if (cache != null) {
-                cache.updateOverviewData(happiness, biome, biomeVariant, currentResearch, researchProgress,
-                        dailyTickInterval, activeProductions, upgradeLevels, populationCap,
-                        totalTouristsArrived, totalTouristDistance, borderRadius, aiScores);
-            }
-        }
-    }
-
 }

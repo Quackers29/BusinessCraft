@@ -15,7 +15,6 @@ base {
 def showcaseSourceSet = sourceSets.create('showcase')
 
 loom {
-    // accessWidenerPath = file("src/main/resources/businesscraft.accesswidener")
     mods {
         "businesscraft" {
             sourceSet sourceSets.main

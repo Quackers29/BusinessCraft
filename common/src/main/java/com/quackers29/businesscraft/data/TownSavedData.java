@@ -33,6 +33,33 @@ public class TownSavedData extends SavedData {
         return towns;
     }
 
+    /** Stores a town and wires its changes to this saved data. */
+    public void putTown(Town town) {
+        if (town == null) {
+            return;
+        }
+        Town previous = towns.put(town.getId(), town);
+        if (previous != null && previous != town) {
+            previous.setDirtyCallback(null);
+        }
+        town.setDirtyCallback(this::setDirty);
+    }
+
+    public Town removeTown(UUID id) {
+        Town removed = towns.remove(id);
+        if (removed != null) {
+            removed.setDirtyCallback(null);
+        }
+        return removed;
+    }
+
+    public int clearTowns() {
+        int count = towns.size();
+        towns.values().forEach(town -> town.setDirtyCallback(null));
+        towns.clear();
+        return count;
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag) {
         CompoundTag townsTag = new CompoundTag();
@@ -65,13 +92,10 @@ public class TownSavedData extends SavedData {
             setDirty();
         }
 
-        towns.clear();
+        clearTowns();
         if (tag.contains("towns")) {
             CompoundTag townsTag = tag.getCompound("towns");
-            townsTag.getAllKeys().forEach(key -> {
-                UUID id = UUID.fromString(key);
-                towns.put(id, Town.load(townsTag.getCompound(key)));
-            });
+            townsTag.getAllKeys().forEach(key -> putTown(Town.load(townsTag.getCompound(key))));
         }
     }
 
