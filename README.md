@@ -185,7 +185,7 @@ Server-side checks (reach, permissions, string and collection bounds) live in `S
 - Performance metrics: Built-in performance monitoring
 
 ### **Development Tools**
-- **Admin Commands** (need `network.adminPermissionLevel`, default 2): `/cleartowns`, `/bc debug dump` (SNBT snapshot of all town data), `/bc debug clear_contracts`, `/bc debug production [town]` (snapshot row in the production event log)
+- **Admin Commands** (need `network.adminPermissionLevel`, default 2): `/cleartowns`, `/bc debug dump` (SNBT snapshot of all town data), `/bc debug clear_contracts`, `/bc debug production [town]` (snapshot row in the production event log), `/bc validate` (print config problems), `/bc reload` (reload `businesscraft.toml` and the CSV files)
 - **Hot Configuration**: Changes apply without server restart
 - **Comprehensive Logging**: Throughout all systems for debugging
 - **Error Reporting**: Structured error handling with context

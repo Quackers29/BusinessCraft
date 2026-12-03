@@ -6,6 +6,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Config validate, reload and CSV hot-reload (master plan M2.3, M2.4)
+
+#### Added
+- `/bc validate` prints the config validation report; `/bc reload` reloads `businesscraft.toml` and the CSV files, then prints it. Both need `network.adminPermissionLevel`.
+- Editing, replacing or deleting any of the five CSV files now hot-reloads the config, like `businesscraft.toml`.
+- Rejected `businesscraft.toml` values and an unreadable file appear in the validation report.
+
+#### Changed
+- A reload recalculates the upgrade modifiers of every loaded town, so `upgrades.csv` edits apply without a restart.
+
+#### Fixed
+- An unreadable `businesscraft.toml` no longer stops the CSV files from loading.
+
 ### Tourist trades in config (master plan M2.21)
 
 #### Changed
