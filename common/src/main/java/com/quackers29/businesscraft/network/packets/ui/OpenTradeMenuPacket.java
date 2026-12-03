@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
@@ -42,6 +43,10 @@ public class OpenTradeMenuPacket implements BCPacket {
         context.enqueueWork(() -> {
             ServerPlayer player = context.sender();
             if (player == null || LoadedTownAccess.getIfLoadedInReach(player, pos) == null) {
+                return;
+            }
+            if (!EconomyConfig.get().tradingEnabled) {
+                player.sendSystemMessage(Component.literal("Trading is disabled in config"));
                 return;
             }
             PlatformAccess.getNetwork().openScreen(player, new MenuProvider() {

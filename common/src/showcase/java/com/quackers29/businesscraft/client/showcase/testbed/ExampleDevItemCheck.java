@@ -41,6 +41,7 @@ public final class ExampleDevItemCheck implements ShowcaseTestbedCheck {
         ticks++;
         BlockPos active = context.townBPos();
         if (ticks == 1) {
+            ShowcaseNavigator.runStep(minecraft, active, "setup:trading-on");
             ShowcaseNavigator.runStep(minecraft, active, "open-town");
         } else if (ticks == 20) {
             ShowcaseNavigator.runStep(minecraft, active, "set-tab:resources");

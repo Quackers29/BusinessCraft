@@ -111,7 +111,7 @@
 
 [contracts]
     # Enable contract system (auction, bidding, delivery)
-    enabled = false
+    enabled = true
     # Auction duration in minutes
     auctionDurationMinutes = 1.0
     # Courier acceptance window in minutes
@@ -135,7 +135,7 @@
 
 [production]
     # Run the production recipes in productions.csv for every town
-    enabled = false
+    enabled = true
     # Global production pace. 2.0 runs every recipe in productions.csv twice as fast (food use
     # and tourist generation included), 0.5 half as fast
     speedMultiplier = 1.0
@@ -186,7 +186,7 @@
 [research]
     # Let towns research upgrades from upgrades.csv automatically (research is chosen by the town
     # AI, not by players)
-    enabled = false
+    enabled = true
     # Slowest research speed multiplier a town can be pushed down to
     minSpeedModifier = 0.1
     # Global research pace. 2.0 researches twice as fast, 0.5 half as fast. Applied after

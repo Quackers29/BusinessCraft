@@ -94,7 +94,7 @@ Shared client code under `common/.../ui/`:
 
 - **Overview** (`OverviewTab.java`): town summary, including population and tourists
 - **Resources** (`ResourcesTab.java`): town stock as an item list
-- **Production** (`ProductionTab.java`): recipes and upgrade research; inert while `production` / `research` are off, as they are by default
+- **Production** (`ProductionTab.java`): recipes and upgrade research; both are on by default, and the tab says so when `production` / `research` are turned off
 - **Settings** (`SettingsTab.java`): the **Platforms** button, which opens a read-only platform list (`PlatformManagementScreenV2`)
 
 `StandardTabContent` provides the layouts the tabs share (label/value grid, item list, production list, button grid).
@@ -102,8 +102,8 @@ Shared client code under `common/.../ui/`:
 ### **Other screens**
 
 - **Payment Board** (`PaymentBoardScreen.java`): claimable fare, milestone and courier rewards with the 18-slot claim buffer and player inventory
-- **Trade** (`BCModalInventoryScreen` over `TradeMenu`); trading is off by default
-- **Contracts** (`ContractBoardScreen`, `ContractDetailScreen`); contracts are off by default
+- **Trade** (`BCModalInventoryScreen` over `TradeMenu`); trading is off by default, so the Trade button is greyed out
+- **Contracts** (`ContractBoardScreen`, `ContractDetailScreen`); contracts are on by default
 - **Ranking** (`TownLeaderboardScreen`, `TownDetailScreen`), **Platform Interface** (`PlatformInterfaceScreen`) and **Tourist** (`TouristScreen`)
 
 ---
@@ -233,7 +233,7 @@ Server-side checks (reach, permissions, string and collection bounds) live in `S
 4. **Server tuning (optional)**
    ```
    → Edit config TOML: tourist expiry, milestones, locked subsystems
-   → Production, research, trading, and contracts stay off unless enabled
+   → Production, research, and contracts run by default; manual trading stays off unless enabled
    ```
 
 ---

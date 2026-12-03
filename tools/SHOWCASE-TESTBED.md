@@ -40,7 +40,7 @@ bash tools/showcase.sh testbed forge trade-contract
 bash tools/showcase.sh testbed fabric trade-contract,example-dev-item
 ```
 
-Omit check names to run the default set (`trade-contract`). `example-dev-item` is a template and is not in that set; pass its name to run it.
+Omit check names to run the default set (`tourism-oasis`, `trade-contract`). `example-dev-item` is a template and is not in that set; pass its name to run it.
 
 Showcase runs pin town names: the first Town Centre placed in the run is Brookside and the second is Hillcrest. Gameplay outside the harness still picks a name at random.
 
@@ -75,6 +75,7 @@ Dedicated-server agreement between two clients (Forge, then Fabric) is `bash too
 
 | Name | Purpose |
 |------|---------|
+| `tourism-oasis` | Oasis Settlement founded with production off: population 5, tourism recipe fast-forwarded, platform spawns the tourist. Restores the production setting |
 | `trade-contract` | Sell auction from town A, bid from town B, contract board + detail UI, time-skipped delivery |
 | `example-dev-item` | Starter template (opens trade from town B). Opt-in; not part of the default set |
 

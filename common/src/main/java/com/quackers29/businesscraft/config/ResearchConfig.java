@@ -14,7 +14,7 @@ public final class ResearchConfig implements ConfigDomain {
         current = config;
     }
 
-    public boolean enabled = false;
+    public boolean enabled = true;
     public double minSpeedModifier = 0.1;
     /** Global pace dial, applied on top of each town's research speed. */
     public double speedMultiplier = 1.0;

@@ -110,6 +110,13 @@ public final class ShowcaseNavigator {
             }
             return "tourist screen not open for hover";
         }
+        if ("hover-trade-button".equals(step)) {
+            if (!(minecraft.screen instanceof TownInterfaceScreen town)) {
+                return "town screen not open for hover";
+            }
+            town.showcaseHoverTradeButton();
+            return null;
+        }
         if (step.startsWith("hover-production-tooltip:")) {
             int row = Integer.parseInt(step.substring("hover-production-tooltip:".length()));
             if (!(minecraft.screen instanceof TownInterfaceScreen town) || !town.showcasePinProductionTooltip(row)) {

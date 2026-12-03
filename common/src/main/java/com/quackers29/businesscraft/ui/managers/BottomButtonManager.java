@@ -23,6 +23,9 @@ public class BottomButtonManager {
 
         void onTradeResources();
 
+        /** Whether the server allows manual trading ({@code trading.enabled}). */
+        boolean isTradingEnabled();
+
         void onManageStorage();
 
         void onViewVisitorHistory();
@@ -34,6 +37,8 @@ public class BottomButtonManager {
 
         void onViewLeaderboard();
     }
+
+    static final String TRADING_DISABLED_TOOLTIP = "Trading is disabled in config";
 
     private UIGridBuilder bottomButtonsGrid;
     private final ButtonActionHandler actionHandler;
@@ -197,9 +202,15 @@ public class BottomButtonManager {
     private void configureResourcesButtons() {
         bottomButtonsGrid = newBottomGrid(3);
 
+        if (actionHandler.isTradingEnabled()) {
+            bottomButtonsGrid.addButtonWithTooltip(0, 0, UiButtonIds.TRADE, "Trade",
+                    "Trade resources with other towns", v -> actionHandler.onTradeResources(), UiTheme.BUTTON);
+        } else {
+            bottomButtonsGrid.addDisabledButtonWithTooltip(0, 0, UiButtonIds.TRADE, "Trade",
+                    TRADING_DISABLED_TOOLTIP);
+        }
+
         bottomButtonsGrid
-                .addButtonWithTooltip(0, 0, UiButtonIds.TRADE, "Trade", "Trade resources with other towns",
-                        v -> actionHandler.onTradeResources(), UiTheme.BUTTON)
                 .addButtonWithTooltip(0, 1, UiButtonIds.PAYMENT, "Payment", "View payment board and rewards",
                         v -> actionHandler.onManageStorage(), UiTheme.BUTTON)
                 .addButtonWithTooltip(0, 2, UiButtonIds.CONTRACTS, "Contracts", "View and manage contracts",

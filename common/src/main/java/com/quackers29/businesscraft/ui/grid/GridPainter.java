@@ -202,7 +202,7 @@ final class GridPainter {
             int x, int y, int width, int height, boolean hovered) {
         // Determine button color (brighter when hovered)
         int buttonColor = element.backgroundColor;
-        if (hovered) {
+        if (hovered && !element.disabled) {
             // Make color more opaque when hovered
             int alpha = (buttonColor >> 24) & 0xFF;
             int rgb = buttonColor & 0xFFFFFF;
@@ -225,7 +225,8 @@ final class GridPainter {
             if (fontObj instanceof net.minecraft.client.gui.Font font) {
                 int textX = x + width / 2 - font.width(element.text) / 2;
                 int textY = y + (height - font.lineHeight) / 2; // Centered within the actual height
-                graphics.drawString(font, element.text, textX, textY, UiTheme.textOn(element.backgroundColor), false);
+                graphics.drawString(font, element.text, textX, textY, element.disabled
+                        ? UiTheme.BUTTON_DISABLED_TEXT : UiTheme.textOn(element.backgroundColor), false);
             }
         }
     }

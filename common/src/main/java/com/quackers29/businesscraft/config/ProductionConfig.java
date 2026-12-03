@@ -14,7 +14,7 @@ public final class ProductionConfig implements ConfigDomain {
         current = config;
     }
 
-    public boolean enabled = false;
+    public boolean enabled = true;
     /** Global pace dial: every recipe in productions.csv runs this many times as fast. */
     public double speedMultiplier = 1.0;
     /** Towns with this population or less use no food and cannot starve. 0 lets a town starve empty. */

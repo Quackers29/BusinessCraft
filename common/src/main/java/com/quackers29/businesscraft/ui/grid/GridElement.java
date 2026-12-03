@@ -29,6 +29,7 @@ final class GridElement {
         boolean toggled = false;
         Consumer<Void> onClick;
         Consumer<Boolean> onToggle;
+        boolean disabled; // Greyed out: keeps its tooltip, ignores clicks
         String tooltip; // Tooltip text to display on hover
         boolean isHovered = false; // Track hover state for tooltip rendering
         TextAlignment textAlignment = TextAlignment.LEFT; // Text alignment for labels

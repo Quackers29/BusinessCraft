@@ -36,7 +36,7 @@ class ShowcaseSelectionTest {
         assertTrue(ShowcaseSelection.jadeMode("jade"));
         assertEquals(List.of(), ShowcaseSelection.shotsFor("jade"));
         assertEquals(4, ShowcaseJade.EXPECTED_SHOTS.size());
-        assertEquals(19, ShowcaseRouteRegistry.allRoutes().size());
+        assertEquals(20, ShowcaseRouteRegistry.allRoutes().size());
         assertEquals(5, ShowcaseRouteRegistry.touristScreenRoutes().size());
         assertTrue(ShowcaseRouteRegistry.touristScreenRoutes().stream()
                 .anyMatch(route -> "tourist/scrolled".equals(route.name())));

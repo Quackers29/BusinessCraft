@@ -8,7 +8,7 @@
 
 Most transport in Minecraft feels pointless — Create trains run empty around servers with no passengers or purpose.
 
-**BusinessCraft's long-term fantasy**: Towns produce goods, negotiate contracts, and attract living tourists. Transport networks matter because tourists (and eventually goods) need to move. **What ships in 0.9** is the tourism slice of that fantasy: found a town with a **Town Centre**, place **Platform Interface** blocks, route tourists, earn fares and milestones. Deeper supply/demand and town-to-town trading are roadmap work (`tasks/ROADMAP_v2.md`, `tasks/ROADMAP_v3.md`).
+**BusinessCraft's long-term fantasy**: Towns produce goods, negotiate contracts, and attract living tourists. Transport networks matter because tourists (and eventually goods) need to move. **What ships in 0.9** is tourism plus the town economy: found a town with a **Town Centre**, place **Platform Interface** blocks, route tourists, earn fares and milestones, while towns produce, research and post contracts on slow default timings. Deeper supply/demand is roadmap work (`tasks/ROADMAP_v2.md`, `tasks/ROADMAP_v3.md`).
 
 **First release priority**: **Entity (tourist) transport** — seeing tourists ride your trains instead of empty loops is the main “aha” moment. Tourists **do not walk** in 0.9; they wait until carried.
 
@@ -27,7 +27,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - **Tourism transport loop**: Town Centre + Platform Interface setup, honest UI, distance payouts
 - **Tourist presentation**: 32 layered looks, names, ranks — see **`docs/TOURIST_MODELS.md`** (not a `config/skins` folder workflow)
 - **Verification**: Automated tests + showcase harness; owner playtest and listings still open (`tasks/todo.md`)
-- **Locked by default**: production, research, trading, contracts (tabs visible, inert)
+- **Beta defaults**: `production.enabled`, `research.enabled` and `contracts.enabled` are `true`; `trading.enabled` is `false` (the Trade button is greyed out)
 
 **Documentation**: README + roadmaps updated for 0.9; wiki/vault for deeper design notes.
 

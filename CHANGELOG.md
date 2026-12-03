@@ -6,6 +6,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Beta subsystem defaults (master plan M5.10)
+
+Existing worlds keep the values already written in their `businesscraft.toml`.
+
+#### Changed
+- `production.enabled`, `research.enabled` and `contracts.enabled` now default to `true`. `trading.enabled` stays `false`.
+- While trading is off the Trade button is greyed out with the tooltip "Trading is disabled in config" and the server does not open the trade screen.
+
+### Tourism without production: Oasis showcase check (master plan M1.4)
+
+#### Added
+- Testbed check `tourism-oasis` (in the default set): with `production.enabled` off, an Oasis Settlement starts with population 5, produces a tourist on the bundled timings and a platform spawns it. A unit test covers the same on the bundled CSVs.
 ### Viewer-scoped town screens (master plan M2.15, MA.10, MA.13)
 
 #### Changed
