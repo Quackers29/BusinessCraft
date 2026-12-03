@@ -10,6 +10,10 @@ tags:
 ## Utilities in this area
 - **Time Display Formatting** — Single source of truth for turning epoch millis into duration strings ("2d 5h", "Expired"), "X ago" labels, and zoned date/time displays shown in contract lists, payment history rows, and detail views, with a configurable display timezone (default UTC).
 
+## Domain boundary
+- `core/ResourceId` and `core/BlockCoord` are plain Java; `mc/McIds` and `mc/McCoords` convert them to Minecraft types
+- NBT for towns, contracts, the market and platforms is in `data/codec`
+
 ## How it connects
 Contract viewmodels and payment board entries format timestamps using server-captured "now" values so countdowns and history labels stay consistent. `ConfigLoader` wires `displayTimezone` into `BCTimeUtils` on load and hot-reload. These utilities are pure Java and unit-tested without Minecraft bootstrap.
 

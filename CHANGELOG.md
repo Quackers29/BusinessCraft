@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Domain model decoupled from Minecraft (master plan MA.6, part 1)
+
+#### Changed
+- Internal: new pure-Java `ResourceId` and `BlockCoord` value types. The `town`, `economy`, `contract` and `production` packages no longer use Minecraft's `Item`/`Items`; platforms store `BlockCoord` positions.
+- Internal: town, contract, market and platform NBT code moved into `data/codec` (`TownCodec`, `ContractCodec`, `MarketCodec`, `PlatformCodec`). The saved keys are unchanged.
+
+#### Removed
+- Loading of the old `unlockedNodes` upgrade list and of learned routes without a `LastTick`.
+
 ### Town stock by resource id (master plan MA.7, MA.8)
 
 #### Changed
