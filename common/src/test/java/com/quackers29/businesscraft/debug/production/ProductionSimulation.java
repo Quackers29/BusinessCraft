@@ -97,8 +97,6 @@ public final class ProductionSimulation {
         double productionPace = ProductionConfig.get().speedMultiplier;
         double researchPace = ResearchConfig.get().speedMultiplier;
         Map<String, ?> recipes = copyMap(ProductionRegistry.class, "RECIPES");
-        Map<String, ?> estimated = copyMap(ProductionRegistry.class, "ESTIMATED_VALUES");
-        Map<String, ?> effort = copyMap(ProductionRegistry.class, "EFFORT_VALUES");
         Map<String, ?> nodes = copyMap(UpgradeRegistry.class, "NODES");
         Map<String, ?> resources = copyMap(ResourceRegistry.class, "RESOURCES");
         Map<String, List<?>> kits = copyKitMap();
@@ -182,8 +180,6 @@ public final class ProductionSimulation {
             ProductionConfig.get().speedMultiplier = productionPace;
             ResearchConfig.get().speedMultiplier = researchPace;
             restoreMap(ProductionRegistry.class, "RECIPES", recipes);
-            restoreMap(ProductionRegistry.class, "ESTIMATED_VALUES", estimated);
-            restoreMap(ProductionRegistry.class, "EFFORT_VALUES", effort);
             restoreMap(UpgradeRegistry.class, "NODES", nodes);
             restoreMap(ResourceRegistry.class, "RESOURCES", resources);
             restoreKitMap(kits);

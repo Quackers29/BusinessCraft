@@ -223,13 +223,4 @@ class ProductionRegistryLoadTest {
         assertNull(ProductionRegistry.get("one"));
         assertNotNull(ProductionRegistry.get("two"));
     }
-
-    @Test
-    void estimatedValuesCalculatedFromLoadedRecipes() throws Exception {
-        env.writeCsv("productions.csv", HEADER + "farm,Farm,2,,,food:4\n");
-        ProductionRegistry.load();
-        // effort = cycle / yield = 0.5 min per unit, price = 20 * effort
-        assertEquals(0.5f, ProductionRegistry.getEffort("food"), 1e-6f);
-        assertEquals(10f, ProductionRegistry.getEstimatedValue("food"), 1e-4f);
-    }
 }

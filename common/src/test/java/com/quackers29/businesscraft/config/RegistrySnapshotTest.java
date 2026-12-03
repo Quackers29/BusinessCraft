@@ -60,8 +60,6 @@ class RegistrySnapshotTest {
         List<Object> found = new ArrayList<>();
         found.add(RegistryFields.get(ResourceRegistry.class, "RESOURCES"));
         found.add(RegistryFields.get(ProductionRegistry.class, "RECIPES"));
-        found.add(RegistryFields.get(ProductionRegistry.class, "ESTIMATED_VALUES"));
-        found.add(RegistryFields.get(ProductionRegistry.class, "EFFORT_VALUES"));
         found.add(RegistryFields.get(UpgradeRegistry.class, "NODES"));
         found.add(RegistryFields.get(BiomeRegistry.class, "GEN_KITS"));
         found.add(RegistryFields.get(BiomeRegistry.class, "TAG_KITS"));
