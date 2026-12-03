@@ -11,7 +11,9 @@ tags:
 2. **Build platforms** by placing **Platform Interface** blocks inside the boundary (up to 10 per town) — each block is one platform with path, destinations, search radius, and spread edited on the block screen.
 3. **Tourists spawn** at enabled platforms (population-driven) and **wait for minecarts, boats or Create seats** — they do not walk.
 4. **Arrivals pay**: the destination town earns emeralds based on the distance each tourist actually traveled. Long journeys also trigger milestone rewards.
-5. **Towns grow**: tourism increases population, which raises tourist capacity, enabling more traffic — and feeds town upgrades, production, and research.
+5. **Towns grow** on their own: production, research and upgrades (on by default, slow paced) raise population and caps, including how many tourists a town can have out. Arrivals add a small bonus to the destination town.
+
+Player-facing walkthroughs are in the guides, starting with [[Guides/Founding a Town|Founding a Town]].
 
 ## System areas
 - [[Economy/Economy Overview|Economy]] — tourist payments, milestones, global market, currency
