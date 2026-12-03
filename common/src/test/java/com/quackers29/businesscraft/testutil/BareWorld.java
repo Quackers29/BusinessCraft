@@ -151,6 +151,11 @@ public final class BareWorld {
         }
 
         @Override
+        public Iterable<Entity> getAllEntities() {
+            return List.of();
+        }
+
+        @Override
         public long getGameTime() {
             return gameTime;
         }

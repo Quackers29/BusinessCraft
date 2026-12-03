@@ -25,6 +25,7 @@ public class Platform {
     private Set<UUID> enabledDestinations = new HashSet<>();
     private DestinationMode destinationMode = ConfigLoader.defaultDestinationMode;
     private final PlatformLearnedRoutes learnedRoutes = new PlatformLearnedRoutes();
+    private Runnable changeListener;
 
     /**
      * Create a new platform with a random ID
@@ -160,6 +161,18 @@ public class Platform {
         return tag;
     }
 
+    /** Called after any change, including learned routes, so the owning town can flag itself for saving. */
+    public void setChangeListener(Runnable listener) {
+        this.changeListener = listener;
+        learnedRoutes.setChangeListener(listener);
+    }
+
+    private void changed() {
+        if (changeListener != null) {
+            changeListener.run();
+        }
+    }
+
     /**
      * Get the unique ID of this platform
      */
@@ -178,7 +191,10 @@ public class Platform {
      * Set the name of this platform
      */
     public void setName(String name) {
-        this.name = name;
+        if (!java.util.Objects.equals(this.name, name)) {
+            this.name = name;
+            changed();
+        }
     }
 
     /**
@@ -192,7 +208,10 @@ public class Platform {
      * Set whether this platform is enabled
      */
     public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
+        if (this.enabled != enabled) {
+            this.enabled = enabled;
+            changed();
+        }
     }
 
     /**
@@ -206,7 +225,10 @@ public class Platform {
      * Set the start position of this platform
      */
     public void setStartPos(BlockPos startPos) {
-        this.startPos = startPos;
+        if (!java.util.Objects.equals(this.startPos, startPos)) {
+            this.startPos = startPos;
+            changed();
+        }
     }
 
     /**
@@ -220,7 +242,10 @@ public class Platform {
      * Set the end position of this platform
      */
     public void setEndPos(BlockPos endPos) {
-        this.endPos = endPos;
+        if (!java.util.Objects.equals(this.endPos, endPos)) {
+            this.endPos = endPos;
+            changed();
+        }
     }
 
     /**
@@ -231,7 +256,11 @@ public class Platform {
     }
 
     public void setInterfacePos(BlockPos interfacePos) {
-        this.interfacePos = interfacePos == null ? null : interfacePos.immutable();
+        BlockPos pos = interfacePos == null ? null : interfacePos.immutable();
+        if (!java.util.Objects.equals(this.interfacePos, pos)) {
+            this.interfacePos = pos;
+            changed();
+        }
     }
 
     public int getSearchRadius() {
@@ -239,8 +268,13 @@ public class Platform {
     }
 
     public void setSearchRadius(int searchRadius) {
-        this.searchRadius = PlatformSpawn.clampRadius(searchRadius);
-        this.spread = PlatformSpawn.clampSpread(this.spread, this.searchRadius);
+        int radius = PlatformSpawn.clampRadius(searchRadius);
+        int clampedSpread = PlatformSpawn.clampSpread(this.spread, radius);
+        if (this.searchRadius != radius || this.spread != clampedSpread) {
+            this.searchRadius = radius;
+            this.spread = clampedSpread;
+            changed();
+        }
     }
 
     public int getSpread() {
@@ -248,7 +282,11 @@ public class Platform {
     }
 
     public void setSpread(int spread) {
-        this.spread = PlatformSpawn.clampSpread(spread, this.searchRadius);
+        int clamped = PlatformSpawn.clampSpread(spread, this.searchRadius);
+        if (this.spread != clamped) {
+            this.spread = clamped;
+            changed();
+        }
     }
 
     private void applySpawnLimits() {
@@ -274,14 +312,18 @@ public class Platform {
      * Enable a destination for this platform
      */
     public void enableDestination(UUID destinationId) {
-        enabledDestinations.add(destinationId);
+        if (enabledDestinations.add(destinationId)) {
+            changed();
+        }
     }
 
     /**
      * Disable a destination for this platform
      */
     public void disableDestination(UUID destinationId) {
-        enabledDestinations.remove(destinationId);
+        if (enabledDestinations.remove(destinationId)) {
+            changed();
+        }
     }
 
     /**
@@ -302,7 +344,10 @@ public class Platform {
      * Clear all enabled destinations
      */
     public void clearEnabledDestinations() {
-        enabledDestinations.clear();
+        if (!enabledDestinations.isEmpty()) {
+            enabledDestinations.clear();
+            changed();
+        }
     }
 
     /**
@@ -326,10 +371,10 @@ public class Platform {
      */
     public void setDestinationEnabled(UUID destinationId, boolean enabled) {
         if (enabled) {
-            enabledDestinations.add(destinationId);
-            this.destinationMode = DestinationMode.SPECIFIC;
+            enableDestination(destinationId);
+            setDestinationMode(DestinationMode.SPECIFIC);
         } else {
-            enabledDestinations.remove(destinationId);
+            disableDestination(destinationId);
         }
     }
 
@@ -338,8 +383,9 @@ public class Platform {
     }
 
     public void setDestinationMode(DestinationMode mode) {
-        if (mode != null) {
+        if (mode != null && this.destinationMode != mode) {
             this.destinationMode = mode;
+            changed();
         }
     }
 

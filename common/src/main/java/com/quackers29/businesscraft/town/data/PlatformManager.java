@@ -1,28 +1,20 @@
 package com.quackers29.businesscraft.town.data;
 
 import com.quackers29.businesscraft.config.ConfigLoader;
-import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.platform.Platform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.*;
 
 /**
- * Manager class for platform operations.
- * Extracted from TownBlockEntity to improve code organization.
- * 
- * This class handles platform storage, creation, modification, and state
- * management
- * while maintaining separation from the main block entity.
+ * One town's platform list: storage, cap and placement rules, and NBT. The server instance is owned by
+ * {@link com.quackers29.businesscraft.town.Town}; a Town Centre block entity on the client keeps its own
+ * read-only copy built from sync data.
  */
 public class PlatformManager {
-    private static final Logger LOGGER = LoggerFactory.getLogger(PlatformManager.class);
-
     public enum RelinkResult {
         LINKED,
         RELINKED,
@@ -33,10 +25,12 @@ public class PlatformManager {
 
     // Platform storage
     private final List<Platform> platforms = new ArrayList<>();
-    private final List<Platform> clientPlatforms = new ArrayList<>();
 
     // Callback for notifying when changes occur
     private Runnable changeCallback;
+
+    /** Bumps on every change so a loaded Town Centre knows when to send clients a fresh copy. */
+    private int revision;
 
     /**
      * Sets the callback to be invoked when platform data changes
@@ -47,31 +41,28 @@ public class PlatformManager {
         this.changeCallback = callback;
     }
 
+    public int getRevision() {
+        return revision;
+    }
+
     /**
      * Notifies that platform data has changed
      */
     private void notifyChanged() {
+        revision++;
         if (changeCallback != null) {
             changeCallback.run();
         }
     }
 
-    /** Adds a stored platform; its route learning then reports changes here. */
+    /** Adds a stored platform; its settings and route learning then report changes here. */
     private void track(Platform platform) {
-        platform.getLearnedRoutes().setChangeListener(this::notifyChanged);
+        platform.setChangeListener(this::notifyChanged);
         platforms.add(platform);
     }
 
-    /**
-     * Gets the list of all platforms
-     * 
-     * @param isClientSide Whether this is being called from client side
-     * @return List of platforms
-     */
-    public List<Platform> getPlatforms(boolean isClientSide) {
-        if (isClientSide) {
-            return new ArrayList<>(clientPlatforms);
-        }
+    /** A copy of the platform list. */
+    public List<Platform> getPlatforms() {
         return new ArrayList<>(platforms);
     }
 
@@ -187,7 +178,6 @@ public class PlatformManager {
         Platform platform = getPlatform(platformId);
         if (platform != null) {
             platform.setStartPos(pos);
-            notifyChanged();
             return true;
         }
         return false;
@@ -204,7 +194,6 @@ public class PlatformManager {
         Platform platform = getPlatform(platformId);
         if (platform != null) {
             platform.setEndPos(pos);
-            notifyChanged();
             return true;
         }
         return false;
@@ -220,7 +209,6 @@ public class PlatformManager {
         Platform platform = getPlatform(platformId);
         if (platform != null) {
             platform.setEnabled(!platform.isEnabled());
-            notifyChanged();
             return true;
         }
         return false;
@@ -254,59 +242,31 @@ public class PlatformManager {
     }
 
     /**
-     * Saves platform data to NBT
+     * Saves platform data to NBT. The list is written even when empty so a client copy is cleared.
      * 
      * @param tag The compound tag to save to
      */
     public void saveToNBT(CompoundTag tag) {
-        if (!platforms.isEmpty()) {
-            ListTag platformsTag = new ListTag();
-            for (Platform platform : platforms) {
-                platformsTag.add(platform.toNBT());
-            }
-            tag.put("platforms", platformsTag);
+        ListTag platformsTag = new ListTag();
+        for (Platform platform : platforms) {
+            platformsTag.add(platform.toNBT());
         }
+        tag.put("platforms", platformsTag);
     }
 
     /**
-     * Loads platform data from NBT
+     * Replaces the list with the platforms in {@code tag}. Loading is not a change.
      * 
      * @param tag The compound tag to load from
      */
     public void loadFromNBT(CompoundTag tag) {
         platforms.clear();
-        if (tag.contains("platforms")) {
-            ListTag platformsTag = tag.getList("platforms", Tag.TAG_COMPOUND);
-            for (int i = 0; i < platformsTag.size(); i++) {
-                CompoundTag platformTag = platformsTag.getCompound(i);
-                Platform platform = Platform.fromNBT(platformTag);
-                if (platform.getInterfacePos() != null) {
-                    track(platform);
-                }
+        ListTag platformsTag = tag.getList("platforms", Tag.TAG_COMPOUND);
+        for (int i = 0; i < platformsTag.size(); i++) {
+            Platform platform = Platform.fromNBT(platformsTag.getCompound(i));
+            if (platform.getInterfacePos() != null) {
+                track(platform);
             }
-        }
-    }
-
-    /**
-     * Updates client-side platform cache
-     * 
-     * @param tag The compound tag containing platform data
-     */
-    public void updateClientPlatforms(CompoundTag tag) {
-        clientPlatforms.clear();
-        if (tag.contains("platforms")) {
-            ListTag platformsTag = tag.getList("platforms", Tag.TAG_COMPOUND);
-            for (int i = 0; i < platformsTag.size(); i++) {
-                CompoundTag platformTag = platformsTag.getCompound(i);
-                Platform platform = Platform.fromNBT(platformTag);
-                if (platform.getInterfacePos() == null) {
-                    continue;
-                }
-                clientPlatforms.add(platform);
-            }
-            DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_SYSTEM, "[PLATFORM] Updated {} client platforms from NBT tag", clientPlatforms.size());
-        } else {
-            DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_SYSTEM, "[PLATFORM] No platforms in NBT tag");
         }
     }
 
@@ -326,6 +286,5 @@ public class PlatformManager {
      */
     public void clear() {
         platforms.clear();
-        clientPlatforms.clear();
     }
 }

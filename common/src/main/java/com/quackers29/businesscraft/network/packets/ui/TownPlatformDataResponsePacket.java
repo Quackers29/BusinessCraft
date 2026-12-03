@@ -10,6 +10,7 @@ import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
+import com.quackers29.businesscraft.town.Town;
 
 import java.util.UUID;
 import java.util.Set;
@@ -31,6 +32,19 @@ public class TownPlatformDataResponsePacket implements BCPacket {
 
     public TownPlatformDataResponsePacket(UUID townId) {
         this.townId = townId;
+    }
+
+    /** Everything the client shows about a town's platforms, read from the town so no chunk is needed. */
+    public static TownPlatformDataResponsePacket of(Town town) {
+        TownPlatformDataResponsePacket packet = new TownPlatformDataResponsePacket(town.getId());
+        packet.setTownInfo(town.getName(), (int) town.getPopulation(), (int) town.getTouristCount(),
+                town.getBoundaryRadius());
+        for (Platform platform : town.getPlatformManager().getPlatforms()) {
+            packet.addPlatform(platform.getId(), platform.getName(), platform.isEnabled(), platform.getStartPos(),
+                    platform.getEndPos(), platform.getEnabledDestinations(), platform.getSearchRadius(),
+                    platform.getSpread(), platform.getInterfacePos(), platform.getDestinationMode());
+        }
+        return packet;
     }
 
     public void addPlatform(UUID platformId, String name, boolean enabled,

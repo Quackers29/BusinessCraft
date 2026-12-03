@@ -22,7 +22,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -107,23 +106,29 @@ public class PlatformInterfaceEntity extends BlockEntity {
 
     /**
      * Matches the sign lamp to the link and the platform's enabled flag, and sends the block state
-     * to clients. Inactive interfaces, including those whose Town Centre was removed, stay dark.
+     * to clients. Inactive interfaces, including those whose town was removed, stay dark.
      */
     public void syncLamp() {
         if (!(level instanceof ServerLevel server)) {
             return;
         }
-        Optional<Boolean> known = PlatformLamp.resolve(active && platformId != null, townCentre, server::isLoaded,
-                centre -> server.getBlockEntity(centre) instanceof TownInterfaceEntity town
-                        && town.getPlatform(platformId) != null
-                        && town.getPlatform(platformId).isEnabled());
-        if (known.isEmpty()) {
-            return;
-        }
-        boolean lit = known.get();
+        Platform platform = active && townId != null ? ownPlatform(TownManager.get(server).getTown(townId)) : null;
+        boolean lit = PlatformLamp.isLit(active, platform != null && platform.isEnabled());
         BlockState state = getBlockState();
         if (state.hasProperty(PlatformInterfaceBlock.LIT) && state.getValue(PlatformInterfaceBlock.LIT) != lit) {
             server.setBlock(worldPosition, state.setValue(PlatformInterfaceBlock.LIT, lit), Block.UPDATE_ALL);
+        }
+    }
+
+    private Platform ownPlatform(Town town) {
+        return town == null || platformId == null ? null : town.getPlatformManager().getPlatform(platformId);
+    }
+
+    /** Sends clients the new platform list now if the Town Centre is loaded; otherwise it goes with the chunk. */
+    private static void syncTownCentre(ServerLevel level, Town town) {
+        TownInterfaceEntity centre = LoadedBlockEntities.get(level, town.getPosition(), TownInterfaceEntity.class);
+        if (centre != null) {
+            centre.syncPlatforms();
         }
     }
 
@@ -175,19 +180,12 @@ public class PlatformInterfaceEntity extends BlockEntity {
         if (townCentre == null) {
             townCentre = town.getPosition().immutable();
         }
-        TownInterfaceEntity townEntity = LoadedBlockEntities.get(level, townCentre, TownInterfaceEntity.class);
-        if (townEntity == null) {
-            if (!active) {
-                syncLamp();
-            }
-            return;
-        }
-        PlatformManager.RelinkResult result = townEntity.relinkPlatform(platformId, getBlockPos());
+        PlatformManager.RelinkResult result = town.getPlatformManager().relink(platformId, getBlockPos());
         switch (result) {
             case LINKED -> markActive();
             case RELINKED -> {
                 markActive();
-                townEntity.syncPlatforms();
+                syncTownCentre(level, town);
             }
             case AT_CAP -> markInactive(REASON_AT_CAP);
             case DUPLICATE -> markInactive(REASON_DUPLICATE);
@@ -200,21 +198,17 @@ public class PlatformInterfaceEntity extends BlockEntity {
      * A duplicate block that does not own the platform leaves the real one in place.
      */
     public void onBroken(ServerLevel level) {
-        if (townId == null || platformId == null || townCentre == null) {
+        if (townId == null || platformId == null) {
             return;
         }
-        level.getChunkAt(townCentre);
-        if (!(level.getBlockEntity(townCentre) instanceof TownInterfaceEntity town)) {
-            return;
-        }
-        if (!townId.equals(town.getTownId())) {
-            return;
-        }
-        Platform platform = town.getPlatform(platformId);
+        Town town = TownManager.get(level).getTown(townId);
+        Platform platform = ownPlatform(town);
         if (platform == null || !getBlockPos().equals(platform.getInterfacePos())) {
             return;
         }
-        town.removePlatform(platformId);
+        town.getPlatformManager().removePlatform(platformId);
+        PlatformTouristCleanup.dismissLoaded(level, platformId);
+        syncTownCentre(level, town);
     }
 
     public void tickServer() {

@@ -463,7 +463,7 @@
             const nameVal = tm.get("name");
             const name = nameVal && nameVal.__type === "string" ? nameVal.value : tid.slice(0, 8);
             addNavItem(name, ["levels", dim, "towns", tid], 1);
-            const sections = ["town", "platforms", "blockEntity", "contracts"];
+            const sections = ["town", "blockEntity", "contracts"];
             for (const sec of sections) {
               if (em.has(sec)) {
                 const n = childCount(em.get(sec));

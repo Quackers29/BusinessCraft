@@ -67,14 +67,14 @@ public class PlayerExitUIPacket extends BaseBlockEntityPacket {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                         "Player {} exited TownInterfaceEntity UI at {}", player.getUUID(), pos);
                 PlatformAccess.getNetworkMessages().sendToPlayer(new PlatformVisualizationPacket(pos), player);
-                sendPlatformData(player, level, townInterface);
+                sendPlatformData(player, level, townInterface.getTownId());
             } else if (be instanceof PlatformInterfaceEntity platformInterface) {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                         "Player {} exited Platform Interface UI at {}", player.getUUID(), pos);
+                sendPlatformData(player, level, platformInterface.getTownId());
                 BlockPos townPos = platformInterface.getTownCentre();
                 if (townPos != null && level.hasChunkAt(townPos)
                         && level.getBlockEntity(townPos) instanceof TownInterfaceEntity townInterface) {
-                    sendPlatformData(player, level, townInterface);
                     Platform platform = townInterface.getPlatform(platformInterface.getPlatformId());
                     PlatformPathSync.show(player, townInterface, platform);
                 }
@@ -82,8 +82,7 @@ public class PlayerExitUIPacket extends BaseBlockEntityPacket {
         });
     }
 
-    private static void sendPlatformData(ServerPlayer player, Level level, TownInterfaceEntity townInterface) {
-        java.util.UUID townId = townInterface.getTownId();
+    private static void sendPlatformData(ServerPlayer player, Level level, java.util.UUID townId) {
         if (townId == null || !(level instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
             return;
         }
@@ -92,25 +91,9 @@ public class PlayerExitUIPacket extends BaseBlockEntityPacket {
         if (town == null) {
             return;
         }
-        TownPlatformDataResponsePacket platformPacket = new TownPlatformDataResponsePacket(townId);
-        for (Platform platform : townInterface.getPlatforms()) {
-            platformPacket.addPlatform(
-                    platform.getId(),
-                    platform.getName(),
-                    platform.isEnabled(),
-                    platform.getStartPos(),
-                    platform.getEndPos(),
-                    platform.getEnabledDestinations(),
-                    platform.getSearchRadius(),
-                    platform.getSpread(),
-                    platform.getInterfacePos(),
-                    platform.getDestinationMode());
-        }
-        platformPacket.setTownInfo(town.getName(), (int) town.getPopulation(), (int) town.getTouristCount(),
-                town.getBoundaryRadius());
+        TownPlatformDataResponsePacket platformPacket = TownPlatformDataResponsePacket.of(town);
         PlatformAccess.getNetworkMessages().sendToPlayer(platformPacket, player);
         DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                "Sent {} platforms to client for visualization", townInterface.getPlatforms().size());
+                "Sent {} platforms to client for visualization", platformPacket.getPlatforms().size());
     }
 }
-

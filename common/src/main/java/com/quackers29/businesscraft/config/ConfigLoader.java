@@ -132,8 +132,6 @@ public class ConfigLoader {
     public static volatile double touristAutoScoreHalfLifeMinutes = 10080.0;
     public static volatile double touristAutoScoreHalfLifeTicks = 10080.0 * 60.0 * 20.0;
     public static volatile double touristAutoPruneFloor = 0.05;
-    /** Learning results kept per town while its Town Centre chunk is unloaded. */
-    public static volatile int touristAutoMaxPendingRouteEvents = 256;
     public static volatile int touristAutoMaxLearnedTowns = 12;
     /** Total learned score required before AUTO prefers learned routes over pure exploration. */
     public static volatile double touristAutoMinScoreForLearning = 2.0;
@@ -392,7 +390,6 @@ public class ConfigLoader {
                         10080.0);
                 touristAutoScoreHalfLifeTicks = TouristDestinationLearning.halfLifeMinutesToTicks(
                         touristAutoScoreHalfLifeMinutes);
-                touristAutoMaxPendingRouteEvents = readPositiveInt(config, "tourists.autoMaxPendingRouteEvents", 256);
                 touristAutoPruneFloor = readNonNegativeDouble(config, "tourists.autoPruneFloor", 0.05);
                 touristAutoMaxLearnedTowns = readPositiveInt(config, "tourists.autoMaxLearnedTowns", 12);
                 touristAutoMinScoreForLearning = readPositiveDouble(config, "tourists.autoMinScoreForLearning", 2.0);
@@ -701,9 +698,6 @@ public class ConfigLoader {
                 config.set("tourists.autoScoreHalfLifeMinutes", touristAutoScoreHalfLifeMinutes);
                 config.setComment("tourists.autoScoreHalfLifeMinutes",
                         " AUTO: half-life for learned route scores, in in-game minutes (decays on world time, not wall clock)");
-                config.set("tourists.autoMaxPendingRouteEvents", touristAutoMaxPendingRouteEvents);
-                config.setComment("tourists.autoMaxPendingRouteEvents",
-                        " AUTO: learned-route results kept per town while its Town Centre chunk is unloaded; the oldest are dropped");
                 config.set("tourists.autoPruneFloor", touristAutoPruneFloor);
                 config.setComment("tourists.autoPruneFloor", " AUTO: learned scores below this are removed");
                 config.set("tourists.autoMaxLearnedTowns", touristAutoMaxLearnedTowns);

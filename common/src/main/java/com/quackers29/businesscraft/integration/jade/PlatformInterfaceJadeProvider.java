@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.integration.jade;
 
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
-import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
@@ -81,14 +80,14 @@ public enum PlatformInterfaceJadeProvider implements IBlockComponentProvider, IS
         data.putBoolean(JadeTooltipNbt.LINK_ACTIVE, pie.isActive());
         data.putBoolean(JadeTooltipNbt.ENABLED, false);
 
-        if (pie.getTownCentre() == null || pie.getPlatformId() == null) {
+        if (pie.getTownId() == null || pie.getPlatformId() == null) {
             return;
         }
-        BlockEntity centre = serverLevel.getBlockEntity(pie.getTownCentre());
-        if (!(centre instanceof TownInterfaceEntity townEntity)) {
+        Town originTown = TownManager.get(serverLevel).getTown(pie.getTownId());
+        if (originTown == null) {
             return;
         }
-        Platform platform = townEntity.getPlatform(pie.getPlatformId());
+        Platform platform = originTown.getPlatformManager().getPlatform(pie.getPlatformId());
         if (platform == null) {
             return;
         }
@@ -103,8 +102,7 @@ public enum PlatformInterfaceJadeProvider implements IBlockComponentProvider, IS
         }
 
         if (mode == DestinationMode.AUTO) {
-            Town originTown = townEntity.getTown();
-            UUID originId = originTown != null ? originTown.getId() : null;
+            UUID originId = originTown.getId();
             long tick = serverLevel.getGameTime();
             platform.getLearnedRoutes().applyDecay(tick, ConfigLoader.touristAutoScoreHalfLifeTicks,
                     ConfigLoader.touristAutoFadeTripMultiplier, ConfigLoader.touristAutoPruneFloor);

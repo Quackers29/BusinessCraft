@@ -41,6 +41,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** How often the Town Interface syncs to clients, and what its update tag carries. */
@@ -93,6 +94,15 @@ class TownInterfaceSyncTest {
             @Override
             public Object createLazyOptional(Object itemHandler) {
                 return itemHandler;
+            }
+
+            @Override
+            public Object serializeNBT(Object handler) {
+                return new CompoundTag();
+            }
+
+            @Override
+            public void deserializeNBT(Object handler, Object tag) {
             }
         };
         PlatformAccess.blockEntities = stub(BlockEntityHelper.class);
@@ -207,7 +217,35 @@ class TownInterfaceSyncTest {
         CompoundTag tag = entity.getUpdateTag();
 
         assertEquals(Set.of("TownId", "name", "clientResources", "clientWantedResources",
-                "clientEscrowedResources"), tag.getAllKeys(), "no visit history or storage copies; no platforms yet");
+                "clientEscrowedResources", "platforms"), tag.getAllKeys(), "no visit history or storage copies");
         assertTrue(tag.getCompound("clientResources").getLong("minecraft:bread") >= 7);
+    }
+
+    @Test
+    void theUpdateTagBringsTheTownsPlatformsToTheClientCopyAndClearsIt(@TempDir Path clientDir) {
+        UUID id = town.getPlatformManager().addInterfacePlatform(new BlockPos(6, 0, 0));
+        // The double is a ServerLevel subclass, so give it empty storage; only its client flag matters here
+        BareWorld.BareLevel clientLevel = BareWorld.level(
+                new DimensionDataStorage(clientDir.toFile(), DataFixers.getDataFixer()));
+        BareWorld.setClientSide(clientLevel);
+        CountingEntity client = new CountingEntity();
+        client.setLevel(clientLevel);
+
+        client.load(entity.getUpdateTag());
+        assertEquals(1, client.getPlatformCount());
+        assertEquals(new BlockPos(6, 0, 0), client.getPlatform(id).getInterfacePos());
+
+        town.getPlatformManager().removePlatform(id);
+        client.load(entity.getUpdateTag());
+        assertEquals(0, client.getPlatformCount());
+    }
+
+    @Test
+    void theTownCentreSaveHoldsNoPlatformsOfItsOwn() {
+        town.getPlatformManager().addInterfacePlatform(new BlockPos(6, 0, 0));
+        CompoundTag saved = new CompoundTag();
+        entity.saveAdditional(saved);
+        assertFalse(saved.contains("platforms"));
+        assertEquals(1, entity.getPlatforms().size(), "read straight from the town");
     }
 }

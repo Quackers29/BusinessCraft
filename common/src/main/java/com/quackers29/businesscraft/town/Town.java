@@ -18,6 +18,7 @@ import com.quackers29.businesscraft.town.components.TownUpgradeComponent;
 import com.quackers29.businesscraft.town.components.TownContractComponent;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.town.data.PlatformManager;
 import com.quackers29.businesscraft.town.data.TownPaymentBoard;
 import net.minecraft.world.item.Item;
 import java.util.ArrayList;
@@ -129,6 +130,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         this.production = new TownProductionComponent(this);
         this.upgrades = new TownUpgradeComponent(this);
         this.contracts = new TownContractComponent(this);
+        platformManager.setChangeCallback(this::markChanged);
 
         // Initialize with default starting population. Direct write: the first real
         // change after this is what the event log records.
@@ -140,12 +142,11 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     private float happiness = 50.0f; // 0-100
     private float happinessModifier = 0f; // Calculated from upgrades
     private boolean loading;
-    private final com.quackers29.businesscraft.town.data.PendingRouteEvents pendingRouteEvents =
-            new com.quackers29.businesscraft.town.data.PendingRouteEvents();
+    private final PlatformManager platformManager = new PlatformManager();
 
-    /** Destination-learning results waiting for this town's Town Centre to load. */
-    public com.quackers29.businesscraft.town.data.PendingRouteEvents getPendingRouteEvents() {
-        return pendingRouteEvents;
+    /** This town's platforms: the only server copy, usable whether or not any of its chunks are loaded. */
+    public PlatformManager getPlatformManager() {
+        return platformManager;
     }
 
     /** Bumps on every {@link #markDirty()} so block entities can sync only after a real change. */
@@ -522,7 +523,6 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         tag.putInt("posY", position.getY());
         tag.putInt("posZ", position.getZ());
         tag.putInt("touristCount", touristCount);
-        tag.putInt("touristCount", touristCount);
         tag.putString("biome", biome);
         tag.putString("biomeVariant", biomeVariant);
         tag.putFloat("happiness", happiness);
@@ -552,9 +552,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         upgrades.save(upgradesTag);
         tag.put("upgrades", upgradesTag);
 
-        if (!pendingRouteEvents.isEmpty()) {
-            tag.put("pendingRouteEvents", pendingRouteEvents.toNBT());
-        }
+        platformManager.saveToNBT(tag);
 
         CompoundTag contractsTag = new CompoundTag();
         contracts.save(contractsTag);
@@ -676,7 +674,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             town.workUnits = Math.max(0, val); // Sanitize negative values
         }
 
-        town.pendingRouteEvents.load(tag, "pendingRouteEvents");
+        town.platformManager.loadFromNBT(tag);
 
         if (tag.contains("visitors")) {
             CompoundTag visitorsTag = tag.getCompound("visitors");

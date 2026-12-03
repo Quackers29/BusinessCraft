@@ -16,8 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * T-023: Platform Management (Test + Docs Loop).
  *
  * Covers the collection semantics, cap enforcement, mutation notification,
- * defensive copies, enabled+complete filtering, NBT save/load/updateClient
- * orchestration, and transient UI state in
+ * defensive copies, enabled+complete filtering and NBT save/load in
  * PlatformManager.
  *
  * Pure logic using only BlockPos/CompoundTag/UUID (allowed per protocol,
@@ -55,7 +54,7 @@ class PlatformManagerTest {
         assertTrue(manager.canAddMorePlatforms());
         assertEquals(10, manager.getMaxPlatforms());
 
-        Platform p = manager.getPlatforms(false).get(0);
+        Platform p = manager.getPlatforms().get(0);
         assertEquals("Platform 1", p.getName());
         assertTrue(p.isEnabled());
         assertNull(p.getStartPos());
@@ -71,7 +70,7 @@ class PlatformManagerTest {
         assertEquals(3, manager.getPlatformCount());
         assertEquals(3, changeCount.get());
 
-        List<Platform> all = manager.getPlatforms(false);
+        List<Platform> all = manager.getPlatforms();
         assertEquals("Platform 1", all.get(0).getName());
         assertEquals("Platform 2", all.get(1).getName());
         assertEquals("Platform 3", all.get(2).getName());
@@ -97,7 +96,7 @@ class PlatformManagerTest {
     @Test
     void removePlatform_existing_removesAndNotifies() {
         assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        UUID id = manager.getPlatforms(false).get(0).getId();
+        UUID id = manager.getPlatforms().get(0).getId();
 
         boolean removed = manager.removePlatform(id);
         assertTrue(removed);
@@ -122,7 +121,7 @@ class PlatformManagerTest {
     @Test
     void getPlatform_present_returnsLiveInstance() {
         assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        UUID id = manager.getPlatforms(false).get(0).getId();
+        UUID id = manager.getPlatforms().get(0).getId();
 
         Platform p = manager.getPlatform(id);
         assertNotNull(p);
@@ -137,7 +136,7 @@ class PlatformManagerTest {
     @Test
     void setPlatformPathStartEnd_andToggle_affectPlatformAndNotify() {
         assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        UUID id = manager.getPlatforms(false).get(0).getId();
+        UUID id = manager.getPlatforms().get(0).getId();
         int before = changeCount.get();
 
         assertTrue(manager.setPlatformPathStart(id, START_A));
@@ -167,28 +166,11 @@ class PlatformManagerTest {
         PlatformManagerTestFixtures.addSyntheticPlatform(manager);
         PlatformManagerTestFixtures.addSyntheticPlatform(manager);
 
-        List<Platform> copy = manager.getPlatforms(false);
+        List<Platform> copy = manager.getPlatforms();
         copy.clear();
 
         assertEquals(2, manager.getPlatformCount());
-        assertEquals(2, manager.getPlatforms(false).size());
-    }
-
-    @Test
-    void getPlatforms_clientSide_returnsSeparateDefensiveCopy() {
-        // populate server list
-        PlatformManagerTestFixtures.addSyntheticPlatform(manager);
-        // simulate client sync with same tag
-        CompoundTag tag = new CompoundTag();
-        manager.saveToNBT(tag);
-        manager.updateClientPlatforms(tag);
-
-        List<Platform> serverView = manager.getPlatforms(false);
-        List<Platform> clientView = manager.getPlatforms(true);
-
-        assertNotSame(serverView, clientView);
-        assertEquals(1, serverView.size());
-        assertEquals(1, clientView.size());
+        assertEquals(2, manager.getPlatforms().size());
     }
 
     // --- enabled + complete filter ---
@@ -197,20 +179,20 @@ class PlatformManagerTest {
     void getEnabledPlatforms_onlyReturnsEnabledAndComplete() {
         // 1: good
         assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        UUID good = manager.getPlatforms(false).get(0).getId();
+        UUID good = manager.getPlatforms().get(0).getId();
         manager.setPlatformPathStart(good, START_A);
         manager.setPlatformPathEnd(good, END_A);
         // remains enabled
 
         // 2: enabled but incomplete (no end)
         assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        UUID incomplete = manager.getPlatforms(false).get(1).getId();
+        UUID incomplete = manager.getPlatforms().get(1).getId();
         manager.setPlatformPathStart(incomplete, START_B);
         // no end
 
         // 3: complete but disabled
         assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        UUID disabled = manager.getPlatforms(false).get(2).getId();
+        UUID disabled = manager.getPlatforms().get(2).getId();
         manager.setPlatformPathStart(disabled, START_A);
         manager.setPlatformPathEnd(disabled, END_A);
         manager.togglePlatformEnabled(disabled); // now false
@@ -230,16 +212,17 @@ class PlatformManagerTest {
     // --- NBT: save/load ---
 
     @Test
-    void saveToNBT_emptyList_doesNotWritePlatformsKey() {
+    void saveToNBT_emptyList_writesAnEmptyListSoACopyIsCleared() {
         CompoundTag tag = new CompoundTag();
         manager.saveToNBT(tag);
-        assertFalse(tag.contains("platforms"));
+        assertTrue(tag.contains("platforms"));
+        assertTrue(tag.getList("platforms", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty());
     }
 
     @Test
     void saveToNBT_nonEmpty_writesListTagWithPlatformEntries() {
         assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        UUID id = manager.getPlatforms(false).get(0).getId();
+        UUID id = manager.getPlatforms().get(0).getId();
         manager.setPlatformPathStart(id, START_A);
         manager.setPlatformPathEnd(id, END_A);
 
@@ -255,7 +238,7 @@ class PlatformManagerTest {
         // seed two platforms with paths and one dest
         assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
         assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        List<Platform> seeded = manager.getPlatforms(false);
+        List<Platform> seeded = manager.getPlatforms();
         UUID id1 = seeded.get(0).getId();
         UUID id2 = seeded.get(1).getId();
         UUID dest = UUID.fromString("11111111-1111-1111-1111-111111111111");
@@ -301,44 +284,6 @@ class PlatformManagerTest {
         assertEquals(0, manager.getPlatformCount());
     }
 
-    // --- client snapshot update ---
-
-    @Test
-    void updateClientPlatforms_replacesClientListFromTag() {
-        assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        UUID id = manager.getPlatforms(false).get(0).getId();
-        manager.setPlatformPathStart(id, START_A);
-        manager.setPlatformPathEnd(id, END_A);
-
-        CompoundTag tag = new CompoundTag();
-        manager.saveToNBT(tag);
-
-        // fresh manager to simulate client receiving tag
-        PlatformManager clientMgr = new PlatformManager();
-        clientMgr.updateClientPlatforms(tag);
-
-        assertEquals(0, clientMgr.getPlatformCount()); // server list empty
-        List<Platform> clientView = clientMgr.getPlatforms(true);
-        assertEquals(1, clientView.size());
-        assertEquals(START_A, clientView.get(0).getStartPos());
-    }
-
-    @Test
-    void updateClientPlatforms_missingKey_clearsClientList() {
-        // seed a client list somehow
-        assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        CompoundTag tagWith = new CompoundTag();
-        manager.saveToNBT(tagWith);
-
-        PlatformManager clientMgr = new PlatformManager();
-        clientMgr.updateClientPlatforms(tagWith);
-        assertEquals(1, clientMgr.getPlatforms(true).size());
-
-        CompoundTag tagWithout = new CompoundTag(); // no platforms key
-        clientMgr.updateClientPlatforms(tagWithout);
-        assertEquals(0, clientMgr.getPlatforms(true).size());
-    }
-
     // --- counts and canAdd ---
 
     @Test
@@ -350,7 +295,7 @@ class PlatformManagerTest {
         PlatformManagerTestFixtures.addSyntheticPlatform(manager);
         assertEquals(2, manager.getPlatformCount());
 
-        UUID id = manager.getPlatforms(false).get(0).getId();
+        UUID id = manager.getPlatforms().get(0).getId();
         manager.removePlatform(id);
         assertEquals(1, manager.getPlatformCount());
     }
@@ -361,13 +306,13 @@ class PlatformManagerTest {
     void clear_resetsListsModeAndCount() {
         PlatformManagerTestFixtures.addSyntheticPlatform(manager);
         PlatformManagerTestFixtures.addSyntheticPlatform(manager);
-        UUID id = manager.getPlatforms(false).get(0).getId();
+        UUID id = manager.getPlatforms().get(0).getId();
         manager.setPlatformPathStart(id, START_A);
 
         manager.clear();
 
         assertEquals(0, manager.getPlatformCount());
-        assertEquals(0, manager.getPlatforms(true).size());
+        assertTrue(manager.getPlatforms().isEmpty());
         // clear does not go through notify path in current impl; no assertion on count here
     }
 
@@ -376,7 +321,7 @@ class PlatformManagerTest {
     @Test
     void getEnabledPlatforms_updatesWhenPlatformToggledOrPathCompleted() {
         assertTrue(PlatformManagerTestFixtures.addSyntheticPlatform(manager));
-        UUID id = manager.getPlatforms(false).get(0).getId();
+        UUID id = manager.getPlatforms().get(0).getId();
 
         assertTrue(manager.getEnabledPlatforms().isEmpty()); // incomplete
 
