@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.town.data;
 
 // Platform-agnostic storage implementation
 // Minecraft types will be abstracted through platform helpers
+import com.quackers29.businesscraft.util.ItemStackTags;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
@@ -109,7 +110,7 @@ public class SlotBasedStorage {
         for (int i = 0; i < slotCount; i++) {
             ItemStack slotStack = slots[i];
             if (!slotStack.isEmpty() && 
-                ItemStack.isSameItemSameTags(slotStack, stack) && 
+                ItemStackTags.isSameItemSameData(slotStack, stack) && 
                 slotStack.getCount() < slotStack.getMaxStackSize()) {
                 
                 // Check if we can add at least 1 item to this stack
@@ -138,7 +139,7 @@ public class SlotBasedStorage {
         // First, try to stack with existing items
         for (int i = 0; i < slotCount && !remaining.isEmpty(); i++) {
             ItemStack slotStack = slots[i];
-            if (!slotStack.isEmpty() && ItemStack.isSameItemSameTags(slotStack, remaining)) {
+            if (!slotStack.isEmpty() && ItemStackTags.isSameItemSameData(slotStack, remaining)) {
                 int maxStackSize = slotStack.getMaxStackSize();
                 int currentCount = slotStack.getCount();
                 int remainingSpace = maxStackSize - currentCount;
@@ -242,7 +243,7 @@ public class SlotBasedStorage {
             return ItemStack.EMPTY;
         }
         ItemStack slotStack = slots[index];
-        if (!ItemStack.isSameItemSameTags(slotStack, expected) || slotStack.getCount() < expected.getCount()) {
+        if (!ItemStackTags.isSameItemSameData(slotStack, expected) || slotStack.getCount() < expected.getCount()) {
             return ItemStack.EMPTY;
         }
         ItemStack result = slotStack.split(expected.getCount());
@@ -314,7 +315,7 @@ public class SlotBasedStorage {
             CompoundTag slotTag = new CompoundTag();
             slotTag.putInt("Slot", i);
             if (!slots[i].isEmpty()) {
-                slots[i].save(slotTag);
+                ItemStackTags.save(slots[i], slotTag);
             }
             slotList.add(slotTag);
         }
@@ -347,7 +348,7 @@ public class SlotBasedStorage {
             if (slotIndex >= 0 && slotIndex < slotCount) {
                 // Load ItemStack if present
                 if (slotTag.contains("id")) { // NBT has item data
-                    slots[slotIndex] = ItemStack.of(slotTag);
+                    slots[slotIndex] = ItemStackTags.load(slotTag);
                 } else {
                     slots[slotIndex] = ItemStack.EMPTY;
                 }

@@ -78,7 +78,6 @@ public class ContractBoard {
     public void addContract(Contract contract) {
         contracts.add(contract);
         markDirty();
-        broadcastUpdate();
         if (contract instanceof SellContract sc) {
             com.quackers29.businesscraft.town.Town issuer = town(sc.getIssuerTownId());
             com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
@@ -102,7 +101,6 @@ public class ContractBoard {
             returnSellerCargo(cancelled);
         }
         markDirty();
-        broadcastUpdate();
         if (existing instanceof SellContract sc && !sc.isCompleted()) {
             com.quackers29.businesscraft.town.Town issuer = town(sc.getIssuerTownId());
             com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage type = sc.isExpired() && sc.getWinningTownId() == null
@@ -142,7 +140,6 @@ public class ContractBoard {
                 }
                 sc.removeBid(townId);
                 markDirty();
-                broadcastUpdate();
             }
         }
     }
@@ -203,7 +200,6 @@ public class ContractBoard {
         int removed = contracts.size();
         contracts.clear();
         markDirty();
-        broadcastUpdate();
         return removed;
     }
 
@@ -288,7 +284,6 @@ public class ContractBoard {
                 com.quackers29.businesscraft.config.ConfigLoader.contractMaxStoredHistory);
         if (!removed.isEmpty()) {
             markDirty();
-            broadcastUpdate();
         }
     }
 
@@ -316,7 +311,6 @@ public class ContractBoard {
         {
             sc.addDeliveredAmount(amount);
             markDirty();
-            broadcastUpdate();
 
             com.quackers29.businesscraft.town.Town destination = town(sc.getWinningTownId());
 
@@ -332,7 +326,6 @@ public class ContractBoard {
                 sc.complete();
                 sc.expireNow();
                 markDirty();
-                broadcastUpdate();
 
                 com.quackers29.businesscraft.town.Town destTown = town(sc.getWinningTownId());
 
@@ -433,7 +426,6 @@ public class ContractBoard {
         grantCourierCargo(sellerTown, sc, courierId, destTownName);
 
         markDirty();
-        broadcastUpdate();
     }
 
     /** Puts the contract cargo on the seller's payment board for the courier to collect. */
@@ -572,14 +564,12 @@ public class ContractBoard {
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                             "Contract {} assigned to Snail Mail (courier acceptance expired)", sc.getId());
                     markDirty();
-                    broadcastUpdate();
                 }
                 else if (sc.isSnailMail() && sc.isExpired() && !sc.isCompleted()) {
                     // Snail mail pays no courier, so the escrowed courier fee goes back to the winner.
                     refundCourierEscrow(sc);
                     sc.complete();
                     markDirty();
-                    broadcastUpdate();
                 }
             }
         }
@@ -748,7 +738,6 @@ public class ContractBoard {
                 }
 
                 markDirty();
-                broadcastUpdate();
                 com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                         bidderTown, bidderTown.getName(), bidderTown.getId().toString(),
                         com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.BID,
@@ -766,37 +755,5 @@ public class ContractBoard {
         }
         double distance = Math.sqrt(town1.getPosition().distSqr(town2.getPosition()));
         return (int) Math.ceil(distance / com.quackers29.businesscraft.config.ConfigLoader.contractCourierBlocksPerEmerald);
-    }
-
-    /** Players for whom {@code isViewing} holds; only they receive board updates. */
-    static <P> List<P> filterViewers(java.util.Collection<P> players, java.util.function.Predicate<P> isViewing) {
-        List<P> viewers = new ArrayList<>();
-        for (P player : players) {
-            if (isViewing.test(player)) {
-                viewers.add(player);
-            }
-        }
-        return viewers;
-    }
-
-    /** Sends the board only to players that currently have the contract board open. */
-    private void broadcastUpdate() {
-        try {
-            if (PlatformAccess.networkMessages != null && level != null) {
-                List<net.minecraft.server.level.ServerPlayer> viewers = filterViewers(
-                        level.getServer().getPlayerList().getPlayers(),
-                        p -> p.containerMenu instanceof com.quackers29.businesscraft.menu.ContractBoardMenu);
-                if (viewers.isEmpty()) {
-                    return;
-                }
-                com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket packet = new com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket(
-                        contracts);
-                for (net.minecraft.server.level.ServerPlayer viewer : viewers) {
-                    PlatformAccess.getNetworkMessages().sendToPlayer(packet, viewer);
-                }
-            }
-        } catch (Exception e) {
-            LOGGER.error("Failed to broadcast contract update", e);
-        }
     }
 }

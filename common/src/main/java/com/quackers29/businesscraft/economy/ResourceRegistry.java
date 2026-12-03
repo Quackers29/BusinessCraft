@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.economy;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.ConfigWarnings;
 import com.quackers29.businesscraft.config.CsvConfig;
@@ -45,7 +46,7 @@ public class ResourceRegistry {
                 }
 
                 try {
-                    ResourceLocation itemId = new ResourceLocation(mcItemIdStr);
+                    ResourceLocation itemId = BCIds.parse(mcItemIdStr);
                     float basePrice = 1.0f;
                     if (parts.length >= 4 && !parts[3].isEmpty()) {
                         try {

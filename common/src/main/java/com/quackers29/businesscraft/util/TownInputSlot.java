@@ -19,6 +19,6 @@ public final class TownInputSlot {
         if (ContractItemHelper.isContractItem(stack)) {
             return true;
         }
-        return !stack.hasTag() && ResourceRegistry.getFor(stack.getItem()) != null;
+        return !ItemStackTags.hasData(stack) && ResourceRegistry.getFor(stack.getItem()) != null;
     }
 }

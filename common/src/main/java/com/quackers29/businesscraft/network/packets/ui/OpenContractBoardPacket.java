@@ -6,7 +6,6 @@ import com.quackers29.businesscraft.network.PacketContext;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.menu.ContractBoardMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -65,22 +64,6 @@ public class OpenContractBoardPacket implements BCPacket {
                             return new ContractBoardMenu(windowId, inventory, blockPos);
                         }
                     }, blockPos);
-
-                    // Force sync contracts to the player opening the board
-                    try {
-                        net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) player
-                                .level();
-                        com.quackers29.businesscraft.contract.ContractBoard board = com.quackers29.businesscraft.contract.ContractBoard
-                                .get(level);
-                        PlatformAccess.getNetworkMessages().sendToPlayer(
-                                new com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket(
-                                        board.getContracts()),
-                                player);
-                        DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                                "Sent initial contract sync to player {}", player.getName().getString());
-                    } catch (Exception e) {
-                        LOGGER.error("Failed to send initial contract sync", e);
-                    }
                 } else {
                     LOGGER.debug("No Town Centre in reach at {}", blockPos);
                 }

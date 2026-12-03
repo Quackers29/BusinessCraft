@@ -1,0 +1,208 @@
+package com.quackers29.businesscraft.block.entity;
+
+import com.quackers29.businesscraft.api.BlockEntityHelper;
+import com.quackers29.businesscraft.api.ItemHandlerHelper;
+import com.quackers29.businesscraft.api.MenuTypeHelper;
+import com.quackers29.businesscraft.api.NetworkMessages;
+import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.menu.TradeMenu;
+import com.quackers29.businesscraft.network.BCPacket;
+import com.quackers29.businesscraft.network.CommonPackets;
+import com.quackers29.businesscraft.network.PacketContext;
+import com.quackers29.businesscraft.network.PacketDescriptor;
+import com.quackers29.businesscraft.network.packets.storage.BufferStoragePacket;
+import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
+import com.quackers29.businesscraft.testutil.BareWorld;
+import com.quackers29.businesscraft.testutil.McBootstrap;
+import com.quackers29.businesscraft.testutil.ProductionTestEnv;
+import com.quackers29.businesscraft.testutil.SimpleItemHandlers;
+import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.TownManager;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.DimensionDataStorage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.lang.reflect.Proxy;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** How often the Town Interface syncs to clients, and what its update tag carries. */
+class TownInterfaceSyncTest {
+    private static final BlockPos POS = BlockPos.ZERO;
+
+    private ProductionTestEnv env;
+    private ItemHandlerHelper savedHandlers;
+    private BlockEntityHelper savedBlockEntities;
+    private MenuTypeHelper savedMenuTypes;
+    private NetworkMessages savedMessages;
+    private boolean savedTrading;
+    private BareWorld.BareLevel level;
+    private Town town;
+    private CountingEntity entity;
+
+    /** Counts full client syncs; the real one needs a running server's player list. */
+    private static final class CountingEntity extends TownInterfaceEntity {
+        int fullSyncs;
+
+        CountingEntity() {
+            super(POS, Blocks.AIR.defaultBlockState());
+        }
+
+        @Override
+        public void setChanged() {
+            fullSyncs++;
+        }
+
+        @Override
+        public void syncTradingViewModelToNearbyPlayers() {
+        }
+    }
+
+    @BeforeAll
+    static void boot() {
+        McBootstrap.init();
+    }
+
+    @BeforeEach
+    void setUp(@TempDir Path dir) {
+        env = ProductionTestEnv.install(dir);
+        env.loadBundledItems();
+        savedHandlers = PlatformAccess.itemHandlers;
+        savedBlockEntities = PlatformAccess.blockEntities;
+        savedMenuTypes = PlatformAccess.menuTypes;
+        savedMessages = PlatformAccess.networkMessages;
+        savedTrading = ConfigLoader.tradingEnabled;
+        PlatformAccess.itemHandlers = new SimpleItemHandlers();
+        PlatformAccess.blockEntities = stub(BlockEntityHelper.class);
+        PlatformAccess.menuTypes = stub(MenuTypeHelper.class);
+        PlatformAccess.networkMessages = stub(NetworkMessages.class);
+
+        level = BareWorld.level(new DimensionDataStorage(dir.toFile(), DataFixers.getDataFixer()));
+        town = new Town(UUID.randomUUID(), POS, "Syncford");
+        TownManager.get(level).addExistingTown(town);
+
+        entity = new CountingEntity();
+        entity.setLevel(level);
+        BareWorld.setField(TownInterfaceEntity.class, entity, "townId", town.getId());
+        level.loaded.put(POS, entity);
+        entity.fullSyncs = 0;
+    }
+
+    @AfterEach
+    void tearDown() {
+        TownManager.clearInstances();
+        PlatformAccess.itemHandlers = savedHandlers;
+        PlatformAccess.blockEntities = savedBlockEntities;
+        PlatformAccess.menuTypes = savedMenuTypes;
+        PlatformAccess.networkMessages = savedMessages;
+        ConfigLoader.tradingEnabled = savedTrading;
+        env.close();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T stub(Class<T> type) {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },
+                (proxy, method, args) -> null);
+    }
+
+    private static void run(BCPacket packet, ServerPlayer player) {
+        @SuppressWarnings("unchecked")
+        PacketDescriptor<BCPacket> descriptor = (PacketDescriptor<BCPacket>) CommonPackets.descriptorFor(packet);
+        descriptor.handler().accept(packet, new PacketContext() {
+            @Override
+            public ServerPlayer sender() {
+                return player;
+            }
+
+            @Override
+            public PacketDescriptor.Direction direction() {
+                return PacketDescriptor.Direction.C2S;
+            }
+
+            @Override
+            public void enqueueWork(Runnable work) {
+                work.run();
+            }
+        });
+    }
+
+    private BareWorld.BarePlayer player() {
+        BareWorld.BarePlayer player = BareWorld.player(level);
+        BareWorld.setField(Player.class, player, "inventory", new Inventory(player));
+        return player;
+    }
+
+    @Test
+    void drainingTheInputSlotMarksTheSaveButLeavesTheClientSyncToTheCoalescer() {
+        long before = town.getResourceCount(Items.BREAD);
+        entity.setItem(0, new ItemStack(Items.BREAD, 5));
+        entity.fullSyncs = 0;
+        level.savedMarks.clear();
+
+        for (int tick = 0; tick < 5; tick++) {
+            entity.processResourcesInSlot();
+        }
+
+        assertEquals(before + 5, town.getResourceCount(Items.BREAD));
+        assertTrue(entity.getItem(0).isEmpty());
+        assertEquals(0, entity.fullSyncs, "no immediate sync per drained item");
+        assertEquals(5, level.savedMarks.size(), "every drained item still marks the save");
+    }
+
+    @Test
+    void aBufferWithdrawalSendsNoBlockUpdateOfItsOwn() {
+        town.getPaymentBoard().addToBuffer(Items.EMERALD, 4);
+        BareWorld.BarePlayer player = player();
+
+        run(new BufferStoragePacket(POS, new ItemStack(Items.EMERALD, 4), 0, false), player);
+
+        assertEquals(4, player.getInventory().countItem(Items.EMERALD));
+        assertTrue(entity.fullSyncs > 0, "the town data sync still runs");
+        assertEquals(0, level.blockUpdates.size(), "the block update belongs to setChanged alone");
+    }
+
+    @Test
+    void aTradeSyncsTheTownOnce() {
+        ConfigLoader.tradingEnabled = true;
+        BareWorld.BarePlayer player = player();
+        TradeMenu menu = new TradeMenu(1, player.getInventory(), POS);
+        menu.getInputSlot().set(new ItemStack(Items.BREAD, 3));
+        BareWorld.setField(Player.class, player, "containerMenu", menu);
+        long before = town.getResourceCount(Items.BREAD);
+
+        run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 3), TradeMenu.SLOT_INPUT), player);
+
+        assertEquals(before + 3, town.getResourceCount(Items.BREAD));
+        assertEquals(1, entity.fullSyncs);
+        assertEquals(0, level.blockUpdates.size());
+    }
+
+    @Test
+    void theUpdateTagCarriesOnlyWhatTheClientReads() {
+        town.addResource(Items.BREAD, 7);
+        town.recordVisit(UUID.randomUUID(), 2, new BlockPos(100, 64, 100));
+
+        CompoundTag tag = entity.getUpdateTag();
+
+        assertEquals(Set.of("TownId", "name", "clientResources", "clientWantedResources",
+                "clientEscrowedResources"), tag.getAllKeys(), "no visit history or storage copies; no platforms yet");
+        assertTrue(tag.getCompound("clientResources").getLong("minecraft:bread") >= 7);
+    }
+}

@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
  * Minimal {@link ItemHandlerHelper} over vanilla {@link SimpleContainer}, the same shape the Fabric
  * shim uses, so common classes that own an item handler can be driven in tests.
  */
-public final class SimpleItemHandlers implements ItemHandlerHelper {
+public class SimpleItemHandlers implements ItemHandlerHelper {
     @Override
     public Object createItemStackHandler(int size) {
         return new SimpleContainer(size);

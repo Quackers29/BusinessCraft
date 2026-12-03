@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.town.service.TownService;
 import com.quackers29.businesscraft.town.service.TownValidationService;
 import net.minecraft.core.BlockPos;
@@ -151,6 +152,13 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     /** Bumps on every {@link #markDirty()} so block entities can sync only after a real change. */
     private int revision;
 
+    /** Flags the owning saved data for writing; null until the town is stored in one. */
+    private transient Runnable dirtyCallback;
+
+    public void setDirtyCallback(Runnable dirtyCallback) {
+        this.dirtyCallback = dirtyCallback;
+    }
+
     public boolean isLoading() {
         return loading;
     }
@@ -200,6 +208,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         if (ConfigLoader.touristSystemEnabled) {
             production.tickTourismRecipe();
         }
+        production.markProgressForSave();
         if (ConfigLoader.contractsEnabled) contracts.tick(); // Phase 11 global toggle
         if (ConfigLoader.researchEnabled) upgrades.tick(); // Phase 11 global toggle
 
@@ -749,7 +758,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
                     // Load each item
                     playerTag.getAllKeys().forEach(itemKey -> {
                         try {
-                            net.minecraft.resources.ResourceLocation itemId = new net.minecraft.resources.ResourceLocation(
+                            net.minecraft.resources.ResourceLocation itemId = BCIds.parse(
                                     itemKey);
                             Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
                             if (itemObj instanceof net.minecraft.world.item.Item item) {
@@ -779,7 +788,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             CompoundTag wantsTag = tag.getCompound("wantedResources");
             wantsTag.getAllKeys().forEach(key -> {
                 try {
-                    net.minecraft.resources.ResourceLocation itemId = new net.minecraft.resources.ResourceLocation(key);
+                    net.minecraft.resources.ResourceLocation itemId = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
                     if (itemObj instanceof Item item) {
                         long amount = wantsTag.getLong(key);
@@ -795,7 +804,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             CompoundTag escrowTag = tag.getCompound("escrowedResources");
             escrowTag.getAllKeys().forEach(key -> {
                 try {
-                    net.minecraft.resources.ResourceLocation resourceLocation = new net.minecraft.resources.ResourceLocation(
+                    net.minecraft.resources.ResourceLocation resourceLocation = BCIds.parse(
                             key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
@@ -933,31 +942,21 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
      * creep every tick (research progress, restocking) and must not trigger a client sync each time.
      */
     public void markSaveNeeded() {
-        for (TownManager manager : TownManager.getAllInstances()) {
-            if (manager.getTown(id) == this) {
-                manager.markDirty();
-            }
+        if (dirtyCallback != null) {
+            dirtyCallback.run();
         }
     }
 
     @Override
     public void markDirty() {
         revision++;
-        // Find the TownManager for all loaded levels and mark the town data as dirty
-        // Platform-agnostic: iterate through all TownManager instances
-        boolean foundInAnyLevel = false;
-        for (TownManager manager : TownManager.getAllInstances()) {
-            if (manager.getTown(id) == this) {
-                manager.markDirty();
-                foundInAnyLevel = true;
-                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                        "Successfully marked town '{}' (id: {}) as dirty",
-                        this.name, this.id);
-            }
-        }
-
-        if (!foundInAnyLevel) {
-            LOGGER.warn("Failed to mark town '{}' (id: {}) as dirty - not found in any loaded level",
+        if (dirtyCallback != null) {
+            dirtyCallback.run();
+            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
+                    "Marked town '{}' (id: {}) as dirty", this.name, this.id);
+        } else {
+            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
+                    "Town '{}' (id: {}) marked dirty without a save callback (not stored yet)",
                     this.name, this.id);
         }
     }

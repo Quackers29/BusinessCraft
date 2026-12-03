@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.client.TownDebugOverlay;
-import com.quackers29.businesscraft.contract.Contract;
-import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
 import com.quackers29.businesscraft.network.packets.MarketViewModelSyncPacket;
@@ -37,7 +35,6 @@ import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractDetailSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractListSyncPacket;
-import com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenContractBoardPacket;
@@ -52,7 +49,6 @@ import com.quackers29.businesscraft.network.packets.ui.RequestContractListPacket
 import com.quackers29.businesscraft.network.packets.ui.RequestTownMapDataPacket;
 import com.quackers29.businesscraft.network.packets.ui.RequestTownPlatformDataPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket;
-import com.quackers29.businesscraft.network.packets.ui.TownOverviewSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownPlatformDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryResponsePacket;
@@ -144,7 +140,7 @@ class PacketCodecRoundTripTest {
 
     @Test
     void allPacketIdsAndTypesAreUniqueAndLookupMatches() {
-        assertEquals(48, CommonPackets.ALL.size(), "Expected all 48 concrete packets in CommonPackets.ALL");
+        assertEquals(46, CommonPackets.ALL.size(), "Expected all 46 concrete packets in CommonPackets.ALL");
         Set<ResourceLocation> ids = new HashSet<>();
         Set<Class<?>> types = new HashSet<>();
 
@@ -756,20 +752,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getResourceInfo(), vb.getResourceInfo());
                 });
 
-        addSample(m, ContractSyncPacket.class,
-                () -> {
-                    SellContract contract = new SellContract(UUID_A, "Oakville", 60_000L, "food", 40L, 1.5f);
-                    return new ContractSyncPacket(List.of(contract));
-                },
-                (a, b) -> {
-                    assertEquals(1, b.getContracts().size());
-                    Contract ca = a.getContracts().get(0);
-                    Contract cb = b.getContracts().get(0);
-                    assertEquals(ca.getId(), cb.getId());
-                    assertEquals(ca.getIssuerTownId(), cb.getIssuerTownId());
-                    assertEquals(ca.getIssuerTownName(), cb.getIssuerTownName());
-                });
-
         addSample(m, ContractListSyncPacket.class,
                 () -> {
                     var summary = new ContractSummaryViewModel(
@@ -806,27 +788,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(a.getDetail().getDeliveryProgressDisplay(), b.getDetail().getDeliveryProgressDisplay());
                     assertEquals(a.getDetail().getCourierName(), b.getDetail().getCourierName());
                     assertEquals(a.getDetail().getBids(), b.getDetail().getBids());
-                });
-
-        addSample(m, TownOverviewSyncPacket.class,
-                () -> new TownOverviewSyncPacket(
-                        0.85f, "Plains", "Hamlet", "farming", 0.4f, 24000,
-                        Map.of("farming", 0.5f), Map.of("basic_settlement", 1),
-                        25.0f, 100L, 45000.0, 14.0f, Map.of("farming", 2.0f)),
-                (a, b) -> {
-                    assertEquals(a.getHappiness(), b.getHappiness(), 1e-6f);
-                    assertEquals(a.getBiome(), b.getBiome());
-                    assertEquals(a.getBiomeVariant(), b.getBiomeVariant());
-                    assertEquals(a.getCurrentResearch(), b.getCurrentResearch());
-                    assertEquals(a.getResearchProgress(), b.getResearchProgress(), 1e-6f);
-                    assertEquals(a.getDailyTickInterval(), b.getDailyTickInterval());
-                    assertEquals(a.getActiveProductions(), b.getActiveProductions());
-                    assertEquals(a.getUpgradeLevels(), b.getUpgradeLevels());
-                    assertEquals(a.getPopulationCap(), b.getPopulationCap(), 1e-6f);
-                    assertEquals(a.getTotalTouristsArrived(), b.getTotalTouristsArrived());
-                    assertEquals(a.getTotalTouristDistance(), b.getTotalTouristDistance(), 1e-6);
-                    assertEquals(a.getBorderRadius(), b.getBorderRadius(), 1e-6f);
-                    assertEquals(a.getAiScores(), b.getAiScores());
                 });
 
         addSample(m, LeaderboardDataResponsePacket.class,

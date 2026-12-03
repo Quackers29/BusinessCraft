@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
 import com.quackers29.businesscraft.network.PacketDescriptor.Direction;
 import com.quackers29.businesscraft.network.packets.MarketViewModelSyncPacket;
@@ -30,7 +31,6 @@ import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractDetailSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractListSyncPacket;
-import com.quackers29.businesscraft.network.packets.ui.ContractSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenContractBoardPacket;
@@ -45,7 +45,6 @@ import com.quackers29.businesscraft.network.packets.ui.RequestContractListPacket
 import com.quackers29.businesscraft.network.packets.ui.RequestTownMapDataPacket;
 import com.quackers29.businesscraft.network.packets.ui.RequestTownPlatformDataPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket;
-import com.quackers29.businesscraft.network.packets.ui.TownOverviewSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownPlatformDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryResponsePacket;
@@ -203,18 +202,12 @@ public final class CommonPackets {
                     TradingViewModelSyncPacket::encode, TradingViewModelSyncPacket::decode,
                     TradingViewModelSyncPacket::handle),
 
-            s2c("contract_sync", ContractSyncPacket.class,
-                    ContractSyncPacket::encode, ContractSyncPacket::decode,
-                    ContractSyncPacket::handle),
             s2c("contract_list_sync", ContractListSyncPacket.class,
                     ContractListSyncPacket::encode, ContractListSyncPacket::decode,
                     ContractListSyncPacket::handle),
             s2c("contract_detail_sync", ContractDetailSyncPacket.class,
                     ContractDetailSyncPacket::encode, ContractDetailSyncPacket::decode,
                     ContractDetailSyncPacket::handle),
-            s2c("town_overview_sync", TownOverviewSyncPacket.class,
-                    TownOverviewSyncPacket::encode, TownOverviewSyncPacket::decode,
-                    TownOverviewSyncPacket::handle),
             s2c("leaderboard_data_response", LeaderboardDataResponsePacket.class,
                     LeaderboardDataResponsePacket::encode, LeaderboardDataResponsePacket::decode,
                     LeaderboardDataResponsePacket::handle),
@@ -250,7 +243,7 @@ public final class CommonPackets {
             BiConsumer<T, FriendlyByteBuf> encoder,
             Function<FriendlyByteBuf, T> decoder,
             BiConsumer<T, PacketContext> handler) {
-        return new PacketDescriptor<>(new ResourceLocation(MOD_ID, path), Direction.C2S, type, encoder, decoder, handler);
+        return new PacketDescriptor<>(BCIds.of(MOD_ID, path), Direction.C2S, type, encoder, decoder, handler);
     }
 
     private static <T extends BCPacket> PacketDescriptor<T> s2c(
@@ -259,7 +252,7 @@ public final class CommonPackets {
             BiConsumer<T, FriendlyByteBuf> encoder,
             Function<FriendlyByteBuf, T> decoder,
             BiConsumer<T, PacketContext> handler) {
-        return new PacketDescriptor<>(new ResourceLocation(MOD_ID, path), Direction.S2C, type, encoder, decoder, handler);
+        return new PacketDescriptor<>(BCIds.of(MOD_ID, path), Direction.S2C, type, encoder, decoder, handler);
     }
 
     @SuppressWarnings("unchecked")

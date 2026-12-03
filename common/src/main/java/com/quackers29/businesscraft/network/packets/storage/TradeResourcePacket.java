@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.network.packets.storage;
 
+import com.quackers29.businesscraft.util.ItemStackTags;
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -25,7 +27,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Block;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -143,10 +144,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
 
             menu.broadcastChanges();
             townManager.markDirty();
-            townInterfaceEntity.setChanged();
             townInterfaceEntity.syncTownData();
-            serverLevel.sendBlockUpdated(pos, townInterfaceEntity.getBlockState(),
-                    townInterfaceEntity.getBlockState(), Block.UPDATE_ALL);
         });
     }
 
@@ -189,7 +187,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
     static int depositPayment(Slot output, Item currency, int amount) {
         ItemStack present = output.getItem();
         ItemStack unit = new ItemStack(currency);
-        if (!present.isEmpty() && !ItemStack.isSameItemSameTags(present, unit)) {
+        if (!present.isEmpty() && !ItemStackTags.isSameItemSameData(present, unit)) {
             return amount;
         }
         int already = present.isEmpty() ? 0 : present.getCount();
@@ -201,7 +199,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
     }
 
     private static Item resolveCurrencyItem() {
-        ResourceLocation location = ResourceLocation.tryParse(ConfigLoader.currencyItem);
+        ResourceLocation location = BCIds.tryParse(ConfigLoader.currencyItem);
         Item configured = location == null ? Items.AIR : BuiltInRegistries.ITEM.get(location);
         if (configured == Items.AIR) {
             LOGGER.warn("Configured currency item '{}' not found, defaulting to Emerald", ConfigLoader.currencyItem);

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network;
 
+import com.quackers29.businesscraft.util.ItemStackTags;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -24,8 +25,7 @@ public final class PlayerItemExchange {
             return false;
         }
         // Damageable items carry a bare {Damage:0}; any other tag (enchantments, name, contract data) is not plain.
-        return stack.getTag() == null
-                || stack.getTag().getAllKeys().stream().allMatch(ItemStack.TAG_DAMAGE::equals);
+        return ItemStackTags.hasNoDataBesidesDamage(stack);
     }
 
     /**

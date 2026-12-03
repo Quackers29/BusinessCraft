@@ -72,6 +72,10 @@ public class TownProductionComponent implements TownComponent {
     }
 
     private int tickCounter = 0;
+    /** Ticks between persistence marks while any recipe is advancing. */
+    private static final int PROGRESS_SAVE_INTERVAL_TICKS = 100;
+    private boolean progressAdvanced = false;
+    private int progressSaveTicks = 0;
     /** Set while a surplus check is adding up recipes, so a nested surplus condition cannot recurse. */
     private boolean evaluatingSurplus = false;
 
@@ -134,6 +138,21 @@ public class TownProductionComponent implements TownComponent {
         }
         inTransit.clear();
         processRecipe(recipe);
+    }
+
+    /**
+     * Call once per town tick, after the recipes. Progress creeps without marking the town, so
+     * while any recipe advances the save is flagged at a coarse interval.
+     */
+    public void markProgressForSave() {
+        if (!progressAdvanced) {
+            return;
+        }
+        progressAdvanced = false;
+        if (++progressSaveTicks >= PROGRESS_SAVE_INTERVAL_TICKS) {
+            progressSaveTicks = 0;
+            town.markSaveNeeded();
+        }
     }
 
     private void transitionStall(String recipeId, String reason) {
@@ -232,6 +251,7 @@ public class TownProductionComponent implements TownComponent {
                 float currentProgress = recipeProgress.getOrDefault(recipe.getId(), 0f);
                 float tickIncrement = 1.0f / 1200.0f;
                 currentProgress += tickIncrement;
+                progressAdvanced = true;
 
                 if (currentProgress >= effectiveTime) {
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
@@ -312,6 +332,7 @@ public class TownProductionComponent implements TownComponent {
         float tickIncrement = 1.0f / 1200.0f;
 
         currentProgress += tickIncrement;
+        progressAdvanced = true;
 
         if (shouldLog)
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Recipe {} progress: {}/{}", recipe.getId(),

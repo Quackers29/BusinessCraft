@@ -20,6 +20,23 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `SlotBasedStorage#createItemHandler` and the unused `createStorageWrapper` loader wrappers.
 - Config keys `debug.productionEventLog` and `debug.productionEventLogDir`.
 
+### Dead sync pipelines and duplicate updates (master plan MA.9)
+
+#### Changed
+- Items draining through the Town Interface input slot no longer force a full client sync per item; the save is marked at once and the sync follows `network.slotSyncIntervalTicks`.
+- Payment buffer and trade actions no longer send extra block updates on top of the town data sync.
+- The Town Interface update tag no longer carries visit history or communal storage, which the client never read.
+
+#### Removed
+- `ContractSyncPacket` (46 packets remain) and the unread `ContractBoardMenu.contracts`. The contract board screen already polls for its list.
+- Unused client caches for visit history, communal storage, personal storage and town names in `ClientSyncHelper` and `TownDataCache`.
+- The unused `ContainerDataHelper` menu-sync path.
+
+### Version shims ahead of 1.21.1 (MA.5)
+
+#### Changed
+- Common code now builds resource ids through `util/BCIds` and reads, writes, compares, saves and loads `ItemStack` NBT through `util/ItemStackTags`, so the 1.21.1 port changes two classes instead of every call site. No behaviour or save-format change. A unit test fails if a direct call reappears in `common/src/main/java`.
+
 ### Loader-neutral container and render APIs (M1.3, MA.4)
 
 #### Changed
@@ -33,7 +50,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Removed
 - Forge `LazyOptional`/`Capability` methods on `ItemHandlerHelper`, and the unused stage-string and world-render-callback methods on `RenderHelper`.
 
+### Dead code removal and save-dirtying fix (master plan M1.1, M1.2, MA.16)
+
+#### Changed
+- Idle towns no longer flag the town save every tick. Active research, and advancing production recipes, flag it every 100 ticks, plus on every start and completion. The idle research clock is written with the next real change or at shutdown.
+- Towns flag their own saved data through a direct callback wired by `TownSavedData`, instead of searching every `TownManager` on each change.
+
+#### Removed
+- The unused `TownOverviewSyncPacket` pipeline (the packet, `OverviewSyncSchedule`, `ClientHelper.updateTownOverviewData`, the empty `TownDataCacheManager.updateOverviewData`) and the `general.overviewRefreshTicks` setting. The Overview tab is fed by `TownInterfaceViewModelSyncPacket`.
+- The unused Fabric access widener file `businesscraft.accesswidener`.
+
 ### Documentation
+- Added `docs/STEERING_QUESTIONS.md`: 52 prioritised questions for Gareth on current (to `0.9.0-beta` and `v1.0`) and future (`v2.0`, `v3.0`) development, grouped by theme, with the ones that block upcoming PRs marked. Nothing here changes game behaviour.
+- Added `docs/CSV_FORMAT_ASSESSMENT.md` (`M2.20`): compares a typed CSV format with the current cell syntax and weighs where tourist trade deals should live. It is a decision gate; no code or behaviour changes yet.
 - Recorded Gareth's verification of master-plan milestones `M1`, `M2` and `MA` in `docs/VERIFIED_MASTER_PLAN.md` (amendments to `M1.4`, `M1.9`, `M2.8`, `M2.16`, `M2.19` and `MA.15`; `M2.18` dropped). Pre-beta `MA` effort is now about 25–40.5 days.
 - Recorded Gareth's verification of master-plan milestones `M3`, `M4` and `M5` in `docs/VERIFIED_MASTER_PLAN.md` (amendments to `M3.1`, `M3.2`, `M3.4`, `M3.8` and `M5.3`; `M3.5` dropped; `M3.8` and `M5.3` need a design pass).
 
@@ -49,7 +78,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 | `32.0` inactive notice radius | `platforms.inactiveNoticeRadius` | 32.0 |
 | `40` tick link refresh | `platforms.linkRefreshTicks` | 40 |
 | `MAX_HISTORY_SIZE = 50` | `general.maxVisitHistory` | 50 |
-| `OverviewSyncSchedule.REFRESH_TICKS = 20` | `general.overviewRefreshTicks` | 20 |
 | `MAX_TOWN_NAME_LENGTH = 50`, popup `setMaxLength(100)` | `network.maxTownNameLength (existing)` | 30 |
 | `64 * 9 * 6` initial amount | `network.maxInitialResourceAmount` | 3456 |
 | `100` initial item types | `network.maxInitialResourceTypes` | 100 |
@@ -178,7 +206,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Payment buffer changes made by the storage packets are mirrored into the hopper handler at once, and the handler now follows any town-side change even when it holds items, so a hopper pull can no longer write stale slots back (duplicating withdrawals or wiping deposits). Removing items by type only takes plain stacks, so contract, enchanted and named stacks are never consumed or returned stripped. The Forge storage wrapper keeps tags on insert and extract.
   - Contracts find towns in every dimension. An auction whose seller or winner no longer exists is cancelled instead of refunding the winner and still delivering the goods. Cancelled and unbid contracts return the seller's escrowed goods. Breaking a Town Centre drops its input slot and cancels the town's open auctions, bids and undelivered purchases; a sale already paid for is still delivered.
   - Forge: suppressing a tourist vehicle sound no longer throws `UnsupportedOperationException`, and the key input handler no longer cancels the non-cancelable `InputEvent.Key`.
-  - The Town Interface menu sends the town overview once on opening and then once a second (it sent it every tick), and no longer crashes the server tick if the town is removed while the menu is open.
+  - The Town Interface menu no longer crashes the server tick if the town is removed while the menu is open.
   - Tourist deals and their use counts are saved, so one-use trades no longer reset on chunk reload. Arrivals still in the batching window are paid out when the Town Centre unloads or the server stops. A full payment board drops claimed and expired entries before unclaimed rewards.
   - Crash guards: Town Centre save and name lookups without a level, dismissing tourists while iterating the level's entities, cyclic chained upgrades in `upgrades.csv` (stack overflow), empty or malformed strings on the contract detail screen, and out-of-range numbers in numeric popups (treated as cancelled).
 - Network security & codec robustness (Phase 4):

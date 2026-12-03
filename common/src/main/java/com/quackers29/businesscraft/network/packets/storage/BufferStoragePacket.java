@@ -20,7 +20,6 @@ import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 
 import com.quackers29.businesscraft.debug.DebugConfig;
 
@@ -164,15 +163,8 @@ public class BufferStoragePacket extends BaseBlockEntityPacket {
                 town.markDirty();
                 townManager.markDirty();
 
-                // Force the townInterfaceEntity to update and sync
-                townInterfaceEntity.setChanged();
-
-                // Ensure town data is properly synchronized
+                // Saves the block entity and sends its one block update
                 townInterfaceEntity.syncTownData();
-
-                // Sync the block entity to update client-side resource cache
-                level.sendBlockUpdated(pos, townInterfaceEntity.getBlockState(), townInterfaceEntity.getBlockState(),
-                    Block.UPDATE_ALL);
 
                 // Send a response to update the UI with slot-based data
                 PlatformAccess.getNetworkMessages().sendToPlayer(new BufferSlotStorageResponsePacket(town.getPaymentBoard().getBufferStorageSlots()), player);

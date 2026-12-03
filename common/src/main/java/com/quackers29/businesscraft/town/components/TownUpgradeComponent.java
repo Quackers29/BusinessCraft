@@ -52,6 +52,9 @@ public class TownUpgradeComponent implements TownComponent {
 
     private int aiCheckCooldown = 0;
     private long idleTicks = 0;
+    /** Ticks between persistence marks while research is advancing. */
+    private static final int RESEARCH_SAVE_INTERVAL_TICKS = 100;
+    private int researchSaveTicks = 0;
 
     @Override
     public void tick() {
@@ -59,11 +62,11 @@ public class TownUpgradeComponent implements TownComponent {
             UpgradeNode node = UpgradeRegistry.get(currentResearchNode);
             if (node == null) {
                 currentResearchNode = null;
+                researchSaveTicks = 0;
                 town.markDirty();
                 return;
             }
 
-            // Research progress logic
             // Research progress logic
             float speedModifier = 1.0f + getModifier("research");
             float minSpeed = (float) ConfigLoader.researchMinSpeedModifier;
@@ -74,13 +77,14 @@ public class TownUpgradeComponent implements TownComponent {
 
             if (researchProgress >= getScaledResearchMinutes(currentResearchNode)) {
                 completeResearch();
-            } else {
+            } else if (++researchSaveTicks >= RESEARCH_SAVE_INTERVAL_TICKS) {
+                researchSaveTicks = 0;
                 town.markSaveNeeded();
             }
         } else {
             // Idle - AI check
+            // The idle clock rides along with the next real change or the shutdown save
             idleTicks++;
-            town.markSaveNeeded();
             if (aiCheckCooldown-- <= 0) {
                 aiCheckCooldown = ConfigLoader.researchAiCheckIntervalTicks;
 
@@ -227,6 +231,7 @@ public class TownUpgradeComponent implements TownComponent {
 
         this.currentResearchNode = nodeId;
         this.researchProgress = 0;
+        this.researchSaveTicks = 0;
         this.idleTicks = 0;
         com.quackers29.businesscraft.api.ProductionTelemetry.get().researchStarted(
                 town, nodeId, currentLevel + 1, paid);
@@ -266,6 +271,7 @@ public class TownUpgradeComponent implements TownComponent {
             unlockNode(nodeId); // Increments level
             currentResearchNode = null;
             researchProgress = 0;
+            researchSaveTicks = 0;
 
             net.minecraft.server.level.ServerLevel level = com.quackers29.businesscraft.town.utils.TownNotificationUtils
                     .getLevelForTown(town);
@@ -464,6 +470,7 @@ public class TownUpgradeComponent implements TownComponent {
         unlockedNodes.clear();
         upgradeLevels.clear();
         flatModifiers.clear();
+        researchSaveTicks = 0;
 
         // ... existing load logic for upgradeLevels ...
         if (tag.contains("upgradeLevels")) {

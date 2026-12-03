@@ -1,46 +1,36 @@
 package com.quackers29.businesscraft.town.data;
 
-import net.minecraft.server.level.ServerPlayer;
+import com.quackers29.businesscraft.api.ITownDataProvider;
+import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.menu.PaymentBoardMenu;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
-import java.util.function.Function;
-import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.town.Town;
-import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
-import com.quackers29.businesscraft.api.PlatformAccess;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.quackers29.businesscraft.debug.DebugConfig;
 
 import java.util.*;
+import java.util.function.Function;
 
 /**
- * Helper class for client-server synchronization and data management.
- * Extracted from TownBlockEntity to improve code organization.
- * 
- * This class handles the complex synchronization of visit history, resources,
- * town name resolution, and client-side caching.
+ * Carries the town's resource, escrow and wanted amounts in the Town Interface update tag and holds
+ * the client's copy of them. Everything else reaches the client in view-model packets.
  */
 public class ClientSyncHelper {
     private static final Logger LOGGER = LoggerFactory.getLogger(ClientSyncHelper.class);
 
     // Client-side caches (using Long for large-scale economies)
     private final Map<Item, Long> clientResources = new HashMap<>();
-    private final Map<Item, Long> clientCommunalStorage = new HashMap<>();
-    private final Map<UUID, Map<Item, Long>> clientPersonalStorage = new HashMap<>();
     private final Map<Item, Long> clientEscrowedResources = new HashMap<>();
-    private final List<ITownDataProvider.VisitHistoryRecord> clientVisitHistory = new ArrayList<>();
-    private final Map<UUID, String> townNameCache = new HashMap<>();
+    private final Map<Item, Long> clientWantedResources = new HashMap<>();
 
     /**
      * Adds resource data to the provided tag for client-side rendering
@@ -69,18 +59,6 @@ public class ClientSyncHelper {
 
         // Add resources tag to the update tag
         tag.put("clientResources", resourcesTag);
-
-        // Add communal storage data
-        CompoundTag communalTag = new CompoundTag();
-        provider.getAllCommunalStorageItems().forEach((item, count) -> {
-            Object keyObj = PlatformAccess.getRegistry().getItemKey(item);
-            if (keyObj != null) {
-                communalTag.putLong(keyObj.toString(), count);
-            } else {
-                LOGGER.warn("Skipping invalid item {} in communal storage sync (null registry key)", item);
-            }
-        });
-        tag.put("clientCommunalStorage", communalTag);
     }
 
     /**
@@ -97,7 +75,7 @@ public class ClientSyncHelper {
 
             for (String key : resourcesTag.getAllKeys()) {
                 try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
+                    ResourceLocation resourceLocation = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
 
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
@@ -121,28 +99,6 @@ public class ClientSyncHelper {
         } else {
             DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,
                     "ClientSyncHelper: No 'clientResources' tag found in update");
-        }
-
-        // Load communal storage data (keep minimal)
-        if (tag.contains("clientCommunalStorage")) {
-            CompoundTag communalTag = tag.getCompound("clientCommunalStorage");
-
-            clientCommunalStorage.clear();
-
-            for (String key : communalTag.getAllKeys()) {
-                try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
-                    Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
-                    if (itemObj instanceof net.minecraft.world.item.Item item) {
-                        if (item != null && item != Items.AIR) {
-                            long count = communalTag.getLong(key);
-                            clientCommunalStorage.put(item, count);
-                        }
-                    }
-                } catch (Exception e) {
-                    LOGGER.error("Error loading client communal storage item: {}", key, e);
-                }
-            }
         }
     }
 
@@ -171,7 +127,7 @@ public class ClientSyncHelper {
 
             for (String key : escrowTag.getAllKeys()) {
                 try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
+                    ResourceLocation resourceLocation = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
                         long count = escrowTag.getLong(key);
@@ -183,8 +139,6 @@ public class ClientSyncHelper {
             }
         }
     }
-
-    private final Map<Item, Long> clientWantedResources = new HashMap<>();
 
     public Map<Item, Long> getClientWantedResources() {
         return Collections.unmodifiableMap(clientWantedResources);
@@ -216,7 +170,7 @@ public class ClientSyncHelper {
 
             for (String key : wantsTag.getAllKeys()) {
                 try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
+                    ResourceLocation resourceLocation = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
                         long count = wantsTag.getLong(key);
@@ -229,287 +183,19 @@ public class ClientSyncHelper {
         }
     }
 
-    /**
-     * Adds visit history data to the provided tag for client-side rendering
-     */
-    public void syncVisitHistoryForClient(CompoundTag tag, ITownDataProvider provider, Level level) {
-        if (provider == null)
-            return;
-
-        List<ITownDataProvider.VisitHistoryRecord> history = provider.getVisitHistory();
-        if (history.isEmpty())
-            return;
-
-        ListTag historyTag = new ListTag();
-        for (ITownDataProvider.VisitHistoryRecord record : history) {
-            CompoundTag visitTag = new CompoundTag();
-            visitTag.putLong("timestamp", record.getTimestamp());
-
-            // Store both UUID and resolved name for client display
-            if (record.getOriginTownId() != null) {
-                UUID townId = record.getOriginTownId();
-                visitTag.putUUID("townId", townId);
-
-                // Resolve town name using the centralized method
-                String townName = resolveTownName(townId, true, level);
-                visitTag.putString("townName", townName);
-            }
-
-            visitTag.putInt("count", record.getCount());
-
-            // Add origin position
-            if (record.getOriginPos() != null && record.getOriginPos() != BlockPos.ZERO) {
-                CompoundTag posTag = new CompoundTag();
-                posTag.putInt("x", record.getOriginPos().getX());
-                posTag.putInt("y", record.getOriginPos().getY());
-                posTag.putInt("z", record.getOriginPos().getZ());
-                visitTag.put("pos", posTag);
-            }
-
-            historyTag.add(visitTag);
-        }
-        tag.put("visitHistory", historyTag);
-    }
-
-    /**
-     * Loads visit history from the provided tag into the client-side cache
-     */
-    public void loadVisitHistoryFromTag(CompoundTag tag) {
-        if (tag.contains("visitHistory")) {
-            ListTag historyTag = tag.getList("visitHistory", Tag.TAG_COMPOUND);
-
-            // Clear previous history
-            clientVisitHistory.clear();
-
-            // Load all history entries
-            for (int i = 0; i < historyTag.size(); i++) {
-                CompoundTag visitTag = historyTag.getCompound(i);
-
-                long timestamp = visitTag.getLong("timestamp");
-                int count = visitTag.getInt("count");
-
-                // Handle both old and new formats
-                UUID townId = null;
-                if (visitTag.contains("townId")) {
-                    townId = visitTag.getUUID("townId");
-                } else {
-                    // Fallback to legacy format
-                    LOGGER.warn("Found legacy visit history format without townId");
-                    continue;
-                }
-
-                // Store the pre-resolved town name from the server in a client field
-                if (visitTag.contains("townName")) {
-                    String townName = visitTag.getString("townName");
-                    // Only log when a town name is added for the first time
-                    if (!townNameCache.containsKey(townId)) {
-                        DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS, "Loaded town name for {}: {}", townId,
-                                townName);
-                    }
-                    // Store the name in a map for client-side lookup
-                    townNameCache.put(townId, townName);
-                } else {
-                    LOGGER.warn("Missing town name for visit record with ID {}", townId);
-                    // If no name is provided, use a fallback
-                    townNameCache.put(townId, "Town-" + townId.toString().substring(0, 8));
-                }
-
-                BlockPos originPos = BlockPos.ZERO;
-                if (visitTag.contains("pos")) {
-                    CompoundTag posTag = visitTag.getCompound("pos");
-                    originPos = new BlockPos(
-                            posTag.getInt("x"),
-                            posTag.getInt("y"),
-                            posTag.getInt("z"));
-                }
-
-                // Create the visit record
-                clientVisitHistory.add(new ITownDataProvider.VisitHistoryRecord(timestamp, townId, count, originPos));
-            }
-        }
-    }
-
-    /**
-     * Resolves a town name from its UUID with flexible behavior for client/server
-     * contexts
-     * 
-     * @param townId            The UUID of the town to resolve
-     * @param logResolveFailure Whether to log when resolution fails
-     * @param level             The level for server-side lookups
-     * @return The resolved name or a fallback
-     */
-    public String resolveTownName(UUID townId, boolean logResolveFailure, Level level) {
-        if (townId == null)
-            return "Unknown";
-
-        // For server-side or forced server-side lookup
-        if (level != null && !level.isClientSide()) {
-            if (level instanceof ServerLevel serverLevel) {
-                Town town = TownManager.get(serverLevel).getTown(townId);
-                if (town != null) {
-                    return town.getName();
-                } else if (logResolveFailure) {
-                    DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS, "Could not resolve town name for {}", townId);
-                }
-            }
-            return "Unknown Town";
-        }
-
-        // For client-side lookup
-        if (townNameCache.containsKey(townId)) {
-            String cachedName = townNameCache.get(townId);
-            if (cachedName != null && !cachedName.isEmpty()) {
-                return cachedName;
-            }
-        }
-
-        // Fallback for client-side with no cache
-        return "Town-" + townId.toString().substring(0, 8);
-    }
-
-    /**
-     * Helper method to resolve town name from UUID - simplified version for
-     * backward compatibility
-     */
-    public String resolveTownName(UUID townId, Level level) {
-        return resolveTownName(townId, false, level);
-    }
-
-    /**
-     * Helper method to get town name from client cache or resolve from server
-     */
-    public String getTownNameFromId(UUID townId, Level level) {
-        if (townId == null)
-            return "Unknown";
-
-        return resolveTownName(townId, level != null && !level.isClientSide(), level);
-    }
-
-    /**
-     * Updates the client-side personal storage cache for a player
-     * 
-     * @param playerId UUID of the player
-     * @param items    Map of items in the player's personal storage
-     */
-    public void updateClientPersonalStorage(UUID playerId, Map<Item, Long> items) {
-        if (playerId == null)
-            return;
-
-        // Clear existing items for this player
-        Map<Item, Long> playerItems = clientPersonalStorage.computeIfAbsent(playerId, k -> new HashMap<>());
-        playerItems.clear();
-
-        // Add all the new items
-        playerItems.putAll(items);
-
-        DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,
-                "Updated client personal storage cache for player {} with {} items",
-                playerId, items.size());
-    }
-
-    /**
-     * Updates client resources from town data during sync operations
-     */
-    public void updateClientResourcesFromTown(Town town) {
-        if (town == null)
-            return;
-
-        // Update client resources from the town (make sure emeralds are properly
-        // reflected)
-        clientResources.clear();
-        town.getAllResources().forEach((item, count) -> {
-            clientResources.put(item, count);
-        });
-        DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,
-                "Updated client resources from town during sync, resources count: {}", clientResources.size());
-
-        // Update client communal storage from the town
-        clientCommunalStorage.clear();
-        town.getAllCommunalStorageItems().forEach((item, count) -> {
-            clientCommunalStorage.put(item, count);
-        });
-        DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,
-                "Updated client communal storage from town during sync, storage count: {}",
-                clientCommunalStorage.size());
-    }
-
-    // Getters for client-side data access
-
-    /**
-     * Gets the client-side cached resources
-     * 
-     * @return Map of resources
-     */
     public Map<Item, Long> getClientResources() {
         return clientResources;
-    }
-
-    /**
-     * Gets the client-side cached communal storage items
-     * 
-     * @return Map of communal storage items
-     */
-    public Map<Item, Long> getClientCommunalStorage() {
-        return clientCommunalStorage;
     }
 
     public Map<Item, Long> getClientEscrowedResources() {
         return Collections.unmodifiableMap(clientEscrowedResources);
     }
 
-    /**
-     * Gets the client-side cached personal storage items for a specific player
-     * 
-     * @param playerId UUID of the player
-     * @return Map of personal storage items for that player
-     */
-    public Map<Item, Long> getClientPersonalStorage(UUID playerId) {
-        return clientPersonalStorage.getOrDefault(playerId, Collections.emptyMap());
-    }
-
-    /**
-     * Gets the visit history for client-side display
-     */
-    public List<ITownDataProvider.VisitHistoryRecord> getClientVisitHistory() {
-        return Collections.unmodifiableList(clientVisitHistory);
-    }
-
-    /**
-     * Gets the visit history, choosing between client cache and server data
-     */
-    public List<ITownDataProvider.VisitHistoryRecord> getVisitHistory(Level level, ITownDataProvider provider) {
-        if (level != null && level.isClientSide()) {
-            return Collections.unmodifiableList(clientVisitHistory);
-        } else {
-            if (provider != null) {
-                return provider.getVisitHistory();
-            }
-            return Collections.emptyList();
-        }
-    }
-
-    /**
-     * Clears all client-side caches (useful for cleanup)
-     */
+    /** Clears all client-side caches. */
     public void clearAll() {
         clientResources.clear();
-        clientCommunalStorage.clear();
         clientEscrowedResources.clear();
-        clientPersonalStorage.clear();
-        clientVisitHistory.clear();
-        townNameCache.clear();
-    }
-
-    /**
-     * Gets the size of all cached data for debugging
-     */
-    public String getCacheStats() {
-        return String.format("Resources: %d, Communal: %d, Personal: %d, History: %d, Names: %d",
-                clientResources.size(),
-                clientCommunalStorage.size(),
-                clientPersonalStorage.size(),
-                clientVisitHistory.size(),
-                townNameCache.size());
+        clientWantedResources.clear();
     }
 
     /**
@@ -548,18 +234,4 @@ public class ClientSyncHelper {
         }
         return viewers;
     }
-
-    // ============================================================================
-    // REMOVED IN PHASE 3.2: Legacy NBT-based resource stat methods
-    // ============================================================================
-    // The following methods were removed as part of Phase 3.2 cleanup:
-    // - calculateResourceStats(Town) - Replaced by TownResourceViewModelBuilder
-    // - syncResourceStatsToTag() - Replaced by ResourceViewModelSyncPacket
-    // - loadResourceStatsFromTag() - Replaced by ResourceViewModelSyncPacket
-    // - updateClientResourceStats() - Replaced by view-model caching
-    // - getClientResourceStats() - Replaced by TownDataCacheManager.getResourceDisplayInfo()
-    //
-    // All resource statistics are now calculated server-side and synced via
-    // ResourceViewModelSyncPacket as part of the server-authoritative architecture.
-    // ============================================================================
 }

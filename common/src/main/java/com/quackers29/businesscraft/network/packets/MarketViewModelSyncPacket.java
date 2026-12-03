@@ -12,11 +12,9 @@ import org.slf4j.LoggerFactory;
 /**
  * NEW server-authoritative market price sync packet implementing the "View-Model" pattern.
  *
- * This packet REPLACES the market price sync logic in ContractSyncPacket which violated
- * the server-authoritative principle by sending raw price maps that required client-side
- * item-to-resource resolution and price calculations.
+ * The client never receives raw price maps to resolve or calculate itself.
  *
- * KEY DIFFERENCES FROM OLD APPROACH:
+ * KEY POINTS:
  * - Sends pre-calculated prices for ALL items (not just resource IDs)
  * - Client performs ZERO item-to-resource mapping (no ResourceRegistry.getAllFor on client)
  * - Client performs ZERO max-price calculations for multi-type items

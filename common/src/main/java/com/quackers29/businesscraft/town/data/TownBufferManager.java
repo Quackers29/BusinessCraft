@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.util.ItemStackTags;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.SlotBasedStorageAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;

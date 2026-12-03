@@ -11,6 +11,7 @@ tags:
 - **Time Display Formatting** — Single source of truth for turning epoch millis into duration strings ("2d 5h", "Expired"), "X ago" labels, and zoned date/time displays shown in contract lists, payment history rows, and detail views, with a configurable display timezone (default UTC).
 - **Result Type** — A uniform carrier that lets any operation return either a value or a typed failure without throwing exceptions or returning null. Used for configuration problems, placement validation, and internal checks.
 - **Error Types** — Categorized failure reasons (validation, town rules, UI, network, data saves, config, unexpected) producing a stable code plus readable message as the error payload for `Result`.
+- **Version Shims** — `BCIds` (resource ids) and `ItemStackTags` (item stack NBT: reads, writes, lore, comparison, save/load) are the only places common code makes these Minecraft-version-sensitive calls, ahead of the 1.21.1 port. Reads return copies; changes go through `ItemStackTags.updateData`.
 
 ## How it connects
 Contract viewmodels and payment board entries format timestamps using server-captured "now" values so countdowns and history labels stay consistent. `ConfigLoader` wires `displayTimezone` into `BCTimeUtils` on load and hot-reload. These utilities are pure Java and unit-tested without Minecraft bootstrap.
@@ -22,9 +23,10 @@ Contract viewmodels and payment board entries format timestamps using server-cap
 
 ## Server state
 - `WorldStateReset` releases server-side statics for both loaders: a dimension unload drops that level's town manager, contract board and path sessions; after the server has stopped (and saved) path sessions, boundary tracking, tourist allocations and the global market are cleared too.
+- Each stored town flags its own level's town save through a callback wired by `TownSavedData`. Idle towns do not flag it every tick; creeping research and recipe progress flag it every 100 ticks, and transitions (start, completion, any town change) flag it at once.
 
 ## Networking & Packet Security
-All **48 concrete network packets** (27 C2S + 21 S2C, plus 2 abstract base classes `BaseBlockEntityPacket` and `BaseViewModelSyncPacket`) implement `BCPacket` and are declared once in `CommonPackets.ALL` as `PacketDescriptor<T>` records (`ResourceLocation id`, `Direction` `C2S`/`S2C`, `Class<T> type`, `encoder`, `decoder`, `handler`). Handlers receive a typed `PacketContext` (`sender()`, `direction()`, `enqueueWork(Runnable)`) supplied by the loader adapters (`ForgeModMessages` on Forge, `FabricModMessages` on Fabric), with no duplicated registration lists or reflection.
+All **46 concrete network packets** (27 C2S + 19 S2C, plus 2 abstract base classes `BaseBlockEntityPacket` and `BaseViewModelSyncPacket`) implement `BCPacket` and are declared once in `CommonPackets.ALL` as `PacketDescriptor<T>` records (`ResourceLocation id`, `Direction` `C2S`/`S2C`, `Class<T> type`, `encoder`, `decoder`, `handler`). Handlers receive a typed `PacketContext` (`sender()`, `direction()`, `enqueueWork(Runnable)`) supplied by the loader adapters (`ForgeModMessages` on Forge, `FabricModMessages` on Fabric), with no duplicated registration lists or reflection.
 
 Server-side validation is centralized in `ServerPacketGuards` and `LoadedTownAccess`, backed by `[network]` settings in `businesscraft.toml` (defaults: `maxInteractionReach = 8.0`, `adminPermissionLevel = 2`, `maxTownNameLength = 30`, `maxPlatformNameLength = 32`, `maxPacketStringLength = 128`, `maxContractPageSize = 100`, `maxContractPageIndex = 10000`, `maxStorageSlotIndex = 64`, `maxItemTransferCount = 64`, `maxBidAmount = 1000000.0`). Decoded collection sizes have no fixed cap: `ServerPacketGuards.readBoundedSize` rejects negative sizes and sizes larger than the packet's remaining readable bytes. Towns have no owner in BusinessCraft, so reach + loaded-chunk checks govern town/platform mutations.
 
@@ -32,7 +34,9 @@ Server-side validation is centralized in `ServerPacketGuards` and `LoadedTownAcc
 Every menu's `stillValid` goes through `MenuGuards`: same dimension, within `network.maxInteractionReach`, chunk loaded (checked before the target is looked up, so nothing is force-loaded), and the block entity or tourist still alive. Payment Board buffer slots are withdrawal-only and refuse number-key swaps and drop-key throws on both sides.
 
 ### Server sync and chunk loading
-Code that runs on its own (platform ticks, tourist learning, town removal) looks block entities up through `LoadedBlockEntities`, which never loads a chunk. Town view-models are built only when a nearby or viewing player can receive them (`ViewModelPushGate`), items draining through the input slot sync at most every `network.slotSyncIntervalTicks` (`SyncCoalescer`), and buffer slot updates go only to players with that town's Payment Board open. The market view-model lists only resource-mapped items.
+Code that runs on its own (platform ticks, tourist learning, town removal) looks block entities up through `LoadedBlockEntities`, which never loads a chunk. Town view-models are built only when a nearby or viewing player can receive them (`ViewModelPushGate`), items draining through the input slot mark the save at once but sync to clients at most every `network.slotSyncIntervalTicks` (`SyncCoalescer`; `processResourcesInSlot` must not call `setChanged()`), and buffer slot updates go only to players with that town's Payment Board open. The market view-model lists only resource-mapped items.
+
+`TownInterfaceEntity.setChanged()` sends the block update, so packet handlers call `syncTownData()` (or `setChanged()`) once and never add their own `sendBlockUpdated`. The Town Interface update tag carries only town ID, name, resources, wanted, escrow and platforms; visit history and view data travel in their own packets. The contract board has no server push: the screen polls with `RequestContractListPacket`.
 
 ### C2S Security Audit Table (27 packets)
 
