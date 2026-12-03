@@ -8,7 +8,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Every problem found in the editable CSV config files during one load. {@link ConfigLoader}
+ * Every problem found in the config files ({@code businesscraft.toml} and the CSVs) during one load. {@link ConfigLoader}
  * starts a new report before each registry reload; the loaders and {@link ConfigValidator} add to
  * it. Each issue is also logged once.
  * <p>
@@ -66,6 +66,10 @@ public final class ValidationReport {
 
     public void error(String file, String entry, String message) {
         add(new Issue(Severity.ERROR, file, 0, entry, message));
+    }
+
+    public void warning(String file, String message) {
+        add(new Issue(Severity.WARNING, file, 0, null, message));
     }
 
     public void warning(String file, int line, String message) {

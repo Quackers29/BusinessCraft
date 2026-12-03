@@ -17,8 +17,15 @@ public final class ConfigReader {
 
     private final Function<String, Object> source;
 
+    private final List<String> problems = new ArrayList<>();
+
     public ConfigReader(Function<String, Object> source) {
         this.source = source;
+    }
+
+    /** One line for each value that was rejected and replaced by its fallback. */
+    public List<String> problems() {
+        return List.copyOf(problems);
     }
 
     public boolean bool(String key, boolean fallback) {
@@ -57,8 +64,7 @@ public final class ConfigReader {
     public int positiveInt(String key, int fallback) {
         int value = integer(key, fallback);
         if (value <= 0) {
-            LOGGER.warn("Config {}={} must be positive, using {}", key, value, fallback);
-            return fallback;
+            return reject(key + "=" + value + " must be positive", fallback);
         }
         return value;
     }
@@ -81,8 +87,7 @@ public final class ConfigReader {
     public double positiveDecimal(String key, double fallback) {
         double value = decimal(key, fallback);
         if (value <= 0) {
-            LOGGER.warn("Config {}={} must be positive, using {}", key, value, fallback);
-            return fallback;
+            return reject(key + "=" + value + " must be positive", fallback);
         }
         return value;
     }
@@ -90,8 +95,7 @@ public final class ConfigReader {
     public double nonNegativeDecimal(String key, double fallback) {
         double value = decimal(key, fallback);
         if (value < 0) {
-            LOGGER.warn("Config {}={} must be non-negative, using {}", key, value, fallback);
-            return fallback;
+            return reject(key + "=" + value + " must be non-negative", fallback);
         }
         return value;
     }
@@ -100,8 +104,7 @@ public final class ConfigReader {
     public double share(String key, double fallback) {
         double value = decimal(key, fallback);
         if (value < 0 || value > 1) {
-            LOGGER.warn("Config {}={} out of range [0,1], using {}", key, value, fallback);
-            return fallback;
+            return reject(key + "=" + value + " is out of range [0,1]", fallback);
         }
         return value;
     }
@@ -120,8 +123,11 @@ public final class ConfigReader {
     /** Rising positive ints. A missing, empty, or unsorted list keeps {@code fallback}. */
     public int[] risingInts(String key, int[] fallback) {
         Object raw = source.apply(key);
-        if (!(raw instanceof List<?> list) || list.isEmpty()) {
+        if (raw == null) {
             return fallback.clone();
+        }
+        if (!(raw instanceof List<?> list) || list.isEmpty()) {
+            return invalid(key, fallback.clone());
         }
         int[] parsed = new int[list.size()];
         int previous = 0;
@@ -134,11 +140,11 @@ public final class ConfigReader {
                 try {
                     number = Integer.parseInt(String.valueOf(value));
                 } catch (NumberFormatException e) {
-                    return fallback.clone();
+                    return invalid(key, fallback.clone());
                 }
             }
             if (number <= previous) {
-                return fallback.clone();
+                return invalid(key, fallback.clone());
             }
             parsed[i] = number;
             previous = number;
@@ -159,8 +165,15 @@ public final class ConfigReader {
         return tables;
     }
 
-    private static <T> T invalid(String key, T fallback) {
-        LOGGER.warn("Config {} invalid, using {}", key, fallback);
+    private <T> T invalid(String key, T fallback) {
+        return reject(key + " is invalid", fallback);
+    }
+
+    private <T> T reject(String what, T fallback) {
+        String shown = fallback instanceof int[] array ? java.util.Arrays.toString(array) : String.valueOf(fallback);
+        String problem = what + "; using " + shown;
+        LOGGER.warn("Config {}", problem);
+        problems.add(problem);
         return fallback;
     }
 }

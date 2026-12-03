@@ -23,6 +23,10 @@ import java.util.regex.Pattern;
 public final class CsvConfig {
     private static final Logger LOGGER = LoggerFactory.getLogger(CsvConfig.class);
 
+    /** Every editable CSV file. Each one is watched for hot-reload. */
+    public static final List<String> FILE_NAMES = List.of(
+            "items.csv", "productions.csv", "upgrades.csv", "biomes.csv", "tourist_trades.csv");
+
     /** Classpath folder holding the bundled default config files. */
     public static final String BUNDLED_CONFIG_DIR = "/assets/businesscraft/config/";
 

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,7 @@ public class ConfigLoader {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String CONFIG_FILE_NAME = "businesscraft.toml";
     private static final String DEFAULT_CONFIG_RESOURCE = "/assets/businesscraft/config/businesscraft.toml";
+    private static final String WATCH_NAME = "businesscraft-config";
 
     private ConfigLoader() {
     }
@@ -39,19 +41,46 @@ public class ConfigLoader {
 
     private static void registerWithHotReload() {
         try {
-            Path configDir = com.quackers29.businesscraft.api.PlatformAccess.platform.getConfigDirectory();
-            Path configPath = configDir.resolve(CONFIG_FILE_NAME);
-            ConfigurationService.getInstance().registerConfiguration(
-                    "businesscraft-main",
-                    configPath,
-                    filePath -> DomainConfigs.reloadExecutor().execute(ConfigLoader::loadConfig))
-                    .ifPresent(error -> LOGGER.warn("Failed to register configuration for hot-reloading: {}", error));
+            registerWithHotReload(ConfigurationService.getInstance(),
+                    com.quackers29.businesscraft.api.PlatformAccess.platform.getConfigDirectory());
         } catch (Exception e) {
             LOGGER.warn("Failed to register configuration for hot-reloading: {}", e.getMessage());
         }
     }
 
-    public static void loadConfig() {
+    /**
+     * Watches {@code businesscraft.toml} and every CSV file as one configuration, so edits to
+     * several of them at once reload once.
+     */
+    static void registerWithHotReload(ConfigurationService service, Path configDir) {
+        List<Path> files = new ArrayList<>();
+        files.add(configDir.resolve(CONFIG_FILE_NAME));
+        for (String csv : CsvConfig.FILE_NAMES) {
+            files.add(configDir.resolve("businesscraft").resolve(csv));
+        }
+        service.registerFiles(WATCH_NAME, files,
+                changed -> DomainConfigs.reloadExecutor().execute(ConfigLoader::loadConfig))
+                .ifPresent(error -> LOGGER.warn("Failed to register configuration for hot-reloading: {}", error));
+    }
+
+    /**
+     * What a load did.
+     *
+     * @param tomlLoaded     false when {@code businesscraft.toml} could not be read and the previous
+     *                       settings stay in force
+     * @param townsRefreshed loaded towns whose upgrade modifiers were recalculated
+     */
+    public record LoadResult(boolean tomlLoaded, int townsRefreshed) {
+    }
+
+    /**
+     * Loads {@code businesscraft.toml} and the CSV files, then applies the new upgrade effects to
+     * every loaded town. Problems are collected in {@link ValidationReport#current()}. Call it on
+     * the server thread while a world is loaded.
+     */
+    public static LoadResult loadConfig() {
+        String tomlError = null;
+        List<String> tomlProblems = List.of();
         try {
             Path configFile = configFile();
 
@@ -62,21 +91,37 @@ public class ConfigLoader {
 
             try (CommentedFileConfig config = open(configFile)) {
                 config.load();
-                DomainConfigs.load(new ConfigReader(key -> plain(config.get(key))));
+                ConfigReader reader = new ConfigReader(key -> plain(config.get(key)));
+                DomainConfigs.load(reader);
+                tomlProblems = reader.problems();
             }
             com.quackers29.businesscraft.util.BCTimeUtils.setTimezone(GeneralConfig.get().displayTimezone);
-
-            // Load registries after config
-            loadRegistries();
 
             LOGGER.info("Loaded BusinessCraft configuration from {}", configFile);
 
         } catch (Exception e) {
             // The settings already in force (the defaults on first load) stay
             LOGGER.error("Failed to load config: {}", e.getMessage(), e);
+            tomlError = String.valueOf(e.getMessage());
         } finally {
             applyRunOverrides();
         }
+
+        ValidationReport report = ValidationReport.reset();
+        if (tomlError != null) {
+            report.error(CONFIG_FILE_NAME, "could not be loaded, so the previous settings stay: " + tomlError);
+        }
+        tomlProblems.forEach(problem -> report.warning(CONFIG_FILE_NAME, problem));
+
+        int towns = 0;
+        try {
+            loadRegistries(report);
+            towns = com.quackers29.businesscraft.town.TownManager.refreshAllModifiers();
+        } catch (Exception e) {
+            LOGGER.error("Failed to load the CSV config: {}", e.getMessage(), e);
+            report.error("CSV config", "loading stopped: " + e);
+        }
+        return new LoadResult(tomlError == null, towns);
     }
 
     public static void saveConfig() {
@@ -169,8 +214,7 @@ public class ConfigLoader {
         }
     }
 
-    private static void loadRegistries() {
-        ValidationReport report = ValidationReport.reset();
+    private static void loadRegistries(ValidationReport report) {
         // Load registries for both integrated servers and display mapping
         com.quackers29.businesscraft.economy.ResourceRegistry.load();
         com.quackers29.businesscraft.production.ProductionRegistry.load();
