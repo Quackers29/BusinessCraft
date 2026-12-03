@@ -52,7 +52,6 @@ import com.quackers29.businesscraft.network.packets.ui.RequestContractListPacket
 import com.quackers29.businesscraft.network.packets.ui.RequestTownMapDataPacket;
 import com.quackers29.businesscraft.network.packets.ui.RequestTownPlatformDataPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket;
-import com.quackers29.businesscraft.network.packets.ui.TownOverviewSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownPlatformDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryResponsePacket;
@@ -144,7 +143,7 @@ class PacketCodecRoundTripTest {
 
     @Test
     void allPacketIdsAndTypesAreUniqueAndLookupMatches() {
-        assertEquals(48, CommonPackets.ALL.size(), "Expected all 48 concrete packets in CommonPackets.ALL");
+        assertEquals(47, CommonPackets.ALL.size(), "Expected all 47 concrete packets in CommonPackets.ALL");
         Set<ResourceLocation> ids = new HashSet<>();
         Set<Class<?>> types = new HashSet<>();
 
@@ -806,27 +805,6 @@ class PacketCodecRoundTripTest {
                     assertEquals(a.getDetail().getDeliveryProgressDisplay(), b.getDetail().getDeliveryProgressDisplay());
                     assertEquals(a.getDetail().getCourierName(), b.getDetail().getCourierName());
                     assertEquals(a.getDetail().getBids(), b.getDetail().getBids());
-                });
-
-        addSample(m, TownOverviewSyncPacket.class,
-                () -> new TownOverviewSyncPacket(
-                        0.85f, "Plains", "Hamlet", "farming", 0.4f, 24000,
-                        Map.of("farming", 0.5f), Map.of("basic_settlement", 1),
-                        25.0f, 100L, 45000.0, 14.0f, Map.of("farming", 2.0f)),
-                (a, b) -> {
-                    assertEquals(a.getHappiness(), b.getHappiness(), 1e-6f);
-                    assertEquals(a.getBiome(), b.getBiome());
-                    assertEquals(a.getBiomeVariant(), b.getBiomeVariant());
-                    assertEquals(a.getCurrentResearch(), b.getCurrentResearch());
-                    assertEquals(a.getResearchProgress(), b.getResearchProgress(), 1e-6f);
-                    assertEquals(a.getDailyTickInterval(), b.getDailyTickInterval());
-                    assertEquals(a.getActiveProductions(), b.getActiveProductions());
-                    assertEquals(a.getUpgradeLevels(), b.getUpgradeLevels());
-                    assertEquals(a.getPopulationCap(), b.getPopulationCap(), 1e-6f);
-                    assertEquals(a.getTotalTouristsArrived(), b.getTotalTouristsArrived());
-                    assertEquals(a.getTotalTouristDistance(), b.getTotalTouristDistance(), 1e-6);
-                    assertEquals(a.getBorderRadius(), b.getBorderRadius(), 1e-6f);
-                    assertEquals(a.getAiScores(), b.getAiScores());
                 });
 
         addSample(m, LeaderboardDataResponsePacket.class,

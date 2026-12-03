@@ -185,15 +185,6 @@ public class TownDataCacheManager {
         }
     }
 
-    /** Receiver for TownOverviewSyncPacket. The overview tab reads TownInterfaceViewModel instead. */
-    public void updateOverviewData(float happiness, String biome, String biomeVariant, String currentResearch,
-            float researchProgress,
-            int dailyTickInterval, Map<String, Float> activeProductions, Map<String, Integer> upgradeLevels,
-            float populationCap, int totalTouristsArrived, double totalTouristDistance, float borderRadius,
-            Map<String, Float> aiScores) {
-        // Nothing to store
-    }
-
     public float getCachedBorderRadius() {
         var vm = getInterfaceViewModel();
         return (vm != null) ? vm.getBorderRadius() : ConfigLoader.defaultBorderRadius;

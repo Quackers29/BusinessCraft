@@ -29,7 +29,7 @@ class TownLookupAcrossLevelsTest {
             TownManager overworld = new TownManager(TownSavedData.create());
             TownManager nether = new TownManager(TownSavedData.create());
             Town town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Nether Town");
-            nether.getSavedData().getTowns().put(town.getId(), town);
+            nether.getSavedData().putTown(town);
 
             List<TownManager> levels = List.of(overworld, nether);
             assertSame(town, TownManager.findTown(levels, Function.identity(), town.getId()));
