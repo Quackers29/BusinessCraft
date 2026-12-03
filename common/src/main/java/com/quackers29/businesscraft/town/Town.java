@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.town.service.TownService;
 import com.quackers29.businesscraft.town.service.TownValidationService;
 import net.minecraft.core.BlockPos;
@@ -749,7 +750,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
                     // Load each item
                     playerTag.getAllKeys().forEach(itemKey -> {
                         try {
-                            net.minecraft.resources.ResourceLocation itemId = new net.minecraft.resources.ResourceLocation(
+                            net.minecraft.resources.ResourceLocation itemId = BCIds.parse(
                                     itemKey);
                             Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
                             if (itemObj instanceof net.minecraft.world.item.Item item) {
@@ -779,7 +780,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             CompoundTag wantsTag = tag.getCompound("wantedResources");
             wantsTag.getAllKeys().forEach(key -> {
                 try {
-                    net.minecraft.resources.ResourceLocation itemId = new net.minecraft.resources.ResourceLocation(key);
+                    net.minecraft.resources.ResourceLocation itemId = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
                     if (itemObj instanceof Item item) {
                         long amount = wantsTag.getLong(key);
@@ -795,7 +796,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             CompoundTag escrowTag = tag.getCompound("escrowedResources");
             escrowTag.getAllKeys().forEach(key -> {
                 try {
-                    net.minecraft.resources.ResourceLocation resourceLocation = new net.minecraft.resources.ResourceLocation(
+                    net.minecraft.resources.ResourceLocation resourceLocation = BCIds.parse(
                             key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                     if (itemObj instanceof net.minecraft.world.item.Item item) {

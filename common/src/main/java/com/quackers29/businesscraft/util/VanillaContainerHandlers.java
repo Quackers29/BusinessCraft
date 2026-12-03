@@ -53,7 +53,7 @@ public final class VanillaContainerHandlers {
             if (!stack.isEmpty()) {
                 CompoundTag entry = new CompoundTag();
                 entry.putByte("Slot", (byte) i);
-                stack.save(entry);
+                ItemStackTags.save(stack, entry);
                 list.add(entry);
             }
         }
@@ -71,7 +71,7 @@ public final class VanillaContainerHandlers {
             CompoundTag entry = list.getCompound(i);
             int slot = entry.getByte("Slot") & 255;
             if (slot < container.getContainerSize()) {
-                container.setItem(slot, ItemStack.of(entry));
+                container.setItem(slot, ItemStackTags.load(entry));
             }
         }
     }
@@ -100,7 +100,7 @@ public final class VanillaContainerHandlers {
             return stack;
         }
         ItemStack existing = container.getItem(slot);
-        if (!existing.isEmpty() && !ItemStack.isSameItemSameTags(existing, stack)) {
+        if (!existing.isEmpty() && !ItemStackTags.isSameItemSameData(existing, stack)) {
             return stack;
         }
         int limit = Math.min(container.getMaxStackSize(), stack.getMaxStackSize());

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
 import com.quackers29.businesscraft.network.PacketDescriptor.Direction;
 import com.quackers29.businesscraft.network.packets.MarketViewModelSyncPacket;
@@ -250,7 +251,7 @@ public final class CommonPackets {
             BiConsumer<T, FriendlyByteBuf> encoder,
             Function<FriendlyByteBuf, T> decoder,
             BiConsumer<T, PacketContext> handler) {
-        return new PacketDescriptor<>(new ResourceLocation(MOD_ID, path), Direction.C2S, type, encoder, decoder, handler);
+        return new PacketDescriptor<>(BCIds.of(MOD_ID, path), Direction.C2S, type, encoder, decoder, handler);
     }
 
     private static <T extends BCPacket> PacketDescriptor<T> s2c(
@@ -259,7 +260,7 @@ public final class CommonPackets {
             BiConsumer<T, FriendlyByteBuf> encoder,
             Function<FriendlyByteBuf, T> decoder,
             BiConsumer<T, PacketContext> handler) {
-        return new PacketDescriptor<>(new ResourceLocation(MOD_ID, path), Direction.S2C, type, encoder, decoder, handler);
+        return new PacketDescriptor<>(BCIds.of(MOD_ID, path), Direction.S2C, type, encoder, decoder, handler);
     }
 
     @SuppressWarnings("unchecked")

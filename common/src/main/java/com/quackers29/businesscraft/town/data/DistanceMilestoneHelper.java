@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.util.BCIds;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -132,7 +133,7 @@ public class DistanceMilestoneHelper {
             // Build resource location (namespace:item)
             String namespace = parts[0];
             String itemName = parts[1];
-            ResourceLocation itemId = new ResourceLocation(namespace, itemName);
+            ResourceLocation itemId = BCIds.of(namespace, itemName);
             
             // Get item from registry
             Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
