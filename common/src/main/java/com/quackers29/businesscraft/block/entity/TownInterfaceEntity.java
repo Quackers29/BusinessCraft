@@ -294,9 +294,6 @@ public ViewModelCache getVmCache() {
 
         this.bufferManager = new TownBufferManager(this, null);
 
-        this.lazyItemHandler = PlatformAccess.getItemHandlers().createLazyOptional(itemHandler);
-        this.lazyBufferHandler = PlatformAccess.getItemHandlers().createLazyOptional(bufferManager.getBufferHandler());
-
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY, "TownInterfaceEntity created at position: {}", pos);
     }
 
@@ -532,7 +529,6 @@ public ViewModelCache getVmCache() {
 
             if (bufferManager != null) {
                 bufferManager.setLevel(level);
-                bufferManager.tick();
             }
         }
 
@@ -971,17 +967,6 @@ public ViewModelCache getVmCache() {
      */
     public boolean canAddMorePlatforms() {
         return platforms().canAddMorePlatforms();
-    }
-
-    /**
-     * Called when items are added to town buffer storage externally (e.g., from
-     * claim system)
-     * Forces a buffer sync to ensure ItemStackHandler reflects the new items
-     */
-    public void onTownBufferChanged() {
-        if (bufferManager != null) {
-            bufferManager.onTownBufferChanged();
-        }
     }
 
     /**

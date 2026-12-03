@@ -105,8 +105,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Removed
 - The pending learned-route queue (`PendingRouteEvents`) and the `tourists.autoMaxPendingRouteEvents` setting.
 
-<<<<<<< HEAD
-=======
 ### Live claim buffer and dev-only production telemetry (MA.20)
 
 #### Changed
@@ -120,7 +118,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Removed
 - `SlotBasedStorage#createItemHandler` and the unused `createStorageWrapper` loader wrappers.
 - Config keys `debug.productionEventLog` and `debug.productionEventLogDir`.
->>>>>>> origin/main
 ### Dead sync pipelines and duplicate updates (master plan MA.9)
 
 #### Changed
@@ -133,8 +130,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Unused client caches for visit history, communal storage, personal storage and town names in `ClientSyncHelper` and `TownDataCache`.
 - The unused `ContainerDataHelper` menu-sync path.
 
-<<<<<<< HEAD
-=======
 ### Version shims ahead of 1.21.1 (MA.5)
 
 #### Changed
@@ -152,7 +147,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Removed
 - Forge `LazyOptional`/`Capability` methods on `ItemHandlerHelper`, and the unused stage-string and world-render-callback methods on `RenderHelper`.
->>>>>>> origin/main
 ### Dead code removal and save-dirtying fix (master plan M1.1, M1.2, MA.16)
 
 #### Changed
