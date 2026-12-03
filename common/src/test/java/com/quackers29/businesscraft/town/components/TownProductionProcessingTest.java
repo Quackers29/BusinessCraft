@@ -55,6 +55,7 @@ class TownProductionProcessingTest {
         env.loadBundledItems(); // wood, food, money, planks, ...
         ProductionConfig.get().minStockPercent = 60;
         ProductionConfig.get().excessStockPercent = 80;
+        ProductionConfig.get().minPopForUpkeep = 0;
         town = new Town(UUID.fromString("44444444-4444-4444-4444-444444444444"), new BlockPos(0, 64, 0), "ProcTown");
         comp = town.getProduction();
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);

@@ -45,6 +45,10 @@ public final class ProductionTestEnv implements AutoCloseable {
     private final int savedMin;
     private final int savedExcess;
     private final int savedDaily;
+    private final double savedProductionPace;
+    private final int savedMinPopForUpkeep;
+    private final int savedStarvationLoss;
+    private final double savedResearchPace;
     private final Map<Field, Object> savedState = new HashMap<>();
 
     private ProductionTestEnv(Path configRoot) {
@@ -56,6 +60,10 @@ public final class ProductionTestEnv implements AutoCloseable {
         this.savedMin = ProductionConfig.get().minStockPercent;
         this.savedExcess = ProductionConfig.get().excessStockPercent;
         this.savedDaily = ProductionConfig.get().dailyTickInterval;
+        this.savedProductionPace = ProductionConfig.get().speedMultiplier;
+        this.savedMinPopForUpkeep = ProductionConfig.get().minPopForUpkeep;
+        this.savedStarvationLoss = ProductionConfig.get().starvationPopulationLoss;
+        this.savedResearchPace = ResearchConfig.get().speedMultiplier;
         snapshotRegistries();
         PlatformAccess.platform = new TempPlatform(configRoot);
         PlatformAccess.registry = new VanillaItemRegistry();
@@ -128,6 +136,10 @@ public final class ProductionTestEnv implements AutoCloseable {
         ProductionConfig.get().minStockPercent = savedMin;
         ProductionConfig.get().excessStockPercent = savedExcess;
         ProductionConfig.get().dailyTickInterval = savedDaily;
+        ProductionConfig.get().speedMultiplier = savedProductionPace;
+        ProductionConfig.get().minPopForUpkeep = savedMinPopForUpkeep;
+        ProductionConfig.get().starvationPopulationLoss = savedStarvationLoss;
+        ResearchConfig.get().speedMultiplier = savedResearchPace;
         ValidationReport.reset();
     }
 

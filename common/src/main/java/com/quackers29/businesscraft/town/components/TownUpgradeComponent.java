@@ -75,12 +75,7 @@ public class TownUpgradeComponent implements TownComponent {
             }
 
             // Research progress logic
-            float speedModifier = 1.0f + getModifier("research");
-            float minSpeed = (float) ResearchConfig.get().minSpeedModifier;
-            if (speedModifier < minSpeed)
-                speedModifier = minSpeed;
-
-            researchProgress += speedModifier * CoarseStep.MINUTES;
+            researchProgress += getResearchSpeed() * CoarseStep.MINUTES;
 
             if (CoarseStep.reached(researchProgress, getScaledResearchMinutes(currentResearchNode))) {
                 completeResearch();
@@ -114,6 +109,13 @@ public class TownUpgradeComponent implements TownComponent {
             }
             aiCheckCooldown -= CoarseStep.TICKS;
         }
+    }
+
+    /** Research minutes earned per real minute: the town's own speed, floored, times the global dial. */
+    public float getResearchSpeed() {
+        float townSpeed = Math.max(1.0f + getModifier("research"),
+                (float) ResearchConfig.get().minSpeedModifier);
+        return townSpeed * (float) ResearchConfig.get().speedMultiplier;
     }
 
     public int getUpgradeLevel(String nodeId) {

@@ -24,6 +24,11 @@ public class TownProductionComponent implements TownComponent {
      * (Option C): ticked via {@link #tickTourismRecipe()}, never by {@link #tick()}.
      */
     public static final String TOURISM_RECIPE_ID = "tourism";
+    /**
+     * Food upkeep recipe id in productions.csv. A town that cannot pay it starves, and towns at or
+     * below {@code production.minPopForUpkeep} do not run it.
+     */
+    public static final String UPKEEP_RECIPE_ID = "population_maintenance";
 
     private final Town town;
     private final Map<String, Float> recipeProgress = new HashMap<>(); // recipeId -> minutes accumulated
@@ -106,13 +111,6 @@ public class TownProductionComponent implements TownComponent {
                 continue;
             }
 
-            if (recipe.getId().equals("population_maintenance") && shouldLog) {
-                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                        "DEBUG: population_maintenance check - Modifier: {}, Unlocked: {}",
-                        town.getUpgrades().getModifier(recipe.getId()),
-                        town.getUpgrades().getModifier(recipe.getId()) > 0);
-            }
-
             // Check unlock status
             if (town.getUpgrades().getModifier(recipe.getId()) <= 0) {
                 if (shouldLog)
@@ -182,7 +180,19 @@ public class TownProductionComponent implements TownComponent {
                 town, recipeId, previous, reason);
     }
 
+    /** True for the food upkeep recipe in a town too small to owe any. */
+    private boolean isUpkeepExempt(ProductionRecipe recipe) {
+        return UPKEEP_RECIPE_ID.equals(recipe.getId())
+                && town.getPopulation() <= ProductionConfig.get().minPopForUpkeep;
+    }
+
     private void processRecipe(ProductionRecipe recipe) {
+        if (isUpkeepExempt(recipe)) {
+            recipeProgress.put(recipe.getId(), 0f);
+            transitionStall(recipe.getId(), null);
+            return;
+        }
+
         // Check conditions
         if (!checkConditions(recipe)) {
             recipeProgress.put(recipe.getId(), 0f);
@@ -239,7 +249,7 @@ public class TownProductionComponent implements TownComponent {
         }
 
         if (!hasInputs) {
-            if (recipe.getId().equals("population_maintenance")) {
+            if (UPKEEP_RECIPE_ID.equals(recipe.getId())) {
                 transitionStall(recipe.getId(), null);
                 // Starvation Logic: Advance progress anyway
                 float currentProgress = recipeProgress.getOrDefault(recipe.getId(), 0f);
@@ -253,16 +263,18 @@ public class TownProductionComponent implements TownComponent {
 
                     Map<String, Long> consumed = new java.util.LinkedHashMap<>();
                     Map<String, Long> produced = new java.util.LinkedHashMap<>();
-                    if (town.getPopulation() > 0) {
-                        town.setPopulation((int) (town.getPopulation() - 1L));
-                        produced.put("pop", -1L);
+                    int lost = starvationLoss();
+                    if (lost > 0) {
+                        town.setPopulation((int) town.getPopulation() - lost);
+                        produced.put("pop", (long) -lost);
 
                         // Notification
                         net.minecraft.server.level.ServerLevel level = com.quackers29.businesscraft.town.utils.TownNotificationUtils
                                 .getLevelForTown(town);
                         if (level != null) {
                             net.minecraft.network.chat.Component message = net.minecraft.network.chat.Component
-                                    .literal("WARNING: A villager has died of starvation!")
+                                    .literal(lost == 1 ? "WARNING: A villager has died of starvation!"
+                                            : "WARNING: " + lost + " villagers have died of starvation!")
                                     .withStyle(net.minecraft.ChatFormatting.RED, net.minecraft.ChatFormatting.BOLD);
 
                             com.quackers29.businesscraft.town.utils.TownNotificationUtils.broadcastToTown(level, town,
@@ -332,6 +344,12 @@ public class TownProductionComponent implements TownComponent {
         }
 
         recipeProgress.put(recipe.getId(), currentProgress);
+    }
+
+    /** Villagers a missed food cycle costs; never takes the town below the upkeep threshold. */
+    private int starvationLoss() {
+        int aboveThreshold = (int) town.getPopulation() - ProductionConfig.get().minPopForUpkeep;
+        return Math.max(0, Math.min(ProductionConfig.get().starvationPopulationLoss, aboveThreshold));
     }
 
     private void consumeAndProduce(ProductionRecipe recipe) {
@@ -563,7 +581,7 @@ public class TownProductionComponent implements TownComponent {
         float totalPerDay = 0f;
         for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
             // Check if unlocked
-            if (town.getUpgrades().getModifier(recipe.getId()) <= 0)
+            if (town.getUpgrades().getModifier(recipe.getId()) <= 0 || isUpkeepExempt(recipe))
                 continue;
 
             // Check inputs for resource
@@ -642,10 +660,11 @@ public class TownProductionComponent implements TownComponent {
         // Modifier acts as speed multiplier.
         // 1.0 = Base Speed
         // 2.0 = Double Speed (Half Time)
+        // The global pace dial multiplies on top.
         if (modifier <= 0.0001f)
             return Float.MAX_VALUE; // Effectively stopped
 
-        return baseTime / modifier;
+        return baseTime / (modifier * (float) ProductionConfig.get().speedMultiplier);
     }
 
     /**
@@ -742,7 +761,7 @@ public class TownProductionComponent implements TownComponent {
      * whether the stock has already moved this tick.
      */
     private boolean countsTowardSurplus(ProductionRecipe recipe) {
-        if (town.getUpgrades().getModifier(recipe.getId()) <= 0f) {
+        if (town.getUpgrades().getModifier(recipe.getId()) <= 0f || isUpkeepExempt(recipe)) {
             return false;
         }
         if (!checkConditions(recipe)) {

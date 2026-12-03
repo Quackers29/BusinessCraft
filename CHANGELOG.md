@@ -8,7 +8,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Economy mechanics fixes (master plan M2.5, M2.6, M2.9, M2.10)
 
+#### Added
+- Pace dials `production.speedMultiplier` and `research.speedMultiplier` (default 1.0). The production dial covers every recipe in `productions.csv`, food use and tourist generation included.
+- `production.minPopForUpkeep` (default 5): towns with this population or less use no food and cannot starve. 0 lets starvation empty a town.
+- `production.starvationPopulationLoss` (default 1): villagers lost per missed food cycle; 0 turns deaths off.
+
 #### Fixed
+- The research speed shown in the Upgrades tab is the speed research actually runs at (town bonuses, `research.minSpeedModifier` floor and global dial).
 - Recipes run, and recipes and upgrades are listed, in the row order of `productions.csv` and `upgrades.csv` instead of a random-looking order.
 
 #### Changed

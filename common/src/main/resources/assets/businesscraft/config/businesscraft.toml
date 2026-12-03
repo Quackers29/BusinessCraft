@@ -130,6 +130,15 @@
 [production]
     # Run the production recipes in productions.csv for every town
     enabled = false
+    # Global production pace. 2.0 runs every recipe in productions.csv twice as fast (food use
+    # and tourist generation included), 0.5 half as fast
+    speedMultiplier = 1.0
+    # Towns with this population or less use no food and cannot starve. 0 lets starvation
+    # empty a town
+    minPopForUpkeep = 5
+    # Villagers a town loses each time it cannot pay a food cycle. Starvation stops at
+    # minPopForUpkeep. 0 turns deaths off
+    starvationPopulationLoss = 1
     # Ticks that count as one day. Sets how long the research AI waits for resources before
     # settling for a cheaper upgrade, and the per-hour rates shown in the Resources tab
     dailyTickInterval = 24000
@@ -174,6 +183,9 @@
     enabled = false
     # Slowest research speed multiplier a town can be pushed down to
     minSpeedModifier = 0.1
+    # Global research pace. 2.0 researches twice as fast, 0.5 half as fast. Applied after
+    # minSpeedModifier
+    speedMultiplier = 1.0
 
 [jade]
     # Jade (WAILA-style) tooltips — only apply when the Jade mod is installed

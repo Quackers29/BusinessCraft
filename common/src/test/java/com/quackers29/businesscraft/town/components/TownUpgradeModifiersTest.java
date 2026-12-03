@@ -109,13 +109,13 @@ class TownUpgradeModifiersTest {
     @Test
     void repeatableNode_withBenefitMultiplier_replacesRatherThanAdds() {
         bundled();
-        // cap_upgrade: 5:1.1:1.2, storage_cap_all:4000 -> base * 1.2^(level-1)
-        up.unlockNode("cap_upgrade");
-        assertEquals(4000f, up.getModifier("storage_cap_all"), 1e-2f);
-        up.unlockNode("cap_upgrade");
-        assertEquals(4800f, up.getModifier("storage_cap_all"), 1e-2f);
-        up.unlockNode("cap_upgrade");
-        assertEquals(5760f, up.getModifier("storage_cap_all"), 1e-1f);
+        // border_expansion: max=5;cost=2;benefit=2, stat:border:2 -> base * 2^(level-1)
+        up.unlockNode("border_expansion");
+        assertEquals(2f, up.getModifier("border"), 1e-4f);
+        up.unlockNode("border_expansion");
+        assertEquals(4f, up.getModifier("border"), 1e-4f);
+        up.unlockNode("border_expansion");
+        assertEquals(8f, up.getModifier("border"), 1e-4f);
     }
 
     @Test
