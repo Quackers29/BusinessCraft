@@ -78,9 +78,9 @@ class TownUpgradeComponentTest {
         // We use costMult 1.1 and 1.25 for clear arithmetic; one non-repeatable (empty repeat -> max=1)
         String custom =
                 "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n" +
-                "scale_10pct,housing,Scale 10pct,5:1.1:1.0,,Test 1.1x cost,3.0,vwood:10,pop_cap:4\n" +
-                "scale_25pct,farming,Scale 25pct,infinite:1.25:1.0,,Test 1.25x repeatable,4.0,viron:5,storage_cap_all:50\n" +
-                "non_repeat,housing,NonRepeat,,scale_10pct,One time only,0,,happiness:10\n";  // empty repeat => maxRepeats=1
+                "scale_10pct,housing,Scale 10pct,max=5;cost=1.1;benefit=1.0,,Test 1.1x cost,3.0,vwood:10,stat:pop_cap:4\n" +
+                "scale_25pct,farming,Scale 25pct,max=infinite;cost=1.25;benefit=1.0,,Test 1.25x repeatable,4.0,viron:5,stat:storage_cap_all:50\n" +
+                "non_repeat,housing,NonRepeat,,scale_10pct,One time only,0,,stat:happiness:10\n";  // empty repeat => maxRepeats=1
         Files.writeString(csv, custom);
 
         UpgradeRegistry.load();

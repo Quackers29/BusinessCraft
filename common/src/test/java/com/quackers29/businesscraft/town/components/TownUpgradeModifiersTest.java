@@ -30,8 +30,8 @@ class TownUpgradeModifiersTest {
 
     private static final String HEADER =
             "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n";
-    /** 6 ticks at 1 tick = 1/1200 minute (half a tick of slack against float rounding). */
-    private static final String SIX = "0.0046";
+    /** 6 steps of {@link CoarseStep#TICKS} ticks (half a step short of the sixth). */
+    private static final String SIX = "0.0917";
 
     @TempDir
     Path tempDir;
@@ -62,15 +62,15 @@ class TownUpgradeModifiersTest {
     }
 
     private void nodes(String rows) throws Exception {
-        env.writeCsv("items.csv", "item_id,display_name,mc_item_id\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n");
+        env.writeCsv("items.csv", "item_id,display_name,mc_item_id,equivalents,base_price\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n");
         env.writeCsv("upgrades.csv", HEADER + rows);
         env.loadBundledItems();
         UpgradeRegistry.load();
         up.addFlatModifier("storage_cap_all", 100000f);
     }
 
-    private void tick(int n) {
-        for (int i = 0; i < n; i++) {
+    private void tick(int steps) {
+        for (int i = 0; i < steps * CoarseStep.TICKS; i++) {
             up.tick();
         }
     }
@@ -229,7 +229,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void chainedUnlock_effectNamingAnotherNodeUnlocksIt() throws Exception {
-        nodes("a,cat,A,,,d,0,,b;pop_cap:1\nb,cat,B,,,d,0,,happiness:5\n");
+        nodes("a,cat,A,,,d,0,,grant:b;stat:pop_cap:1\nb,cat,B,,,d,0,,stat:happiness:5\n");
         up.unlockNode("a");
         assertTrue(up.isUnlocked("b"));
         assertEquals(5f, up.getModifier("happiness"));
@@ -237,7 +237,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void unlockNode_unknownIdIsAccepted_currentBehaviour_validatorWarnsInstead() throws Exception {
-        nodes("a,cat,A,,,d,0,,pop_cap:1\n");
+        nodes("a,cat,A,,,d,0,,stat:pop_cap:1\n");
         up.unlockNode("ghost");
         assertEquals(1, up.getUpgradeLevel("ghost"));
         assertEquals(0f, up.getModifier("ghost"));
@@ -267,14 +267,14 @@ class TownUpgradeModifiersTest {
 
     @Test
     void researchSpeedModifier_shortensResearch_andIsFlooredAtTenPercent() throws Exception {
-        nodes("farm,cat,Farm,,,d," + SIX + ",,farming\n");
-        up.addFlatModifier("research", 1f); // speed x2 -> 3 ticks
+        nodes("farm,cat,Farm,,,d," + SIX + ",,unlock:farming\n");
+        up.addFlatModifier("research", 1f); // speed x2 -> 3 steps
         up.startResearch("farm");
         tick(3);
         assertEquals(1, up.getUpgradeLevel("farm"));
 
-        // a big negative modifier cannot stall research completely: speed floor 10% -> 56 ticks
-        nodes("slow,cat,Slow,,,d," + SIX + ",,farming\n");
+        // a big negative modifier cannot stall research completely: speed floor 10% -> 56 steps
+        nodes("slow,cat,Slow,,,d,0.0925,,unlock:farming\n");
         up.addFlatModifier("research", -5f);
         up.startResearch("slow");
         tick(55);
@@ -328,9 +328,9 @@ class TownUpgradeModifiersTest {
 
     @Test
     void idleTick_startsAffordableResearchOnTheAiCooldown() throws Exception {
-        nodes("farm,cat,Farm,,,d," + SIX + ",,farming\n");
+        nodes("farm,cat,Farm,,,d," + SIX + ",,unlock:farming\n");
 
-        up.tick(); // first idle tick runs the AI immediately
+        tick(1); // the first idle step runs the AI immediately
 
         assertEquals("farm", up.getCurrentResearchNode());
         assertTrue(up.getAiScores().containsKey("farm"));
@@ -338,9 +338,47 @@ class TownUpgradeModifiersTest {
 
     @Test
     void idleTick_doesNothingWhenNothingAffordable() throws Exception {
-        nodes("pricey,cat,Pricey,,,d,1,wood:100,farming\n");
+        nodes("pricey,cat,Pricey,,,d,1,wood:100,unlock:farming\n");
         tick(5);
         assertNull(up.getCurrentResearchNode());
+    }
+
+    // --- coarse cadence ---
+
+    @Test
+    void researchAdvancesOnlyOnTheStep() throws Exception {
+        nodes("farm,cat,Farm,,,d,1,,unlock:farming\n");
+        up.startResearch("farm");
+
+        for (int i = 0; i < CoarseStep.TICKS - 1; i++) {
+            up.tick();
+        }
+        assertEquals(0f, up.getResearchProgress());
+        up.tick();
+        assertEquals(CoarseStep.MINUTES, up.getResearchProgress(), 1e-6f);
+
+        tick(58);
+        assertEquals("farm", up.getCurrentResearchNode());
+        tick(1);
+        assertNull(up.getCurrentResearchNode(), "one minute is exactly 1200 ticks");
+    }
+
+    @Test
+    void idleAiRunsAgainAfterTheConfiguredTicks() throws Exception {
+        int saved = ConfigLoader.researchAiCheckIntervalTicks;
+        ConfigLoader.researchAiCheckIntervalTicks = 100;
+        try {
+            nodes("farm,cat,Farm,,,d,1,wood:10,unlock:farming\n");
+            tick(1); // nothing affordable on the first check
+            town.addResource("wood", 10);
+
+            tick(4);
+            assertNull(up.getCurrentResearchNode());
+            tick(1);
+            assertEquals("farm", up.getCurrentResearchNode(), "next check is 100 ticks after the first");
+        } finally {
+            ConfigLoader.researchAiCheckIntervalTicks = saved;
+        }
     }
 
     // --- persistence ---
@@ -368,7 +406,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void nbtRoundTrip_savesResearchProgress() throws Exception {
-        nodes("farm,cat,Farm,,,d,1,,farming\n");
+        nodes("farm,cat,Farm,,,d,1,,unlock:farming\n");
         up.startResearch("farm");
         tick(10);
         CompoundTag tag = new CompoundTag();
@@ -378,7 +416,7 @@ class TownUpgradeModifiersTest {
         TownCodec.readUpgrades(restored, tag);
 
         assertEquals("farm", restored.getCurrentResearchNode());
-        assertEquals(10f / 1200f, restored.getResearchProgress(), 1e-6f);
+        assertEquals(10 * CoarseStep.MINUTES, restored.getResearchProgress(), 1e-6f);
     }
 
     @Test

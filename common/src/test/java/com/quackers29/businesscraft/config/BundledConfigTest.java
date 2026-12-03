@@ -48,14 +48,15 @@ class BundledConfigTest {
         env.loadBundledRegistries();
         ConfigValidator.validate();
 
-        assertEquals(java.util.List.of(), ConfigWarnings.all(), "bundled CSVs must be warning-free");
+        assertEquals(java.util.List.of(), ValidationReport.current().lines(), "bundled CSVs must be warning-free");
     }
 
     @Test
-    void freshInstall_writesAllFourFilesFromTheJar() {
+    void freshInstall_writesEveryCsvFromTheJar() {
         env.loadBundledRegistries();
 
-        for (String name : java.util.List.of("items.csv", "productions.csv", "upgrades.csv", "biomes.csv")) {
+        for (String name : java.util.List.of("items.csv", "productions.csv", "upgrades.csv", "biomes.csv",
+                "tourist_trades.csv")) {
             assertTrue(Files.exists(env.businesscraftDir().resolve(name)), name + " should be installed");
         }
     }

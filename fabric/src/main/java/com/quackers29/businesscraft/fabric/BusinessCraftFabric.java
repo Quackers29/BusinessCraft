@@ -134,18 +134,23 @@ public class BusinessCraftFabric implements ModInitializer {
             com.quackers29.businesscraft.contract.ContractBoard.tickIfAnchor(level);
         });
 
+        // items.csv and biomes.csv may name #tags, which exist only after the datapacks load
+        net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents.TAGS_LOADED.register(
+                (registries, client) -> com.quackers29.businesscraft.config.ConfigLoader
+                        .onTagsLoaded(client ? null : registries));
+
         // Register server lifecycle events to capture server instance
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             FabricModMessages.setServer(server);
         });
 
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            com.quackers29.businesscraft.debug.production.ProductionEventLog.onServerStarted(
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().onServerStarted(
                     server.getServerDirectory().toPath());
         });
 
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            com.quackers29.businesscraft.debug.production.ProductionEventLog.onServerStopping();
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().onServerStopping();
             LOGGER.info("Server stopping, saving town data...");
             server.getAllLevels().forEach(level -> {
                 TownManager.get(level).onServerStopping();

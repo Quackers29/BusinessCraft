@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
 // Platform-agnostic imports - Minecraft types abstracted through platform helpers
+import com.quackers29.businesscraft.util.ItemStackTags;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.util.BCTimeUtils;
 import org.slf4j.Logger;
@@ -190,7 +191,7 @@ public class RewardEntry {
         ListTag rewardsList = new ListTag();
         for (ItemStack stack : rewards) {
             CompoundTag stackTag = new CompoundTag();
-            stack.save(stackTag);
+            ItemStackTags.save(stack, stackTag);
             rewardsList.add(stackTag);
         }
         tag.put("rewards", rewardsList);
@@ -257,7 +258,7 @@ public class RewardEntry {
                 ListTag rewardsList = tag.getList("rewards", 10); // 10 = CompoundTag
                 for (int i = 0; i < rewardsList.size(); i++) {
                     CompoundTag stackTag = rewardsList.getCompound(i);
-                    ItemStack stack = ItemStack.of(stackTag);
+                    ItemStack stack = ItemStackTags.load(stackTag);
                     if (!stack.isEmpty()) {
                         rewards.add(stack);
                     }

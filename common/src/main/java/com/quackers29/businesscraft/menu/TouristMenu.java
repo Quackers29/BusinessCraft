@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.menu;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.entity.TouristTimer;
 import com.quackers29.businesscraft.entity.TouristTradeCatalog;
+import com.quackers29.businesscraft.entity.TouristTradeText;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,7 +36,8 @@ public class TouristMenu extends AbstractContainerMenu {
     public static final int DATA_JOURNEY_SEC = 4;
     public static final int DATA_REMAINING_SEC = 5;
     public static final int DATA_FLAGS = 6;
-    public static final int DATA_COUNT = 7;
+    public static final int DATA_USES_HI = 7;
+    public static final int DATA_COUNT = 8;
     private static final int FLAG_ANY_TOWN = 1;
     private static final int FLAG_STATIONARY = 2;
 
@@ -48,7 +50,12 @@ public class TouristMenu extends AbstractContainerMenu {
     private boolean timerStationary;
 
     public TouristMenu(int containerId, Inventory playerInventory, TouristEntity tourist) {
-        this(containerId, playerInventory, tourist, TouristScreenData.capture(tourist), new SimpleContainerData(DATA_COUNT));
+        this(containerId, playerInventory, tourist, TouristScreenData.capture(tourist));
+    }
+
+    /** Server menu showing the same snapshot the client was sent. */
+    TouristMenu(int containerId, Inventory playerInventory, TouristEntity tourist, TouristScreenData snapshot) {
+        this(containerId, playerInventory, tourist, snapshot, new SimpleContainerData(DATA_COUNT));
         pushFromTourist();
     }
 
@@ -80,7 +87,7 @@ public class TouristMenu extends AbstractContainerMenu {
                 || !stillValid(player)) {
             return false;
         }
-        List<TouristTradeCatalog.TradeDef> defs = defs();
+        List<TouristTradeCatalog.TradeDef> defs = deals();
         if (id < 0 || id >= defs.size()) {
             return false;
         }
@@ -171,7 +178,7 @@ public class TouristMenu extends AbstractContainerMenu {
     }
 
     public int usesMask() {
-        return data.get(DATA_USES);
+        return TouristScreenData.combineDistance(data.get(DATA_USES), data.get(DATA_USES_HI));
     }
 
     public int journeySeconds() {
@@ -193,15 +200,12 @@ public class TouristMenu extends AbstractContainerMenu {
         return opened.personalName();
     }
 
-    /** Look whose trade list this screen is showing. */
-    public String lookId() {
-        if (tourist != null && !tourist.level().isClientSide) {
-            String live = tourist.getLookId();
-            if (live != null && !live.isBlank()) {
-                return live;
-            }
-        }
-        return opened.lookId();
+    /**
+     * The rows resolved by the server when the screen opened. Button ids index this list on
+     * both sides, so a config reload cannot shift rows under an open screen.
+     */
+    public List<TouristTradeCatalog.TradeDef> deals() {
+        return opened.deals();
     }
 
     /** Journey seconds from the open snapshot, not the data slot. */
@@ -222,17 +226,23 @@ public class TouristMenu extends AbstractContainerMenu {
                 tourist.isAnyTownDestination(),
                 com.quackers29.businesscraft.economy.JourneyProgress.tierName(level),
                 tourist.getTotalDistanceTraveled(),
-                TouristTradeCatalog.formatDuration(Math.max(0, tourist.getJourneyTicks() / 20)),
-                TouristTradeCatalog.formatRemaining(
+                TouristTradeText.formatDuration(Math.max(0, tourist.getJourneyTicks() / 20)),
+                TouristTradeText.formatRemaining(
                         com.quackers29.businesscraft.entity.TouristExpiry.remainingSeconds(tourist.getExpiryTicks())),
                 tourist.isStationary());
+    }
+
+    /** Data slots are 16 bit, so the 31 bit mask uses two. */
+    private void setUsesMask(int mask) {
+        data.set(DATA_USES, TouristScreenData.distanceLo(mask));
+        data.set(DATA_USES_HI, TouristScreenData.distanceHi(mask));
     }
 
     private void seedFromOpened() {
         data.set(DATA_DISTANCE_LO, TouristScreenData.distanceLo(opened.distanceMeters()));
         data.set(DATA_DISTANCE_HI, TouristScreenData.distanceHi(opened.distanceMeters()));
         data.set(DATA_LEVEL, opened.level());
-        data.set(DATA_USES, opened.usesMask());
+        setUsesMask(opened.usesMask());
         data.set(DATA_JOURNEY_SEC, Math.min(opened.journeySeconds(), 32_767));
         data.set(DATA_REMAINING_SEC, Math.min(opened.remainingSeconds(), 32_767));
         int flags = 0;
@@ -250,7 +260,7 @@ public class TouristMenu extends AbstractContainerMenu {
         data.set(DATA_DISTANCE_LO, TouristScreenData.distanceLo(meters));
         data.set(DATA_DISTANCE_HI, TouristScreenData.distanceHi(meters));
         data.set(DATA_LEVEL, Math.max(1, tourist.getVillagerData().getLevel()));
-        data.set(DATA_USES, TouristTradeCatalog.usesMask(tourist.getOffers(), defs()));
+        setUsesMask(TouristTradeCatalog.usesMask(tourist.getOffers(), deals()));
         boolean stationary = tourist.isStationary();
         if (TouristTimer.shouldSync(timersSeeded, timerStationary, stationary)) {
             int remaining = TouristScreenData.clampSeconds(tourist.getExpiryTicks());
@@ -271,10 +281,5 @@ public class TouristMenu extends AbstractContainerMenu {
             flags |= FLAG_STATIONARY;
         }
         data.set(DATA_FLAGS, flags);
-    }
-
-    private List<TouristTradeCatalog.TradeDef> defs() {
-        String lookId = tourist != null ? tourist.getLookId() : opened.lookId();
-        return TouristTradeCatalog.forLook(lookId);
     }
 }

@@ -41,6 +41,6 @@ class TouristExpiryTest {
         assertEquals(TouristExpiry.NEVER, TouristTimer.minusElapsed(TouristExpiry.NEVER, 0, 4000));
         String line = new TouristTimer.Clock().text(0, 0, TouristExpiry.NEVER, TouristExpiry.NEVER, true);
         assertTrue(line.endsWith("no time limit"), line);
-        assertEquals("No limit", TouristTradeCatalog.formatRemaining(TouristExpiry.NEVER));
+        assertEquals("No limit", TouristTradeText.formatRemaining(TouristExpiry.NEVER));
     }
 }

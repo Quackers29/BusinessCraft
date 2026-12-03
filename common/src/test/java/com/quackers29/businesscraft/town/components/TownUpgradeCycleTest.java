@@ -28,9 +28,9 @@ class TownUpgradeCycleTest {
             env.writeCsv("upgrades.csv",
                     "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,"
                             + "required_items,effects\n"
-                            + "loop_a,test,A,,,a,1,,loop_b\n"
-                            + "loop_b,test,B,,,b,1,,loop_c\n"
-                            + "loop_c,test,C,,,c,1,,loop_a\n");
+                            + "loop_a,test,A,,,a,1,,grant:loop_b\n"
+                            + "loop_b,test,B,,,b,1,,grant:loop_c\n"
+                            + "loop_c,test,C,,,c,1,,grant:loop_a\n");
             UpgradeRegistry.load();
             assertNotNull(UpgradeRegistry.get("loop_c"));
             Town town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Loop");

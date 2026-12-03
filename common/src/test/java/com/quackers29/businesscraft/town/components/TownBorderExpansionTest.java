@@ -39,8 +39,8 @@ class TownBorderExpansionTest {
         GeneralConfig.get().defaultBorderRadius = 50;
         env.writeCsv("upgrades.csv",
                 "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n"
-                        + "grow,general,Grow,infinite,,d,0,,border:5;pop_cap:3\n"
-                        + "chain,general,Chain,infinite,,d,0,,grow\n");
+                        + "grow,general,Grow,max=infinite,,d,0,,stat:border:5;stat:pop_cap:3\n"
+                        + "chain,general,Chain,max=infinite,,d,0,,grant:grow\n");
         UpgradeRegistry.load();
         town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Home");
     }

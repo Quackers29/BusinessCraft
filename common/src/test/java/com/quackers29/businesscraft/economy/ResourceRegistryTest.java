@@ -7,7 +7,10 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.testutil.McBootstrap;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -67,6 +70,7 @@ class ResourceRegistryTest {
 
     @AfterEach
     void tearDown() throws Exception {
+        BuiltInRegistries.ITEM.resetTags();
         // Restore registry + platform first
         PlatformAccess.registry = savedRegistry;
         PlatformAccess.platform = savedPlatform;
@@ -152,10 +156,12 @@ class ResourceRegistryTest {
 
     @Test
     void resourceType_canonicalAlwaysPresentAtOne_afterExpand() throws Exception {
-        ResourceType wood = new ResourceType("wood", ResourceId.parse("minecraft:oak_log"), 0.5f);
-        wood.expand(McIds.catalog());
+        ResourceType wood = new ResourceType("wood", ResourceId.parse("minecraft:oak_log"), 0.5f,
+                java.util.List.of("#minecraft:logs"));
+        bindItemTag("logs", Items.OAK_LOG, Items.BIRCH_LOG);
+        wood.expand(McIds.catalog(), McIds::itemsInTag);
         assertEquals(1.0f, wood.getUnitValue(McIds.id(Items.OAK_LOG)), 1e-6f);
-        assertEquals(1.0f, wood.getUnitValue(McIds.id(Items.BIRCH_LOG)), 1e-6f); // heuristic adds it
+        assertEquals(1.0f, wood.getUnitValue(McIds.id(Items.BIRCH_LOG)), 1e-6f); // from the tag
     }
 
     @Test
@@ -169,14 +175,40 @@ class ResourceRegistryTest {
     }
 
     @Test
-    void resourceType_woodLogsAndWood_getUnitOne() {
-        ResourceType wood = new ResourceType("wood", ResourceId.parse("minecraft:oak_log"));
-        wood.expand(McIds.catalog());
-        assertEquals(1.0f, wood.getUnitValue(McIds.id(Items.OAK_LOG)));
-        assertEquals(1.0f, wood.getUnitValue(McIds.id(Items.SPRUCE_LOG)));
-        assertEquals(1.0f, wood.getUnitValue(McIds.id(Items.DARK_OAK_WOOD)));
-        // non-wood does not match heuristic
-        assertEquals(0.0f, wood.getUnitValue(McIds.id(Items.STONE)));
+    void listedEquivalents_tagMembersAndItemIds() {
+        bindItemTag("planks", Items.OAK_PLANKS, Items.BIRCH_PLANKS);
+        ResourceType planks = new ResourceType("planks", ResourceId.parse("minecraft:oak_planks"), 1f,
+                List.of("#minecraft:planks", "minecraft:stick"));
+        planks.expand(McIds.catalog(), McIds::itemsInTag);
+
+        assertEquals(1.0f, planks.getUnitValue(McIds.id(Items.BIRCH_PLANKS)));
+        assertEquals(1.0f, planks.getUnitValue(McIds.id(Items.STICK)));
+        assertEquals(0.0f, planks.getUnitValue(McIds.id(Items.STONE)));
+    }
+
+    @Test
+    void refreshTags_picksUpTagsThatLoadedAfterTheCsv() {
+        ResourceRegistry.load(); // tags are not bound yet, as at game start
+        assertNull(ResourceRegistry.getFor(McIds.id(Items.BIRCH_PLANKS)));
+        ResourceType before = ResourceRegistry.get("planks");
+
+        bindItemTag("planks", Items.OAK_PLANKS, Items.BIRCH_PLANKS);
+        ResourceRegistry.refreshTags();
+
+        assertEquals("planks", ResourceRegistry.getFor(McIds.id(Items.BIRCH_PLANKS)).getId(),
+                "bundled planks lists #minecraft:planks");
+        assertEquals(0.0f, before.getUnitValue(McIds.id(Items.BIRCH_PLANKS)), "the old snapshot is not edited");
+
+        BuiltInRegistries.ITEM.resetTags();
+        ResourceRegistry.refreshTags();
+        assertNull(ResourceRegistry.getFor(McIds.id(Items.BIRCH_PLANKS)), "a removed tag member is dropped");
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void bindItemTag(String path, Item... items) {
+        BuiltInRegistries.ITEM.bindTags(Map.of(
+                TagKey.create(Registries.ITEM, new ResourceLocation("minecraft", path)),
+                Arrays.stream(items).map(i -> (Holder<Item>) i.builtInRegistryHolder()).toList()));
     }
 
     @Test
@@ -310,7 +342,7 @@ class ResourceRegistryTest {
 
         assertTrue(Files.exists(csv), "default csv should have been written");
         String content = Files.readString(csv);
-        assertTrue(content.contains("wood,Wood,minecraft:oak_log"));
+        assertTrue(content.contains("wood,Wood,minecraft:oak_log,#minecraft:logs"));
         assertTrue(content.contains("money,Emeralds,minecraft:emerald"));
 
         // After load the map has them and expand ran (logs etc are present)
@@ -327,11 +359,11 @@ class ResourceRegistryTest {
         Files.createDirectories(bcDir);
         Path csv = bcDir.resolve("items.csv");
         String custom =
-                "item_id,display_name,mc_item_id,base_price\n" +
-                "testres,Test Resource,minecraft:stick,42.0\n" +
-                "bad,Bad Display,,1\n" +              // empty mc_item_id after trim -> skipped by guard
+                "item_id,display_name,mc_item_id,equivalents,base_price\n" +
+                "testres,Test Resource,minecraft:stick,,42.0\n" +
+                "bad,Bad Display,,,1\n" +              // empty mc_item_id after trim -> skipped by guard
                 "incomplete,OnlyTwo\n" +              // <3 fields -> skipped
-                "weirdprice,Weird,minecraft:gold_ingot,not_a_float\n"; // bad price -> warn + 1.0
+                "weirdprice,Weird,minecraft:gold_ingot,,not_a_float\n"; // bad price -> warn + 1.0
         Files.writeString(csv, custom);
 
         ResourceRegistry.load();

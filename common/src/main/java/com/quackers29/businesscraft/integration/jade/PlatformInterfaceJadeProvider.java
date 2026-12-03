@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.town.data.TouristDestinationLearning;
 import com.quackers29.businesscraft.config.VisualizationConfig;
 import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
+
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;

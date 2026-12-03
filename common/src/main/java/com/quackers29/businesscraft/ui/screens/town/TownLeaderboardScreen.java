@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
+import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.town.data.TownLeaderboardData;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
-import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -258,14 +258,14 @@ public class TownLeaderboardScreen extends Screen {
         for (int col = 0; col < visibleColumns.size(); col++) {
             ColumnInfo column = visibleColumns.get(col);
             String header = column.isSorted() ? column.header() + " ▼" : column.header();
-            int color = column.isSorted() ? TownInterfaceTheme.TEXT_HIGHLIGHT : TownInterfaceTheme.TEXT_COLOR;
+            int color = column.isSorted() ? UiTheme.AQUA : UiTheme.TEXT;
             contentGrid.addLabel(0, col, header, color);
         }
 
         // Add data rows
         if (townData.isEmpty()) {
             int midColumn = visibleColumns.size() / 2;
-            contentGrid.addLabel(1, midColumn, "No towns to display", TownInterfaceTheme.TEXT_COLOR);
+            contentGrid.addLabel(1, midColumn, "No towns to display", UiTheme.TEXT);
         } else {
             for (int row = 0; row < townData.size(); row++) {
                 TownLeaderboardData town = townData.get(row);
@@ -279,7 +279,7 @@ public class TownLeaderboardScreen extends Screen {
                     String value = column.valueExtractor().apply(town);
 
                     // Use gold color for current town's name, normal color for everything else
-                    int textColor = (col == 0 && isCurrentTown) ? com.quackers29.businesscraft.ui.theme.UiTheme.GOLD : TownInterfaceTheme.TEXT_COLOR;
+                    int textColor = (col == 0 && isCurrentTown) ? UiTheme.GOLD : UiTheme.TEXT;
 
                     contentGrid.addLabel(dataRow, col, value, textColor);
                 }
@@ -336,20 +336,20 @@ public class TownLeaderboardScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
         this.renderBackground(graphics);
-        graphics.fill(0, 0, this.width, this.height, com.quackers29.businesscraft.ui.theme.UiTheme.OVERLAY);
+        graphics.fill(0, 0, this.width, this.height, UiTheme.OVERLAY);
 
         // Panel background and border
-        graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, 0xF014161C);
-        graphics.hLine(panelLeft, panelLeft + panelWidth - 1, panelTop, TownInterfaceTheme.BORDER_COLOR);
-        graphics.hLine(panelLeft, panelLeft + panelWidth - 1, panelTop + panelHeight - 1, TownInterfaceTheme.BORDER_COLOR);
-        graphics.vLine(panelLeft, panelTop, panelTop + panelHeight - 1, TownInterfaceTheme.BORDER_COLOR);
-        graphics.vLine(panelLeft + panelWidth - 1, panelTop, panelTop + panelHeight - 1, TownInterfaceTheme.BORDER_COLOR);
+        graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, UiTheme.PANEL);
+        graphics.hLine(panelLeft, panelLeft + panelWidth - 1, panelTop, UiTheme.BORDER);
+        graphics.hLine(panelLeft, panelLeft + panelWidth - 1, panelTop + panelHeight - 1, UiTheme.BORDER);
+        graphics.vLine(panelLeft, panelTop, panelTop + panelHeight - 1, UiTheme.BORDER);
+        graphics.vLine(panelLeft + panelWidth - 1, panelTop, panelTop + panelHeight - 1, UiTheme.BORDER);
 
         // Title
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, panelTop + 15, TownInterfaceTheme.TEXT_COLOR);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, panelTop + 15, UiTheme.TEXT);
 
         // Header separator
-        graphics.hLine(panelLeft + 10, panelLeft + panelWidth - 10, panelTop + 45, TownInterfaceTheme.BORDER_COLOR);
+        graphics.hLine(panelLeft + 10, panelLeft + panelWidth - 10, panelTop + 45, UiTheme.BORDER);
 
         // Render grid
         if (contentGrid != null) {

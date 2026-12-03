@@ -1,21 +1,46 @@
 package com.quackers29.businesscraft.data.parsers;
 
+/** One typed token of the {@code effects} column in {@code upgrades.csv}. */
 public class Effect {
-    private final String target;
-    private final float value;
-    private final boolean isPercentage;
-    /** Bare effect name (`farming`, `border_expansion_production`): turns something on. Not a scaled bonus. */
-    private final boolean unlock;
-
-    public Effect(String target, float value, boolean isPercentage) {
-        this(target, value, isPercentage, false);
+    public enum Verb {
+        /** {@code stat:<name>:<number>}: adds to a town stat. */
+        STAT,
+        /** {@code unlock:<recipe>}: turns a recipe on. */
+        UNLOCK,
+        /** {@code grant:<node>}: raises another upgrade node by one level. */
+        GRANT,
+        /** {@code speed:<recipe>:<number>}: adds to a recipe's speed. */
+        SPEED
     }
 
-    public Effect(String target, float value, boolean isPercentage, boolean unlock) {
+    private final Verb verb;
+    private final String target;
+    private final float value;
+
+    private Effect(Verb verb, String target, float value) {
+        this.verb = verb;
         this.target = target;
         this.value = value;
-        this.isPercentage = isPercentage;
-        this.unlock = unlock;
+    }
+
+    public static Effect stat(String name, float value) {
+        return new Effect(Verb.STAT, name, value);
+    }
+
+    public static Effect unlock(String recipeId) {
+        return new Effect(Verb.UNLOCK, recipeId, 1.0f);
+    }
+
+    public static Effect grant(String nodeId) {
+        return new Effect(Verb.GRANT, nodeId, 1.0f);
+    }
+
+    public static Effect speed(String recipeId, float value) {
+        return new Effect(Verb.SPEED, recipeId, value);
+    }
+
+    public Verb getVerb() {
+        return verb;
     }
 
     public String getTarget() {
@@ -26,17 +51,14 @@ public class Effect {
         return value;
     }
 
-    public boolean isPercentage() {
-        return isPercentage;
-    }
-
-    /** True for a bare effect name. The value stays put at every level; it is not a multiplier. */
+    /** True for unlock and grant. The value stays at 1 at every level; it is not a bonus. */
     public boolean isUnlock() {
-        return unlock;
+        return verb == Verb.UNLOCK || verb == Verb.GRANT;
     }
 
     @Override
     public String toString() {
-        return target + ":" + value + (isPercentage ? "%" : "");
+        String text = verb.name().toLowerCase(java.util.Locale.ROOT) + ":" + target;
+        return isUnlock() ? text : text + ":" + value;
     }
 }

@@ -15,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class TouristMenuProvider implements MenuProvider, OpeningDataWriter {
     private final TouristEntity tourist;
+    private TouristScreenData snapshot;
 
     public TouristMenuProvider(TouristEntity tourist) {
         this.tourist = tourist;
@@ -33,11 +34,21 @@ public final class TouristMenuProvider implements MenuProvider, OpeningDataWrite
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
-        return new TouristMenu(containerId, inventory, tourist);
+        return new TouristMenu(containerId, inventory, tourist, snapshot());
     }
 
     @Override
     public void writeOpeningData(FriendlyByteBuf buf) {
-        TouristScreenData.capture(tourist).write(buf);
+        snapshot().write(buf);
+    }
+
+    /** Captured once, so the server menu and the client hold the same trade rows. */
+    private TouristScreenData snapshot() {
+        if (snapshot == null) {
+            // saved offers may predate a tourist_trades.csv change
+            tourist.refreshOffersWithLiveData();
+            snapshot = TouristScreenData.capture(tourist);
+        }
+        return snapshot;
     }
 }
