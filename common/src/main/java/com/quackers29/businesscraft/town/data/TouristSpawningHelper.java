@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.mc.McCoords;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -28,6 +28,8 @@ import java.util.*;
  * creation.
  */
 public class TouristSpawningHelper {
+    private static final int SPAWN_ATTEMPTS = 3;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(TouristSpawningHelper.class);
 
     // Special UUID for "any town" destination
@@ -75,15 +77,15 @@ public class TouristSpawningHelper {
         List<Villager> existingTourists = level.getEntitiesOfClass(Villager.class, pathBounds);
 
         // Use configurable max tourists per platform
-        if (existingTourists.size() < ConfigLoader.maxTouristsPerTown) {
+        if (existingTourists.size() < TouristConfig.get().maxPerTown) {
             // Select a destination for the tourist
             UUID destinationTownId = selectTouristDestination(level, platform, originTownId);
             if (destinationTownId == null) {
                 return false;
             }
 
-            // Retry until a free spot is found, up to tourists.spawnAttempts
-            for (int attempt = 0; attempt < ConfigLoader.touristSpawnAttempts; attempt++) {
+            // Retry until a free spot is found, up to SPAWN_ATTEMPTS
+            for (int attempt = 0; attempt < SPAWN_ATTEMPTS; attempt++) {
                 double progress = random.nextDouble();
                 double lateral = spread == 0 ? 0 : (random.nextDouble() * 2.0 - 1.0) * spread;
                 double[] xz = com.quackers29.businesscraft.platform.PlatformSpawn.point(

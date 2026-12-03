@@ -33,10 +33,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -46,62 +46,35 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class ExternalizedLimitsTest {
 
-    private record Limit(String key, String field, Number oldLiteral, Number custom) {
+    private record Limit(String key, Supplier<ConfigDomain> domain, String field, Number oldLiteral, Number custom) {
     }
 
     private static final List<Limit> LIMITS = List.of(
-            new Limit("platforms.maxPerTown", "maxPlatformsPerTown", 10, 4),
-            new Limit("platforms.minSeparation", "platformMinSeparation", 5, 9),
-            new Limit("platforms.inactiveNoticeRadius", "platformNoticeRadius", 32.0, 12.5),
-            new Limit("general.maxVisitHistory", "maxVisitHistory", 50, 3),
-            new Limit("network.maxTownNameLength", "maxTownNameLength", 30, 12),
-            new Limit("network.townInterfaceSyncRadius", "townInterfaceSyncRadius", 64.0, 20.0),
-            new Limit("payment.maxRewards", "paymentBoardMaxRewards", 100, 6),
-            new Limit("payment.rewardExpiryDays", "paymentRewardExpiryDays", 7, 2),
-            new Limit("payment.expiredPurgeDays", "paymentExpiredPurgeDays", 30, 4),
-            new Limit("contracts.checkIntervalTicks", "contractCheckIntervalTicks", 100, 33),
-            new Limit("contracts.maxActivePerTown", "contractMaxActivePerTown", 3, 8),
-            new Limit("contracts.maxBidMultiplier", "contractMaxBidMultiplier", 3.0, 2.5),
-            new Limit("contracts.wantedBidMultiplier", "contractWantedBidMultiplier", 5.0, 6.5),
-            new Limit("contracts.minBidIncrement", "contractMinBidIncrement", 1.0, 2.0),
-            new Limit("contracts.minBidIncrementShare", "contractMinBidIncrementShare", 0.1, 0.25),
-            new Limit("contracts.maxSellQuantity", "contractMaxSellQuantity", 10000, 500),
-            new Limit("contracts.minSellPrice", "contractMinSellPrice", 0.1, 0.5),
-            new Limit("contracts.maxQuantity", "contractMaxQuantity", 10_000_000, 1000),
-            new Limit("contracts.minUnitPrice", "contractMinUnitPrice", 0.01, 0.25),
-            new Limit("contracts.maxUnitPrice", "contractMaxUnitPrice", 1_000_000.0, 50.0),
-            new Limit("contracts.courierBlocksPerEmerald", "contractCourierBlocksPerEmerald", 10.0, 25.0),
-            new Limit("economy.marketMinPrice", "marketMinPrice", 0.0001, 0.5),
-            new Limit("economy.marketFailedAuctionDropRate", "marketFailedAuctionDropRate", 0.05, 0.5),
-            new Limit("economy.marketPriceLearningRate", "marketPriceLearningRate", 0.1, 0.5),
-            new Limit("economy.estimatedPricePerEffort", "estimatedPricePerEffort", 20.0, 4.0),
-            new Limit("research.minSpeedModifier", "researchMinSpeedModifier", 0.1, 0.3),
-            new Limit("research.aiCheckIntervalTicks", "researchAiCheckIntervalTicks", 200, 60),
-            new Limit("production.baseHappinessAtMinStock", "baseHappinessAtMinStock", 50.0, 35.0),
-            new Limit("tourists.maxTravelDistanceMultiplier", "touristMaxTravelDistanceMultiplier", 2.0, 3.5),
-            new Limit("tourists.visitBufferTimeoutMillis", "visitBufferTimeoutMillis", 1000, 250),
-            new Limit("tourists.spawnAttempts", "touristSpawnAttempts", 3, 11),
-            new Limit("tourists.movementThreshold", "touristMovementThreshold", 2.0, 4.0),
-            new Limit("tourists.positionUpdateTicks", "touristPositionUpdateTicks", 40, 15),
-            new Limit("tourists.stationaryThreshold", "touristStationaryThreshold", 0.5, 0.75),
-            new Limit("tourists.speedThreshold", "touristSpeedThreshold", 0.5, 1.25),
-            new Limit("tourists.speedReactionCooldownTicks", "touristSpeedReactionCooldownTicks", 100, 45),
-            new Limit("player.notificationRange", "notificationRange", 64, 24),
-            new Limit("player.boundaryMessageCooldownMillis", "boundaryMessageCooldownMillis", 2000, 750),
-            new Limit("player.trackingIntervalTicks", "boundaryTrackingIntervalTicks", 10, 5),
-            new Limit("player.minMoveDistance", "boundaryMinMoveDistance", 4.0, 1.5),
-            new Limit("visualization.durationTicks", "visualizationDurationTicks", 600, 90),
-            new Limit("visualization.maxActive", "visualizationMaxActive", 50, 2),
-            new Limit("visualization.platformRenderDistance", "platformRenderDistance", 128, 48),
-            new Limit("visualization.boundaryRenderDistance", "boundaryRenderDistance", 256, 96),
-            new Limit("visualization.boundarySyncIntervalMillis", "boundarySyncIntervalMillis", 2000, 500),
-            new Limit("visualization.townSearchRadius", "clientTownSearchRadius", 128, 64));
+            new Limit("platforms.maxPerTown", PlatformConfig::get, "maxPerTown", 10, 4),
+            new Limit("platforms.minSeparation", PlatformConfig::get, "minSeparation", 5, 9),
+            new Limit("payment.maxRewards", EconomyConfig::get, "paymentBoardMaxRewards", 100, 6),
+            new Limit("payment.rewardExpiryDays", EconomyConfig::get, "paymentRewardExpiryDays", 7, 2),
+            new Limit("payment.expiredPurgeDays", EconomyConfig::get, "paymentExpiredPurgeDays", 30, 4),
+            new Limit("contracts.maxActivePerTown", ContractConfig::get, "maxActivePerTown", 3, 8),
+            new Limit("contracts.maxBidMultiplier", ContractConfig::get, "maxBidMultiplier", 3.0, 2.5),
+            new Limit("contracts.wantedBidMultiplier", ContractConfig::get, "wantedBidMultiplier", 5.0, 6.5),
+            new Limit("contracts.maxSellQuantity", ContractConfig::get, "maxSellQuantity", 10000, 500),
+            new Limit("contracts.minSellPrice", ContractConfig::get, "minSellPrice", 0.1, 0.5),
+            new Limit("contracts.courierBlocksPerEmerald", ContractConfig::get, "courierBlocksPerEmerald", 10.0, 25.0),
+            new Limit("economy.marketFailedAuctionDropRate", EconomyConfig::get, "marketFailedAuctionDropRate", 0.05, 0.5),
+            new Limit("economy.marketPriceLearningRate", EconomyConfig::get, "marketPriceLearningRate", 0.1, 0.5),
+            new Limit("research.minSpeedModifier", ResearchConfig::get, "minSpeedModifier", 0.1, 0.3),
+            new Limit("production.baseHappinessAtMinStock", ProductionConfig::get, "baseHappinessAtMinStock", 50.0, 35.0),
+            new Limit("tourists.maxTravelDistanceMultiplier", TouristConfig::get, "maxTravelDistanceMultiplier", 2.0, 3.5),
+            new Limit("player.notificationRange", GeneralConfig::get, "notificationRange", 64, 24),
+            new Limit("visualization.durationTicks", VisualizationConfig::get, "durationTicks", 600, 90),
+            new Limit("visualization.platformRenderDistance", VisualizationConfig::get, "platformRenderDistance", 128, 48),
+            new Limit("visualization.boundaryRenderDistance", VisualizationConfig::get, "boundaryRenderDistance", 256, 96));
 
     @TempDir
     Path configDir;
 
     private PlatformHelper savedPlatform;
-    private final Map<Field, Object> saved = new LinkedHashMap<>();
 
     @BeforeAll
     static void bootstrap() {
@@ -109,21 +82,16 @@ class ExternalizedLimitsTest {
     }
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         savedPlatform = PlatformAccess.platform;
         PlatformAccess.platform = new TestPlatformHelper(configDir);
-        for (Limit limit : LIMITS) {
-            Field field = field(limit);
-            saved.put(field, field.get(null));
-        }
+        DomainConfigs.reset();
     }
 
     @AfterEach
-    void tearDown() throws Exception {
+    void tearDown() {
         PlatformAccess.platform = savedPlatform;
-        for (Map.Entry<Field, Object> entry : saved.entrySet()) {
-            entry.getKey().set(null, entry.getValue());
-        }
+        DomainConfigs.reset();
         VisualizationManager.getInstance().clearAll();
     }
 
@@ -168,8 +136,8 @@ class ExternalizedLimitsTest {
 
     @Test
     void platformCapAndSeparationFollowConfig() {
-        ConfigLoader.maxPlatformsPerTown = 2;
-        ConfigLoader.platformMinSeparation = 9;
+        PlatformConfig.get().maxPerTown = 2;
+        PlatformConfig.get().minSeparation = 9;
         PlatformManager manager = new PlatformManager();
 
         assertNotNull(manager.addInterfacePlatform(new BlockPos(0, 0, 0)));
@@ -181,8 +149,8 @@ class ExternalizedLimitsTest {
 
     @Test
     void placementMessagesTakeTheConfiguredNumbers() throws IOException {
-        ConfigLoader.maxPlatformsPerTown = 4;
-        ConfigLoader.platformMinSeparation = 9;
+        PlatformConfig.get().maxPerTown = 4;
+        PlatformConfig.get().minSeparation = 9;
 
         assertArrayEquals(new Object[] {4}, args(PlatformPlacement.Reject.AT_CAP));
         assertArrayEquals(new Object[] {9}, args(PlatformPlacement.Reject.TOO_CLOSE));
@@ -194,38 +162,25 @@ class ExternalizedLimitsTest {
     }
 
     @Test
-    void townNameLengthHasOneSource() {
-        ConfigLoader.maxTownNameLength = 12;
-        assertEquals(12, ServerPacketGuards.maxTownNameLength());
-
-        ConfigLoader.maxTownNameLength = 40;
-        assertEquals(40, ServerPacketGuards.maxTownNameLength());
-    }
-
-    @Test
-    void visitHistoryIsTrimmedToTheConfiguredSize() {
-        ConfigLoader.maxVisitHistory = 3;
+    void visitHistoryIsTrimmedToItsLimit() {
         Town town = new Town(UUID.randomUUID(), BlockPos.ZERO, "History");
 
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < Town.MAX_VISIT_HISTORY + 3; i++) {
             town.recordVisit(UUID.randomUUID(), 1, BlockPos.ZERO);
         }
 
-        assertEquals(3, town.getVisitHistory().size());
+        assertEquals(Town.MAX_VISIT_HISTORY, town.getVisitHistory().size());
     }
 
     @Test
-    void sellContractClampsFollowConfig() {
-        ConfigLoader.contractMaxQuantity = 1000;
-        ConfigLoader.contractMinUnitPrice = 0.25;
-        ConfigLoader.contractMaxUnitPrice = 50.0;
-
-        SellContract high = new SellContract(UUID.randomUUID(), "A", 1000L, "food", 5000L, 900f);
+    void sellContractsAreClampedToTheirBounds() {
+        SellContract high = new SellContract(UUID.randomUUID(), "A", 1000L, "food",
+                SellContract.MAX_QUANTITY + 1, SellContract.MAX_UNIT_PRICE * 2);
         SellContract low = new SellContract(UUID.randomUUID(), "A", 1000L, "food", 5L, 0.001f);
 
-        assertEquals(1000L, high.getQuantity());
-        assertEquals(50f, high.getPricePerUnit());
-        assertEquals(0.25f, low.getPricePerUnit());
+        assertEquals(SellContract.MAX_QUANTITY, high.getQuantity());
+        assertEquals(SellContract.MAX_UNIT_PRICE, high.getPricePerUnit());
+        assertEquals(SellContract.MIN_UNIT_PRICE, low.getPricePerUnit());
     }
 
     @Test
@@ -233,17 +188,16 @@ class ExternalizedLimitsTest {
         Town from = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "From");
         Town to = new Town(UUID.randomUUID(), new BlockPos(100, 64, 0), "To");
 
-        ConfigLoader.contractCourierBlocksPerEmerald = 10.0;
+        ContractConfig.get().courierBlocksPerEmerald = 10.0;
         assertEquals(10, ContractBoard.calculateCourierCost(from, to));
-        ConfigLoader.contractCourierBlocksPerEmerald = 25.0;
+        ContractConfig.get().courierBlocksPerEmerald = 25.0;
         assertEquals(4, ContractBoard.calculateCourierCost(from, to));
     }
 
     @Test
     void marketPriceRulesFollowConfig() {
-        ConfigLoader.marketMinPrice = 0.5;
-        ConfigLoader.marketFailedAuctionDropRate = 0.5;
-        ConfigLoader.marketPriceLearningRate = 0.5;
+        EconomyConfig.get().marketFailedAuctionDropRate = 0.5;
+        EconomyConfig.get().marketPriceLearningRate = 0.5;
         GlobalMarket market = GlobalMarket.get();
         market.unload();
         try {
@@ -252,8 +206,8 @@ class ExternalizedLimitsTest {
             assertEquals(6f, market.getPrice("food"), 1e-6f);
             market.recordFailedAuction("food");
             assertEquals(3f, market.getPrice("food"), 1e-6f);
-            market.setPrice("food", 0.01f);
-            assertEquals(0.5f, market.getPrice("food"), 1e-6f);
+            market.setPrice("food", 0.00001f);
+            assertEquals((float) GlobalMarket.MIN_PRICE, market.getPrice("food"), 1e-6f);
         } finally {
             market.unload();
         }
@@ -261,15 +215,15 @@ class ExternalizedLimitsTest {
 
     @Test
     void paidTravelDistanceCapFollowsConfig() {
-        ConfigLoader.touristMaxTravelDistanceMultiplier = 3.5;
+        TouristConfig.get().maxTravelDistanceMultiplier = 3.5;
 
         assertEquals(350.0, VisitorProcessingHelper.clampTraveledDistance(1000.0, 100.0), 1e-9);
     }
 
     @Test
     void paymentBoardCapAndExpiryFollowConfig() {
-        ConfigLoader.paymentBoardMaxRewards = 6;
-        ConfigLoader.paymentRewardExpiryDays = 2;
+        EconomyConfig.get().paymentBoardMaxRewards = 6;
+        EconomyConfig.get().paymentRewardExpiryDays = 2;
         TownPaymentBoard board = new TownPaymentBoard();
         long before = System.currentTimeMillis();
 
@@ -283,28 +237,16 @@ class ExternalizedLimitsTest {
     }
 
     @Test
-    void visitBufferWaitsForTheConfiguredQuietTime() {
-        VisitBuffer buffer = new VisitBuffer();
-        buffer.addVisitor(UUID.randomUUID(), BlockPos.ZERO);
-
-        ConfigLoader.visitBufferTimeoutMillis = Integer.MAX_VALUE;
-        assertFalse(buffer.shouldProcess());
-        ConfigLoader.visitBufferTimeoutMillis = -1;
-        assertTrue(buffer.shouldProcess());
-    }
-
-    @Test
     void visualizationLimitsFollowConfig() {
-        ConfigLoader.visualizationMaxActive = 2;
-        ConfigLoader.visualizationDurationTicks = 90;
+        VisualizationConfig.get().durationTicks = 90;
         VisualizationManager manager = VisualizationManager.getInstance();
         manager.clearAll();
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < VisualizationManager.MAX_ACTIVE + 2; i++) {
             manager.showVisualization(VisualizationManager.TYPE_PLATFORM, new BlockPos(i, 0, 0), null);
         }
 
-        assertEquals(2, manager.getActiveCount(VisualizationManager.TYPE_PLATFORM));
+        assertEquals(VisualizationManager.MAX_ACTIVE, manager.getActiveCount(VisualizationManager.TYPE_PLATFORM));
         assertEquals(90, manager.getTypeConfig(VisualizationManager.TYPE_PLATFORM).getDefaultDuration());
     }
 
@@ -313,7 +255,7 @@ class ExternalizedLimitsTest {
     }
 
     private static Field field(Limit limit) throws NoSuchFieldException {
-        return ConfigLoader.class.getField(limit.field());
+        return limit.domain().get().getClass().getField(limit.field());
     }
 
     private static void setAll(boolean custom) throws Exception {
@@ -322,15 +264,16 @@ class ExternalizedLimitsTest {
             Number value = custom ? limit.custom() : limit.oldLiteral();
             Field field = field(limit);
             if (field.getType() == int.class) {
-                field.setInt(null, value.intValue());
+                field.setInt(limit.domain().get(), value.intValue());
             } else {
-                field.setDouble(null, value.doubleValue());
+                field.setDouble(limit.domain().get(), value.doubleValue());
             }
         }
     }
 
     private static void assertValue(Limit limit, Number expected) throws Exception {
-        assertEquals(expected.doubleValue(), ((Number) field(limit).get(null)).doubleValue(), 1e-9, limit.key());
+        Number actual = (Number) field(limit).get(limit.domain().get());
+        assertEquals(expected.doubleValue(), actual.doubleValue(), 1e-9, limit.key());
     }
 
     private record TestPlatformHelper(Path configDir) implements PlatformHelper {

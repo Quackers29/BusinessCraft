@@ -1,10 +1,10 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.core.BlockCoord;
 import java.util.UUID;
 import java.util.Map;
 import java.util.HashMap;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -21,7 +21,7 @@ public class Platform {
     private int searchRadius = PlatformSpawn.DEFAULT_RADIUS;
     private int spread = PlatformSpawn.DEFAULT_SPREAD;
     private Set<UUID> enabledDestinations = new HashSet<>();
-    private DestinationMode destinationMode = ConfigLoader.defaultDestinationMode;
+    private DestinationMode destinationMode = TouristConfig.get().defaultDestinationMode;
     private final PlatformLearnedRoutes learnedRoutes = new PlatformLearnedRoutes();
     private Runnable changeListener;
 

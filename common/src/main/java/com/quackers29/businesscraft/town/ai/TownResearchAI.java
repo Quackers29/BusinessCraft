@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town.ai;
 
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.data.parsers.Effect;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
@@ -110,7 +112,7 @@ public class TownResearchAI {
         // We wait up to 1 day for resources to accumulate
         // Threshold decays from MaxScore down to 0 over 1 day.
         float waitProgress = (float) idleTicks
-                / (float) com.quackers29.businesscraft.config.ConfigLoader.dailyTickInterval;
+                / (float) ProductionConfig.get().dailyTickInterval;
         if (waitProgress > 1.0f)
             waitProgress = 1.0f;
 
@@ -358,8 +360,8 @@ public class TownResearchAI {
             String variant = t.getBiomeVariant();
             var kit = com.quackers29.businesscraft.world.BiomeRegistry.getSpecificKit(biomeId, variant);
 
-            float startPop = com.quackers29.businesscraft.config.ConfigLoader.defaultStartingPopulation;
-            float startBorder = com.quackers29.businesscraft.config.ConfigLoader.defaultBorderRadius;
+            float startPop = GeneralConfig.get().defaultStartingPopulation;
+            float startBorder = GeneralConfig.get().defaultBorderRadius;
             if (kit != null && kit.startingValues != null && kit.startingValues.containsKey("pop")) {
                 startPop = kit.startingValues.get("pop");
             }

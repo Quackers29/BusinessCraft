@@ -1,9 +1,9 @@
 package com.quackers29.businesscraft.menu;
 
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
@@ -264,7 +264,7 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
                 if (index != DATA_MAX_TOURISTS || town == null) {
                     return 0;
                 }
-                return maxTouristsDataValue(town.getMaxTourists(), ConfigLoader.maxTouristsPerTown);
+                return maxTouristsDataValue(town.getMaxTourists(), TouristConfig.get().maxPerTown);
             }
 
             @Override

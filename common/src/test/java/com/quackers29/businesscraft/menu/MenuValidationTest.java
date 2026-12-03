@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.menu;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.NetworkConfig;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import net.minecraft.world.SimpleContainer;
@@ -54,13 +54,13 @@ class MenuValidationTest {
 
     @Test
     void entityReachFollowsTheConfiguredInteractionReach() {
-        double saved = ConfigLoader.maxInteractionReach;
+        double saved = NetworkConfig.get().maxInteractionReach;
         try {
-            ConfigLoader.maxInteractionReach = 5.0;
+            NetworkConfig.get().maxInteractionReach = 5.0;
             assertTrue(ServerPacketGuards.withinReachDistanceSqr(25.0));
             assertFalse(ServerPacketGuards.withinReachDistanceSqr(25.01));
         } finally {
-            ConfigLoader.maxInteractionReach = saved;
+            NetworkConfig.get().maxInteractionReach = saved;
         }
     }
 

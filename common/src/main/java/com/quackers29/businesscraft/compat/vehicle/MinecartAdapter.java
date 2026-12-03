@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.compat.vehicle;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.vehicle.Minecart;
 
@@ -14,7 +14,7 @@ public final class MinecartAdapter implements VehicleBoardingAdapter {
 
     @Override
     public boolean isEnabled() {
-        return ConfigLoader.enableMinecarts;
+        return TouristConfig.get().minecartsEnabled;
     }
 
     @Override

@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.service.TownBoundaryService;
 import net.minecraft.core.BlockPos;
@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class TownBorderRadiusSourceTest {
 
-    private final int saved = ConfigLoader.defaultBorderRadius;
+    private final int saved = GeneralConfig.get().defaultBorderRadius;
 
     @BeforeAll
     static void boot() {
@@ -33,12 +33,12 @@ class TownBorderRadiusSourceTest {
 
     @AfterEach
     void restore() {
-        ConfigLoader.defaultBorderRadius = saved;
+        GeneralConfig.get().defaultBorderRadius = saved;
     }
 
     @Test
     void bundledDefaultMatchesThePreviousEffectiveStartRadius() {
-        assertEquals(10, ConfigLoader.defaultBorderRadius);
+        assertEquals(10, GeneralConfig.get().defaultBorderRadius);
     }
 
     @Test
@@ -51,7 +51,7 @@ class TownBorderRadiusSourceTest {
 
     @Test
     void aNewTownsRadiusIsTheOneUsedToPlaceIt() {
-        ConfigLoader.defaultBorderRadius = 35;
+        GeneralConfig.get().defaultBorderRadius = 35;
         Town existing = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Existing");
         TownBoundaryService service = new TownBoundaryService();
 

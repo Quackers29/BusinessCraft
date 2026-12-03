@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.ui.managers;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
 import com.quackers29.businesscraft.client.ClientStateReset;
@@ -187,7 +187,7 @@ public class TownDataCacheManager {
 
     public float getCachedBorderRadius() {
         var vm = getInterfaceViewModel();
-        return (vm != null) ? vm.getBorderRadius() : ConfigLoader.defaultBorderRadius;
+        return (vm != null) ? vm.getBorderRadius() : GeneralConfig.get().defaultBorderRadius;
     }
 
     /** Server-calculated research speed multiplier. */

@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.compat.vehicle;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.Boat;
@@ -16,7 +16,7 @@ public final class BoatAdapter implements VehicleBoardingAdapter {
 
     @Override
     public boolean isEnabled() {
-        return ConfigLoader.enableBoats;
+        return TouristConfig.get().boatsEnabled;
     }
 
     @Override

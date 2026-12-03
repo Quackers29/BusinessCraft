@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.service.TouristVehicleManager;
 import com.quackers29.businesscraft.town.Town;
@@ -69,7 +69,7 @@ public final class PlatformTouristService {
         TownManager manager = TownManager.get(level);
         flushUnreported(level, manager);
 
-        if (ConfigLoader.touristSystemEnabled) {
+        if (TouristConfig.get().enabled) {
             reported.forEach((townId, platformIds) -> {
                 Town town = manager.getTown(townId);
                 if (town != null) {

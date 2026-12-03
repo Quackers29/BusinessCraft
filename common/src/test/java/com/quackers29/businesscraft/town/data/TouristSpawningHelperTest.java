@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *   - Platform destination filtering (enabled only) and ANY fallback
  *   - Fair select prep (origin removal + allowed intersect + long->int pop map)
  *   - Random-along-path positioning with 3-attempt occupancy + air checks
- *   - Expiry injection from ConfigLoader.touristExpiryMinutes
+ *   - Expiry injection from TouristConfig.get().expiryMinutes
  *   - Origin.addTourist() on successful entity add
  *
  * Core methods (selectTouristDestination, selectFairTownByPopulation,

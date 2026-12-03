@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.town.service.TownStockService;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
 import com.quackers29.businesscraft.town.Town;
@@ -45,8 +45,8 @@ class ContractMissingTownTest {
     void setUp(@TempDir Path dir) {
         env = ProductionTestEnv.install(dir);
         env.loadBundledItems();
-        savedPop = ConfigLoader.defaultStartingPopulation;
-        ConfigLoader.defaultStartingPopulation = 5;
+        savedPop = GeneralConfig.get().defaultStartingPopulation;
+        GeneralConfig.get().defaultStartingPopulation = 5;
         resourceId = "iron";
         cargo = com.quackers29.businesscraft.util.ContractItemHelper.getBaseItemForResource(resourceId);
         assertNotEquals(Items.PAPER, cargo, "test needs a real item resource");
@@ -60,7 +60,7 @@ class ContractMissingTownTest {
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.defaultStartingPopulation = savedPop;
+        GeneralConfig.get().defaultStartingPopulation = savedPop;
         env.close();
     }
 

@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.Town;
@@ -69,7 +69,7 @@ public class LeaderboardDataRequestPacket implements BCPacket {
                     town.getHappiness(),
                     town.getTotalTouristsArrived(),
                     journey,
-                    JourneyProgress.formatTownNotoriety(journey, ConfigLoader.notorietyDistances)
+                    JourneyProgress.formatTownNotoriety(journey, EconomyConfig.get().notorietyDistances)
                 );
                 leaderboardData.add(data);
             }

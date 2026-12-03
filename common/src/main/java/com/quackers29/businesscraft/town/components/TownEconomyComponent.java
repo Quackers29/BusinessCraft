@@ -1,6 +1,5 @@
 package com.quackers29.businesscraft.town.components;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;

@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.entity;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -33,8 +34,8 @@ public final class TouristEffects {
      * trip (and anything longer) gets the totem burst.
      */
     public static void playArrival(ServerLevel level, Vec3 pos, double distance) {
-        int rank = JourneyProgress.levelForDistance(distance, ConfigLoader.touristLevelDistances);
-        if (distance < ConfigLoader.minPayoutDistance) {
+        int rank = JourneyProgress.levelForDistance(distance, TouristConfig.get().levelDistances);
+        if (distance < EconomyConfig.get().minPayoutDistance) {
             burst(level, pos, ParticleTypes.SMOKE, 4);
             level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.25f, 0.9f);
             return;

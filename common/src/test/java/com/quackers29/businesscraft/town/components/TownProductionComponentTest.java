@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.data.parsers.Condition;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
@@ -62,10 +63,10 @@ class TownProductionComponentTest {
         town = new Town(TOWN_ID, TOWN_POS, TOWN_NAME);
         comp = town.getProduction();
 
-        savedMinStock = ConfigLoader.minStockPercent;
-        savedExcessStock = ConfigLoader.excessStockPercent;
-        ConfigLoader.minStockPercent = 60;
-        ConfigLoader.excessStockPercent = 80;
+        savedMinStock = ProductionConfig.get().minStockPercent;
+        savedExcessStock = ProductionConfig.get().excessStockPercent;
+        ProductionConfig.get().minStockPercent = 60;
+        ProductionConfig.get().excessStockPercent = 80;
 
         // Snapshot and clear registry recipes for this test's control
         savedRecipes = snapshotRecipes();
@@ -74,8 +75,8 @@ class TownProductionComponentTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        ConfigLoader.minStockPercent = savedMinStock;
-        ConfigLoader.excessStockPercent = savedExcessStock;
+        ProductionConfig.get().minStockPercent = savedMinStock;
+        ProductionConfig.get().excessStockPercent = savedExcessStock;
 
         // Restore exact prior registry contents so other tests are unaffected
         restoreRecipes(savedRecipes);
@@ -436,7 +437,7 @@ class TownProductionComponentTest {
         assertFalse(invokeCheckConditions(r));
 
         // change to 50 -> thresh 50; now 55 > 50 -> true
-        ConfigLoader.minStockPercent = 50;
+        ProductionConfig.get().minStockPercent = 50;
         assertTrue(invokeCheckConditions(r));
     }
 

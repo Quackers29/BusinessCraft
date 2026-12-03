@@ -1,11 +1,9 @@
 package com.quackers29.businesscraft.contract;
 
 import com.quackers29.businesscraft.data.codec.ContractCodec;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder.ContractListResult;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder.Tab;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -18,13 +16,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class ContractHistoryAndPagingTest {
 
     private static final UUID ISSUER = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-
-    private final int savedMaxHistory = ConfigLoader.contractMaxStoredHistory;
-
-    @AfterEach
-    void tearDown() {
-        ConfigLoader.contractMaxStoredHistory = savedMaxHistory;
-    }
 
     private static SellContract contract(boolean delivered) {
         SellContract sc = new SellContract(ISSUER, "Seller", 60_000L, "iron", 10, 1f);
@@ -74,21 +65,15 @@ class ContractHistoryAndPagingTest {
     }
 
     @Test
-    void B4_boardTickPrunesToTheConfiguredLimit() {
-        ConfigLoader.contractMaxStoredHistory = 2;
+    void B4_boardTickPrunesToTheRetentionLimit() {
         ContractBoard board = ContractBoard.headless(id -> null);
-        for (Contract c : deliveredHistory(6)) {
+        for (Contract c : deliveredHistory(ContractBoard.MAX_STORED_HISTORY + 4)) {
             board.addContract(c);
         }
 
         board.tick(null);
 
-        assertEquals(2, board.getContracts().size());
-    }
-
-    @Test
-    void B4_retentionIsConfigurable() {
-        assertTrue(ConfigLoader.contractMaxStoredHistory >= 1, "default retention must be a sensible positive count");
+        assertEquals(ContractBoard.MAX_STORED_HISTORY, board.getContracts().size());
     }
 
     // --- B5: paging cannot overflow ---

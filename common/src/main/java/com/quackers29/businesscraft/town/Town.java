@@ -1,10 +1,14 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.config.ResearchConfig;
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.GeneralConfig;
+import com.quackers29.businesscraft.config.ContractConfig;
 import java.util.function.Consumer;
 import com.quackers29.businesscraft.core.ResourceId;
 import net.minecraft.core.BlockPos;
 import java.util.UUID;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import java.util.Map;
 import java.util.HashMap;
 import org.slf4j.Logger;
@@ -24,6 +28,10 @@ import java.util.Collections;
 import java.util.stream.Collectors;
 
 public class Town implements ITownDataProvider, com.quackers29.businesscraft.town.ai.ITownState {
+    /** Visit history entries each town keeps. */
+    public static final int MAX_VISIT_HISTORY = 50;
+    private static final int RESEARCH_WANTS_INTERVAL_TICKS = 100;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(Town.class);
     private final UUID id;
     private final BlockPos position;
@@ -117,7 +125,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
         // Initialize with default starting population. Direct write: the first real
         // change after this is what the event log records.
-        economy.setPopulation(ConfigLoader.defaultStartingPopulation);
+        economy.setPopulation(GeneralConfig.get().defaultStartingPopulation);
         upgrades.baselineBorder();
     }
 
@@ -181,25 +189,25 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     public void tick() {
         economy.tick();
-        if (ConfigLoader.productionEnabled) {
+        if (ProductionConfig.get().enabled) {
             production.tick();
         }
         // Option C: tourism recipe is owned by the tourist system, not production.enabled
-        if (ConfigLoader.touristSystemEnabled) {
+        if (TouristConfig.get().enabled) {
             production.tickTourismRecipe();
         }
         production.markProgressForSave();
-        if (ConfigLoader.contractsEnabled) contracts.tick(); // Phase 11 global toggle
-        if (ConfigLoader.researchEnabled) upgrades.tick(); // Phase 11 global toggle
+        if (ContractConfig.get().enabled) contracts.tick(); // Phase 11 global toggle
+        if (ResearchConfig.get().enabled) upgrades.tick(); // Phase 11 global toggle
 
-        if (wantsSchedule.takeDue(upgrades.getCurrentResearchNode(), ConfigLoader.researchWantsIntervalTicks)) {
+        if (wantsSchedule.takeDue(upgrades.getCurrentResearchNode(), RESEARCH_WANTS_INTERVAL_TICKS)) {
             calculateWants();
         }
     }
 
     public void calculateWants() {
         wantedResources.clear();
-        if (!ConfigLoader.researchEnabled) {
+        if (!ResearchConfig.get().enabled) {
             return;
         }
         String bestNodeId = com.quackers29.businesscraft.town.ai.TownResearchAI.getBestUpgradeTarget(this);
@@ -312,12 +320,12 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     // ================================
 
     /**
-     * Boundary radius in blocks: {@link ConfigLoader#defaultBorderRadius} plus the
+     * Boundary radius in blocks: {@link GeneralConfig#defaultBorderRadius} plus the
      * {@code border} bonus earned from upgrades and recipes. Independent of population.
      * Population-linked growth is optional via production recipes (e.g. crowded pop → border).
      */
     public int getBoundaryRadius() {
-        return ConfigLoader.defaultBorderRadius + Math.max(0, (int) upgrades.getModifier("border"));
+        return GeneralConfig.get().defaultBorderRadius + Math.max(0, (int) upgrades.getModifier("border"));
     }
 
     @Override
@@ -400,17 +408,17 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         return minDistance;
     }
 
-    /** True while spawning is enabled and the population has reached {@link ConfigLoader#minPopForTourists}. */
+    /** True while spawning is enabled and the population has reached {@link TouristConfig#minPopulation}. */
     @Override
     public boolean canSpawnTourists() {
-        return touristSpawningEnabled && getPopulation() >= ConfigLoader.minPopForTourists;
+        return touristSpawningEnabled && getPopulation() >= TouristConfig.get().minPopulation;
     }
 
     /** True if spawning is allowed and the count is below both the global and the town cap. */
     @Override
     public boolean canAddMoreTourists() {
         return canSpawnTourists()
-                && touristCount < ConfigLoader.maxTouristsPerTown
+                && touristCount < TouristConfig.get().maxPerTown
                 && touristCount < getMaxTourists();
     }
 
@@ -657,7 +665,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         visitHistory.add(0, record);
 
         // Trim if we exceed the maximum history size
-        while (visitHistory.size() > ConfigLoader.maxVisitHistory) {
+        while (visitHistory.size() > MAX_VISIT_HISTORY) {
             visitHistory.remove(visitHistory.size() - 1);
         }
 

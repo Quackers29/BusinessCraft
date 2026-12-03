@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.client.render.world;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.VisualizationConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.client.ClientStateReset;
 import net.minecraft.core.BlockPos;
@@ -10,6 +10,9 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class VisualizationManager {
+    /** Most outlines of one kind shown at once; the oldest are dropped beyond this. */
+    public static final int MAX_ACTIVE = 50;
+
     private static final VisualizationManager INSTANCE = new VisualizationManager();
 
     static {
@@ -79,8 +82,8 @@ public class VisualizationManager {
         }
 
         public String getTypeName() { return typeName; }
-        public long getDefaultDuration() { return ConfigLoader.visualizationDurationTicks; }
-        public int getMaxActiveVisualizations() { return ConfigLoader.visualizationMaxActive; }
+        public long getDefaultDuration() { return VisualizationConfig.get().durationTicks; }
+        public int getMaxActiveVisualizations() { return MAX_ACTIVE; }
     }
     
     // Thread-safe storage for visualization entries and configurations

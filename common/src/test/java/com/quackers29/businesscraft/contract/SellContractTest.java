@@ -1,7 +1,8 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
+import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.data.codec.ContractCodec;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,22 +49,22 @@ class SellContractTest {
 
     @BeforeEach
     void setUp() {
-        savedDefaultPop = ConfigLoader.defaultStartingPopulation;
-        savedCourierAcceptMin = ConfigLoader.contractCourierAcceptanceMinutes;
-        savedCourierDeliveryMinPerM = ConfigLoader.contractCourierDeliveryMinutesPerMeter;
-        savedSnailMailMinPerM = ConfigLoader.contractSnailMailDeliveryMinutesPerMeter;
+        savedDefaultPop = GeneralConfig.get().defaultStartingPopulation;
+        savedCourierAcceptMin = ContractConfig.get().courierAcceptanceMinutes;
+        savedCourierDeliveryMinPerM = ContractConfig.get().courierDeliveryMinutesPerMeter;
+        savedSnailMailMinPerM = ContractConfig.get().snailMailDeliveryMinutesPerMeter;
 
         // Values not mutated by the pure Sell/Contract paths under test; saved/restored
         // for determinism and to follow protocol pattern for mutable static config.
-        ConfigLoader.defaultStartingPopulation = 5;
+        GeneralConfig.get().defaultStartingPopulation = 5;
     }
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.defaultStartingPopulation = savedDefaultPop;
-        ConfigLoader.contractCourierAcceptanceMinutes = savedCourierAcceptMin;
-        ConfigLoader.contractCourierDeliveryMinutesPerMeter = savedCourierDeliveryMinPerM;
-        ConfigLoader.contractSnailMailDeliveryMinutesPerMeter = savedSnailMailMinPerM;
+        GeneralConfig.get().defaultStartingPopulation = savedDefaultPop;
+        ContractConfig.get().courierAcceptanceMinutes = savedCourierAcceptMin;
+        ContractConfig.get().courierDeliveryMinutesPerMeter = savedCourierDeliveryMinPerM;
+        ContractConfig.get().snailMailDeliveryMinutesPerMeter = savedSnailMailMinPerM;
     }
 
     // --- helpers ---

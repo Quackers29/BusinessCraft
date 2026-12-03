@@ -15,6 +15,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public class ConfigurationService {
+    /** Quiet time after the last file event before a changed config is reloaded. */
+    static final int RELOAD_DEBOUNCE_MILLIS = 250;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(ConfigurationService.class);
     
     private static ConfigurationService instance;
@@ -228,7 +231,7 @@ public class ConfigurationService {
             } catch (Exception e) {
                 LOGGER.error("Failed to reload configuration '{}': {}", configName, e.getMessage(), e);
             }
-        }, Math.max(1, ConfigLoader.configReloadDebounceMillis));
+        }, RELOAD_DEBOUNCE_MILLIS);
     }
     
     public int getRegisteredConfigurationCount() {

@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.platform;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.PlatformConfig;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
@@ -49,20 +49,20 @@ class PlatformSpawnTest {
 
     @Test
     void clampRadius_readsTheConfiguredMax() {
-        int saved = ConfigLoader.maxPlatformSearchRadius;
+        int saved = PlatformConfig.get().maxSearchRadius;
         try {
-            ConfigLoader.maxPlatformSearchRadius = 40;
+            PlatformConfig.get().maxSearchRadius = 40;
             assertEquals(40, PlatformSpawn.maxRadius());
             assertEquals(40, PlatformSpawn.clampRadius(500));
             assertEquals(1, PlatformSpawn.clampRadius(0));
             assertEquals(40, PlatformSpawn.clampSpread(90, 80));
             assertEquals(12, PlatformSpawn.clampSpread(12, 40));
 
-            ConfigLoader.maxPlatformSearchRadius = 0;
+            PlatformConfig.get().maxSearchRadius = 0;
             assertEquals(PlatformSpawn.DEFAULT_MAX_RADIUS, PlatformSpawn.maxRadius());
             assertEquals(100, PlatformSpawn.clampRadius(500));
         } finally {
-            ConfigLoader.maxPlatformSearchRadius = saved;
+            PlatformConfig.get().maxSearchRadius = saved;
         }
     }
 

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.core.ResourceId;
 import net.minecraft.nbt.CompoundTag;
@@ -7,7 +8,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
 
@@ -37,7 +37,7 @@ public class TownPaymentBoard {
         }
         
         RewardEntry entry = new RewardEntry(source, rewardItems, eligibility);
-        entry.setExpirationTime(System.currentTimeMillis() + ConfigLoader.paymentRewardExpiryDays * DAY_MILLIS);
+        entry.setExpirationTime(System.currentTimeMillis() + EconomyConfig.get().paymentRewardExpiryDays * DAY_MILLIS);
         
         rewards.add(entry);
         
@@ -46,9 +46,9 @@ public class TownPaymentBoard {
             entry.getId(), source.getDisplayName(), rewardItems.size());
         
         // Clean up old rewards if we have too many
-        if (rewards.size() > ConfigLoader.paymentBoardMaxRewards) {
+        if (rewards.size() > EconomyConfig.get().paymentBoardMaxRewards) {
             cleanupExpiredRewards();
-            while (rewards.size() > ConfigLoader.paymentBoardMaxRewards) {
+            while (rewards.size() > EconomyConfig.get().paymentBoardMaxRewards) {
                 // Oldest claimed or expired entry first; unclaimed rewards only when nothing else is left
                 RewardEntry removed = Collections.min(rewards, Comparator
                         .comparing((RewardEntry r) -> r.getStatus() == ClaimStatus.UNCLAIMED)
@@ -253,7 +253,7 @@ public class TownPaymentBoard {
             }
             
             // Remove very old expired rewards (older than payment.expiredPurgeDays)
-            long purgeBefore = System.currentTimeMillis() - ConfigLoader.paymentExpiredPurgeDays * DAY_MILLIS;
+            long purgeBefore = System.currentTimeMillis() - EconomyConfig.get().paymentExpiredPurgeDays * DAY_MILLIS;
             if (entry.getTimestamp() < purgeBefore && entry.getStatus() == ClaimStatus.EXPIRED) {
                 iterator.remove();
                 removedCount++;

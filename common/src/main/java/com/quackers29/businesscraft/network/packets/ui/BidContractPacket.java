@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
@@ -48,7 +48,7 @@ public class BidContractPacket implements BCPacket {
         context.enqueueWork(() -> {
             ServerPlayer player = context.sender();
             if (player != null) {
-                if (!ConfigLoader.contractsEnabled)
+                if (!ContractConfig.get().enabled)
                     return;
 
                 if (!(player.containerMenu instanceof ContractBoardMenu menu) || !menu.stillValid(player)) {

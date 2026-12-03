@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.town.service;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.town.Town;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
@@ -12,7 +12,7 @@ import java.util.Optional;
 
 /**
  * Town boundary calculations and validation.
- * A radius is {@link ConfigLoader#defaultBorderRadius} plus the {@code border}
+ * A radius is {@link GeneralConfig#defaultBorderRadius} plus the {@code border}
  * bonus from upgrades and recipes — never derived from population.
  * Optional population-linked border growth belongs in production recipes
  * (e.g. {@code pop:>80%pop_cap;crowding:>1} → {@code border:1}), not this service.
@@ -28,7 +28,7 @@ public class TownBoundaryService {
     public int calculateBoundaryRadius(Town town) {
         if (town == null) {
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Cannot calculate boundary for null town");
-            return ConfigLoader.defaultBorderRadius;
+            return GeneralConfig.get().defaultBorderRadius;
         }
 
         int radius = town.getBoundaryRadius();
@@ -54,7 +54,7 @@ public class TownBoundaryService {
             return Optional.empty();
         }
 
-        int newTownBoundary = ConfigLoader.defaultBorderRadius;
+        int newTownBoundary = GeneralConfig.get().defaultBorderRadius;
 
         for (Town existingTown : existingTowns) {
             double distance = Math.sqrt(newTownPos.distSqr(existingTown.getPosition()));
@@ -82,19 +82,19 @@ public class TownBoundaryService {
 
     /**
      * Minimum distance required between two towns (sum of border radii).
-     * Null sides use {@link ConfigLoader#defaultBorderRadius}.
+     * Null sides use {@link GeneralConfig#defaultBorderRadius}.
      */
     public double getMinimumDistanceRequired(Town town1, Town town2) {
         if (town1 == null && town2 == null) {
-            return ConfigLoader.defaultBorderRadius * 2.0;
+            return GeneralConfig.get().defaultBorderRadius * 2.0;
         }
 
         if (town1 == null) {
-            return ConfigLoader.defaultBorderRadius + town2.getBoundaryRadius();
+            return GeneralConfig.get().defaultBorderRadius + town2.getBoundaryRadius();
         }
 
         if (town2 == null) {
-            return town1.getBoundaryRadius() + ConfigLoader.defaultBorderRadius;
+            return town1.getBoundaryRadius() + GeneralConfig.get().defaultBorderRadius;
         }
 
         double minDistance = town1.getBoundaryRadius() + town2.getBoundaryRadius();

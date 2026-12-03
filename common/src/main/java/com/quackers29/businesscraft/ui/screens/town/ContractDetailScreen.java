@@ -5,7 +5,6 @@ import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
 import com.quackers29.businesscraft.network.packets.ui.BidContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.RequestContractDetailPacket;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
 import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;
@@ -20,6 +19,8 @@ import java.util.List;
 import java.util.UUID;
 
 public class ContractDetailScreen extends Screen {
+    private static final int VISIBLE_BIDS = 2;
+
     // Phase 5: View-model based approach
     private final ContractSummaryViewModel summaryViewModel;
     private ContractDetailViewModel detailViewModel;
@@ -33,10 +34,6 @@ public class ContractDetailScreen extends Screen {
     private static final int WINDOW_WIDTH = 280;
     private static final int WINDOW_HEIGHT = 300;
     private int frameHeight = WINDOW_HEIGHT;
-
-    private int visibleBids() {
-        return Math.max(1, ConfigLoader.contractVisibleBids);
-    }
 
     private void placeFrame() {
         int available = Math.max(120, this.height - 16);
@@ -57,7 +54,7 @@ public class ContractDetailScreen extends Screen {
                 height += 30;
             }
             var bids = detailViewModel.getBids();
-            int shown = bids == null ? 1 : Math.min(visibleBids(), Math.max(1, bids.size()));
+            int shown = bids == null ? 1 : Math.min(VISIBLE_BIDS, Math.max(1, bids.size()));
             height += shown * 12;
             if (detailViewModel.isAuctionClosed() && detailViewModel.getWinningBidderName() != null) {
                 height += 120;
@@ -281,8 +278,8 @@ public class ContractDetailScreen extends Screen {
             } else {
                 int count = 0;
                 for (ContractDetailViewModel.BidDisplayInfo bid : bids) {
-                    if (count >= visibleBids() && count < bids.size()) {
-                        g.drawString(font, "... +" + (bids.size() - visibleBids()) + " more",
+                    if (count >= VISIBLE_BIDS && count < bids.size()) {
+                        g.drawString(font, "... +" + (bids.size() - VISIBLE_BIDS) + " more",
                                 x + 20, textY, UiTheme.MUTED);
                         textY += 12;
                         break;

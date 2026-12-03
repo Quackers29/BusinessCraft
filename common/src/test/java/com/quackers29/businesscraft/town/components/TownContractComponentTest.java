@@ -1,7 +1,9 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.GeneralConfig;
+import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.data.codec.TownCodec;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.Town;
 import net.minecraft.core.BlockPos;
@@ -56,14 +58,14 @@ class TownContractComponentTest {
 
     @BeforeEach
     void setUp() {
-        savedDefaultPop = ConfigLoader.defaultStartingPopulation;
-        savedExcess = ConfigLoader.excessStockPercent;
-        savedMinStock = ConfigLoader.minStockPercent;
-        savedAuctionMin = ConfigLoader.contractAuctionDurationMinutes;
+        savedDefaultPop = GeneralConfig.get().defaultStartingPopulation;
+        savedExcess = ProductionConfig.get().excessStockPercent;
+        savedMinStock = ProductionConfig.get().minStockPercent;
+        savedAuctionMin = ContractConfig.get().auctionDurationMinutes;
 
-        ConfigLoader.defaultStartingPopulation = 10;
-        ConfigLoader.excessStockPercent = 80;
-        ConfigLoader.minStockPercent = 20;
+        GeneralConfig.get().defaultStartingPopulation = 10;
+        ProductionConfig.get().excessStockPercent = 80;
+        ProductionConfig.get().minStockPercent = 20;
         // auction duration left at default; not mutated by these tests
 
         town = new Town(TOWN_ID, TOWN_POS, TOWN_NAME);
@@ -72,10 +74,10 @@ class TownContractComponentTest {
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.defaultStartingPopulation = savedDefaultPop;
-        ConfigLoader.excessStockPercent = savedExcess;
-        ConfigLoader.minStockPercent = savedMinStock;
-        ConfigLoader.contractAuctionDurationMinutes = savedAuctionMin;
+        GeneralConfig.get().defaultStartingPopulation = savedDefaultPop;
+        ProductionConfig.get().excessStockPercent = savedExcess;
+        ProductionConfig.get().minStockPercent = savedMinStock;
+        ContractConfig.get().auctionDurationMinutes = savedAuctionMin;
     }
 
     @Test

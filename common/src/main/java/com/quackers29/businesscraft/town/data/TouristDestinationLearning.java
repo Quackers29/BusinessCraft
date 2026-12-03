@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformLearnedRoutes;
@@ -19,6 +20,12 @@ import java.util.UUID;
  * Platforms live on the {@link Town}, so results apply at once and no chunk is ever needed.
  */
 public final class TouristDestinationLearning {
+    public static final double PRUNE_FLOOR = 0.05;
+    public static final int MAX_LEARNED_TOWNS = 12;
+    public static final double MIN_SCORE_FOR_LEARNING = 2.0;
+    private static final double EXPIRY_PENALTY = 1.0;
+    public static final double FADE_TRIP_MULTIPLIER = 2.0;
+    public static final double PASS_REACH_WEIGHT = 0.35;
 
     private static final UUID ANY_TOWN = new UUID(0, 0);
 
@@ -32,8 +39,8 @@ public final class TouristDestinationLearning {
         Set<UUID> valid = validDestinationIds(level);
         PlatformLearnedRoutes learned = platform.getLearnedRoutes();
         double share = learned.effectiveLearnedShare(
-                ConfigLoader.touristAutoMaxLearnedShare,
-                ConfigLoader.touristAutoMinScoreForLearning,
+                TouristConfig.get().autoMaxLearnedShare,
+                MIN_SCORE_FOR_LEARNING,
                 valid,
                 originTownId);
 
@@ -69,7 +76,7 @@ public final class TouristDestinationLearning {
         if (ANY_TOWN.equals(passedTownId)) {
             return;
         }
-        double passWeight = ConfigLoader.touristAutoPassReachWeight;
+        double passWeight = PASS_REACH_WEIGHT;
         if (passWeight <= 0) {
             return;
         }
@@ -80,8 +87,8 @@ public final class TouristDestinationLearning {
                 tick,
                 passWeight,
                 0,
-                ConfigLoader.touristAutoMaxLearnedTowns,
-                ConfigLoader.touristAutoPruneFloor);
+                MAX_LEARNED_TOWNS,
+                PRUNE_FLOOR);
     }
 
     private static BlockPos townBlockPos(ServerLevel level, UUID townId) {
@@ -97,7 +104,7 @@ public final class TouristDestinationLearning {
         if (originPlatform.getDestinationMode() != DestinationMode.AUTO) {
             return;
         }
-        if (payableDistance < ConfigLoader.minPayoutDistance) {
+        if (payableDistance < EconomyConfig.get().minPayoutDistance) {
             return;
         }
         if (arrivalTownId.equals(ANY_TOWN)) {
@@ -108,8 +115,8 @@ public final class TouristDestinationLearning {
         decayPlatform(originPlatform, tick);
 
         double weight = 1.0;
-        if (ConfigLoader.minPayoutDistance > 0) {
-            weight += Math.min(3.0, payableDistance / ConfigLoader.minPayoutDistance);
+        if (EconomyConfig.get().minPayoutDistance > 0) {
+            weight += Math.min(3.0, payableDistance / EconomyConfig.get().minPayoutDistance);
         }
 
         originPlatform.getLearnedRoutes().recordSuccess(
@@ -117,8 +124,8 @@ public final class TouristDestinationLearning {
                 tick,
                 weight,
                 Math.max(0, tripDurationTicks),
-                ConfigLoader.touristAutoMaxLearnedTowns,
-                ConfigLoader.touristAutoPruneFloor);
+                MAX_LEARNED_TOWNS,
+                PRUNE_FLOOR);
     }
 
     public static void onExpiredWithoutArrival(ServerLevel level, Platform originPlatform,
@@ -138,9 +145,9 @@ public final class TouristDestinationLearning {
         originPlatform.getLearnedRoutes().recordFailure(
                 spawnedDestinationTownId,
                 tick,
-                ConfigLoader.touristAutoExpiryPenalty,
-                ConfigLoader.touristAutoMaxLearnedTowns,
-                ConfigLoader.touristAutoPruneFloor);
+                EXPIRY_PENALTY,
+                MAX_LEARNED_TOWNS,
+                PRUNE_FLOOR);
     }
 
     public static void purgeTownFromAllPlatforms(ServerLevel level, UUID removedTownId) {
@@ -185,12 +192,8 @@ public final class TouristDestinationLearning {
     private static void decayPlatform(Platform platform, long tick) {
         platform.getLearnedRoutes().applyDecay(
                 tick,
-                ConfigLoader.touristAutoScoreHalfLifeTicks,
-                ConfigLoader.touristAutoFadeTripMultiplier,
-                ConfigLoader.touristAutoPruneFloor);
-    }
-
-    public static double halfLifeMinutesToTicks(double minutes) {
-        return Math.max(1.0, minutes) * 60.0 * 20.0;
+                TouristConfig.get().scoreHalfLifeTicks(),
+                FADE_TRIP_MULTIPLIER,
+                PRUNE_FLOOR);
     }
 }

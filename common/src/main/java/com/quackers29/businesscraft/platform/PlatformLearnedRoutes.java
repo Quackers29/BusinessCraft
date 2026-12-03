@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.platform;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -272,8 +272,8 @@ public final class PlatformLearnedRoutes {
                 maxDist = Math.max(maxDist, Math.max(0, blockDistanceFromOrigin.applyAsDouble(dest)));
             }
         }
-        double bias = ConfigLoader.touristAutoDistanceBias;
-        double randomness = ConfigLoader.touristAutoRandomness;
+        double bias = TouristConfig.get().autoDistanceBias;
+        double randomness = TouristConfig.get().autoRandomness;
         for (Map.Entry<UUID, Entry> e : entries.entrySet()) {
             UUID dest = e.getKey();
             if (dest.equals(originTownId)) {

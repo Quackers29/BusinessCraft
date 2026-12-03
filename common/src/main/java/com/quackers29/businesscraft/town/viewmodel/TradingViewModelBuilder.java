@@ -1,8 +1,8 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.core.ResourceId;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.town.Town;
@@ -33,7 +33,7 @@ public class TradingViewModelBuilder {
         // Determine currency name once
         String currencyName = "Emeralds";
         ResourceId currencyItem = ResourceId.EMERALD;
-        ResourceId configured = ResourceId.tryParse(ConfigLoader.currencyItem);
+        ResourceId configured = ResourceId.tryParse(EconomyConfig.get().currencyItem);
         if (McIds.exists(configured)) {
             currencyName = McIds.displayName(configured);
             currencyItem = configured;

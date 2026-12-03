@@ -1,10 +1,11 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.town.data.VisitorProcessingHelper;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.BlockEntityHelper;
 import com.quackers29.businesscraft.api.NetworkMessages;
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformPlacement;
 import com.quackers29.businesscraft.platform.PlatformTouristCleanup;
@@ -52,10 +53,10 @@ class PlatformDrivenTouristsTest {
     void setUp() {
         savedBlockEntities = PlatformAccess.blockEntities;
         savedMessages = PlatformAccess.networkMessages;
-        savedNotify = ConfigLoader.notifyOnTouristDeparture;
+        savedNotify = TouristConfig.get().notifyOnDeparture;
         PlatformAccess.blockEntities = stub(BlockEntityHelper.class);
         PlatformAccess.networkMessages = stub(NetworkMessages.class);
-        ConfigLoader.notifyOnTouristDeparture = false;
+        TouristConfig.get().notifyOnDeparture = false;
         level = BareWorld.level(null);
         manager = TownManager.createHeadless();
         RegistryFields.<Map<ServerLevel, TownManager>>get(TownManager.class, "INSTANCES").put(level, manager);
@@ -66,7 +67,7 @@ class PlatformDrivenTouristsTest {
         TownManager.clearInstances();
         PlatformAccess.blockEntities = savedBlockEntities;
         PlatformAccess.networkMessages = savedMessages;
-        ConfigLoader.notifyOnTouristDeparture = savedNotify;
+        TouristConfig.get().notifyOnDeparture = savedNotify;
     }
 
     @Test
@@ -78,7 +79,7 @@ class PlatformDrivenTouristsTest {
         Town origin = town(CENTRE.offset(900, 0, 0));
         BareTourist visitor = visitorFrom(origin, town, KIOSK.offset(0, 0, 4));
 
-        for (long time = 40; time <= 40 + ConfigLoader.touristArrivalDwellTicks + 40; time += 40) {
+        for (long time = 40; time <= 40 + VisitorProcessingHelper.ARRIVAL_DWELL_TICKS + 40; time += 40) {
             level.gameTime = time;
             run(kiosk, 1);
         }
@@ -99,7 +100,7 @@ class PlatformDrivenTouristsTest {
         run(kiosk, 1);
         completePath(town, kiosk);
         visitorFrom(town(CENTRE.offset(900, 0, 0)), town, KIOSK.offset(0, 0, 4));
-        for (long time = 40; time <= 40 + ConfigLoader.touristArrivalDwellTicks + 40; time += 40) {
+        for (long time = 40; time <= 40 + VisitorProcessingHelper.ARRIVAL_DWELL_TICKS + 40; time += 40) {
             level.gameTime = time;
             run(kiosk, 1);
         }
@@ -118,7 +119,7 @@ class PlatformDrivenTouristsTest {
         completePath(town, kiosk);
         BareTourist visitor = visitorFrom(town(CENTRE.offset(900, 0, 0)), town, KIOSK.offset(0, 0, 4));
 
-        for (long time = 40; time <= 40 + ConfigLoader.touristArrivalDwellTicks + 80; time += 40) {
+        for (long time = 40; time <= 40 + VisitorProcessingHelper.ARRIVAL_DWELL_TICKS + 80; time += 40) {
             level.gameTime = time;
             manager.getPlatformTourists().tick(level);
         }

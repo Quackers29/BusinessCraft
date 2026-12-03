@@ -38,6 +38,8 @@ import net.minecraft.world.level.chunk.ChunkAccess;
  * so dedicated servers never load this class.
  */
 public final class ClientPacketHandler {
+    private static final int TOWN_SEARCH_RADIUS = 128;
+
     private ClientPacketHandler() {
     }
 
@@ -188,7 +190,7 @@ public final class ClientPacketHandler {
             return null;
         }
         BlockPos playerPos = player.blockPosition();
-        int searchRadius = com.quackers29.businesscraft.config.ConfigLoader.clientTownSearchRadius;
+        int searchRadius = TOWN_SEARCH_RADIUS;
         for (int x = -searchRadius; x <= searchRadius; x += 16) {
             for (int z = -searchRadius; z <= searchRadius; z += 16) {
                 BlockPos chunkPos = playerPos.offset(x, 0, z);

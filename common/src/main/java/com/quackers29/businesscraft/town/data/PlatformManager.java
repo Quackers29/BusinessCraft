@@ -1,7 +1,8 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.config.PlatformConfig;
 import com.quackers29.businesscraft.mc.McCoords;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
 import net.minecraft.core.BlockPos;
 
@@ -71,7 +72,7 @@ public class PlatformManager {
      * @return the new platform id, or null when the add was rejected
      */
     public UUID addInterfacePlatform(BlockPos interfacePos) {
-        if (interfacePos == null || platforms.size() >= ConfigLoader.maxPlatformsPerTown) {
+        if (interfacePos == null || platforms.size() >= PlatformConfig.get().maxPerTown) {
             return null;
         }
         BlockPos pos = interfacePos.immutable();
@@ -87,7 +88,7 @@ public class PlatformManager {
         Platform platform = new Platform();
         platform.setName("Platform " + (platforms.size() + 1));
         platform.setEnabled(true);
-        platform.setDestinationMode(com.quackers29.businesscraft.config.ConfigLoader.defaultDestinationMode);
+        platform.setDestinationMode(TouristConfig.get().defaultDestinationMode);
         platform.setInterfacePos(McCoords.coord(pos));
         track(platform);
         notifyChanged();
@@ -106,7 +107,7 @@ public class PlatformManager {
         BlockPos pos = interfacePos.immutable();
         Platform existing = getPlatform(platformId);
         if (existing == null) {
-            if (platforms.size() >= ConfigLoader.maxPlatformsPerTown) {
+            if (platforms.size() >= PlatformConfig.get().maxPerTown) {
                 return RelinkResult.AT_CAP;
             }
             for (Platform other : platforms) {
@@ -218,7 +219,7 @@ public class PlatformManager {
      * @return true if more platforms can be added
      */
     public boolean canAddMorePlatforms() {
-        return platforms.size() < ConfigLoader.maxPlatformsPerTown;
+        return platforms.size() < PlatformConfig.get().maxPerTown;
     }
 
     /**
@@ -227,7 +228,7 @@ public class PlatformManager {
      * @return The maximum platform count
      */
     public int getMaxPlatforms() {
-        return ConfigLoader.maxPlatformsPerTown;
+        return PlatformConfig.get().maxPerTown;
     }
 
     /**

@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.mc.McCoords;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.testutil.BareWorld;
@@ -45,8 +45,8 @@ class PlatformTouristServiceTest {
 
     @BeforeEach
     void setUp() {
-        savedMinPopulation = ConfigLoader.minPopForTourists;
-        ConfigLoader.minPopForTourists = 5;
+        savedMinPopulation = TouristConfig.get().minPopulation;
+        TouristConfig.get().minPopulation = 5;
         level = BareWorld.level(null);
         TownManager manager = TownManager.createHeadless();
         RegistryFields.<Map<ServerLevel, TownManager>>get(TownManager.class, "INSTANCES").put(level, manager);
@@ -61,7 +61,7 @@ class PlatformTouristServiceTest {
     @AfterEach
     void tearDown() {
         TownManager.clearInstances();
-        ConfigLoader.minPopForTourists = savedMinPopulation;
+        TouristConfig.get().minPopulation = savedMinPopulation;
     }
 
     @Test

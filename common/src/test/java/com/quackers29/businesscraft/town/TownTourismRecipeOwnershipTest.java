@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.production.ProductionRecipe;
 import com.quackers29.businesscraft.production.ProductionRegistry;
@@ -50,10 +51,10 @@ class TownTourismRecipeOwnershipTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        savedTouristSystemEnabled = ConfigLoader.touristSystemEnabled;
-        savedProductionEnabled = ConfigLoader.productionEnabled;
-        ConfigLoader.touristSystemEnabled = true;
-        ConfigLoader.productionEnabled = false;
+        savedTouristSystemEnabled = TouristConfig.get().enabled;
+        savedProductionEnabled = ProductionConfig.get().enabled;
+        TouristConfig.get().enabled = true;
+        ProductionConfig.get().enabled = false;
 
         savedRecipes = snapshotRecipes();
         clearRecipes();
@@ -68,8 +69,8 @@ class TownTourismRecipeOwnershipTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        ConfigLoader.touristSystemEnabled = savedTouristSystemEnabled;
-        ConfigLoader.productionEnabled = savedProductionEnabled;
+        TouristConfig.get().enabled = savedTouristSystemEnabled;
+        ProductionConfig.get().enabled = savedProductionEnabled;
         restoreRecipes(savedRecipes);
     }
 
@@ -125,15 +126,15 @@ class TownTourismRecipeOwnershipTest {
 
     @Test
     void townTick_touristsOff_grantsNothing() {
-        ConfigLoader.touristSystemEnabled = false;
-        ConfigLoader.productionEnabled = true; // even with production on
+        TouristConfig.get().enabled = false;
+        ProductionConfig.get().enabled = true; // even with production on
         town.tick();
         assertEquals(0, town.getPendingTouristSpawns());
     }
 
     @Test
     void productionTickAlone_doesNotRunTourismRecipe() {
-        ConfigLoader.touristSystemEnabled = false;
+        TouristConfig.get().enabled = false;
         town.getProduction().tick();
         town.getProduction().tick();
         town.getProduction().tick();
@@ -143,8 +144,8 @@ class TownTourismRecipeOwnershipTest {
     @Test
     void townTick_bothSystemsOn_grantsOnlyOncePerCycle() {
         // Double-run guard: production.tick skips tourism; tourist path runs it once
-        ConfigLoader.touristSystemEnabled = true;
-        ConfigLoader.productionEnabled = true;
+        TouristConfig.get().enabled = true;
+        ProductionConfig.get().enabled = true;
         town.tick();
         assertEquals(1, town.getPendingTouristSpawns());
     }

@@ -1,7 +1,8 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
+import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.data.codec.ContractCodec;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.Town;
 import net.minecraft.core.BlockPos;
@@ -52,21 +53,21 @@ class ContractBoardTest {
 
     @BeforeEach
     void setUp() {
-        savedDefaultPop = ConfigLoader.defaultStartingPopulation;
-        savedCourierAcceptMin = ConfigLoader.contractCourierAcceptanceMinutes;
-        savedCourierDeliveryMinPerM = ConfigLoader.contractCourierDeliveryMinutesPerMeter;
-        savedSnailMailMinPerM = ConfigLoader.contractSnailMailDeliveryMinutesPerMeter;
+        savedDefaultPop = GeneralConfig.get().defaultStartingPopulation;
+        savedCourierAcceptMin = ContractConfig.get().courierAcceptanceMinutes;
+        savedCourierDeliveryMinPerM = ContractConfig.get().courierDeliveryMinutesPerMeter;
+        savedSnailMailMinPerM = ContractConfig.get().snailMailDeliveryMinutesPerMeter;
 
-        ConfigLoader.defaultStartingPopulation = 5;
+        GeneralConfig.get().defaultStartingPopulation = 5;
         // Contract timing values left at defaults; not mutated by pure tests below.
     }
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.defaultStartingPopulation = savedDefaultPop;
-        ConfigLoader.contractCourierAcceptanceMinutes = savedCourierAcceptMin;
-        ConfigLoader.contractCourierDeliveryMinutesPerMeter = savedCourierDeliveryMinPerM;
-        ConfigLoader.contractSnailMailDeliveryMinutesPerMeter = savedSnailMailMinPerM;
+        GeneralConfig.get().defaultStartingPopulation = savedDefaultPop;
+        ContractConfig.get().courierAcceptanceMinutes = savedCourierAcceptMin;
+        ContractConfig.get().courierDeliveryMinutesPerMeter = savedCourierDeliveryMinPerM;
+        ContractConfig.get().snailMailDeliveryMinutesPerMeter = savedSnailMailMinPerM;
     }
 
     // --- helpers ---

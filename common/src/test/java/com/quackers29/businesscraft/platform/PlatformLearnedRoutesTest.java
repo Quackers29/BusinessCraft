@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
@@ -87,11 +88,11 @@ class PlatformLearnedRoutesTest {
 
     @Test
     void distanceBias_favorsFartherTownWhenScoresEqual() {
-        double savedBias = com.quackers29.businesscraft.config.ConfigLoader.touristAutoDistanceBias;
-        double savedRand = com.quackers29.businesscraft.config.ConfigLoader.touristAutoRandomness;
+        double savedBias = TouristConfig.get().autoDistanceBias;
+        double savedRand = TouristConfig.get().autoRandomness;
         try {
-            com.quackers29.businesscraft.config.ConfigLoader.touristAutoDistanceBias = 1.0;
-            com.quackers29.businesscraft.config.ConfigLoader.touristAutoRandomness = 0.0;
+            TouristConfig.get().autoDistanceBias = 1.0;
+            TouristConfig.get().autoRandomness = 0.0;
             PlatformLearnedRoutes routes = new PlatformLearnedRoutes();
             routes.recordSuccess(DEST_NEAR, 0, 5.0, SHORT_TRIP, 12, 0.01);
             routes.recordSuccess(DEST_FAR, 0, 5.0, LONG_TRIP, 12, 0.01);
@@ -107,8 +108,8 @@ class PlatformLearnedRoutesTest {
             }
             assertTrue(farPicks > 250, "far town should win majority with distance bias, got " + farPicks);
         } finally {
-            com.quackers29.businesscraft.config.ConfigLoader.touristAutoDistanceBias = savedBias;
-            com.quackers29.businesscraft.config.ConfigLoader.touristAutoRandomness = savedRand;
+            TouristConfig.get().autoDistanceBias = savedBias;
+            TouristConfig.get().autoRandomness = savedRand;
         }
     }
 }

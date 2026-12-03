@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,16 +35,16 @@ class VisitorProcessingHelperTest {
     void setUp() {
         helper = new VisitorProcessingHelper();
         buffer = new VisitBuffer();
-        savedRate = ConfigLoader.metersPerEmerald;
-        savedMinPayoutDistance = ConfigLoader.minPayoutDistance;
-        ConfigLoader.metersPerEmerald = 50; // default rate, fixed for determinism
-        ConfigLoader.minPayoutDistance = 0; // disabled for pure-formula tests; cutoff tests set it explicitly
+        savedRate = EconomyConfig.get().metersPerEmerald;
+        savedMinPayoutDistance = EconomyConfig.get().minPayoutDistance;
+        EconomyConfig.get().metersPerEmerald = 50; // default rate, fixed for determinism
+        EconomyConfig.get().minPayoutDistance = 0; // disabled for pure-formula tests; cutoff tests set it explicitly
     }
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.metersPerEmerald = savedRate;
-        ConfigLoader.minPayoutDistance = savedMinPayoutDistance;
+        EconomyConfig.get().metersPerEmerald = savedRate;
+        EconomyConfig.get().minPayoutDistance = savedMinPayoutDistance;
     }
 
     // --- helpers ---
@@ -120,7 +120,7 @@ class VisitorProcessingHelperTest {
 
     @Test
     void calculatePayment_respectsConfiguredRate() throws Exception {
-        ConfigLoader.metersPerEmerald = 100;
+        EconomyConfig.get().metersPerEmerald = 100;
         arriveTourists(500.0);
         // 500 / 100 * 1 = 5
         assertEquals(5, calculatePayment(record(1)));
@@ -142,21 +142,21 @@ class VisitorProcessingHelperTest {
 
     @Test
     void calculatePayment_belowMinPayoutDistance_paysZero() throws Exception {
-        ConfigLoader.minPayoutDistance = 100;
+        EconomyConfig.get().minPayoutDistance = 100;
         arriveTourists(55.0); // realistic adjacent-town spacing
         assertEquals(0, calculatePayment(record(1)));
     }
 
     @Test
     void calculatePayment_belowMinPayoutDistance_manyTourists_stillPaysZero() throws Exception {
-        ConfigLoader.minPayoutDistance = 100;
+        EconomyConfig.get().minPayoutDistance = 100;
         arriveTourists(55.0, 55.0, 55.0, 55.0, 55.0);
         assertEquals(0, calculatePayment(record(5)));
     }
 
     @Test
     void calculatePayment_exactlyMinPayoutDistance_pays() throws Exception {
-        ConfigLoader.minPayoutDistance = 100;
+        EconomyConfig.get().minPayoutDistance = 100;
         arriveTourists(100.0);
         // 100 / 50 * 1 = 2 — threshold is inclusive (distance >= min pays)
         assertEquals(2, calculatePayment(record(1)));
@@ -164,8 +164,8 @@ class VisitorProcessingHelperTest {
 
     @Test
     void calculatePayment_aboveMinPayoutDistance_floorStillApplies() throws Exception {
-        ConfigLoader.minPayoutDistance = 100;
-        ConfigLoader.metersPerEmerald = 1000; // 0.9 default rate
+        EconomyConfig.get().minPayoutDistance = 100;
+        EconomyConfig.get().metersPerEmerald = 1000; // 0.9 default rate
         arriveTourists(150.0);
         // 150 / 1000 * 1 = 0.15 -> max(1, 0.15) = 1 (floor kept for real routes)
         assertEquals(1, calculatePayment(record(1)));
@@ -173,13 +173,13 @@ class VisitorProcessingHelperTest {
 
     @Test
     void calculatePayment_belowMinPayoutDistance_clearsSavedDistance() throws Exception {
-        ConfigLoader.minPayoutDistance = 100;
+        EconomyConfig.get().minPayoutDistance = 100;
         arriveTourists(55.0);
         buffer.processVisits(); // moves distance to the persistent map
 
         assertEquals(0, calculatePayment(record(1)));
         // Distance cleared: lowering the threshold afterwards can't retro-pay this batch
-        ConfigLoader.minPayoutDistance = 0;
+        EconomyConfig.get().minPayoutDistance = 0;
         assertEquals(0, calculatePayment(record(1)));
     }
 

@@ -1,12 +1,13 @@
 package com.quackers29.businesscraft.client.showcase;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
 import java.util.List;
 
 /**
  * Town names used while a showcase or multiplayer-smoke run is active.
  * A showcase run names the first town Brookside and the second Hillcrest.
  * A multiplayer smoke run names the line Oakvale, Hillcrest, Rivertown.
- * Gameplay outside those runs still draws from {@code ConfigLoader.townNames}.
+ * Gameplay outside those runs still draws from {@code GeneralConfig.get().townNames}.
  */
 public final class ShowcaseTownNames {
     public static final String PRIMARY = "Brookside";

@@ -38,6 +38,10 @@ import java.util.UUID;
  * are edited here. The Town Centre only shows the result.
  */
 public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInterfaceMenu> {
+    private static final int RADIUS_STEP = 1;
+    private static final int RADIUS_STEP_FAST = 5;
+    private static final int REFRESH_TICKS = 40;
+
     private static final int PANEL = com.quackers29.businesscraft.ui.theme.UiTheme.PANEL;
     private static final int BORDER = com.quackers29.businesscraft.ui.theme.UiTheme.BORDER;
     private static final int SECTION = com.quackers29.businesscraft.ui.theme.UiTheme.SECTION;
@@ -171,7 +175,7 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
     @Override
     protected void containerTick() {
         super.containerTick();
-        if (++ticksSinceRequest >= com.quackers29.businesscraft.config.ConfigLoader.platformScreenRefreshTicks) {
+        if (++ticksSinceRequest >= REFRESH_TICKS) {
             requestSnapshot();
         }
     }
@@ -545,8 +549,8 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
             return;
         }
         int step = hasShiftDown()
-                ? Math.max(1, com.quackers29.businesscraft.config.ConfigLoader.platformRadiusStepFast)
-                : Math.max(1, com.quackers29.businesscraft.config.ConfigLoader.platformRadiusStep);
+                ? RADIUS_STEP_FAST
+                : RADIUS_STEP;
         switch (id) {
             case "toggle" -> toggleEnabled(entity, platform);
             case "set-path" -> startPath(entity, platform);

@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.debug.production;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.server.MinecraftServer;
@@ -84,7 +84,7 @@ public final class ProductionEventLog implements ProductionEventListener {
      * toml toggle (and any run override) is off.
      */
     public static void onServerStarted(Path runDirectory) {
-        if (!ConfigLoader.productionEventLog || isOpen()) {
+        if (!ProductionConfig.get().eventLog || isOpen()) {
             return;
         }
         Path dir = resolveDirectory(runDirectory);
@@ -100,7 +100,7 @@ public final class ProductionEventLog implements ProductionEventListener {
     }
 
     public static Path resolveDirectory(Path runDirectory) {
-        String configured = ConfigLoader.productionEventLogDir;
+        String configured = ProductionConfig.get().eventLogDir;
         if (configured != null && !configured.isBlank()) {
             return Path.of(configured);
         }

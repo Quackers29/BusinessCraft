@@ -1,9 +1,10 @@
 package com.quackers29.businesscraft.town.service;
 
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.data.codec.TownCodec;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -51,8 +52,8 @@ class TownStockServiceTest {
     @BeforeEach
     void setUp(@TempDir Path dir) throws Exception {
         env = ProductionTestEnv.install(dir);
-        savedPop = ConfigLoader.defaultStartingPopulation;
-        ConfigLoader.defaultStartingPopulation = 5;
+        savedPop = GeneralConfig.get().defaultStartingPopulation;
+        GeneralConfig.get().defaultStartingPopulation = 5;
         Map<String, ResourceType> resources = new HashMap<>();
         resources.put("wood", type("wood", "oak_log", Map.of("oak_log", 1f, "spruce_log", 1f)));
         resources.put("iron", type("iron", "iron_ingot",
@@ -65,7 +66,7 @@ class TownStockServiceTest {
 
     @AfterEach
     void tearDown() {
-        ConfigLoader.defaultStartingPopulation = savedPop;
+        GeneralConfig.get().defaultStartingPopulation = savedPop;
         env.close();
     }
 
@@ -161,8 +162,8 @@ class TownStockServiceTest {
     @Test
     void aTownOnlyBidsOnAPurchaseThatFitsItsStorage() {
         long[] now = {10_000_000L};
-        boolean savedLog = ConfigLoader.productionEventLog;
-        ConfigLoader.productionEventLog = false;
+        boolean savedLog = ProductionConfig.get().eventLog;
+        ProductionConfig.get().eventLog = false;
         GameClock.set(() -> now[0]);
         TownManager.clearInstances();
         try {
@@ -188,7 +189,7 @@ class TownStockServiceTest {
         } finally {
             TownManager.clearInstances();
             GameClock.reset();
-            ConfigLoader.productionEventLog = savedLog;
+            ProductionConfig.get().eventLog = savedLog;
         }
     }
 

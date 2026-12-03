@@ -1,22 +1,29 @@
 package com.quackers29.businesscraft.network;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.NetworkConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Shared server-side security and input-validation guards for network packets.
- * All limits are read from {@link ConfigLoader} with no hardcoded gameplay caps.
+ * Reach and admin level are server settings ({@link NetworkConfig}); the packet limits are fixed.
  */
 public final class ServerPacketGuards {
+    public static final int MAX_TOWN_NAME_LENGTH = 30;
+    public static final int MAX_PACKET_STRING_LENGTH = 128;
+    public static final int MAX_CONTRACT_PAGE_SIZE = 100;
+    public static final int MAX_CONTRACT_PAGE_INDEX = 10_000;
+    public static final int MAX_STORAGE_SLOT_INDEX = 64;
+    public static final int MAX_ITEM_TRANSFER_COUNT = 64;
+    public static final float MAX_BID_AMOUNT = 1_000_000.0f;
 
     private ServerPacketGuards() {
     }
 
     /** Configured maximum interaction reach in blocks. */
     public static double maxReachBlocks() {
-        double configured = ConfigLoader.maxInteractionReach;
+        double configured = NetworkConfig.get().maxInteractionReach;
         return Double.isFinite(configured) && configured > 0.0D ? configured : 1.0D;
     }
 
@@ -68,7 +75,7 @@ public final class ServerPacketGuards {
 
     /** Configured minimum permission level (0-4) required for admin/debug packets. */
     public static int adminPermissionLevel() {
-        return clampInt(ConfigLoader.adminPermissionLevel, 0, 4);
+        return clampInt(NetworkConfig.get().adminPermissionLevel, 0, 4);
     }
 
     /** True when {@code player} holds at least the configured admin permission level. */
@@ -82,15 +89,11 @@ public final class ServerPacketGuards {
     }
 
     public static int maxTownNameLength() {
-        return Math.max(1, ConfigLoader.maxTownNameLength);
-    }
-
-    public static int maxPlatformNameLength() {
-        return Math.max(1, ConfigLoader.maxPlatformNameLength);
+        return MAX_TOWN_NAME_LENGTH;
     }
 
     public static int maxPacketStringLength() {
-        return Math.max(1, ConfigLoader.maxPacketStringLength);
+        return MAX_PACKET_STRING_LENGTH;
     }
 
     public static int clampInt(int value, int min, int max) {
@@ -101,11 +104,11 @@ public final class ServerPacketGuards {
     }
 
     public static int clampPageIndex(int page) {
-        return clampInt(page, 0, Math.max(0, ConfigLoader.maxContractPageIndex));
+        return clampInt(page, 0, MAX_CONTRACT_PAGE_INDEX);
     }
 
     public static int clampContractPageSize(int pageSize) {
-        return clampInt(pageSize, 1, Math.max(1, ConfigLoader.maxContractPageSize));
+        return clampInt(pageSize, 1, MAX_CONTRACT_PAGE_SIZE);
     }
 
     public static boolean isValidSlot(int slotId, int minSlot, int maxSlot) {
@@ -113,27 +116,24 @@ public final class ServerPacketGuards {
     }
 
     /**
-     * Validates a storage packet slot index against {@link ConfigLoader#maxStorageSlotIndex}.
+     * Validates a storage packet slot index against {@link #MAX_STORAGE_SLOT_INDEX}.
      * When {@code allowRefreshSentinel} is true, {@code -1} is accepted as the full-refresh request sentinel.
      */
     public static boolean isValidStorageSlot(int slotId, boolean allowRefreshSentinel) {
         if (allowRefreshSentinel && slotId == -1) {
             return true;
         }
-        return isValidSlot(slotId, 0, Math.max(0, ConfigLoader.maxStorageSlotIndex));
+        return isValidSlot(slotId, 0, MAX_STORAGE_SLOT_INDEX);
     }
 
-    /** True when {@code count} is positive and at most {@link ConfigLoader#maxItemTransferCount}. */
+    /** True when {@code count} is positive and at most {@link #MAX_ITEM_TRANSFER_COUNT}. */
     public static boolean isValidItemCount(int count) {
-        return count > 0 && count <= Math.max(1, ConfigLoader.maxItemTransferCount);
+        return count > 0 && count <= MAX_ITEM_TRANSFER_COUNT;
     }
 
-    /** True when {@code amount} is finite, non-negative, and at most {@link ConfigLoader#maxBidAmount}. */
+    /** True when {@code amount} is finite, non-negative, and at most {@link #MAX_BID_AMOUNT}. */
     public static boolean isValidBidAmount(float amount) {
-        float cap = Float.isFinite(ConfigLoader.maxBidAmount) && ConfigLoader.maxBidAmount > 0f
-                ? ConfigLoader.maxBidAmount
-                : 1.0f;
-        return Float.isFinite(amount) && amount >= 0.0f && amount <= cap;
+        return Float.isFinite(amount) && amount >= 0.0f && amount <= MAX_BID_AMOUNT;
     }
 
     /**

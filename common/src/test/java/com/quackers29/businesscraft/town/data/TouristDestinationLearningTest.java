@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.testutil.BareWorld;
@@ -29,9 +30,7 @@ class TouristDestinationLearningTest {
     private static final UUID ANY_TOWN = new UUID(0, 0);
 
     private int savedMinPayout;
-    private double savedPassWeight;
     private double savedMaxShare;
-    private double savedMinScore;
     private TownManager manager;
     private BareWorld.BareLevel level;
     private Town origin;
@@ -45,14 +44,10 @@ class TouristDestinationLearningTest {
 
     @BeforeEach
     void setUp() {
-        savedMinPayout = ConfigLoader.minPayoutDistance;
-        savedPassWeight = ConfigLoader.touristAutoPassReachWeight;
-        savedMaxShare = ConfigLoader.touristAutoMaxLearnedShare;
-        savedMinScore = ConfigLoader.touristAutoMinScoreForLearning;
-        ConfigLoader.minPayoutDistance = 100;
-        ConfigLoader.touristAutoPassReachWeight = 0.5;
-        ConfigLoader.touristAutoMaxLearnedShare = 1.0;
-        ConfigLoader.touristAutoMinScoreForLearning = 1.0;
+        savedMinPayout = EconomyConfig.get().minPayoutDistance;
+        savedMaxShare = TouristConfig.get().autoMaxLearnedShare;
+        EconomyConfig.get().minPayoutDistance = 100;
+        TouristConfig.get().autoMaxLearnedShare = 1.0;
 
         level = BareWorld.level(null);
         manager = TownManager.createHeadless();
@@ -66,10 +61,8 @@ class TouristDestinationLearningTest {
     @AfterEach
     void tearDown() {
         TownManager.clearInstances();
-        ConfigLoader.minPayoutDistance = savedMinPayout;
-        ConfigLoader.touristAutoPassReachWeight = savedPassWeight;
-        ConfigLoader.touristAutoMaxLearnedShare = savedMaxShare;
-        ConfigLoader.touristAutoMinScoreForLearning = savedMinScore;
+        EconomyConfig.get().minPayoutDistance = savedMinPayout;
+        TouristConfig.get().autoMaxLearnedShare = savedMaxShare;
     }
 
     private Town town(String name, int x) {
@@ -106,7 +99,7 @@ class TouristDestinationLearningTest {
     @Test
     void passingGivesPartialCreditAndExpiryTakesItAway() {
         TouristDestinationLearning.onPassedStop(level, platform, destination.getId());
-        assertEquals(0.5, score(destination.getId()), 1e-6);
+        assertEquals(0.35, score(destination.getId()), 1e-6);
 
         TouristDestinationLearning.onArrival(level, platform, destination.getId(), 100, 100);
         double before = score(destination.getId());
@@ -176,7 +169,7 @@ class TouristDestinationLearningTest {
 
     @Test
     void halfLifeMinutesConvertToTicksWithAOneMinuteFloor() {
-        assertEquals(12_000, TouristDestinationLearning.halfLifeMinutesToTicks(10));
-        assertEquals(1_200, TouristDestinationLearning.halfLifeMinutesToTicks(0));
+        assertEquals(12_000, TouristConfig.halfLifeMinutesToTicks(10));
+        assertEquals(1_200, TouristConfig.halfLifeMinutesToTicks(0));
     }
 }

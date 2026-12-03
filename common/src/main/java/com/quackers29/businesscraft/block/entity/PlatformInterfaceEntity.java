@@ -1,9 +1,9 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.config.PlatformConfig;
 import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.PlatformInterfaceBlock;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformLamp;
 import com.quackers29.businesscraft.platform.PlatformPlacement;
@@ -33,6 +33,8 @@ import java.util.UUID;
  * enabled flag, and destination allow-list. This block only remembers which town and which platform.
  */
 public class PlatformInterfaceEntity extends BlockEntity {
+    private static final double INACTIVE_NOTICE_RADIUS = 32.0;
+
     public static final String REASON_TOWN_GONE = "businesscraft.platform_interface.town_gone";
     public static final String REASON_AT_CAP = "businesscraft.platform_interface.at_cap";
     public static final String REASON_DUPLICATE = "businesscraft.platform_interface.duplicate_owner";
@@ -163,7 +165,7 @@ public class PlatformInterfaceEntity extends BlockEntity {
                 com.quackers29.businesscraft.platform.PlatformPlacement.message(reasonKey));
         Vec3 centre = Vec3.atCenterOf(getBlockPos());
         for (ServerPlayer player : server.players()) {
-            double notice = com.quackers29.businesscraft.config.ConfigLoader.platformNoticeRadius;
+            double notice = INACTIVE_NOTICE_RADIUS;
             if (player.distanceToSqr(centre) <= notice * notice) {
                 player.displayClientMessage(message, false);
             }
@@ -253,13 +255,13 @@ public class PlatformInterfaceEntity extends BlockEntity {
         PlatformManager platforms = town == null ? null : town.getPlatformManager();
         return platforms != checkedPlatforms
                 || (platforms != null && platforms.getRevision() != checkedRevision)
-                || checkedCap != ConfigLoader.maxPlatformsPerTown;
+                || checkedCap != PlatformConfig.get().maxPerTown;
     }
 
     private void rememberLinkInputs(Town town) {
         checkedPlatforms = town == null ? null : town.getPlatformManager();
         checkedRevision = checkedPlatforms == null ? 0 : checkedPlatforms.getRevision();
-        checkedCap = ConfigLoader.maxPlatformsPerTown;
+        checkedCap = PlatformConfig.get().maxPerTown;
     }
 
     @Override

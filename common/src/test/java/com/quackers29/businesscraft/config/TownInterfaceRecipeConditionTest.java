@@ -31,14 +31,14 @@ class TownInterfaceRecipeConditionTest {
 
     @Test
     void theConditionFollowsTheConfig() {
-        boolean saved = ConfigLoader.craftableTownInterface;
+        boolean saved = GeneralConfig.get().craftableTownInterface;
         try {
-            ConfigLoader.craftableTownInterface = false;
+            GeneralConfig.get().craftableTownInterface = false;
             assertFalse(TownInterfaceRecipeCondition.test());
-            ConfigLoader.craftableTownInterface = true;
+            GeneralConfig.get().craftableTownInterface = true;
             assertTrue(TownInterfaceRecipeCondition.test());
         } finally {
-            ConfigLoader.craftableTownInterface = saved;
+            GeneralConfig.get().craftableTownInterface = saved;
         }
     }
 }

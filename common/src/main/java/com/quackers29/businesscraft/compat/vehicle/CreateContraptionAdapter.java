@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.compat.vehicle;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
 import net.minecraft.world.entity.Entity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,7 +55,7 @@ public final class CreateContraptionAdapter implements VehicleBoardingAdapter {
 
     @Override
     public boolean isEnabled() {
-        return ConfigLoader.enableCreateSeats;
+        return TouristConfig.get().createSeatsEnabled;
     }
 
     @Override

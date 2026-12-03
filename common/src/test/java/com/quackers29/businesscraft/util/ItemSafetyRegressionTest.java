@@ -1,10 +1,10 @@
 package com.quackers29.businesscraft.util;
 
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.testutil.VanillaRegistryExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.block.PlacementRefund;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -148,7 +148,7 @@ class ItemSafetyRegressionTest {
 
     @Test
     void A4_bufferSync_marksTownDirtyWhenSlotsChange() {
-        ConfigLoader.defaultStartingPopulation = Math.max(1, ConfigLoader.defaultStartingPopulation);
+        GeneralConfig.get().defaultStartingPopulation = Math.max(1, GeneralConfig.get().defaultStartingPopulation);
         Town town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Dirty");
         SlotBasedStorage storage = town.getPaymentBoard().getBufferStorageSlots();
         int before = town.getRevision();

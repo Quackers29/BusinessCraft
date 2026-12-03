@@ -1,9 +1,9 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.config.PlatformConfig;
 import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformAreaPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownPlatformDataResponsePacket;
 import com.quackers29.businesscraft.town.data.PlatformManager;
@@ -76,7 +76,7 @@ class PlatformInterfaceLinkTest {
     void atCap_isRejectedWithTheTownIdentified() {
         PlatformPlacement.Decision decision = PlatformPlacement.evaluate(
                 new BlockPos(8, 64, 0),
-                List.of(town(TOWN_A, CENTRE, 50, com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown, List.of())));
+                List.of(town(TOWN_A, CENTRE, 50, PlatformConfig.get().maxPerTown, List.of())));
         assertFalse(decision.accepted());
         assertEquals(PlatformPlacement.Reject.AT_CAP, decision.reject());
         assertEquals(TOWN_A, decision.townId());
@@ -132,12 +132,12 @@ class PlatformInterfaceLinkTest {
         assertNull(manager.addInterfacePlatform(new BlockPos(4, 64, 0)));
         assertNotNull(manager.addInterfacePlatform(new BlockPos(5, 64, 0)));
 
-        while (manager.getPlatformCount() < com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown) {
+        while (manager.getPlatformCount() < PlatformConfig.get().maxPerTown) {
             int i = manager.getPlatformCount();
             assertNotNull(manager.addInterfacePlatform(new BlockPos(i * 5, 70, 0)));
         }
         assertNull(manager.addInterfacePlatform(new BlockPos(200, 64, 0)));
-        assertEquals(com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown, manager.getPlatformCount());
+        assertEquals(PlatformConfig.get().maxPerTown, manager.getPlatformCount());
     }
 
     @Test
@@ -211,7 +211,7 @@ class PlatformInterfaceLinkTest {
 
         assertEquals(PlatformManager.RelinkResult.DUPLICATE, manager.relink(UUID.randomUUID(), pos));
 
-        while (manager.getPlatformCount() < com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown) {
+        while (manager.getPlatformCount() < PlatformConfig.get().maxPerTown) {
             assertNotNull(manager.addInterfacePlatform(new BlockPos(manager.getPlatformCount() * 6, 80, 0)));
         }
         assertEquals(PlatformManager.RelinkResult.AT_CAP,
@@ -267,9 +267,9 @@ class PlatformInterfaceLinkTest {
 
     @Test
     void loadAndSetters_clampRadiusAndSpreadToTheConfiguredMax() {
-        int savedMax = ConfigLoader.maxPlatformSearchRadius;
+        int savedMax = PlatformConfig.get().maxSearchRadius;
         try {
-            ConfigLoader.maxPlatformSearchRadius = 40;
+            PlatformConfig.get().maxSearchRadius = 40;
             CompoundTag tag = new CompoundTag();
             UUID id = UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd");
             tag.putUUID("Id", id);
@@ -307,23 +307,23 @@ class PlatformInterfaceLinkTest {
             assertEquals(40, written.getInt("SearchRadius"));
             assertEquals(40, written.getInt("Spread"));
 
-            ConfigLoader.maxPlatformSearchRadius = 100;
+            PlatformConfig.get().maxSearchRadius = 100;
             Platform remembered = new Platform(id);
             remembered.setSearchRadius(80);
             remembered.setSpread(30);
-            ConfigLoader.maxPlatformSearchRadius = 20;
+            PlatformConfig.get().maxSearchRadius = 20;
             assertEquals(20, remembered.getSearchRadius());
             assertEquals(20, remembered.getSpread());
             assertEquals(20, PlatformCodec.write(remembered).getInt("SearchRadius"));
             assertEquals(20, PlatformCodec.write(remembered).getInt("Spread"));
         } finally {
-            ConfigLoader.maxPlatformSearchRadius = savedMax;
+            PlatformConfig.get().maxSearchRadius = savedMax;
         }
     }
 
     @Test
     void syncPacket_roundTripsEveryField_andClientRestoreClamps() {
-        int savedMax = ConfigLoader.maxPlatformSearchRadius;
+        int savedMax = PlatformConfig.get().maxSearchRadius;
         try {
             UUID platformId = UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc");
             UUID destOff = UUID.fromString("22222222-2222-2222-2222-222222222222");
@@ -366,7 +366,7 @@ class PlatformInterfaceLinkTest {
             assertEquals(55, areaBuf.readInt());
             assertFalse(areaBuf.isReadable());
 
-            ConfigLoader.maxPlatformSearchRadius = 15;
+            PlatformConfig.get().maxSearchRadius = 15;
             TownPlatformDataResponsePacket oversized = new TownPlatformDataResponsePacket(TOWN_A);
             oversized.addPlatform(platformId, "North Gate", true, start, end, Set.of(DEST), 90, 55, interfacePos,
                     DestinationMode.AUTO);
@@ -388,7 +388,7 @@ class PlatformInterfaceLinkTest {
             assertEquals(15, fromDisk.getSearchRadius());
             assertEquals(15, fromDisk.getSpread());
         } finally {
-            ConfigLoader.maxPlatformSearchRadius = savedMax;
+            PlatformConfig.get().maxSearchRadius = savedMax;
         }
     }
 

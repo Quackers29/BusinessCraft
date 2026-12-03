@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.entity;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,14 +32,14 @@ class TouristEntityTest {
 
     @BeforeEach
     void saveConfig() {
-        savedExpiryMinutes = ConfigLoader.touristExpiryMinutes;
-        savedEnableExpiry = ConfigLoader.enableTouristExpiry;
+        savedExpiryMinutes = TouristConfig.get().expiryMinutes;
+        savedEnableExpiry = TouristConfig.get().expiryEnabled;
     }
 
     @AfterEach
     void restoreConfig() {
-        ConfigLoader.touristExpiryMinutes = savedExpiryMinutes;
-        ConfigLoader.enableTouristExpiry = savedEnableExpiry;
+        TouristConfig.get().expiryMinutes = savedExpiryMinutes;
+        TouristConfig.get().expiryEnabled = savedEnableExpiry;
     }
 
     // --- skin tier / level formula pinning (exact bodies from TouristEntity, tested without loading the MC-bound class) ---
@@ -85,24 +85,24 @@ class TouristEntityTest {
     @Test
     void touristExpiryFormula_default120min_is144000ticks() {
         // Hand-computed: 120 * 60 * 20 = 144000
-        ConfigLoader.touristExpiryMinutes = 120;
-        int ticks = (int) (ConfigLoader.touristExpiryMinutes * 60 * 20);
+        TouristConfig.get().expiryMinutes = 120;
+        int ticks = (int) (TouristConfig.get().expiryMinutes * 60 * 20);
         assertEquals(144000, ticks);
     }
 
     @Test
     void touristExpiryFormula_30min_is36000ticks() {
         // Hand-computed: 30 * 60 * 20 = 36000
-        ConfigLoader.touristExpiryMinutes = 30;
-        int ticks = (int) (ConfigLoader.touristExpiryMinutes * 60 * 20);
+        TouristConfig.get().expiryMinutes = 30;
+        int ticks = (int) (TouristConfig.get().expiryMinutes * 60 * 20);
         assertEquals(36000, ticks);
     }
 
     @Test
     void touristExpiryFormula_fractionalMinutes_truncatesTowardZero() {
         // Hand-computed: 1.5 * 60 * 20 = 1800 -> (int)1800
-        ConfigLoader.touristExpiryMinutes = 1.5;
-        int ticks = (int) (ConfigLoader.touristExpiryMinutes * 60 * 20);
+        TouristConfig.get().expiryMinutes = 1.5;
+        int ticks = (int) (TouristConfig.get().expiryMinutes * 60 * 20);
         assertEquals(1800, ticks);
     }
 

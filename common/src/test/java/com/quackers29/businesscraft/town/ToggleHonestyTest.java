@@ -1,11 +1,13 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.config.ResearchConfig;
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.api.RegistryHelper;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.production.UpgradeNode;
@@ -59,10 +61,10 @@ class ToggleHonestyTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        savedResearch = ConfigLoader.researchEnabled;
-        savedProduction = ConfigLoader.productionEnabled;
-        savedDefaultPop = ConfigLoader.defaultStartingPopulation;
-        ConfigLoader.defaultStartingPopulation = 5;
+        savedResearch = ResearchConfig.get().enabled;
+        savedProduction = ProductionConfig.get().enabled;
+        savedDefaultPop = GeneralConfig.get().defaultStartingPopulation;
+        GeneralConfig.get().defaultStartingPopulation = 5;
 
         savedNodes = snapshotUpgradeNodes();
         savedResources = snapshotResources();
@@ -89,9 +91,9 @@ class ToggleHonestyTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        ConfigLoader.researchEnabled = savedResearch;
-        ConfigLoader.productionEnabled = savedProduction;
-        ConfigLoader.defaultStartingPopulation = savedDefaultPop;
+        ResearchConfig.get().enabled = savedResearch;
+        ProductionConfig.get().enabled = savedProduction;
+        GeneralConfig.get().defaultStartingPopulation = savedDefaultPop;
         PlatformAccess.platform = (PlatformHelper) savedPlatform;
         PlatformAccess.registry = (RegistryHelper) savedRegistry;
         restoreUpgradeNodes(savedNodes);
@@ -100,8 +102,8 @@ class ToggleHonestyTest {
 
     @Test
     void researchOff_keepsBasicSettlement_skipsOtherNodes_preservesTourism() {
-        ConfigLoader.researchEnabled = false;
-        ConfigLoader.productionEnabled = false;
+        ResearchConfig.get().enabled = false;
+        ProductionConfig.get().enabled = false;
 
         BiomeRegistry.BiomeKit kit = kit(
                 List.of("basic_settlement", "tourism_basic", "research_basic"),
@@ -129,8 +131,8 @@ class ToggleHonestyTest {
 
     @Test
     void researchOn_unlocksAllStartingNodes() {
-        ConfigLoader.researchEnabled = true;
-        ConfigLoader.productionEnabled = false;
+        ResearchConfig.get().enabled = true;
+        ProductionConfig.get().enabled = false;
 
         BiomeRegistry.BiomeKit kit = kit(
                 List.of("basic_settlement", "tourism_basic", "research_basic"),
@@ -147,8 +149,8 @@ class ToggleHonestyTest {
     void productionOff_skipsResourceGrants_productionOn_addsThem() throws Exception {
         seedResource("food", Items.BREAD);
 
-        ConfigLoader.researchEnabled = false;
-        ConfigLoader.productionEnabled = false;
+        ResearchConfig.get().enabled = false;
+        ProductionConfig.get().enabled = false;
 
         BiomeRegistry.BiomeKit kit = kit(
                 List.of("basic_settlement"),
@@ -159,14 +161,14 @@ class ToggleHonestyTest {
 
         // Fresh town for the on case
         town = new Town(UUID.randomUUID(), TOWN_POS, "ProdOnTown");
-        ConfigLoader.productionEnabled = true;
+        ProductionConfig.get().enabled = true;
         TownManager.applyBiomeKit(town, kit);
         assertEquals(1400, town.getResourceCount("food"));
     }
 
     @Test
     void calculateWants_researchOff_clearsAndNoOps() throws Exception {
-        ConfigLoader.researchEnabled = false;
+        ResearchConfig.get().enabled = false;
 
         // Seed a stale want then ensure calculateWants clears it
         Field wantsField = Town.class.getDeclaredField("wantedResources");

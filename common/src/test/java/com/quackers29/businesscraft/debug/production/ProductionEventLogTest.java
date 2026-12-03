@@ -1,9 +1,9 @@
 package com.quackers29.businesscraft.debug.production;
 
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.production.ProductionRecipe;
 import com.quackers29.businesscraft.production.ProductionRegistry;
@@ -59,8 +59,8 @@ class ProductionEventLogTest {
     @Test
     void toggleOffDoesNotCallTheSupplierOrWrite() throws Exception {
         Path dir = Files.createTempDirectory("bc-log-off");
-        boolean previous = ConfigLoader.productionEventLog;
-        ConfigLoader.productionEventLog = false;
+        boolean previous = ProductionConfig.get().eventLog;
+        ProductionConfig.get().eventLog = false;
         try {
             ProductionEventLog.onServerStarted(dir);
             AtomicBoolean called = new AtomicBoolean();
@@ -71,7 +71,7 @@ class ProductionEventLogTest {
             assertFalse(called.get());
             assertEquals(0, Files.list(dir).count());
         } finally {
-            ConfigLoader.productionEventLog = previous;
+            ProductionConfig.get().eventLog = previous;
         }
     }
 
@@ -115,9 +115,9 @@ class ProductionEventLogTest {
     @Test
     void completionAndStallFireOncePerChange() throws Exception {
         RegistryHelper previous = PlatformAccess.registry;
-        boolean production = ConfigLoader.productionEnabled;
+        boolean production = ProductionConfig.get().enabled;
         PlatformAccess.registry = new SimItems();
-        ConfigLoader.productionEnabled = true;
+        ProductionConfig.get().enabled = true;
         Map<String, ProductionRecipe> recipes = recipes();
         ProductionRecipe cycle = new ProductionRecipe("test_cycle", "Cycle", 1f / 1200f,
                 List.of(), List.of(new ResourceAmount("pop", "1")), List.of());
@@ -148,7 +148,7 @@ class ProductionEventLogTest {
             ProductionEventBus.remove(listener);
             recipes.remove("test_cycle");
             recipes.remove("test_stall");
-            ConfigLoader.productionEnabled = production;
+            ProductionConfig.get().enabled = production;
             PlatformAccess.registry = previous;
         }
     }

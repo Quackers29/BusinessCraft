@@ -9,7 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -40,172 +39,29 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class ConfigLoaderTest {
 
-    // Snapshot of platform + every static ConfigLoader mutates (comprehensive
-    // so that this test does not pollute the rest of the suite).
     private PlatformHelper savedPlatform;
-    private boolean savedEnableCreateSeats, savedEnableMinecarts, savedEnableBoats, savedCraftableTownInterface;
-    private boolean savedEnableTouristExpiry, savedNotifyOnTouristDeparture, savedTouristSystemEnabled;
-    private boolean savedEnableMilestones, savedPlayerTracking, savedTownBoundaryMessages;
-    private boolean savedTradingEnabled, savedProductionEnabled, savedResearchEnabled, savedContractsEnabled;
-    private int savedDefaultStartingPopulation, savedDefaultBorderRadius;
-    private int savedMaxPlatformSearchRadius;
-    private int savedMaxTouristsPerTown;
-    private int savedMinPopForTourists, savedMetersPerEmerald;
-    private int savedDailyTickInterval, savedMinStockPercent, savedExcessStockPercent;
-    private double savedTouristExpiryMinutes, savedMinecartStopThreshold;
-    private double savedContractAuctionDurationMinutes, savedContractCourierAcceptanceMinutes;
-    private double savedContractCourierDeliveryMinutesPerMeter, savedContractSnailMailDeliveryMinutesPerMeter;
-    private String savedCurrencyItem, savedDisplayTimezone;
-    private List<String> savedTownNames;
-    private Map<Integer, List<String>> savedMilestoneRewards;
-
-    private double savedMaxInteractionReach;
-    private int savedAdminPermissionLevel, savedMaxTownNameLength, savedMaxPlatformNameLength;
-    private int savedMaxPacketStringLength, savedMaxContractPageSize, savedMaxContractPageIndex;
-    private int savedMaxStorageSlotIndex, savedMaxItemTransferCount;
-    private float savedMaxBidAmount;
 
     private Path tempDir;
     private Path configFile; // businesscraft.toml inside tempDir
 
     @BeforeEach
     void setUp() throws IOException {
-        // Snapshot platform
         savedPlatform = PlatformAccess.platform;
-
-        // Snapshot every field that loadConfig mutates (order matches source)
-        savedEnableCreateSeats = ConfigLoader.enableCreateSeats;
-        savedEnableBoats = ConfigLoader.enableBoats;
-        savedEnableMinecarts = ConfigLoader.enableMinecarts;
-        savedMaxPlatformSearchRadius = ConfigLoader.maxPlatformSearchRadius;
-        savedMinecartStopThreshold = ConfigLoader.minecartStopThreshold;
-
-        savedTownNames = new ArrayList<>(ConfigLoader.townNames);
-        savedMinPopForTourists = ConfigLoader.minPopForTourists;
-        savedDefaultStartingPopulation = ConfigLoader.defaultStartingPopulation;
-        savedDefaultBorderRadius = ConfigLoader.defaultBorderRadius;
-        savedCraftableTownInterface = ConfigLoader.craftableTownInterface;
-        savedMaxTouristsPerTown = ConfigLoader.maxTouristsPerTown;
-
-        savedTouristExpiryMinutes = ConfigLoader.touristExpiryMinutes;
-        savedEnableTouristExpiry = ConfigLoader.enableTouristExpiry;
-        savedNotifyOnTouristDeparture = ConfigLoader.notifyOnTouristDeparture;
-
-        savedMetersPerEmerald = ConfigLoader.metersPerEmerald;
-        savedCurrencyItem = ConfigLoader.currencyItem;
-
-        savedEnableMilestones = ConfigLoader.enableMilestones;
-        savedMilestoneRewards = new HashMap<>();
-        for (var e : ConfigLoader.milestoneRewards.entrySet()) {
-            savedMilestoneRewards.put(e.getKey(), new ArrayList<>(e.getValue()));
-        }
-
-        savedPlayerTracking = ConfigLoader.playerTracking;
-        savedTownBoundaryMessages = ConfigLoader.townBoundaryMessages;
-
-        savedTradingEnabled = ConfigLoader.tradingEnabled;
-
-        savedProductionEnabled = ConfigLoader.productionEnabled;
-        savedDailyTickInterval = ConfigLoader.dailyTickInterval;
-        savedMinStockPercent = ConfigLoader.minStockPercent;
-        savedExcessStockPercent = ConfigLoader.excessStockPercent;
-
-        savedContractAuctionDurationMinutes = ConfigLoader.contractAuctionDurationMinutes;
-        savedContractCourierAcceptanceMinutes = ConfigLoader.contractCourierAcceptanceMinutes;
-        savedContractCourierDeliveryMinutesPerMeter = ConfigLoader.contractCourierDeliveryMinutesPerMeter;
-        savedContractSnailMailDeliveryMinutesPerMeter = ConfigLoader.contractSnailMailDeliveryMinutesPerMeter;
-        savedContractsEnabled = ConfigLoader.contractsEnabled;
-
-        savedDisplayTimezone = ConfigLoader.displayTimezone;
-        savedResearchEnabled = ConfigLoader.researchEnabled;
-
-        savedMaxInteractionReach = ConfigLoader.maxInteractionReach;
-        savedAdminPermissionLevel = ConfigLoader.adminPermissionLevel;
-        savedMaxTownNameLength = ConfigLoader.maxTownNameLength;
-        savedMaxPlatformNameLength = ConfigLoader.maxPlatformNameLength;
-        savedMaxPacketStringLength = ConfigLoader.maxPacketStringLength;
-        savedMaxContractPageSize = ConfigLoader.maxContractPageSize;
-        savedMaxContractPageIndex = ConfigLoader.maxContractPageIndex;
-        savedMaxStorageSlotIndex = ConfigLoader.maxStorageSlotIndex;
-        savedMaxItemTransferCount = ConfigLoader.maxItemTransferCount;
-        savedMaxBidAmount = ConfigLoader.maxBidAmount;
-
-        // Fresh temp dir for this test (platform will point here)
         tempDir = Files.createTempDirectory("bc-config-test-");
         configFile = tempDir.resolve("businesscraft.toml");
-
-        // Install stub so loadConfig/saveConfig resolve into our controlled dir
         PlatformAccess.platform = new TestPlatformHelper(tempDir);
-
-        // Ensure clean slate for milestone map in tests that care (loadConfig will
-        // populate from file or default logic; we still restore in tearDown).
-        ConfigLoader.milestoneRewards = new HashMap<>();
+        DomainConfigs.reset();
     }
 
     @AfterEach
-    void tearDown() throws IOException {
-        // Restore platform first
+    void tearDown() {
         PlatformAccess.platform = savedPlatform;
-
-        // Restore every field (reverse order not required)
-        ConfigLoader.enableCreateSeats = savedEnableCreateSeats;
-        ConfigLoader.enableBoats = savedEnableBoats;
-        ConfigLoader.enableMinecarts = savedEnableMinecarts;
-        ConfigLoader.maxPlatformSearchRadius = savedMaxPlatformSearchRadius;
-        ConfigLoader.minecartStopThreshold = savedMinecartStopThreshold;
-
-        ConfigLoader.townNames = new ArrayList<>(savedTownNames);
-        ConfigLoader.minPopForTourists = savedMinPopForTourists;
-        ConfigLoader.defaultStartingPopulation = savedDefaultStartingPopulation;
-        ConfigLoader.defaultBorderRadius = savedDefaultBorderRadius;
-        ConfigLoader.craftableTownInterface = savedCraftableTownInterface;
-        ConfigLoader.maxTouristsPerTown = savedMaxTouristsPerTown;
-
-        ConfigLoader.touristExpiryMinutes = savedTouristExpiryMinutes;
-        ConfigLoader.enableTouristExpiry = savedEnableTouristExpiry;
-        ConfigLoader.notifyOnTouristDeparture = savedNotifyOnTouristDeparture;
-
-        ConfigLoader.metersPerEmerald = savedMetersPerEmerald;
-        ConfigLoader.currencyItem = savedCurrencyItem;
-
-        ConfigLoader.enableMilestones = savedEnableMilestones;
-        ConfigLoader.milestoneRewards = savedMilestoneRewards;
-
-        ConfigLoader.playerTracking = savedPlayerTracking;
-        ConfigLoader.townBoundaryMessages = savedTownBoundaryMessages;
-
-        ConfigLoader.tradingEnabled = savedTradingEnabled;
-
-        ConfigLoader.productionEnabled = savedProductionEnabled;
-        ConfigLoader.dailyTickInterval = savedDailyTickInterval;
-        ConfigLoader.minStockPercent = savedMinStockPercent;
-        ConfigLoader.excessStockPercent = savedExcessStockPercent;
-
-        ConfigLoader.contractAuctionDurationMinutes = savedContractAuctionDurationMinutes;
-        ConfigLoader.contractCourierAcceptanceMinutes = savedContractCourierAcceptanceMinutes;
-        ConfigLoader.contractCourierDeliveryMinutesPerMeter = savedContractCourierDeliveryMinutesPerMeter;
-        ConfigLoader.contractSnailMailDeliveryMinutesPerMeter = savedContractSnailMailDeliveryMinutesPerMeter;
-        ConfigLoader.contractsEnabled = savedContractsEnabled;
-
-        ConfigLoader.displayTimezone = savedDisplayTimezone;
-        ConfigLoader.researchEnabled = savedResearchEnabled;
-
-        ConfigLoader.maxInteractionReach = savedMaxInteractionReach;
-        ConfigLoader.adminPermissionLevel = savedAdminPermissionLevel;
-        ConfigLoader.maxTownNameLength = savedMaxTownNameLength;
-        ConfigLoader.maxPlatformNameLength = savedMaxPlatformNameLength;
-        ConfigLoader.maxPacketStringLength = savedMaxPacketStringLength;
-        ConfigLoader.maxContractPageSize = savedMaxContractPageSize;
-        ConfigLoader.maxContractPageIndex = savedMaxContractPageIndex;
-        ConfigLoader.maxStorageSlotIndex = savedMaxStorageSlotIndex;
-        ConfigLoader.maxItemTransferCount = savedMaxItemTransferCount;
-        ConfigLoader.maxBidAmount = savedMaxBidAmount;
-
-        // Best-effort cleanup of temp test dir
+        DomainConfigs.reset();
         try {
-            if (configFile != null) Files.deleteIfExists(configFile);
+            Files.deleteIfExists(configFile);
             Files.deleteIfExists(tempDir);
-        } catch (Exception ignored) {}
+        } catch (IOException ignored) {
+        }
     }
 
     // --- test double for platform (only getConfigDirectory is exercised by ConfigLoader) ---
@@ -228,15 +84,6 @@ class ConfigLoaderTest {
         @Override public String getPlatformName() { return "test"; }
     }
 
-    // --- reflection helper for private static getDefaultTownNames() ---
-
-    @SuppressWarnings("unchecked")
-    private List<String> invokeGetDefaultTownNames() throws Exception {
-        Method m = ConfigLoader.class.getDeclaredMethod("getDefaultTownNames");
-        m.setAccessible(true);
-        return (List<String>) m.invoke(null);
-    }
-
     // --- helpers to write a minimal toml for a test case ---
 
     private void writeToml(String content) throws IOException {
@@ -253,69 +100,59 @@ class ConfigLoaderTest {
     void defaults_matchDeclaredJavaFieldInitializers() {
         // These are the values that survive when platform is null (caught NPE path)
         // and also the getOrElse fallbacks. Must match source + shipped toml.
-        assertTrue(ConfigLoader.enableCreateSeats);
-        assertTrue(ConfigLoader.enableBoats);
-        assertTrue(ConfigLoader.enableMinecarts);
-        assertEquals(0.001, ConfigLoader.minecartStopThreshold, 1e-9);
+        assertTrue(TouristConfig.get().createSeatsEnabled);
+        assertTrue(TouristConfig.get().boatsEnabled);
+        assertTrue(TouristConfig.get().minecartsEnabled);
 
-        assertEquals(5, ConfigLoader.minPopForTourists);
-        assertEquals(5, ConfigLoader.defaultStartingPopulation);
-        assertEquals(10, ConfigLoader.defaultBorderRadius);
-        assertEquals(100, ConfigLoader.maxPlatformSearchRadius);
-        assertTrue(ConfigLoader.craftableTownInterface);
-        assertEquals(1000, ConfigLoader.maxTouristsPerTown);
+        assertEquals(5, TouristConfig.get().minPopulation);
+        assertEquals(5, GeneralConfig.get().defaultStartingPopulation);
+        assertEquals(10, GeneralConfig.get().defaultBorderRadius);
+        assertEquals(100, PlatformConfig.get().maxSearchRadius);
+        assertTrue(GeneralConfig.get().craftableTownInterface);
+        assertEquals(1000, TouristConfig.get().maxPerTown);
 
-        assertEquals(120.0, ConfigLoader.touristExpiryMinutes, 1e-9);
-        assertTrue(ConfigLoader.enableTouristExpiry);
-        assertTrue(ConfigLoader.notifyOnTouristDeparture);
+        assertEquals(120.0, TouristConfig.get().expiryMinutes, 1e-9);
+        assertTrue(TouristConfig.get().expiryEnabled);
+        assertTrue(TouristConfig.get().notifyOnDeparture);
 
-        assertEquals(100, ConfigLoader.metersPerEmerald);
-        assertEquals("minecraft:emerald", ConfigLoader.currencyItem);
+        assertEquals(100, EconomyConfig.get().metersPerEmerald);
+        assertEquals("minecraft:emerald", EconomyConfig.get().currencyItem);
 
-        assertTrue(ConfigLoader.enableMilestones);
+        assertTrue(EconomyConfig.get().milestonesEnabled);
         // NOTE: when the very first class load hits the null-platform NPE path (caught),
         // loadMilestoneRewards is never reached and the map stays at its Java init (empty).
         // The default (1000 -> apple, 5000 -> bread) only appears after a *successful* loadConfig that
         // parsed a toml (see loadConfig_noTomlInDir... and the empty-rewards tests).
-        assertTrue(ConfigLoader.milestoneRewards.isEmpty()
-                || (ConfigLoader.milestoneRewards.containsKey(1000)
-                && ConfigLoader.milestoneRewards.containsKey(5000)));
+        assertTrue(EconomyConfig.get().milestoneRewards.isEmpty()
+                || (EconomyConfig.get().milestoneRewards.containsKey(1000)
+                && EconomyConfig.get().milestoneRewards.containsKey(5000)));
 
-        assertTrue(ConfigLoader.playerTracking);
-        assertTrue(ConfigLoader.townBoundaryMessages);
+        assertTrue(GeneralConfig.get().townBoundaryMessages);
 
-        assertFalse(ConfigLoader.tradingEnabled);
+        assertFalse(EconomyConfig.get().tradingEnabled);
 
-        assertFalse(ConfigLoader.productionEnabled);
-        assertEquals(24000, ConfigLoader.dailyTickInterval);
-        assertEquals(60, ConfigLoader.minStockPercent);
-        assertEquals(80, ConfigLoader.excessStockPercent);
+        assertFalse(ProductionConfig.get().enabled);
+        assertEquals(24000, ProductionConfig.get().dailyTickInterval);
+        assertEquals(60, ProductionConfig.get().minStockPercent);
+        assertEquals(80, ProductionConfig.get().excessStockPercent);
 
-        assertEquals(1.0, ConfigLoader.contractAuctionDurationMinutes, 1e-9);
-        assertEquals(2.0, ConfigLoader.contractCourierAcceptanceMinutes, 1e-9);
-        assertEquals(0.05, ConfigLoader.contractCourierDeliveryMinutesPerMeter, 1e-9);
-        assertEquals(0.1, ConfigLoader.contractSnailMailDeliveryMinutesPerMeter, 1e-9);
-        assertFalse(ConfigLoader.contractsEnabled);
+        assertEquals(1.0, ContractConfig.get().auctionDurationMinutes, 1e-9);
+        assertEquals(2.0, ContractConfig.get().courierAcceptanceMinutes, 1e-9);
+        assertEquals(0.05, ContractConfig.get().courierDeliveryMinutesPerMeter, 1e-9);
+        assertEquals(0.1, ContractConfig.get().snailMailDeliveryMinutesPerMeter, 1e-9);
+        assertFalse(ContractConfig.get().enabled);
 
-        assertEquals("UTC", ConfigLoader.displayTimezone);
-        assertFalse(ConfigLoader.researchEnabled);
-        assertTrue(ConfigLoader.touristSystemEnabled);
+        assertEquals("UTC", GeneralConfig.get().displayTimezone);
+        assertFalse(ResearchConfig.get().enabled);
+        assertTrue(TouristConfig.get().enabled);
 
-        assertEquals(8.0, ConfigLoader.maxInteractionReach, 1e-9);
-        assertEquals(2, ConfigLoader.adminPermissionLevel);
-        assertEquals(30, ConfigLoader.maxTownNameLength);
-        assertEquals(32, ConfigLoader.maxPlatformNameLength);
-        assertEquals(128, ConfigLoader.maxPacketStringLength);
-        assertEquals(100, ConfigLoader.maxContractPageSize);
-        assertEquals(10000, ConfigLoader.maxContractPageIndex);
-        assertEquals(64, ConfigLoader.maxStorageSlotIndex);
-        assertEquals(64, ConfigLoader.maxItemTransferCount);
-        assertEquals(1_000_000.0f, ConfigLoader.maxBidAmount, 1e-3f);
+        assertEquals(8.0, NetworkConfig.get().maxInteractionReach, 1e-9);
+        assertEquals(2, NetworkConfig.get().adminPermissionLevel);
     }
 
     @Test
-    void getDefaultTownNames_returnsExactlyTheFourteenThemedNames_viaReflection() throws Exception {
-        List<String> names = invokeGetDefaultTownNames();
+    void defaultTownNames_returnsExactlyTheFourteenThemedNames() {
+        List<String> names = GeneralConfig.defaultTownNames();
         assertEquals(14, names.size());
         assertEquals("Riverside", names.get(0));
         assertEquals("Greystone", names.get(13));
@@ -341,7 +178,6 @@ class ConfigLoaderTest {
             [vehicles]
             enableCreateSeats = false
             enableBoats = false
-            minecartStopThreshold = 0.042
 
             [tourists]
             enabled = false
@@ -369,37 +205,31 @@ class ConfigLoaderTest {
 
         ConfigLoader.loadConfig();
 
-        assertEquals(12, ConfigLoader.defaultStartingPopulation);
-        assertEquals(40, ConfigLoader.maxPlatformSearchRadius);
-        assertEquals(1, ConfigLoader.platformRadiusStep);
-        assertEquals(5, ConfigLoader.platformRadiusStepFast);
-        assertEquals(20, ConfigLoader.contractPageSize);
-        assertEquals(50, ConfigLoader.contractHistoryLimit);
-        assertEquals(2, ConfigLoader.contractVisibleBids);
-        assertTrue(ConfigLoader.craftableTownInterface);
-        assertEquals(List.of("Alpha", "Beta"), ConfigLoader.townNames);
+        assertEquals(12, GeneralConfig.get().defaultStartingPopulation);
+        assertEquals(40, PlatformConfig.get().maxSearchRadius);
+        assertTrue(GeneralConfig.get().craftableTownInterface);
+        assertEquals(List.of("Alpha", "Beta"), GeneralConfig.get().townNames);
 
-        assertFalse(ConfigLoader.enableCreateSeats);
-        assertFalse(ConfigLoader.enableBoats);
-        assertEquals(0.042, ConfigLoader.minecartStopThreshold, 1e-9);
+        assertFalse(TouristConfig.get().createSeatsEnabled);
+        assertFalse(TouristConfig.get().boatsEnabled);
 
-        assertFalse(ConfigLoader.touristSystemEnabled);
-        assertEquals(8, ConfigLoader.minPopForTourists);
-        assertEquals(45.5, ConfigLoader.touristExpiryMinutes, 1e-9);
-        assertFalse(ConfigLoader.enableTouristExpiry);
+        assertFalse(TouristConfig.get().enabled);
+        assertEquals(8, TouristConfig.get().minPopulation);
+        assertEquals(45.5, TouristConfig.get().expiryMinutes, 1e-9);
+        assertFalse(TouristConfig.get().expiryEnabled);
 
-        assertEquals(125, ConfigLoader.metersPerEmerald);
-        assertEquals("minecraft:diamond", ConfigLoader.currencyItem);
+        assertEquals(125, EconomyConfig.get().metersPerEmerald);
+        assertEquals("minecraft:diamond", EconomyConfig.get().currencyItem);
 
-        assertFalse(ConfigLoader.enableMilestones);
+        assertFalse(EconomyConfig.get().milestonesEnabled);
 
-        assertEquals(3.5, ConfigLoader.contractAuctionDurationMinutes, 1e-9);
-        assertEquals(4.0, ConfigLoader.contractCourierAcceptanceMinutes, 1e-9);
-        assertEquals(0.25, ConfigLoader.contractCourierDeliveryMinutesPerMeter, 1e-9);
-        assertEquals(0.5, ConfigLoader.contractSnailMailDeliveryMinutesPerMeter, 1e-9);
-        assertFalse(ConfigLoader.contractsEnabled);
+        assertEquals(3.5, ContractConfig.get().auctionDurationMinutes, 1e-9);
+        assertEquals(4.0, ContractConfig.get().courierAcceptanceMinutes, 1e-9);
+        assertEquals(0.25, ContractConfig.get().courierDeliveryMinutesPerMeter, 1e-9);
+        assertEquals(0.5, ContractConfig.get().snailMailDeliveryMinutesPerMeter, 1e-9);
+        assertFalse(ContractConfig.get().enabled);
 
-        assertEquals("America/New_York", ConfigLoader.displayTimezone);
+        assertEquals("America/New_York", GeneralConfig.get().displayTimezone);
     }
 
     @Test
@@ -421,10 +251,10 @@ class ConfigLoaderTest {
 
         ConfigLoader.loadConfig();
 
-        assertTrue(ConfigLoader.enableMilestones);
-        assertEquals(2, ConfigLoader.milestoneRewards.size());
-        assertEquals(List.of("minecraft:apple:1"), ConfigLoader.milestoneRewards.get(1000));
-        assertEquals(List.of("minecraft:bread:1"), ConfigLoader.milestoneRewards.get(5000));
+        assertTrue(EconomyConfig.get().milestonesEnabled);
+        assertEquals(2, EconomyConfig.get().milestoneRewards.size());
+        assertEquals(List.of("minecraft:apple:1"), EconomyConfig.get().milestoneRewards.get(1000));
+        assertEquals(List.of("minecraft:bread:1"), EconomyConfig.get().milestoneRewards.get(5000));
     }
 
     @Test
@@ -445,11 +275,11 @@ class ConfigLoaderTest {
 
         ConfigLoader.loadConfig();
 
-        assertEquals(2, ConfigLoader.milestoneRewards.size());
-        assertEquals(List.of("minecraft:emerald:1"), ConfigLoader.milestoneRewards.get(50));
+        assertEquals(2, EconomyConfig.get().milestoneRewards.size());
+        assertEquals(List.of("minecraft:emerald:1"), EconomyConfig.get().milestoneRewards.get(50));
         assertEquals(List.of("minecraft:gold_ingot:2", "minecraft:iron_ingot:4"),
-                ConfigLoader.milestoneRewards.get(200));
-        assertFalse(ConfigLoader.milestoneRewards.containsKey(0));
+                EconomyConfig.get().milestoneRewards.get(200));
+        assertFalse(EconomyConfig.get().milestoneRewards.containsKey(0));
     }
 
     @Test
@@ -471,7 +301,7 @@ class ConfigLoaderTest {
 
         ConfigLoader.loadConfig();
 
-        assertTrue(ConfigLoader.milestoneRewards.isEmpty(),
+        assertTrue(EconomyConfig.get().milestoneRewards.isEmpty(),
                 "All-invalid rewards list must leave map empty (no default inserted)");
     }
 
@@ -484,8 +314,8 @@ class ConfigLoaderTest {
 
         ConfigLoader.loadConfig();
 
-        assertNotNull(ConfigLoader.townNames);
-        assertTrue(ConfigLoader.townNames.isEmpty());
+        assertNotNull(GeneralConfig.get().townNames);
+        assertTrue(GeneralConfig.get().townNames.isEmpty());
         // The two getRandomTownName sites both return "DefaultTown" when empty.
         // We don't call them here (they are in MC classes), but the loader state is pinned.
     }
@@ -506,9 +336,9 @@ class ConfigLoaderTest {
         ConfigLoader.loadConfig();
 
 
-        assertEquals(12000, ConfigLoader.dailyTickInterval);
-        assertEquals(40, ConfigLoader.minStockPercent);
-        assertEquals(90, ConfigLoader.excessStockPercent);
+        assertEquals(12000, ProductionConfig.get().dailyTickInterval);
+        assertEquals(40, ProductionConfig.get().minStockPercent);
+        assertEquals(90, ProductionConfig.get().excessStockPercent);
     }
 
     @Test
@@ -521,17 +351,12 @@ class ConfigLoaderTest {
         ConfigLoader.loadConfig();
 
         // After copy, the values must match the shipped defaults (identical to Java inits)
-        assertEquals(5, ConfigLoader.defaultStartingPopulation);
-        assertEquals(10, ConfigLoader.defaultBorderRadius);
-        assertEquals(100, ConfigLoader.maxPlatformSearchRadius);
-        assertEquals(1, ConfigLoader.platformRadiusStep);
-        assertEquals(5, ConfigLoader.platformRadiusStepFast);
-        assertEquals(20, ConfigLoader.contractPageSize);
-        assertEquals(50, ConfigLoader.contractHistoryLimit);
-        assertEquals(2, ConfigLoader.contractVisibleBids);
-        assertEquals(100, ConfigLoader.metersPerEmerald);
-        assertTrue(ConfigLoader.milestoneRewards.containsKey(1000));
-        assertTrue(ConfigLoader.milestoneRewards.containsKey(5000));
+        assertEquals(5, GeneralConfig.get().defaultStartingPopulation);
+        assertEquals(10, GeneralConfig.get().defaultBorderRadius);
+        assertEquals(100, PlatformConfig.get().maxSearchRadius);
+        assertEquals(100, EconomyConfig.get().metersPerEmerald);
+        assertTrue(EconomyConfig.get().milestoneRewards.containsKey(1000));
+        assertTrue(EconomyConfig.get().milestoneRewards.containsKey(5000));
     }
 
     // --- saveConfig roundtrip (write then re-load) ---
@@ -539,38 +364,32 @@ class ConfigLoaderTest {
     @Test
     void saveConfig_thenLoadConfig_roundtripsScalarsAndMilestones() throws IOException {
         // Start from known state
-        ConfigLoader.metersPerEmerald = 77;
-        ConfigLoader.defaultStartingPopulation = 9;
-        ConfigLoader.defaultBorderRadius = 75;
-        ConfigLoader.maxPlatformSearchRadius = 60;
-        ConfigLoader.contractPageSize = 12;
-        ConfigLoader.platformRadiusStepFast = 8;
-        ConfigLoader.milestoneRewards = new HashMap<>();
-        ConfigLoader.milestoneRewards.put(25, List.of("minecraft:emerald:3"));
+        EconomyConfig.get().metersPerEmerald = 77;
+        GeneralConfig.get().defaultStartingPopulation = 9;
+        GeneralConfig.get().defaultBorderRadius = 75;
+        PlatformConfig.get().maxSearchRadius = 60;
+        EconomyConfig.get().milestoneRewards = new HashMap<>();
+        EconomyConfig.get().milestoneRewards.put(25, List.of("minecraft:emerald:3"));
 
         ConfigLoader.saveConfig();
         assertTrue(Files.exists(configFile), "saveConfig must have written the file");
 
         // Mutate in memory, then reload should restore what was saved
-        ConfigLoader.metersPerEmerald = 999;
-        ConfigLoader.defaultStartingPopulation = 1;
-        ConfigLoader.defaultBorderRadius = 1;
-        ConfigLoader.maxPlatformSearchRadius = 1;
-        ConfigLoader.contractPageSize = 1;
-        ConfigLoader.platformRadiusStepFast = 1;
-        ConfigLoader.milestoneRewards = new HashMap<>();
+        EconomyConfig.get().metersPerEmerald = 999;
+        GeneralConfig.get().defaultStartingPopulation = 1;
+        GeneralConfig.get().defaultBorderRadius = 1;
+        PlatformConfig.get().maxSearchRadius = 1;
+        EconomyConfig.get().milestoneRewards = new HashMap<>();
 
         ConfigLoader.loadConfig();
 
-        assertEquals(77, ConfigLoader.metersPerEmerald);
-        assertEquals(9, ConfigLoader.defaultStartingPopulation);
-        assertEquals(75, ConfigLoader.defaultBorderRadius);
-        assertEquals(60, ConfigLoader.maxPlatformSearchRadius);
-        assertEquals(12, ConfigLoader.contractPageSize);
-        assertEquals(8, ConfigLoader.platformRadiusStepFast);
+        assertEquals(77, EconomyConfig.get().metersPerEmerald);
+        assertEquals(9, GeneralConfig.get().defaultStartingPopulation);
+        assertEquals(75, GeneralConfig.get().defaultBorderRadius);
+        assertEquals(60, PlatformConfig.get().maxSearchRadius);
         assertTrue(Files.readString(configFile).contains("Highest search radius a platform may use"));
-        assertEquals(1, ConfigLoader.milestoneRewards.size());
-        assertEquals(List.of("minecraft:emerald:3"), ConfigLoader.milestoneRewards.get(25));
+        assertEquals(1, EconomyConfig.get().milestoneRewards.size());
+        assertEquals(List.of("minecraft:emerald:3"), EconomyConfig.get().milestoneRewards.get(25));
     }
 
     // --- ConfigurationService pure validation (no watcher side effects exercised) ---
@@ -606,10 +425,10 @@ class ConfigLoaderTest {
             autoRideOnMaxSkips = 0
             """);
         ConfigLoader.loadConfig();
-        assertEquals(0.45, ConfigLoader.touristAutoRideOnBaseChance, 1e-9);
-        assertEquals(0.35, ConfigLoader.touristAutoRandomness, 1e-9);
-        assertEquals(0.75, ConfigLoader.touristAutoDistanceBias, 1e-9);
-        assertEquals(4, ConfigLoader.touristAutoRideOnMaxSkips);
+        assertEquals(0.45, TouristConfig.get().autoRideOnBaseChance, 1e-9);
+        assertEquals(0.35, TouristConfig.get().autoRandomness, 1e-9);
+        assertEquals(0.75, TouristConfig.get().autoDistanceBias, 1e-9);
+        assertEquals(4, TouristConfig.get().autoRideOnMaxSkips);
     }
 
     @Test
@@ -617,27 +436,48 @@ class ConfigLoaderTest {
         writeToml("""
             [network]
             maxInteractionReach = 12.5
-            adminPermissionLevel = 3
-            maxTownNameLength = 40
-            maxPlatformNameLength = 48
-            maxPacketStringLength = 256
-            maxContractPageSize = 50
-            maxContractPageIndex = 500
-            maxStorageSlotIndex = 36
-            maxItemTransferCount = 32
-            maxBidAmount = 250000.0
+            adminPermissionLevel = 9
             """);
         ConfigLoader.loadConfig();
-        assertEquals(12.5, ConfigLoader.maxInteractionReach, 1e-9);
-        assertEquals(3, ConfigLoader.adminPermissionLevel);
-        assertEquals(40, ConfigLoader.maxTownNameLength);
-        assertEquals(48, ConfigLoader.maxPlatformNameLength);
-        assertEquals(256, ConfigLoader.maxPacketStringLength);
-        assertEquals(50, ConfigLoader.maxContractPageSize);
-        assertEquals(500, ConfigLoader.maxContractPageIndex);
-        assertEquals(36, ConfigLoader.maxStorageSlotIndex);
-        assertEquals(32, ConfigLoader.maxItemTransferCount);
-        assertEquals(250_000.0f, ConfigLoader.maxBidAmount, 1e-3f);
+        assertEquals(12.5, NetworkConfig.get().maxInteractionReach, 1e-9);
+        assertEquals(4, NetworkConfig.get().adminPermissionLevel);
+    }
+
+    @Test
+    void wronglyTypedValuesFallBackWithoutAbortingTheLoad() throws IOException {
+        writeToml("""
+            [general]
+            defaultStartingPopulation = "many"
+            craftableTownInterface = 3
+            [network]
+            maxInteractionReach = 11.0
+            """);
+        ConfigLoader.loadConfig();
+        assertEquals(5, GeneralConfig.get().defaultStartingPopulation);
+        assertTrue(GeneralConfig.get().craftableTownInterface);
+        assertEquals(11.0, NetworkConfig.get().maxInteractionReach, 1e-9);
+    }
+
+    @Test
+    void anUnreadableFileKeepsTheSettingsInForce() throws IOException {
+        writeToml("[general]\ndefaultStartingPopulation = 12\n");
+        ConfigLoader.loadConfig();
+
+        writeToml("[general\nthis is not toml");
+        ConfigLoader.loadConfig();
+
+        assertEquals(12, GeneralConfig.get().defaultStartingPopulation);
+    }
+
+    @Test
+    void aKeyRemovedFromTheFileReturnsToItsDefaultOnReload() throws IOException {
+        writeToml("[general]\ndefaultStartingPopulation = 12\n");
+        ConfigLoader.loadConfig();
+
+        writeToml("[general]\n");
+        ConfigLoader.loadConfig();
+
+        assertEquals(5, GeneralConfig.get().defaultStartingPopulation);
     }
 
     @Test
@@ -677,8 +517,6 @@ class ConfigLoaderTest {
     @Test
     void integerTomlValuesAreAcceptedForDoubleKeys() throws IOException {
         Files.writeString(configFile, """
-                [vehicles]
-                minecartStopThreshold = 1
                 [tourists]
                 touristExpiryMinutes = 60
                 [economy]
@@ -690,20 +528,19 @@ class ConfigLoaderTest {
                 courierDeliveryMinutesPerMeter = 5
                 snailMailDeliveryMinutesPerMeter = 6
                 [network]
-                maxItemTransferCount = 33
+                maxInteractionReach = 9
                 """);
 
         ConfigLoader.loadConfig();
 
-        assertEquals(1.0, ConfigLoader.minecartStopThreshold);
-        assertEquals(60.0, ConfigLoader.touristExpiryMinutes);
-        assertEquals(2.0, ConfigLoader.payoutCurveExponent);
-        assertEquals(12.0, ConfigLoader.payoutEmeraldsPerTouristAtReference);
-        assertEquals(3.0, ConfigLoader.contractAuctionDurationMinutes);
-        assertEquals(4.0, ConfigLoader.contractCourierAcceptanceMinutes);
-        assertEquals(5.0, ConfigLoader.contractCourierDeliveryMinutesPerMeter);
-        assertEquals(6.0, ConfigLoader.contractSnailMailDeliveryMinutesPerMeter);
-        assertEquals(33, ConfigLoader.maxItemTransferCount, "keys after the doubles are still read");
+        assertEquals(60.0, TouristConfig.get().expiryMinutes);
+        assertEquals(2.0, EconomyConfig.get().payoutCurveExponent);
+        assertEquals(12.0, EconomyConfig.get().payoutEmeraldsPerTouristAtReference);
+        assertEquals(3.0, ContractConfig.get().auctionDurationMinutes);
+        assertEquals(4.0, ContractConfig.get().courierAcceptanceMinutes);
+        assertEquals(5.0, ContractConfig.get().courierDeliveryMinutesPerMeter);
+        assertEquals(6.0, ContractConfig.get().snailMailDeliveryMinutesPerMeter);
+        assertEquals(9.0, NetworkConfig.get().maxInteractionReach, "keys after the doubles are still read");
     }
 
     @Test
@@ -714,8 +551,8 @@ class ConfigLoaderTest {
 
             ConfigLoader.loadConfig();
 
-            assertEquals(100, ConfigLoader.metersPerEmerald);
-            assertEquals(24000, ConfigLoader.dailyTickInterval);
+            assertEquals(100, EconomyConfig.get().metersPerEmerald);
+            assertEquals(24000, ProductionConfig.get().dailyTickInterval);
         }
     }
 
@@ -723,7 +560,7 @@ class ConfigLoaderTest {
     void reloadPublishesNewImmutableMilestoneSnapshot() throws IOException {
         Files.writeString(configFile, "[[milestones.rewards]]\ndistance = 10\nitems = [\"minecraft:bread:1\"]\n");
         ConfigLoader.loadConfig();
-        Map<Integer, List<String>> first = ConfigLoader.milestoneRewards;
+        Map<Integer, List<String>> first = EconomyConfig.get().milestoneRewards;
         assertThrows(UnsupportedOperationException.class, () -> first.put(1, List.of()));
         assertThrows(UnsupportedOperationException.class, () -> first.get(10).add("x"));
 
@@ -731,6 +568,6 @@ class ConfigLoaderTest {
         ConfigLoader.loadConfig();
 
         assertTrue(first.containsKey(10), "an old snapshot is never mutated");
-        assertEquals(java.util.Set.of(20), ConfigLoader.milestoneRewards.keySet());
+        assertEquals(java.util.Set.of(20), EconomyConfig.get().milestoneRewards.keySet());
     }
 }

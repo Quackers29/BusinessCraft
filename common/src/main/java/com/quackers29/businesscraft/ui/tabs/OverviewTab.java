@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.ui.tabs;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
 import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
@@ -57,7 +57,7 @@ public class OverviewTab extends BaseTownTab {
             double totalDist = parentScreen.getCacheManager().getCachedTotalTouristDistance();
             overviewData.put("Tourism:", totalTourists + " visits");
             overviewData.put("Notoriety:", JourneyProgress.formatTownNotoriety(
-                    totalDist, ConfigLoader.notorietyDistances));
+                    totalDist, EconomyConfig.get().notorietyDistances));
 
             String popStr = parentScreen.getCachedPopulation() + " ("
                     + (int) parentScreen.getCacheManager().getCachedPopulationCap() + ")";

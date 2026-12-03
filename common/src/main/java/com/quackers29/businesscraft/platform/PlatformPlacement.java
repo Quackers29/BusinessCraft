@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.config.PlatformConfig;
 import com.quackers29.businesscraft.town.data.PlatformManager;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
@@ -20,10 +20,10 @@ public final class PlatformPlacement {
      */
     public static Component message(String translationKey) {
         if (Reject.AT_CAP.translationKey().equals(translationKey)) {
-            return Component.translatable(translationKey, ConfigLoader.maxPlatformsPerTown);
+            return Component.translatable(translationKey, PlatformConfig.get().maxPerTown);
         }
         if (Reject.TOO_CLOSE.translationKey().equals(translationKey)) {
-            return Component.translatable(translationKey, ConfigLoader.platformMinSeparation);
+            return Component.translatable(translationKey, PlatformConfig.get().minSeparation);
         }
         return Component.translatable(translationKey);
     }
@@ -65,7 +65,7 @@ public final class PlatformPlacement {
         double dx = (double) a.getX() - b.getX();
         double dy = (double) a.getY() - b.getY();
         double dz = (double) a.getZ() - b.getZ();
-        double min = com.quackers29.businesscraft.config.ConfigLoader.platformMinSeparation;
+        double min = PlatformConfig.get().minSeparation;
         return dx * dx + dy * dy + dz * dz < min * min;
     }
 
@@ -91,7 +91,7 @@ public final class PlatformPlacement {
         if (best == null) {
             return new Decision(null, null, Reject.OUTSIDE);
         }
-        if (best.platformCount() >= com.quackers29.businesscraft.config.ConfigLoader.maxPlatformsPerTown) {
+        if (best.platformCount() >= PlatformConfig.get().maxPerTown) {
             return new Decision(best.id(), best.centre(), Reject.AT_CAP);
         }
         if (best.interfacePositions() != null) {

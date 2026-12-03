@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.economy;
 
-import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.config.EconomyConfig;
 
 /**
  * Config-driven tourist fare curve (blocks traveled → emeralds per tourist).
@@ -36,15 +36,15 @@ public final class TouristPaymentCalculator {
         if (distanceBlocks <= 0) {
             return 0;
         }
-        double exponent = ConfigLoader.payoutCurveExponent;
+        double exponent = EconomyConfig.get().payoutCurveExponent;
         if (exponent == 1.0) {
-            return distanceBlocks / (double) ConfigLoader.metersPerEmerald;
+            return distanceBlocks / (double) EconomyConfig.get().metersPerEmerald;
         }
-        double reference = ConfigLoader.payoutReferenceBlocks;
+        double reference = EconomyConfig.get().payoutReferenceBlocks;
         if (reference <= 0) {
             return 0;
         }
         return Math.pow(distanceBlocks / reference, exponent)
-                * ConfigLoader.payoutEmeraldsPerTouristAtReference;
+                * EconomyConfig.get().payoutEmeraldsPerTouristAtReference;
     }
 }

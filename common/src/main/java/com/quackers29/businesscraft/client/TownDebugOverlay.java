@@ -3,7 +3,6 @@ package com.quackers29.businesscraft.client;
 import com.quackers29.businesscraft.api.EventCallbacks;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RenderHelper;
-import com.quackers29.businesscraft.config.ConfigLoader;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.Font;
@@ -13,6 +12,9 @@ import net.minecraft.ChatFormatting;
 import java.util.*;
 
 public class TownDebugOverlay {
+    private static final int REFRESH_TICKS = 20;
+    private static final int SCROLL_STEP = 15;
+
     private static boolean visible = false;
     private static final int BACKGROUND_COLOR = 0x80000000;
     private static final int HEADER_COLOR = 0xFFFFAA00;
@@ -185,7 +187,7 @@ public class TownDebugOverlay {
         if (!visible || maxScroll <= 0 || isScreenOpen()) {
             return false;
         }
-        scrollOffset = scrolled(scrollOffset, scrollDelta, ConfigLoader.debugOverlayScrollStep, maxScroll);
+        scrollOffset = scrolled(scrollOffset, scrollDelta, SCROLL_STEP, maxScroll);
         return true;
     }
 
@@ -211,7 +213,7 @@ public class TownDebugOverlay {
         }
         com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
         if (clientHelper != null && clientHelper.getClientLevel() != null && clientHelper.getClientPlayer() != null
-                && refreshDue(ConfigLoader.debugOverlayRefreshTicks)) {
+                && refreshDue(REFRESH_TICKS)) {
             refreshData();
         }
     }
