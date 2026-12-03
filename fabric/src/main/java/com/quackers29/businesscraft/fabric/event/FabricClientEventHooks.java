@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.fabric.event;
 
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.EventCallbacks;
+import com.quackers29.businesscraft.api.RenderHelper;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -69,8 +70,10 @@ public final class FabricClientEventHooks {
         });
 
         WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
+            RenderHelper.WorldRenderContextRecord frame = new RenderHelper.WorldRenderContextRecord(
+                    context.matrixStack(), context.camera(), context.tickDelta());
             for (EventCallbacks.RenderLevelCallback callback : FabricEventCallbackHandler.renderLevelCallbacks) {
-                callback.onRenderLevel("AFTER_TRANSLUCENT_BLOCKS", context.tickDelta(), context);
+                callback.onRenderLevel(frame);
             }
         });
     }

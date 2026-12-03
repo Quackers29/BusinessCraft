@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.util.BCIds;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
@@ -148,7 +149,7 @@ public class TownResources {
             CompoundTag resourcesTag = tag.getCompound("resources");
 
             for (String key : resourcesTag.getAllKeys()) {
-                ResourceLocation resourceLocation = new ResourceLocation(key);
+                ResourceLocation resourceLocation = BCIds.parse(key);
                 Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                 if (itemObj instanceof net.minecraft.world.item.Item item) {
 

@@ -1,12 +1,12 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -184,7 +184,7 @@ public class TownTradingComponent implements TownComponent {
             if (ResourceRegistry.get(resourceId) == null) {
                 // Not a direct ID, check if it maps to one
                 try {
-                    net.minecraft.resources.ResourceLocation loc = new net.minecraft.resources.ResourceLocation(
+                    net.minecraft.resources.ResourceLocation loc = BCIds.parse(
                             resourceId);
                     Object itemObj = com.quackers29.businesscraft.api.PlatformAccess.getRegistry().getItem(loc);
                     if (itemObj instanceof net.minecraft.world.item.Item) {

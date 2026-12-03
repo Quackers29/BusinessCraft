@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.util.BCIds;
 import net.minecraft.core.BlockPos;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -52,7 +53,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         long before = this.workUnits;
         this.workUnits = Math.max(0, amount);
         if (!loading && this.workUnits != before) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.workUnits(this, before, this.workUnits);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().workUnits(this, before, this.workUnits);
         }
         markDirty();
     }
@@ -76,7 +77,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             this.workUnits = cap;
 
         if (!loading && this.workUnits != before) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.workUnits(this, before, this.workUnits);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().workUnits(this, before, this.workUnits);
         }
         markDirty();
     }
@@ -661,7 +662,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             CompoundTag wantsTag = tag.getCompound("wantedResources");
             wantsTag.getAllKeys().forEach(key -> {
                 try {
-                    net.minecraft.resources.ResourceLocation itemId = new net.minecraft.resources.ResourceLocation(key);
+                    net.minecraft.resources.ResourceLocation itemId = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
                     if (itemObj instanceof Item item) {
                         long amount = wantsTag.getLong(key);
@@ -677,7 +678,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
             CompoundTag escrowTag = tag.getCompound("escrowedResources");
             escrowTag.getAllKeys().forEach(key -> {
                 try {
-                    net.minecraft.resources.ResourceLocation resourceLocation = new net.minecraft.resources.ResourceLocation(
+                    net.minecraft.resources.ResourceLocation resourceLocation = BCIds.parse(
                             key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
@@ -725,7 +726,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         economy.setPopulation(population);
         long after = economy.getPopulation();
         if (!loading && before != after) {
-            com.quackers29.businesscraft.debug.production.ProductionEvents.population(this, before, after);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().population(this, before, after);
             markDirty();
         }
     }

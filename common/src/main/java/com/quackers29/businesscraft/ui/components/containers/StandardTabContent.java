@@ -1,9 +1,9 @@
 package com.quackers29.businesscraft.ui.components.containers;
 
+import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.ui.components.basic.BCComponent;
 import com.quackers29.businesscraft.ui.grid.StatusSymbol;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
-import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
 import com.quackers29.businesscraft.ui.util.UiRules;
 import com.quackers29.businesscraft.ui.util.UiTextWrap;
 import net.minecraft.client.Minecraft;
@@ -28,12 +28,6 @@ import com.quackers29.businesscraft.debug.DebugConfig;
  */
 public class StandardTabContent extends BCComponent {
     private static final Logger LOGGER = LoggerFactory.getLogger(StandardTabContent.class);
-
-    // Theme constants
-    private static final int TEXT_COLOR = TownInterfaceTheme.TEXT_COLOR;
-    private static final int TEXT_HIGHLIGHT = TownInterfaceTheme.TEXT_HIGHLIGHT;
-    private static final int BACKGROUND_COLOR = TownInterfaceTheme.BACKGROUND_COLOR;
-    private static final int BORDER_COLOR = TownInterfaceTheme.BORDER_COLOR;
 
     // Content types
     public enum ContentType {
@@ -167,11 +161,11 @@ public class StandardTabContent extends BCComponent {
         Map<String, String> tooltips = labelValueTooltipSupplier != null ? labelValueTooltipSupplier.get() : null;
         Font font = Minecraft.getInstance().font;
 
-        guiGraphics.fill(x, y, x + width, y + height, BACKGROUND_COLOR);
-        guiGraphics.hLine(x, x + width - 1, y, BORDER_COLOR);
-        guiGraphics.hLine(x, x + width - 1, y + height - 1, BORDER_COLOR);
-        guiGraphics.vLine(x, y, y + height - 1, BORDER_COLOR);
-        guiGraphics.vLine(x + width - 1, y, y + height - 1, BORDER_COLOR);
+        guiGraphics.fill(x, y, x + width, y + height, UiTheme.PANEL);
+        guiGraphics.hLine(x, x + width - 1, y, UiTheme.BORDER);
+        guiGraphics.hLine(x, x + width - 1, y + height - 1, UiTheme.BORDER);
+        guiGraphics.vLine(x, y, y + height - 1, UiTheme.BORDER);
+        guiGraphics.vLine(x + width - 1, y, y + height - 1, UiTheme.BORDER);
 
         int pad = 8;
         int innerW = Math.max(8, width - pad * 2 - 6);
@@ -218,14 +212,14 @@ public class StandardTabContent extends BCComponent {
                 hovered = row.tooltip();
             }
             if (rowBottom > viewTop && cursor < viewTop + viewH) {
-                guiGraphics.drawString(font, row.key(), x + pad, cursor, TEXT_COLOR, false);
+                guiGraphics.drawString(font, row.key(), x + pad, cursor, UiTheme.TEXT, false);
                 if (row.beside()) {
                     int valueX = x + pad + Math.min(font.width(row.key()) + 6, labelCap);
-                    guiGraphics.drawString(font, row.value(), valueX, cursor, TEXT_HIGHLIGHT, false);
+                    guiGraphics.drawString(font, row.value(), valueX, cursor, UiTheme.AQUA, false);
                 } else {
                     int lineY = cursor + font.lineHeight + 2;
                     for (String line : row.lines()) {
-                        guiGraphics.drawString(font, line, x + pad, lineY, TEXT_HIGHLIGHT, false);
+                        guiGraphics.drawString(font, line, x + pad, lineY, UiTheme.AQUA, false);
                         lineY += font.lineHeight + 1;
                     }
                 }
@@ -238,8 +232,8 @@ public class StandardTabContent extends BCComponent {
             int trackX = x + width - 6;
             int thumbH = Math.max(8, viewH * viewH / contentHeight);
             int thumbY = viewTop + (int) ((viewH - thumbH) * (labelScroll / (float) maxScroll));
-            guiGraphics.fill(trackX, viewTop, trackX + 3, viewTop + viewH, com.quackers29.businesscraft.ui.theme.UiTheme.TRACK);
-            guiGraphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, com.quackers29.businesscraft.ui.theme.UiTheme.BORDER);
+            guiGraphics.fill(trackX, viewTop, trackX + 3, viewTop + viewH, UiTheme.TRACK);
+            guiGraphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, UiTheme.BORDER);
         }
         if (hovered != null) {
             guiGraphics.renderTooltip(font, Component.literal(hovered), mouseX, mouseY);
@@ -259,7 +253,7 @@ public class StandardTabContent extends BCComponent {
                 Font font = Minecraft.getInstance().font;
                 String message = "No resources yet";
                 guiGraphics.drawString(font, message, x + Math.max(8, (width - font.width(message)) / 2),
-                        y + 12, com.quackers29.businesscraft.ui.theme.UiTheme.MUTED, false);
+                        y + 12, UiTheme.MUTED, false);
                 return;
             }
 
@@ -268,8 +262,8 @@ public class StandardTabContent extends BCComponent {
                 DebugConfig.debug(LOGGER, DebugConfig.UI_STANDARD_TAB_CONTENT,
                         "Creating new UIGridBuilder for item list with {} items", items.size());
                 grid = UIGridBuilder.create(x, y, width, height, 2)
-                        .withBackgroundColor(BACKGROUND_COLOR)
-                        .withBorderColor(BORDER_COLOR)
+                        .withBackgroundColor(UiTheme.PANEL)
+                        .withBorderColor(UiTheme.BORDER)
                         .withMargins(15, 10)
                         .withSpacing(15, 10)
                         .withRowHeight(14)
@@ -277,13 +271,13 @@ public class StandardTabContent extends BCComponent {
 
                 // This method automatically enables scrolling if needed
                 Map<Item, Integer> intItems = UiRules.toIntQuantities(items);
-                grid.withItemQuantityPairs(intItems, tooltips, names, TEXT_HIGHLIGHT);
+                grid.withItemQuantityPairs(intItems, tooltips, names, UiTheme.AQUA);
                 DebugConfig.debug(LOGGER, DebugConfig.UI_STANDARD_TAB_CONTENT,
                         "Grid created with scrolling enabled: {}", items.size() > 4);
             } else {
                 // Update existing grid with new data while preserving scroll state
                 Map<Item, Integer> intItems = UiRules.toIntQuantities(items);
-                grid.updateItemQuantityPairs(intItems, tooltips, names, TEXT_HIGHLIGHT);
+                grid.updateItemQuantityPairs(intItems, tooltips, names, UiTheme.AQUA);
             }
 
             // Render the grid (preserves scroll state)
@@ -316,8 +310,8 @@ public class StandardTabContent extends BCComponent {
                         .withRowHeight(16)
                         .withMargins(8, 5)
                         .withSpacing(5, 0) // Reduced horizontal spacing
-                        .withBackgroundColor(BACKGROUND_COLOR)
-                        .withBorderColor(BORDER_COLOR)
+                        .withBackgroundColor(UiTheme.PANEL)
+                        .withBorderColor(UiTheme.BORDER)
                         .drawBorder(true);
 
                 // Enable auto vertical scrolling
@@ -328,7 +322,7 @@ public class StandardTabContent extends BCComponent {
                     String tooltip = (tooltips != null && i < tooltips.length) ? tooltips[i] : null;
 
                     // Name column: Span 4 (80%)
-                    grid.addLabelWithTooltip(i, 0, 1, 4, names[i], tooltip, TEXT_HIGHLIGHT);
+                    grid.addLabelWithTooltip(i, 0, 1, 4, names[i], tooltip, UiTheme.AQUA);
 
                     // Status/Progress column: Span 1 (20%)
                     Object statusObj = (i < progress.length) ? progress[i] : "-";
@@ -336,7 +330,7 @@ public class StandardTabContent extends BCComponent {
                     if (statusObj instanceof StatusSymbol symbol) {
                         grid.addStatusIcon(i, 4, symbol);
                     } else {
-                        grid.addLabelWithTooltip(i, 4, 1, 1, String.valueOf(statusObj), tooltip, TEXT_COLOR);
+                        grid.addLabelWithTooltip(i, 4, 1, 1, String.valueOf(statusObj), tooltip, UiTheme.TEXT);
                     }
                 }
 
@@ -350,14 +344,14 @@ public class StandardTabContent extends BCComponent {
 
                 for (int i = 0; i < totalRows; i++) {
                     String tooltip = (tooltips != null && i < tooltips.length) ? tooltips[i] : null;
-                    grid.addLabelWithTooltip(i, 0, 1, 4, names[i], tooltip, TEXT_HIGHLIGHT);
+                    grid.addLabelWithTooltip(i, 0, 1, 4, names[i], tooltip, UiTheme.AQUA);
 
                     Object statusObj = (i < progress.length) ? progress[i] : "-";
 
                     if (statusObj instanceof StatusSymbol symbol) {
                         grid.addStatusIcon(i, 4, symbol);
                     } else {
-                        grid.addLabelWithTooltip(i, 4, 1, 1, String.valueOf(statusObj), tooltip, TEXT_COLOR);
+                        grid.addLabelWithTooltip(i, 4, 1, 1, String.valueOf(statusObj), tooltip, UiTheme.TEXT);
                     }
                 }
                 grid.updateTotalRows(totalRows);
@@ -380,10 +374,10 @@ public class StandardTabContent extends BCComponent {
             // Create/update the grid every time to ensure dynamic button text updates
             grid = UIGridBuilder.createLabelButtonGrid(
                     x, y, width, gridHeight,
-                    TEXT_COLOR, TownInterfaceTheme.PRIMARY_COLOR,
+                    UiTheme.TEXT, UiTheme.BUTTON,
                     buttonData)
-                    .withBackgroundColor(BACKGROUND_COLOR)
-                    .withBorderColor(BORDER_COLOR)
+                    .withBackgroundColor(UiTheme.PANEL)
+                    .withBorderColor(UiTheme.BORDER)
                     .withMargins(15, 10)
                     .withSpacing(15, 10)
                     .drawBorder(true);
@@ -412,10 +406,10 @@ public class StandardTabContent extends BCComponent {
         }
         return UIGridBuilder.createLabelButtonGrid(
                 x, y, width, height,
-                TEXT_COLOR, TownInterfaceTheme.PRIMARY_COLOR,
+                UiTheme.TEXT, UiTheme.BUTTON,
                 buttonGridSupplier.get())
-                .withBackgroundColor(BACKGROUND_COLOR)
-                .withBorderColor(BORDER_COLOR)
+                .withBackgroundColor(UiTheme.PANEL)
+                .withBorderColor(UiTheme.BORDER)
                 .withMargins(15, 10)
                 .withSpacing(15, 10)
                 .drawBorder(true);

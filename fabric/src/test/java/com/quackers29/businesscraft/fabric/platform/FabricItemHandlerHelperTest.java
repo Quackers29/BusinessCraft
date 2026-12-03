@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.fabric.platform;
 
 import com.quackers29.businesscraft.fabric.FabricTestBootstrap;
-import com.quackers29.businesscraft.town.data.SlotBasedStorage;
+import com.quackers29.businesscraft.api.SlotBasedStorageAccess;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -23,14 +23,19 @@ class FabricItemHandlerHelperTest {
     }
 
     @Test
-    void theBufferHandlerOnlyLetsItemsOut() {
-        Object buffer = helper.createCustomItemStackHandler(2, () -> { });
+    void theBufferHandlerIsALiveViewThatOnlyLetsItemsOut() {
+        Slots slots = new Slots();
+        Container buffer = (Container) helper.createBufferHandler(slots);
         ItemStack offered = new ItemStack(Items.BREAD, 4);
 
         assertEquals(4, ((ItemStack) helper.insertItem(buffer, 0, offered, false)).getCount());
-        helper.setStackInSlot(buffer, 0, offered.copy());
+        slots.stacks[0] = offered.copy();
+        assertEquals(4, buffer.getItem(0).getCount());
         assertEquals(3, ((ItemStack) helper.extractItem(buffer, 0, 3, false)).getCount());
-        assertEquals(1, ((ItemStack) helper.getStackInSlot(buffer, 0)).getCount());
+        assertEquals(1, slots.stacks[0].getCount());
+        assertEquals(1, slots.changes);
+        buffer.clearContent();
+        assertTrue(buffer.isEmpty());
     }
 
     @Test
@@ -56,17 +61,30 @@ class FabricItemHandlerHelperTest {
         assertNull(helper.createSlot("not a handler", 0, 0, 0));
     }
 
-    @Test
-    void theStorageWrapperReadsAndWritesTheBackingStorage() {
-        SlotBasedStorage storage = new SlotBasedStorage(2);
-        Container wrapper = (Container) helper.createStorageWrapper(storage);
+    /** Array-backed slots behind the buffer handler. */
+    private static final class Slots implements SlotBasedStorageAccess {
+        final ItemStack[] stacks = {ItemStack.EMPTY, ItemStack.EMPTY};
+        int changes;
 
-        wrapper.setItem(1, new ItemStack(Items.BREAD, 20));
-        assertEquals(20, storage.getSlot(1).getCount());
-        assertEquals(5, wrapper.removeItem(1, 5).getCount());
-        assertEquals(15, storage.getSlot(1).getCount());
-        assertTrue(wrapper.getItem(7).isEmpty());
-        wrapper.clearContent();
-        assertTrue(wrapper.isEmpty());
+        @Override
+        public int getSlotCount() {
+            return stacks.length;
+        }
+
+        @Override
+        public ItemStack getStack(int slot) {
+            return stacks[slot];
+        }
+
+        @Override
+        public void setStack(int slot, ItemStack stack) {
+            stacks[slot] = stack.copy();
+            changes++;
+        }
+
+        @Override
+        public void contentsChanged() {
+            changes++;
+        }
     }
 }
