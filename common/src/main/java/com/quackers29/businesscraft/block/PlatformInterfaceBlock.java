@@ -159,6 +159,7 @@ public class PlatformInterfaceBlock extends BaseEntityBlock {
         if (refused != null) {
             reject(level, pos, placer, stack, refused.translationKey());
         }
+
     }
 
     private static void reject(Level level, BlockPos pos, @Nullable LivingEntity placer, ItemStack stack, String key) {

@@ -52,7 +52,8 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - Integration point for Create and minecarts
 
 ### UI & Supporting Systems
-- UI framework (tabbed town screen, grid lists, modals) rendering server-built view models
+- UI framework (tabbed town screen, grid lists, modals) rendering server-built view models; colours come from `UiTheme`
+- Town map: `TownMapModal` wires `TownMapState` (layout, camera, selection, projection, hit tests; unit tested), `TownMapRenderer` and `TownMapInputHandler`
 - Network layer (platform/town/storage/UI packets), debug system (`DebugConfig`), data helpers
 
 ## Loader boundaries

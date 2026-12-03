@@ -289,6 +289,7 @@ public ViewModelCache getVmCache() {
     /** The client's copy of the platforms, built from sync data. The server reads them from the {@link Town}. */
     private final PlatformManager clientPlatforms = new PlatformManager();
 
+
     private final NBTDataHelper nbtDataHelper = new NBTDataHelper();
 
     private static final UUID ANY_TOWN_DESTINATION = new UUID(0, 0);
@@ -299,6 +300,7 @@ public ViewModelCache getVmCache() {
                 .getBlockEntities().getTownInterfaceEntityType(), pos, state);
 
         this.bufferManager = new TownBufferManager(this, null);
+
 
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY, "TownInterfaceEntity created at position: {}", pos);
     }
@@ -532,6 +534,7 @@ public ViewModelCache getVmCache() {
                     syncTradingViewModelToNearbyPlayers();
                 }
             }
+
         }
 
     }
@@ -980,6 +983,7 @@ public ViewModelCache getVmCache() {
      */
     public boolean canAddMorePlatforms() {
         return platforms().canAddMorePlatforms();
+
     }
 
     /**
