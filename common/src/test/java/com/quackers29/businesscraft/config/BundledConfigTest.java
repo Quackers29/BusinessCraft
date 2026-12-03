@@ -87,6 +87,14 @@ class BundledConfigTest {
     }
 
     @Test
+    void popCapUpgrade_needsNoTouristArrivals() {
+        env.loadBundledRegistries();
+
+        assertEquals(java.util.List.of("wood"), UpgradeRegistry.get("pop_cap_upgrade").getCosts().stream()
+                .map(cost -> cost.resourceId).toList());
+    }
+
+    @Test
     void bundledToml_hasNoDeadTickIntervalAndCommentsAboveKeys() throws Exception {
         String toml = new String(BundledConfigTest.class
                 .getResourceAsStream("/assets/businesscraft/config/businesscraft.toml").readAllBytes());

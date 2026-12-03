@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Slow real-minute retune of the bundled CSVs (master plan M2.7, M2.8, M2.17)
+
+Existing worlds keep their own CSV files; delete `productions.csv` and `upgrades.csv` from `config/businesscraft/` to get the new defaults.
+
+#### Changed
+- `pop_cap_upgrade` costs wood only; the 2 tourist arrivals requirement is gone, so a town nobody visits can raise its population cap.
+
 ### Economy mechanics fixes (master plan M2.5, M2.6, M2.9, M2.10)
 
 #### Added

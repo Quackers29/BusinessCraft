@@ -5,7 +5,7 @@ woodcutting_basic,woodcutting,Woodcutting,,basic_settlement,Starts wood producti
 sawmill_basic,woodcutting,Sawmill,,woodcutting_basic,Starts plank production,0.5,food:4000,unlock:sawmill
 cap_upgrade,general,Cap upgrade,max=5;cost=1.1;benefit=1.2,,,0.5,wood:250,stat:storage_cap_all:4000
 farming_advanced,farming,Farming Advanced,max=5;cost=1.2,farming_basic,Improved food production,0.5,planks:150,speed:farming:0.5
-pop_cap_upgrade,general,Pop Cap Upgrade,max=infinite;cost=1.2,basic_settlement,Improved Pop Cap,0.5,wood:200;tourism:2,stat:pop_cap:100
+pop_cap_upgrade,general,Pop Cap Upgrade,max=infinite;cost=1.2,basic_settlement,Improved Pop Cap,0.5,wood:200,stat:pop_cap:100
 tourism_basic,general,Tourism,,basic_settlement,Tourism,0.5,money:100,unlock:tourism
 border_expansion,general,Border Expansion,max=5;cost=2;benefit=2,basic_settlement,Expand border,0.5,wood:2,stat:border:2;unlock:border_expansion_production
 research_basic,general,Research Basic,,basic_settlement,Research speed boost,0.25,wood:2000,stat:research:0.25
