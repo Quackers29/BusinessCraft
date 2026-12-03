@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.service;
 
 import com.quackers29.businesscraft.compat.vehicle.VehicleBoardingAdapter;
 import com.quackers29.businesscraft.compat.vehicle.VehicleBoardingRegistry;
+
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import net.minecraft.core.BlockPos;

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.renderer;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.entity.tourist.TouristAppearance;
 import net.minecraft.resources.ResourceLocation;
 
@@ -35,6 +36,6 @@ public final class TouristTextures {
     }
 
     private static ResourceLocation texture(String name) {
-        return new ResourceLocation("businesscraft", "textures/entity/tourist/" + name + ".png");
+        return BCIds.of("businesscraft", "textures/entity/tourist/" + name + ".png");
     }
 }

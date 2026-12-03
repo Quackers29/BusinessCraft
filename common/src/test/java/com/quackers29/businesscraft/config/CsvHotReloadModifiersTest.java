@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.StandardWatchEventKinds;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.FutureTask;
@@ -31,7 +32,7 @@ class CsvHotReloadModifiersTest {
     Path dir;
 
     private ProductionTestEnv env;
-    private final List<FutureTask<?>> scheduled = new ArrayList<>();
+    private final List<FutureTask<?>> scheduled = Collections.synchronizedList(new ArrayList<>());
 
     @BeforeAll
     static void boot() {
@@ -77,7 +78,12 @@ class CsvHotReloadModifiersTest {
             ConfigLoader.registerWithHotReload(service, dir);
             upgrades("stat:pop_cap:20");
             service.fileChanged(env.businesscraftDir().resolve("upgrades.csv"), StandardWatchEventKinds.ENTRY_MODIFY);
-            scheduled.forEach(FutureTask::run);
+            // The live WatchService can schedule another debounce task if loadConfig writes a
+            // file (for example installing a missing CSV). Drain by index so that addition
+            // does not throw ConcurrentModificationException.
+            for (int i = 0; i < scheduled.size() && i < 16; i++) {
+                scheduled.get(i).run();
+            }
         } finally {
             service.shutdown();
         }

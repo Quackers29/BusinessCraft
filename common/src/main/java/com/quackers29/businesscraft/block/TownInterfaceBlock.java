@@ -5,6 +5,7 @@ import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.platform.Platform;
+
 import com.quackers29.businesscraft.town.TownLifecycleHooks;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;

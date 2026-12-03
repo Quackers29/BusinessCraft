@@ -8,6 +8,7 @@ import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.service.TownStockService;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

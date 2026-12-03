@@ -14,7 +14,7 @@ tags:
 - **Stock and Caps** — Recipes and research read and spend the town's stock by resource id, and a recipe stalls while an output would not fit its storage cap ([[Economy/Economy Overview|Economy]]).
 - **Upgrade Registry & Scaling** — Upgrade nodes define research time, resource costs, prerequisites, repeatability, and effects. Repeatable upgrades multiply resource costs and research minutes by their cost multiplier per unlock; effect values scale linearly or compound by level and drive both gameplay and UI display.
 - **Estimated Effort & Baseline Pricing** — Production recipes are walked recursively to estimate effort in minutes per unit output (cycle time plus input efforts divided by yield, cheapest path wins). Baseline emerald prices come from effort and are overridden by live Global Market trading activity.
-- **Production Event Log** — Optional CSV log of completed production, research, and contract events, enabled via `[debug] productionEventLog`.
+- **Production Event Log** — Development-only CSV log of completed production, research, and contract events, enabled with the `-Dbusinesscraft.debug.productionEventLog=true` JVM property or `tools/showcase-play.sh start --production`. It is not part of release JARs.
 
 - **Chained upgrades** — An upgrade with a `grant:` effect raises the named upgrade too; a cycle in `upgrades.csv` stops when it returns to a node already being raised.
 

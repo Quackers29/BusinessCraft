@@ -3,7 +3,6 @@ package com.quackers29.businesscraft.ui.tabs;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
-import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
 import com.quackers29.businesscraft.ui.components.basic.BCComponent;
 import com.quackers29.businesscraft.ui.layout.BCFlowLayout;
 import com.quackers29.businesscraft.ui.builders.BCComponentFactory;

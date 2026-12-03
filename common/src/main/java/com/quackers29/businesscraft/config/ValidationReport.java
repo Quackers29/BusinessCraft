@@ -71,7 +71,6 @@ public final class ValidationReport {
     public void warning(String file, String message) {
         add(new Issue(Severity.WARNING, file, 0, null, message));
     }
-
     public void warning(String file, int line, String message) {
         add(new Issue(Severity.WARNING, file, line, null, message));
     }

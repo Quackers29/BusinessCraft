@@ -2,9 +2,6 @@ package com.quackers29.businesscraft.forge.platform;
 
 import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.SlotBasedStorageAccess;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.items.SlotItemHandler;
@@ -64,66 +61,8 @@ public class ForgeItemHandlerHelper implements ItemHandlerHelper {
     }
 
     @Override
-    public Object createLazyOptional(Object itemHandler) {
-        if (itemHandler instanceof IItemHandler handler) {
-            return LazyOptional.of(() -> handler);
-        }
-        throw new IllegalArgumentException("Invalid item handler type");
-    }
-
-    @Override
-    public boolean isItemHandlerCapability(Object capability) {
-        return capability == ForgeCapabilities.ITEM_HANDLER;
-    }
-
-    @Override
-    public Object getEmptyLazyOptional() {
-        return LazyOptional.empty();
-    }
-
-    @Override
-    public Object castLazyOptional(Object lazyOptional, Object capability) {
-        if (lazyOptional instanceof LazyOptional<?> lazy && capability instanceof Capability<?> cap) {
-            return lazy.cast();
-        }
-        return lazyOptional;
-    }
-
-    @Override
-    public Object createCustomItemStackHandler(int size, Runnable onContentsChanged) {
-        return new ItemStackHandler(size) {
-            @Override
-            protected void onContentsChanged(int slot) {
-                if (onContentsChanged != null) {
-                    onContentsChanged.run();
-                }
-            }
-
-            @Override
-            public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-                // Buffer is extraction-only for hoppers, no insertion allowed
-                return false;
-            }
-
-            @Override
-            public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-                // Allow extraction for hopper automation
-                ItemStack extracted = super.extractItem(slot, amount, simulate);
-
-                // If not simulating and we actually extracted something, trigger callback
-                if (!simulate && !extracted.isEmpty() && onContentsChanged != null) {
-                    onContentsChanged.run();
-                }
-
-                return extracted;
-            }
-
-            @Override
-            public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-                // Block insertion - buffer is managed internally
-                return stack;
-            }
-        };
+    public Object createBufferHandler(SlotBasedStorageAccess storage) {
+        return new BufferViewHandler(storage);
     }
 
     @Override
@@ -142,13 +81,6 @@ public class ForgeItemHandlerHelper implements ItemHandlerHelper {
                 }
             }
         };
-    }
-
-    @Override
-    public void invalidateLazyOptional(Object lazyOptional) {
-        if (lazyOptional instanceof LazyOptional<?> lazy) {
-            lazy.invalidate();
-        }
     }
 
     @Override
@@ -184,11 +116,6 @@ public class ForgeItemHandlerHelper implements ItemHandlerHelper {
         }
         return stack;
     }
-    
-    @Override
-    public Object createStorageWrapper(SlotBasedStorageAccess storage) {
-        return new SlotBasedItemStackHandler(storage);
-    }
 
     /**
      * Custom slot that only allows withdrawal, not placement (for buffer storage)
@@ -203,127 +130,53 @@ public class ForgeItemHandlerHelper implements ItemHandlerHelper {
             return false; // Users cannot place items in buffer slots
         }
     }
-    
+
     /**
-     * ItemStackHandler wrapper for SlotBasedStorage UI integration
-     * This allows existing UI code to work with SlotBasedStorage without changes
+     * A live view of the town's claim buffer. Extraction only: insertion is refused. Extends
+     * {@link ItemStackHandler} for the slot classes; the inherited stack list stays unused.
      */
-    private static class SlotBasedItemStackHandler extends ItemStackHandler {
+    private static class BufferViewHandler extends ItemStackHandler {
         private final SlotBasedStorageAccess storage;
-        
-        public SlotBasedItemStackHandler(SlotBasedStorageAccess storage) {
+
+        BufferViewHandler(SlotBasedStorageAccess storage) {
             super(storage.getSlotCount());
             this.storage = storage;
         }
-        
-        @Override
-        public int getSlots() {
-            return storage.getSlotCount();
-        }
-        
+
         @Override
         public @NotNull ItemStack getStackInSlot(int slot) {
-            return storage.getSlot(slot);
+            validateSlotIndex(slot);
+            return storage.getStack(slot);
         }
-        
+
         @Override
         public void setStackInSlot(int slot, @NotNull ItemStack stack) {
-            storage.setSlot(slot, stack);
-            onContentsChanged(slot);
+            validateSlotIndex(slot);
+            storage.setStack(slot, stack);
         }
-        
-        @Override
-        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            if (stack.isEmpty()) {
-                return ItemStack.EMPTY;
-            }
-            
-            ItemStack slotStack = storage.getSlot(slot);
-            
-            if (slotStack.isEmpty()) {
-                // Empty slot - can insert
-                int maxInsert = Math.min(stack.getMaxStackSize(), stack.getCount());
-                if (!simulate) {
-                    ItemStack placed = stack.copy();
-                    placed.setCount(maxInsert);
-                    storage.setSlot(slot, placed);
-                    onContentsChanged(slot);
-                }
-                
-                if (maxInsert < stack.getCount()) {
-                    ItemStack remainder = stack.copy();
-                    remainder.shrink(maxInsert);
-                    return remainder;
-                } else {
-                    return ItemStack.EMPTY;
-                }
-            } else if (ItemStack.isSameItemSameTags(slotStack, stack)) {
-                // Stackable - try to merge
-                int maxStackSize = slotStack.getMaxStackSize();
-                int currentCount = slotStack.getCount();
-                int remainingSpace = maxStackSize - currentCount;
-                int maxInsert = Math.min(remainingSpace, stack.getCount());
-                
-                if (maxInsert > 0 && !simulate) {
-                    ItemStack newStack = slotStack.copy();
-                    newStack.setCount(currentCount + maxInsert);
-                    storage.setSlot(slot, newStack);
-                    onContentsChanged(slot);
-                }
-                
-                if (maxInsert < stack.getCount()) {
-                    ItemStack remainder = stack.copy();
-                    remainder.shrink(maxInsert);
-                    return remainder;
-                } else {
-                    return ItemStack.EMPTY;
-                }
-            } else {
-                // Not stackable - cannot insert
-                return stack;
-            }
-        }
-        
-        @Override
-        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (amount <= 0) {
-                return ItemStack.EMPTY;
-            }
-            
-            ItemStack slotStack = storage.getSlot(slot);
-            if (slotStack.isEmpty()) {
-                return ItemStack.EMPTY;
-            }
-            
-            int extractCount = Math.min(amount, slotStack.getCount());
-            ItemStack extracted = slotStack.copy();
-            extracted.setCount(extractCount);
-            
-            if (!simulate) {
-                ItemStack remaining = slotStack.copy();
-                remaining.shrink(extractCount);
-                storage.setSlot(slot, remaining);
-                onContentsChanged(slot);
-            }
-            
-            return extracted;
-        }
-        
-        @Override
-        public int getSlotLimit(int slot) {
-            ItemStack slotStack = storage.getSlot(slot);
-            return slotStack.isEmpty() ? 64 : slotStack.getMaxStackSize();
-        }
-        
+
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return true; // Allow all items by default
+            return false;
         }
-        
+
         @Override
-        protected void onContentsChanged(int slot) {
-            super.onContentsChanged(slot);
-            storage.onContentsChanged(slot);
+        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
+            return stack;
+        }
+
+        @Override
+        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
+            ItemStack stored = getStackInSlot(slot);
+            if (amount <= 0 || stored.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack remaining = stored.copy();
+            ItemStack extracted = remaining.split(Math.min(amount, stored.getMaxStackSize()));
+            if (!simulate) {
+                storage.setStack(slot, remaining);
+            }
+            return extracted;
         }
     }
 }

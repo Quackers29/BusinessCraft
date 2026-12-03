@@ -5,6 +5,7 @@ import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.town.service.TownStockService;
+
 import com.quackers29.businesscraft.town.Town;
 
 import java.util.HashMap;

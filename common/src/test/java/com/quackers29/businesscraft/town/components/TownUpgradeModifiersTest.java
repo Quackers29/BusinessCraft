@@ -364,11 +364,12 @@ class TownUpgradeModifiersTest {
     }
 
     @Test
-    void idleAiRunsAgainAfterItsInterval() throws Exception {
+    void idleAiRunsAgainAfterTheConfiguredTicks() throws Exception {
         nodes("farm,cat,Farm,,,d,1,wood:10,unlock:farming\n");
         tick(1); // nothing affordable on the first check
         town.addResource("wood", 10);
 
+        // research.aiCheckIntervalTicks is now a fixed 200, rounded up to a 20-tick step
         tick(9);
         assertNull(up.getCurrentResearchNode());
         tick(1);

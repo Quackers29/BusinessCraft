@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.item;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.api.ClientHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.init.CommonModItems;
@@ -13,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class ConductorClipboardItem {
 
-    public static final ResourceLocation ID = new ResourceLocation("businesscraft", "conductor_clipboard");
+    public static final ResourceLocation ID = BCIds.of("businesscraft", "conductor_clipboard");
 
     private ConductorClipboardItem() {
     }

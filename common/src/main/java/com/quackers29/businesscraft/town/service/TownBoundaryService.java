@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.town.service;
 
 import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.town.Town;
+
 import com.quackers29.businesscraft.debug.DebugConfig;
 import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;

@@ -130,7 +130,6 @@ public class ResourceType {
             }
         }
     }
-
     public float getUnitValue(ResourceId itemId) {
         return equivalents.getOrDefault(itemId, 0.0f);
     }

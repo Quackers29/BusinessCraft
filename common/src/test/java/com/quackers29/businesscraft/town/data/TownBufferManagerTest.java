@@ -18,18 +18,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Hopper handler and town buffer storage must never overwrite each other with stale contents. */
+/** MA.20: the hopper handler is a live view of town buffer storage, not a copy of it. */
 class TownBufferManagerTest {
     private ProductionTestEnv env;
     private ItemHandlerHelper savedHandlers;
     private Town town;
     private TownBufferManager manager;
     private SimpleContainer hopperView;
+    private List<Town> notified;
 
     @BeforeAll
     static void boot() {
@@ -43,8 +46,8 @@ class TownBufferManagerTest {
         PlatformAccess.itemHandlers = new SimpleItemHandlers();
         town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Buffer");
         town.getPaymentBoard().addToBuffer(McIds.id(Items.EMERALD), 10);
-        manager = new TownBufferManager(() -> town, () -> { });
-        manager.onTownBufferChanged();
+        notified = new ArrayList<>();
+        manager = new TownBufferManager(() -> town, () -> { }, notified::add);
         hopperView = (SimpleContainer) manager.getBufferHandler();
     }
 
@@ -59,32 +62,22 @@ class TownBufferManagerTest {
     }
 
     @Test
-    void withdrawalIsNotDuplicatedByTheNextHopperPull() {
+    void townChangesAreVisibleToTheHandlerImmediately() {
         assertTrue(town.getPaymentBoard().removeFromBuffer(McIds.id(Items.EMERALD), 6));
-        manager.onTownBufferChanged();
+        assertEquals(4, hopperView.getItem(0).getCount());
+
+        town.getPaymentBoard().addToBuffer(McIds.id(Items.DIAMOND), 5);
+        assertEquals(5, hopperView.getItem(1).getCount());
+    }
+
+    @Test
+    void aPullAfterTownChangesNeitherDuplicatesNorWipesItems() {
+        assertTrue(town.getPaymentBoard().removeFromBuffer(McIds.id(Items.EMERALD), 6));
+        town.getPaymentBoard().addToBuffer(McIds.id(Items.DIAMOND), 5);
 
         hopperView.removeItem(0, 1);
 
         assertEquals(3, stored(Items.EMERALD));
-    }
-
-    @Test
-    void depositIsNotWipedByTheNextHopperPull() {
-        town.getPaymentBoard().addToBuffer(McIds.id(Items.DIAMOND), 5);
-        manager.onTownBufferChanged();
-
-        hopperView.removeItem(0, 1);
-
-        assertEquals(9, stored(Items.EMERALD));
-        assertEquals(5, stored(Items.DIAMOND));
-    }
-
-    @Test
-    void tickMirrorsTownChangesEvenWhenTheHandlerIsNotNearlyEmpty() {
-        town.getPaymentBoard().addToBuffer(McIds.id(Items.DIAMOND), 5);
-
-        manager.tick();
-        hopperView.removeItem(0, 1);
 
         assertEquals(5, stored(Items.DIAMOND));
     }
@@ -94,7 +87,6 @@ class TownBufferManagerTest {
         ItemStack named = new ItemStack(Items.IRON_INGOT, 4);
         named.getOrCreateTag().putString("contractId", "abc");
         town.getPaymentBoard().addStackToBuffer(named);
-        manager.onTownBufferChanged();
 
         ItemStack pulled = hopperView.removeItem(1, 1);
 
@@ -103,16 +95,55 @@ class TownBufferManagerTest {
     }
 
     @Test
-    void viewersAreOnlyNotifiedWhenTheHandlerActuallyChanged() {
-        java.util.List<Town> notified = new java.util.ArrayList<>();
-        TownBufferManager watched = new TownBufferManager(() -> town, () -> { }, notified::add);
-        watched.onTownBufferChanged();
-        SimpleContainer view = (SimpleContainer) watched.getBufferHandler();
+    void extractionMarksTheTownDirtyAndTellsViewers() {
+        int before = town.getRevision();
 
-        view.setChanged();
-        assertEquals(0, notified.size(), "unchanged slots must not broadcast");
+        hopperView.removeItem(0, 4);
 
-        view.removeItem(0, 4);
+        assertTrue(town.getRevision() > before, "town must be marked dirty so the buffer is saved");
         assertEquals(1, notified.size());
+    }
+
+    @Test
+    void writingUnchangedSlotsIsSilent() {
+        int before = town.getRevision();
+
+        hopperView.setItem(0, hopperView.getItem(0).copy());
+        hopperView.setItem(5, ItemStack.EMPTY);
+
+        assertEquals(before, town.getRevision());
+        assertEquals(0, notified.size());
+    }
+
+    /** Vanilla menus and containers modify the returned stack and then report the change. */
+    @Test
+    void inPlaceChangesLandInTownStorageAndAreReported() {
+        int before = town.getRevision();
+
+        ItemStack live = hopperView.getItem(0);
+        live.shrink(3);
+        hopperView.setItem(0, live);
+
+        assertEquals(7, stored(Items.EMERALD));
+        assertTrue(town.getRevision() > before);
+        assertEquals(1, notified.size());
+
+        hopperView.getItem(0).shrink(7);
+        hopperView.setChanged();
+
+        assertEquals(0, stored(Items.EMERALD));
+        assertEquals(2, notified.size());
+    }
+
+    @Test
+    void withoutATownTheHandlerIsEmptyAndKeepsNothing() {
+        TownBufferManager unfounded = new TownBufferManager(() -> null, () -> { }, notified::add);
+        SimpleContainer view = (SimpleContainer) unfounded.getBufferHandler();
+
+        view.setItem(0, new ItemStack(Items.BREAD, 3));
+
+        assertTrue(view.isEmpty());
+        assertTrue(view.removeItem(0, 1).isEmpty());
+        assertEquals(0, notified.size());
     }
 }

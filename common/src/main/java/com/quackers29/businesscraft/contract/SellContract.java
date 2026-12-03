@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;

@@ -12,7 +12,7 @@ public abstract class WorldVisualizationRenderer {
 
     public static class RenderConfig {
         private IntSupplier maxRenderDistance = () -> VisualizationConfig.get().platformRenderDistance;
-        private String renderStage = RenderHelper.RenderStage.AFTER_TRANSLUCENT_BLOCKS;
+
         
         /** Read on every frame, so a config reload applies without a restart. */
         public RenderConfig maxRenderDistance(IntSupplier distance) {
@@ -20,13 +20,7 @@ public abstract class WorldVisualizationRenderer {
             return this;
         }
         
-        public RenderConfig renderStage(String stage) {
-            this.renderStage = stage;
-            return this;
-        }
-        
         public int getMaxRenderDistance() { return maxRenderDistance.getAsInt(); }
-        public String getRenderStage() { return renderStage; }
     }
     
     public static class VisualizationData {
@@ -67,22 +61,12 @@ public abstract class WorldVisualizationRenderer {
      * Per-frame entry point. Does nothing unless a visualization of this type is active, and then
      * only visits the positions the server sent, never the loaded chunks around the player.
      */
-    public final void render(String renderStage, float partialTick, Object renderEvent) {
+    public final void render(RenderHelper.WorldRenderContextRecord context) {
         VisualizationManager manager = VisualizationManager.getInstance();
         if (manager.getActiveCount(getVisualizationType()) == 0) {
             return;
         }
 
-        RenderHelper renderHelper = PlatformAccess.getRender();
-        if (renderHelper == null) {
-            return;
-        }
-        
-        // Check if we should render at this stage
-        if (!renderHelper.isRenderStage(renderEvent, config.getRenderStage())) {
-            return;
-        }
-        
         com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
         if (clientHelper == null) return;
         
@@ -98,7 +82,7 @@ public abstract class WorldVisualizationRenderer {
         
         net.minecraft.world.entity.player.Player player = (net.minecraft.world.entity.player.Player) playerObj;
         
-        onPreRender(renderEvent, level);
+        onPreRender(level);
         
         VisualizationTargets.forEachVisible(
                 manager.getActiveVisualizations(getVisualizationType()),
@@ -109,12 +93,12 @@ public abstract class WorldVisualizationRenderer {
                 entry -> {
                     VisualizationData visualization = createVisualization(level, entry);
                     if (visualization != null) {
-                        renderVisualization(renderEvent, visualization);
+                        renderVisualization(context, visualization);
                     }
                 });
     }
 
-    protected void onPreRender(Object renderEvent, Level level) {
+    protected void onPreRender(Level level) {
     }
 
     /** The {@link VisualizationManager} type this renderer draws. */
@@ -123,7 +107,8 @@ public abstract class WorldVisualizationRenderer {
     /** Builds what to draw for one active entry, or null if there is nothing to draw there. */
     protected abstract VisualizationData createVisualization(Level level, VisualizationManager.VisualizationEntry entry);
 
-    protected abstract void renderVisualization(Object renderEvent, VisualizationData visualization);
+    protected abstract void renderVisualization(RenderHelper.WorldRenderContextRecord context,
+            VisualizationData visualization);
 
     public void cleanup() {
     }
