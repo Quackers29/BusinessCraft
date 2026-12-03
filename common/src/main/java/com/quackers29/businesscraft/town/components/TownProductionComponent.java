@@ -11,7 +11,6 @@ import com.quackers29.businesscraft.town.Town;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.world.item.Item;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -64,8 +63,8 @@ public class TownProductionComponent implements TownComponent {
         }
     };
 
-    /** In-transit counts scan every contract, so each item is counted once per pass. */
-    private final PassMemo<Item> inTransit;
+    /** In-transit counts scan every contract, so each resource is counted once per pass. */
+    private final PassMemo<String> inTransit;
 
     private ResolvedResource resolveDynamicAmount(ResourceAmount amount) {
         return new ResolvedResource(amount.parsed.resourceId(), amount.parsed.evaluate(variables));
@@ -211,10 +210,7 @@ public class TownProductionComponent implements TownComponent {
                     break;
                 }
             } else {
-                // Resolve resourceId to Item
-                com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                        .get(resourceId);
-                if (type == null) {
+                if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) == null) {
                     if (shouldLog)
                         LOGGER.warn("Recipe {} input resource type not found: {}", recipe.getId(), resourceId);
                     hasInputs = false;
@@ -222,21 +218,11 @@ public class TownProductionComponent implements TownComponent {
                     break;
                 }
 
-                net.minecraft.world.item.Item item = com.quackers29.businesscraft.api.PlatformAccess.getRegistry()
-                        .getItem(type.getMcItemId());
-                if (item == null) {
-                    if (shouldLog)
-                        LOGGER.warn("Recipe {} input item not found for type: {}", recipe.getId(), resourceId);
-                    hasInputs = false;
-                    missingInput = resourceId;
-                    break;
-                }
-
-                if (town.getResourceCount(item) < required) {
+                if (town.getResourceCount(resourceId) < required) {
                     if (shouldLog)
                         DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                                 "Recipe {} missing input: {} (Need {}, Have {})",
-                                recipe.getId(), resourceId, required, town.getResourceCount(item));
+                                recipe.getId(), resourceId, required, town.getResourceCount(resourceId));
                     hasInputs = false;
                     missingInput = resourceId;
                     break;
@@ -281,20 +267,14 @@ public class TownProductionComponent implements TownComponent {
                     for (ResourceAmount input : recipe.getInputs()) {
                         ResolvedResource resolved = resolveDynamicAmount(input);
                         String resourceId = resolved.id();
-                        com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                                .get(resourceId);
-                        if (type != null) {
-                            net.minecraft.world.item.Item item = com.quackers29.businesscraft.api.PlatformAccess
-                                    .getRegistry().getItem(type.getMcItemId());
-                            if (item != null) {
-                                long available = town.getResourceCount(item);
-                                if (available > 0) {
-                                    town.addResource(item, -available); // Consume all
-                                    consumed.merge(resourceId, available, Long::sum);
-                                    DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                                            "STARVATION: Consumed remaining partial stack of {} {}", available,
-                                            resourceId);
-                                }
+                        if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) != null) {
+                            long available = town.getResourceCount(resourceId);
+                            if (available > 0) {
+                                town.addResource(resourceId, -available); // Consume all
+                                consumed.merge(resourceId, available, Long::sum);
+                                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
+                                        "STARVATION: Consumed remaining partial stack of {} {}", available,
+                                        resourceId);
                             }
                         }
                     }
@@ -375,16 +355,10 @@ public class TownProductionComponent implements TownComponent {
                 continue;
             }
 
-            com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                    .get(resourceId);
-            if (type != null) {
-                net.minecraft.world.item.Item item = com.quackers29.businesscraft.api.PlatformAccess.getRegistry()
-                        .getItem(type.getMcItemId());
-                if (item != null) {
-                    long taken = carry.take(inputKey(recipe, resourceId), amount);
-                    town.addResource(item, -taken);
-                    consumed.merge(resourceId, taken, Long::sum);
-                }
+            if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) != null) {
+                long taken = carry.take(inputKey(recipe, resourceId), amount);
+                town.addResource(resourceId, -taken);
+                consumed.merge(resourceId, taken, Long::sum);
             }
         }
 
@@ -410,14 +384,8 @@ public class TownProductionComponent implements TownComponent {
             } else if (resId.equals("wu")) {
                 town.addWorkUnits(applied);
             } else {
-                com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                        .get(resId);
-                if (type != null) {
-                    net.minecraft.world.item.Item item = com.quackers29.businesscraft.api.PlatformAccess.getRegistry()
-                            .getItem(type.getMcItemId());
-                    if (item != null) {
-                        town.addResource(item, applied);
-                    }
+                if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resId) != null) {
+                    town.addResource(resId, applied);
                 } else {
                     // Generic Stat Output (e.g. border, etc.)
                     // Use accumulateFlatModifier to safely add to the existing value
@@ -467,18 +435,8 @@ public class TownProductionComponent implements TownComponent {
                     return false;
                 continue;
             } else {
-                // Check if it's a resource
-                com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                        .get(target);
-
-                if (type != null) {
-                    net.minecraft.world.item.Item item = com.quackers29.businesscraft.api.PlatformAccess.getRegistry()
-                            .getItem(type.getMcItemId());
-                    if (item != null) {
-                        targetValue = town.getResourceCount(item);
-                    } else {
-                        continue; // Invalid item mapping
-                    }
+                if (com.quackers29.businesscraft.economy.ResourceRegistry.get(target) != null) {
+                    targetValue = town.getResourceCount(target);
                 } else {
                     // Not a known resource/pop/happiness/tourist.
                     // Check against generic upgrade modifiers (stats like 'border')
@@ -502,7 +460,7 @@ public class TownProductionComponent implements TownComponent {
                     cap = town.getUpgrades().getModifier("wu_cap");
                 } else {
                     // Assume resource
-                    cap = town.getTrading().getStorageCap(target);
+                    cap = town.getStorageCap(target);
                 }
             }
 
@@ -654,38 +612,33 @@ public class TownProductionComponent implements TownComponent {
 
     private void updateHappiness() {
         String foodId = "food";
-        com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                .get(foodId);
-        if (type != null) {
-            net.minecraft.world.item.Item item = com.quackers29.businesscraft.api.PlatformAccess.getRegistry()
-                    .getItem(type.getMcItemId());
-            if (item != null) {
-                float current = town.getResourceCount(item);
-                float cap = town.getTrading().getStorageCap(foodId);
-
-                // If cap is 0 or very small, handle gracefully
-                if (cap < 1.0f)
-                    cap = 1.0f;
-
-                // User logic: 100% base happiness at "min stock level" (e.g. 60% of cap)
-                float minStockPct = com.quackers29.businesscraft.config.ConfigLoader.minStockPercent / 100.0f;
-                // Safety clamp to avoid divide by zero if user sets 0%
-                if (minStockPct < 0.01f)
-                    minStockPct = 0.01f;
-
-                float minStockLevel = cap * minStockPct;
-
-                float ratio = current / minStockLevel;
-                float maxBase = (float) com.quackers29.businesscraft.config.ConfigLoader.baseHappinessAtMinStock;
-                float baseHappiness = ratio * maxBase;
-
-                // Clamp to the configured base (reached at minStockLevel)
-                if (baseHappiness > maxBase)
-                    baseHappiness = maxBase;
-
-                town.setHappiness(baseHappiness);
-            }
+        if (com.quackers29.businesscraft.economy.ResourceRegistry.get(foodId) == null) {
+            return;
         }
+        float current = town.getResourceCount(foodId);
+        float cap = town.getStorageCap(foodId);
+
+        // If cap is 0 or very small, handle gracefully
+        if (cap < 1.0f)
+            cap = 1.0f;
+
+        // User logic: 100% base happiness at "min stock level" (e.g. 60% of cap)
+        float minStockPct = com.quackers29.businesscraft.config.ConfigLoader.minStockPercent / 100.0f;
+        // Safety clamp to avoid divide by zero if user sets 0%
+        if (minStockPct < 0.01f)
+            minStockPct = 0.01f;
+
+        float minStockLevel = cap * minStockPct;
+
+        float ratio = current / minStockLevel;
+        float maxBase = (float) com.quackers29.businesscraft.config.ConfigLoader.baseHappinessAtMinStock;
+        float baseHappiness = ratio * maxBase;
+
+        // Clamp to the configured base (reached at minStockLevel)
+        if (baseHappiness > maxBase)
+            baseHappiness = maxBase;
+
+        town.setHappiness(baseHappiness);
     }
 
     private float getEffectiveCycleTime(ProductionRecipe recipe) {
@@ -763,37 +716,25 @@ public class TownProductionComponent implements TownComponent {
                 continue;
             }
 
-            float current = 0f;
-            float cap;
-
-            // Non-item outputs first: tourist/wu are not in ResourceRegistry; checking them
-            // after a null-type continue made tourist_cap / wu_cap stall dead code.
+            // Items, tourists and work units arrive in whole units, remainder included.
+            // Non-item outputs first: tourist/wu are not in ResourceRegistry.
+            float incoming = Math.max(amount, carry.peek(outputKey(recipe, resId), amount));
+            boolean fits;
             if (resId.equals("tourist")) {
                 if (!town.isTouristSpawningEnabled()) {
                     return "spawning_disabled";
                 }
-                current = town.getTouristCount() + town.getPendingTouristSpawns();
-                cap = town.getUpgrades().getModifier("tourist_cap");
+                fits = town.getTouristCount() + town.getPendingTouristSpawns() + incoming <= town.getStorageCap(resId);
             } else if (resId.equals("wu")) {
-                current = town.getWorkUnits();
-                cap = town.getUpgrades().getModifier("wu_cap");
+                fits = town.getWorkUnits() + incoming <= town.getUpgrades().getModifier("wu_cap");
+            } else if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resId) != null) {
+                fits = town.getStockService().fits(resId, incoming, inTransit.get(resId));
             } else {
-                com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                        .get(resId);
-                if (type == null) {
-                    // Stat output (border, happiness, etc.) — no inventory stall
-                    continue;
-                }
-                net.minecraft.world.item.Item item = com.quackers29.businesscraft.api.PlatformAccess.getRegistry()
-                        .getItem(type.getMcItemId());
-                if (item != null) {
-                    current = town.getTotalResourceCount(item) + inTransit.get(item);
-                }
-                cap = town.getTrading().getStorageCap(resId);
+                // Stat output (border, happiness, etc.) — no inventory stall
+                continue;
             }
 
-            // Items, tourists and work units arrive in whole units, remainder included
-            if (current + Math.max(amount, carry.peek(outputKey(recipe, resId), amount)) > cap) {
+            if (!fits) {
                 return "output_full:" + resId;
             }
         }

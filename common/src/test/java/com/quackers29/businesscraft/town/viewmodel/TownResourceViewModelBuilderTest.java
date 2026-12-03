@@ -28,8 +28,8 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
     @Test
     void registeredResourcesAreFormattedAndUnregisteredItemsSkipped() {
         town.setPopulation(7);
-        town.addResource(Items.BREAD, 1500);
-        town.addResource(Items.NETHER_STAR, 3);
+        town.addResource("food", 1500);
+        town.addResource("minecraft:nether_star", 3);
 
         TownResourceViewModel vm = TownResourceViewModelBuilder.buildResourceViewModel(town);
 
@@ -47,9 +47,9 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
     @Test
     void storageCapsDriveTheFullFlagAndNameTheUpgrade() {
         town.getUpgrades().unlockNode("basic_settlement");
-        float cap = town.getTrading().getStorageCap("food");
+        float cap = town.getStorageCap("food");
         assertTrue(cap > 0);
-        town.addResource(Items.BREAD, (long) cap);
+        town.addResource("food", (long) cap);
 
         TownResourceViewModel.ResourceDisplayInfo bread =
                 TownResourceViewModelBuilder.buildResourceViewModel(town).getResourceDisplay(Items.BREAD);

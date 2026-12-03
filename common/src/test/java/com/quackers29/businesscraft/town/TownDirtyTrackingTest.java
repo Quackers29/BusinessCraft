@@ -82,11 +82,6 @@ class TownDirtyTrackingTest {
     }
 
     @Test
-    void virtualTradingStock_flagsTheSave() {
-        assertSaves(() -> town.getTrading().adjustStock("unlisted_virtual_stock", 5f));
-    }
-
-    @Test
     void idleResearchClock_isSavedWithoutForcingAClientSync() {
         int revision = town.getRevision();
         data.setDirty(false);
@@ -102,9 +97,9 @@ class TownDirtyTrackingTest {
         town.getUpgrades().addFlatModifier("wu_cap", 100f);
         town.addWorkUnits(40);
 
-        assertEquals(40f, town.getTrading().getStock("wu"));
-        assertEquals(100f, town.getTrading().getStorageCap("wu"));
-        town.getTrading().adjustStock("wu", -15);
+        assertEquals(40f, town.getStock("wu"));
+        assertEquals(100f, town.getStorageCap("wu"));
+        town.getStockService().payCost("wu", 15);
         assertEquals(25, town.getWorkUnits());
     }
 

@@ -7,10 +7,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
-import com.quackers29.businesscraft.economy.ResourceRegistry;
-import com.quackers29.businesscraft.economy.ResourceType;
-import com.quackers29.businesscraft.api.PlatformAccess;
-import net.minecraft.resources.ResourceLocation;
+import com.quackers29.businesscraft.town.service.TownStockService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -140,15 +137,8 @@ public class ContractItemHelper {
      * Gets the base item for a resource type
      */
     public static Item getBaseItemForResource(String resourceType) {
-        ResourceType type = ResourceRegistry.get(resourceType.toLowerCase());
-        if (type != null) {
-            ResourceLocation itemId = type.getCanonicalItemId();
-            Item item = (Item) PlatformAccess.getRegistry().getItem(itemId);
-            if (item != null && item != Items.AIR) {
-                return item;
-            }
-        }
-        return Items.PAPER; // Fallback for unknown types
+        Item item = TownStockService.itemFor(resourceType);
+        return item != null ? item : Items.PAPER; // Fallback for unknown types
     }
 
     /**

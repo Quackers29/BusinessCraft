@@ -52,13 +52,13 @@ class ProductionFractionTest {
             Town town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Mill");
             town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
             town.getUpgrades().addFlatModifier("mill", 1f);
-            town.addResource(Items.OAK_LOG, 10);
+            town.addResource("wood", 10);
 
             for (int i = 0; i < 6; i++) {
                 town.getProduction().tick();
             }
-            assertEquals(1, town.getResourceCount(Items.OAK_PLANKS));
-            assertEquals(10, town.getResourceCount(Items.OAK_LOG));
+            assertEquals(1, town.getResourceCount("planks"));
+            assertEquals(10, town.getResourceCount("wood"));
 
             CompoundTag saved = new CompoundTag();
             town.getProduction().save(saved);
@@ -66,8 +66,8 @@ class ProductionFractionTest {
             for (int i = 0; i < 6; i++) {
                 town.getProduction().tick();
             }
-            assertEquals(3, town.getResourceCount(Items.OAK_PLANKS));
-            assertEquals(9, town.getResourceCount(Items.OAK_LOG));
+            assertEquals(3, town.getResourceCount("planks"));
+            assertEquals(9, town.getResourceCount("wood"));
         }
     }
 }

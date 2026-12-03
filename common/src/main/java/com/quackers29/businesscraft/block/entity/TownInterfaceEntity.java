@@ -841,7 +841,7 @@ public ViewModelCache getVmCache() {
                     if (town != null) {
                         Item item = stack.getItem();
                         stack.shrink(1);
-                        town.addResource(item, 1);
+                        town.getStockService().depositItem(item, 1);
                         queueSlotSync();
                     }
                 }

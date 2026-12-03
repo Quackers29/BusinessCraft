@@ -11,11 +11,11 @@ public interface ITownDataProvider {
 
     String getTownName();
 
-    void addResource(Item item, long count);
+    void addResource(String resourceId, long count);
 
-    long getResourceCount(Item item);
+    long getResourceCount(String resourceId);
 
-    Map<Item, Long> getAllResources();
+    Map<String, Long> getAllResources();
 
     long getCommunalStorageCount(Item item);
 

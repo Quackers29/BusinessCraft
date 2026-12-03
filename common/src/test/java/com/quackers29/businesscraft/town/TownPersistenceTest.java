@@ -48,7 +48,7 @@ class TownPersistenceTest {
     @Test
     void saveLoad_roundTripsEscrowedResources() {
         Town town = new Town(TOWN_ID, POS, "Escrow");
-        town.addEscrowResource(Items.DIAMOND, 4);
+        town.addEscrowResource("minecraft:diamond", 4);
 
         CompoundTag tag = new CompoundTag();
         town.save(tag);
@@ -56,7 +56,7 @@ class TownPersistenceTest {
         assertFalse(tag.contains("escrow"));
 
         Town loaded = Town.load(tag);
-        assertEquals(4L, loaded.getEscrowResourceCount(Items.DIAMOND));
+        assertEquals(4L, loaded.getEscrowResourceCount("minecraft:diamond"));
     }
 
     @Test
@@ -79,10 +79,10 @@ class TownPersistenceTest {
         TownManager.installForTest(manager);
         data.setDirty(false);
 
-        town.addResource(Items.BREAD, 3);
+        town.addResource("food", 3);
 
         assertTrue(data.isDirty());
-        assertEquals(3L, town.getResourceCount(Items.BREAD));
+        assertEquals(3L, town.getResourceCount("food"));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -86,8 +87,8 @@ class TownProductionProcessingTest {
         }
     }
 
-    private long count(Item item) {
-        return town.getResourceCount(item);
+    private long count(String resourceId) {
+        return town.getResourceCount(resourceId);
     }
 
     // --- cycle timing, consume, produce ---
@@ -105,22 +106,22 @@ class TownProductionProcessingTest {
         unlock("farm");
 
         tick(5);
-        assertEquals(0, count(Items.BREAD));
+        assertEquals(0, count("food"));
         assertEquals(5f / 1200f / Float.parseFloat(SIX), comp.getActiveRecipes().get("farm"), 1e-3f);
 
         tick(1);
-        assertEquals(4, count(Items.BREAD));
+        assertEquals(4, count("food"));
         assertEquals(0f, comp.getActiveRecipes().get("farm"), 1e-6f, "progress resets after a cycle");
 
         tick(6);
-        assertEquals(8, count(Items.BREAD));
+        assertEquals(8, count("food"));
     }
 
     @Test
     void lockedRecipe_neverRuns() throws Exception {
         recipes("farm,Farm," + SIX + ",,food:4\n");
         tick(30);
-        assertEquals(0, count(Items.BREAD));
+        assertEquals(0, count("food"));
         assertTrue(comp.getActiveRecipes().isEmpty());
     }
 
@@ -130,39 +131,39 @@ class TownProductionProcessingTest {
         town.getUpgrades().addFlatModifier("farm", 2f); // double speed: 3 ticks per cycle
 
         tick(3);
-        assertEquals(4, count(Items.BREAD));
+        assertEquals(4, count("food"));
         tick(3);
-        assertEquals(8, count(Items.BREAD));
+        assertEquals(8, count("food"));
     }
 
     @Test
     void inputsAreConsumedAndOutputsProduced() throws Exception {
         recipes("mill,Mill," + SIX + ",wood:4,planks:16\n");
         unlock("mill");
-        town.addResource(Items.OAK_LOG, 10);
+        town.addResource("wood", 10);
 
         tick(6);
 
-        assertEquals(6, count(Items.OAK_LOG));
-        assertEquals(16, count(Items.OAK_PLANKS));
+        assertEquals(6, count("wood"));
+        assertEquals(16, count("planks"));
     }
 
     @Test
     void missingInput_blocksProgressAndResetsIt() throws Exception {
         recipes("mill,Mill," + SIX + ",wood:4,planks:16\n");
         unlock("mill");
-        town.addResource(Items.OAK_LOG, 3);
+        town.addResource("wood", 3);
 
         tick(10);
-        assertEquals(3, count(Items.OAK_LOG));
-        assertEquals(0, count(Items.OAK_PLANKS));
+        assertEquals(3, count("wood"));
+        assertEquals(0, count("planks"));
         assertEquals(0f, comp.getActiveRecipes().get("mill"), 1e-6f);
 
         // partial progress is lost when an input disappears mid-cycle
-        town.addResource(Items.OAK_LOG, 1);
+        town.addResource("wood", 1);
         tick(3);
         assertTrue(comp.getActiveRecipes().get("mill") > 0f);
-        town.addResource(Items.OAK_LOG, -4);
+        town.addResource("wood", -4);
         tick(1);
         assertEquals(0f, comp.getActiveRecipes().get("mill"), 1e-6f);
     }
@@ -171,15 +172,15 @@ class TownProductionProcessingTest {
     void multipleOutputsAndInputs_allApplied() throws Exception {
         recipes("combo,Combo," + SIX + ",wood:2;food:1,planks:3;money:5\n");
         unlock("combo");
-        town.addResource(Items.OAK_LOG, 2);
-        town.addResource(Items.BREAD, 1);
+        town.addResource("wood", 2);
+        town.addResource("food", 1);
 
         tick(6);
 
-        assertEquals(0, count(Items.OAK_LOG));
-        assertEquals(0, count(Items.BREAD));
-        assertEquals(3, count(Items.OAK_PLANKS));
-        assertEquals(5, count(Items.EMERALD));
+        assertEquals(0, count("wood"));
+        assertEquals(0, count("food"));
+        assertEquals(3, count("planks"));
+        assertEquals(5, count(TownStockService.emeraldId()));
     }
 
     // --- expression amounts ---
@@ -192,7 +193,7 @@ class TownProductionProcessingTest {
 
         tick(6);
 
-        assertEquals(14, count(Items.EMERALD));
+        assertEquals(14, count(TownStockService.emeraldId()));
     }
 
     @Test
@@ -200,16 +201,16 @@ class TownProductionProcessingTest {
         recipes("eat,Eat," + SIX + ",food:1*pop,money:1\n");
         unlock("eat");
         town.setPopulation(5);
-        town.addResource(Items.BREAD, 4);
+        town.addResource("food", 4);
 
         tick(12);
-        assertEquals(4, count(Items.BREAD), "needs 5 food for 5 pop");
-        assertEquals(0, count(Items.EMERALD));
+        assertEquals(4, count("food"), "needs 5 food for 5 pop");
+        assertEquals(0, count(TownStockService.emeraldId()));
 
-        town.addResource(Items.BREAD, 3);
+        town.addResource("food", 3);
         tick(6);
-        assertEquals(2, count(Items.BREAD));
-        assertEquals(1, count(Items.EMERALD));
+        assertEquals(2, count("food"));
+        assertEquals(1, count(TownStockService.emeraldId()));
     }
 
     @Test
@@ -220,7 +221,7 @@ class TownProductionProcessingTest {
 
         tick(6);
 
-        assertEquals(3, count(Items.OAK_LOG));
+        assertEquals(3, count("wood"));
     }
 
     @Test
@@ -231,7 +232,7 @@ class TownProductionProcessingTest {
 
         tick(6);
 
-        assertEquals(0, count(Items.OAK_LOG), "unknown token evaluates to 0");
+        assertEquals(0, count("wood"), "unknown token evaluates to 0");
     }
 
     // --- conditions ---
@@ -243,25 +244,25 @@ class TownProductionProcessingTest {
         town.setPopulation(10);
 
         tick(12);
-        assertEquals(0, count(Items.BREAD));
+        assertEquals(0, count("food"));
 
         town.setPopulation(11);
         tick(6);
-        assertEquals(1, count(Items.BREAD));
+        assertEquals(1, count("food"));
     }
 
     @Test
     void minCondition_usesConfigPercentOfStorageCap() throws Exception {
         recipes("mill,Mill," + SIX + ",wood:1;min,planks:1\n");
         unlock("mill");
-        town.addResource(Items.OAK_LOG, 599); // cap 1000, min 60% -> needs > 600
+        town.addResource("wood", 599); // cap 1000, min 60% -> needs > 600
 
         tick(6);
-        assertEquals(0, count(Items.OAK_PLANKS));
+        assertEquals(0, count("planks"));
 
-        town.addResource(Items.OAK_LOG, 2);
+        town.addResource("wood", 2);
         tick(6);
-        assertEquals(1, count(Items.OAK_PLANKS));
+        assertEquals(1, count("planks"));
     }
 
     @Test
@@ -271,11 +272,11 @@ class TownProductionProcessingTest {
                 + "dep,Dep," + SIX + ",surplus:food,wood:1\n");
         unlock("farm", "dep");
         tick(6);
-        assertEquals(1, count(Items.OAK_LOG), "farm alone is a surplus");
+        assertEquals(1, count("wood"), "farm alone is a surplus");
 
         unlock("mouths"); // consumption 20/min vs production 10/min
         tick(6);
-        assertEquals(1, count(Items.OAK_LOG), "no surplus once mouths run");
+        assertEquals(1, count("wood"), "no surplus once mouths run");
     }
 
     // --- output stalls ---
@@ -285,15 +286,15 @@ class TownProductionProcessingTest {
         recipes("farm,Farm," + SIX + ",,food:4\n");
         unlock("farm");
         town.getUpgrades().addFlatModifier("storage_cap_all", 10f); // cap 10
-        town.addResource(Items.BREAD, 8);
+        town.addResource("food", 8);
 
         tick(10);
-        assertEquals(8, count(Items.BREAD), "8 + 4 would exceed the cap of 10");
+        assertEquals(8, count("food"), "8 + 4 would exceed the cap of 10");
 
         // space frees up: the recipe resumes
-        town.addResource(Items.BREAD, -4);
+        town.addResource("food", -4);
         tick(6);
-        assertEquals(8, count(Items.BREAD));
+        assertEquals(8, count("food"));
     }
 
     @Test
@@ -305,11 +306,11 @@ class TownProductionProcessingTest {
         float before = comp.getActiveRecipes().get("farm");
         assertTrue(before > 0f);
 
-        town.addResource(Items.BREAD, 8); // now full for a 4-unit output
+        town.addResource("food", 8); // now full for a 4-unit output
         tick(5);
 
         assertEquals(before, comp.getActiveRecipes().get("farm"), 1e-6f);
-        assertEquals(8, count(Items.BREAD));
+        assertEquals(8, count("food"));
     }
 
     @Test
@@ -361,7 +362,7 @@ class TownProductionProcessingTest {
         unlock("use");
         tick(6);
         assertEquals(2, town.getWorkUnits() , "make stalled, use consumed 3");
-        assertEquals(1, count(Items.OAK_LOG));
+        assertEquals(1, count("wood"));
     }
 
     @Test
@@ -393,11 +394,11 @@ class TownProductionProcessingTest {
         recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,\n");
         unlock("population_maintenance");
         town.setPopulation(4);
-        town.addResource(Items.BREAD, 10);
+        town.addResource("food", 10);
 
         tick(6);
 
-        assertEquals(6, count(Items.BREAD));
+        assertEquals(6, count("food"));
         assertEquals(4, town.getPopulation());
     }
 
@@ -420,12 +421,12 @@ class TownProductionProcessingTest {
         recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,\n");
         unlock("population_maintenance");
         town.setPopulation(5);
-        town.addResource(Items.BREAD, 2); // needs 5
+        town.addResource("food", 2); // needs 5
 
         tick(6);
 
         assertEquals(4, town.getPopulation());
-        assertEquals(0, count(Items.BREAD));
+        assertEquals(0, count("food"));
     }
 
     @Test
@@ -456,15 +457,15 @@ class TownProductionProcessingTest {
     void happiness_followsFoodStockAgainstMinStockLevel() throws Exception {
         recipes("noop,Noop,1,,food:1\n");
         // cap 1000, min 60% -> 600 food = full base 50
-        town.addResource(Items.BREAD, 600);
+        town.addResource("food", 600);
         tick(20);
         assertEquals(50f, town.getHappiness(), 1e-3f);
 
-        town.addResource(Items.BREAD, -300); // half of the min level -> 25
+        town.addResource("food", -300); // half of the min level -> 25
         tick(20);
         assertEquals(25f, town.getHappiness(), 1e-3f);
 
-        town.addResource(Items.BREAD, 1000); // above the min level is clamped at 50
+        town.addResource("food", 1000); // above the min level is clamped at 50
         tick(20);
         assertEquals(50f, town.getHappiness(), 1e-3f);
     }
@@ -473,7 +474,7 @@ class TownProductionProcessingTest {
     void happiness_modifierFromUpgradesIsAdded() throws Exception {
         recipes("noop,Noop,1,,food:1\n");
         town.getUpgrades().addFlatModifier("happiness", 50f);
-        town.addResource(Items.BREAD, 600);
+        town.addResource("food", 600);
         tick(20);
         assertEquals(100f, town.getHappiness(), 1e-3f);
     }
@@ -565,11 +566,11 @@ class TownProductionProcessingTest {
         town.getUpgrades().addFlatModifier("storage_cap_all", 10f);
 
         tick(6);
-        assertEquals(0, count(Items.OAK_LOG), "a barn that cannot take the output is not a surplus");
+        assertEquals(0, count("wood"), "a barn that cannot take the output is not a surplus");
 
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         tick(6);
-        assertEquals(1, count(Items.OAK_LOG));
+        assertEquals(1, count("wood"));
     }
 
     @Test
@@ -629,8 +630,8 @@ class TownProductionProcessingTest {
         assertEquals(1f, town.getUpgrades().getModifier("expand"), 1e-6f);
 
         tick(6);
-        assertEquals(1, count(Items.OAK_LOG), "one cycle at the base time, not four");
+        assertEquals(1, count("wood"), "one cycle at the base time, not four");
         tick(6);
-        assertEquals(2, count(Items.OAK_LOG));
+        assertEquals(2, count("wood"));
     }
 }

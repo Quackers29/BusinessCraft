@@ -154,13 +154,13 @@ class ToggleHonestyTest {
                 Map.of("pop", 5f, "food", 1400f));
 
         TownManager.applyBiomeKit(town, kit);
-        assertEquals(0, town.getResourceCount(Items.BREAD), "no production stock when production off");
+        assertEquals(0, town.getResourceCount("food"), "no production stock when production off");
 
         // Fresh town for the on case
         town = new Town(UUID.randomUUID(), TOWN_POS, "ProdOnTown");
         ConfigLoader.productionEnabled = true;
         TownManager.applyBiomeKit(town, kit);
-        assertEquals(1400, town.getResourceCount(Items.BREAD));
+        assertEquals(1400, town.getResourceCount("food"));
     }
 
     @Test
@@ -171,8 +171,8 @@ class ToggleHonestyTest {
         Field wantsField = Town.class.getDeclaredField("wantedResources");
         wantsField.setAccessible(true);
         @SuppressWarnings("unchecked")
-        Map<Item, Long> wants = (Map<Item, Long>) wantsField.get(town);
-        wants.put(Items.OAK_LOG, -10L);
+        Map<String, Long> wants = (Map<String, Long>) wantsField.get(town);
+        wants.put("wood", -10L);
 
         town.calculateWants();
         assertTrue(town.getWantedResources().isEmpty());
