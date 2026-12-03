@@ -112,7 +112,7 @@ public class TownManager {
         if (town == null) {
             return;
         }
-        savedData.getTowns().put(town.getId(), town);
+        savedData.putTown(town);
         markDirty();
     }
 
@@ -167,7 +167,7 @@ public class TownManager {
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Registering new town. ID: {}, Name: {}, Position: {}",
                 townId, name, pos);
         Town town = new Town(townId, pos, name);
-        savedData.getTowns().put(townId, town);
+        savedData.putTown(town);
         com.quackers29.businesscraft.world.BiomeRegistry.BiomeKit kit = null;
         if (level != null) {
             com.quackers29.businesscraft.debug.production.ProductionEventContext.setGameTick(level.getGameTime());
@@ -341,8 +341,7 @@ public class TownManager {
     }
 
     public int clearAllTowns() {
-        int count = savedData.getTowns().size();
-        savedData.getTowns().clear();
+        int count = savedData.clearTowns();
         savedData.setDirty();
         return count;
     }
@@ -359,7 +358,7 @@ public class TownManager {
     }
 
     public void removeTown(UUID id) {
-        if (savedData.getTowns().remove(id) != null) {
+        if (savedData.removeTown(id) != null) {
             savedData.setDirty();
         }
     }
