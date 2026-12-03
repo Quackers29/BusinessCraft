@@ -18,7 +18,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import com.quackers29.businesscraft.town.viewmodel.ViewModelPushGate;
 import com.quackers29.businesscraft.util.SyncCoalescer;
 import com.quackers29.businesscraft.util.LoadedBlockEntities;
-import com.quackers29.businesscraft.town.data.TouristDestinationLearning;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -134,7 +133,8 @@ public class TownInterfaceEntity extends BlockEntity
     private final ViewModelPushGate viewModelPushGate = new ViewModelPushGate();
     /** Holds back client syncs while items drain through slot 0. */
     private final SyncCoalescer slotSync = new SyncCoalescer();
-    private boolean removedTownsPruned;
+    /** Platform revision last sent to clients in a block update. */
+    private int sentPlatformRevision = -1;
 
     private final TouristVehicleManager touristVehicleManager = new TouristVehicleManager();
 
@@ -295,7 +295,8 @@ public ViewModelCache getVmCache() {
                 player.getName().getString(), viewModel.getResourceInfo().size());
     }
 
-    private final PlatformManager platformManager = new PlatformManager();
+    /** The client's copy of the platforms, built from sync data. The server reads them from the {@link Town}. */
+    private final PlatformManager clientPlatforms = new PlatformManager();
 
     private final TouristSpawningHelper touristSpawningHelper = new TouristSpawningHelper();
 
@@ -312,7 +313,6 @@ public ViewModelCache getVmCache() {
 
         this.bufferManager = new TownBufferManager(this, null);
 
-        platformManager.setChangeCallback(this::setChanged);
 
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY, "TownInterfaceEntity created at position: {}", pos);
     }
@@ -480,14 +480,14 @@ public ViewModelCache getVmCache() {
         if (level != null && !level.isClientSide()) {
             updateFromTownProvider();
         }
-        nbtDataHelper.saveToNBT(tag, itemHandler, townId, name, platformManager);
+        nbtDataHelper.saveToNBT(tag, itemHandler, townId, name);
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
 
-        NBTDataHelper.LoadResult result = nbtDataHelper.loadFromNBT(tag, itemHandler, level, platformManager);
+        NBTDataHelper.LoadResult result = nbtDataHelper.loadFromNBT(tag, itemHandler, level);
 
         this.townId = result.townId;
         this.name = result.name;
@@ -517,7 +517,7 @@ public ViewModelCache getVmCache() {
             }
 
             if (tag.contains("platforms")) {
-                platformManager.updateClientPlatforms(tag);
+                clientPlatforms.loadFromNBT(tag);
             }
         }
     }
@@ -528,7 +528,7 @@ public ViewModelCache getVmCache() {
         if (slotSync.takeDue(level.getGameTime(), ConfigLoader.slotSyncIntervalTicks)) {
             syncTownData();
         }
-        catchUpRouteLearning(level);
+        syncChangedPlatforms();
 
         if (level.getGameTime() % 10 == 0) {
             boolean fieldsChanged = updateFromTownProvider();
@@ -553,11 +553,11 @@ public ViewModelCache getVmCache() {
                 if (town != null) {
                     if (!ConfigLoader.touristSystemEnabled) return; // Phase 11 global toggle
                     if (touristSpawningEnabled && town.canSpawnTourists() &&
-                            platformManager.getPlatformCount() > 0 &&
+                            town.getPlatformManager().getPlatformCount() > 0 &&
                             town.getPendingTouristSpawns() > 0 &&
                             level.getGameTime() % 20 == 0) { // Check every second
 
-                        List<Platform> platforms = platformManager.getEnabledPlatforms();
+                        List<Platform> platforms = town.getPlatformManager().getEnabledPlatforms();
                         if (!platforms.isEmpty()) {
                             Platform platform = platforms.get(random.nextInt(platforms.size()));
                             if (touristSpawningHelper.spawnTouristOnPlatform(level, town, platform, townId)) {
@@ -571,7 +571,6 @@ public ViewModelCache getVmCache() {
                                 level,
                                 pos,
                                 townId,
-                                platformManager,
                                 visitBuffer,
                                 name,
                                 this::setChanged);
@@ -594,7 +593,7 @@ public ViewModelCache getVmCache() {
                 }
 
                 if (currentTown != null && currentTown.canSpawnTourists()) {
-                    for (Platform platform : platformManager.getEnabledPlatforms()) {
+                    for (Platform platform : currentTown.getPlatformManager().getEnabledPlatforms()) {
                         touristVehicleManager.mountTouristsToVehicles(
                                 level,
                                 platform.getStartPos(),
@@ -609,29 +608,21 @@ public ViewModelCache getVmCache() {
 
     }
 
-    /**
-     * Brings platforms up to date with what happened while this chunk was unloaded: removed towns are
-     * forgotten once after loading, and queued destination-learning results are applied.
-     */
-    private void catchUpRouteLearning(Level level) {
-        if (!(level instanceof ServerLevel serverLevel) || townId == null) {
-            return;
-        }
-        TownManager manager = TownManager.get(serverLevel);
-        Town town = manager.getTown(townId);
-        if (town == null) {
-            return;
-        }
-        boolean changed = false;
-        if (!removedTownsPruned) {
-            removedTownsPruned = true;
-            changed = TouristDestinationLearning.pruneRemovedTowns(platformManager.getPlatforms(false),
-                    manager.getAllTowns().keySet());
-        }
-        changed |= TouristDestinationLearning.drainPending(town, platformManager::getPlatform);
-        if (changed) {
+    /** Sends clients a block update after the town's platforms changed anywhere, such as route learning. */
+    private void syncChangedPlatforms() {
+        Town town = getTown();
+        if (town != null && town.getPlatformManager().getRevision() != sentPlatformRevision) {
             setChanged();
         }
+    }
+
+    /** The town's platforms on the server and the synced copy on the client. Empty while there is no town. */
+    private PlatformManager platforms() {
+        if (level instanceof ServerLevel serverLevel && !serverLevel.isClientSide()) {
+            Town town = getTown();
+            return town == null ? new PlatformManager() : town.getPlatformManager();
+        }
+        return clientPlatforms;
     }
 
     public String getTownName() {
@@ -659,6 +650,10 @@ public ViewModelCache getVmCache() {
     public void setChanged() {
         super.setChanged();
         if (level != null && !level.isClientSide()) {
+            Town town = getTown();
+            if (town != null) {
+                sentPlatformRevision = town.getPlatformManager().getRevision();
+            }
             DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_SYSTEM, "[PLATFORM] setChanged called on SERVER");
             refreshOpenMenus();
 
@@ -700,7 +695,7 @@ public ViewModelCache getVmCache() {
 
         syncResourcesForClient(tag);
 
-        platformManager.saveToNBT(tag);
+        platforms().saveToNBT(tag);
 
         return tag;
     }
@@ -978,7 +973,7 @@ public ViewModelCache getVmCache() {
      * Gets the list of all platforms
      */
     public List<Platform> getPlatforms() {
-        return platformManager.getPlatforms(level != null && level.isClientSide());
+        return platforms().getPlatforms();
     }
 
     /**
@@ -988,41 +983,18 @@ public ViewModelCache getVmCache() {
      */
     public void updateClientPlatformsFromPacket(net.minecraft.nbt.CompoundTag tag) {
         if (level != null && level.isClientSide()) {
-            platformManager.updateClientPlatforms(tag);
+            clientPlatforms.loadFromNBT(tag);
             DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_SYSTEM,
                     "[PLATFORM] TownInterfaceEntity updated client platforms from packet");
         }
     }
 
-    /**
-     * Removes a platform by ID. Players remove a platform by breaking its Platform Interface.
-     */
-    public boolean removePlatform(UUID platformId) {
-        boolean removed = platformManager.removePlatform(platformId);
-        if (removed) {
-            if (level instanceof ServerLevel serverLevel) {
-                PlatformTouristCleanup.dismissLoaded(serverLevel, platformId);
-            }
-            syncPlatforms();
-        }
-        return removed;
-    }
-
     public UUID addInterfacePlatform(BlockPos pos) {
-        return platformManager.addInterfacePlatform(pos);
+        return getTown() == null ? null : platforms().addInterfacePlatform(pos);
     }
 
     public int getPlatformCount() {
-        return platformManager.getPlatformCount();
-    }
-
-    public java.util.List<BlockPos> getPlatformInterfacePositions() {
-        return platformManager.getInterfacePositions();
-    }
-
-    public com.quackers29.businesscraft.town.data.PlatformManager.RelinkResult relinkPlatform(UUID platformId,
-            BlockPos interfacePos) {
-        return platformManager.relink(platformId, interfacePos);
+        return platforms().getPlatformCount();
     }
 
     /**
@@ -1048,10 +1020,10 @@ public ViewModelCache getVmCache() {
      */
     public void releasePlatformsForRemovedTown(ServerLevel serverLevel) {
         java.util.List<UUID> platformIds = new java.util.ArrayList<>();
-        for (Platform platform : platformManager.getPlatforms(false)) {
+        for (Platform platform : platforms().getPlatforms()) {
             platformIds.add(platform.getId());
         }
-        for (BlockPos interfacePos : platformManager.getInterfacePositions()) {
+        for (BlockPos interfacePos : platforms().getInterfacePositions()) {
             PlatformInterfaceEntity entity = LoadedBlockEntities.get(serverLevel, interfacePos,
                     PlatformInterfaceEntity.class);
             if (entity != null) {
@@ -1067,35 +1039,35 @@ public ViewModelCache getVmCache() {
      * Gets a platform by ID
      */
     public Platform getPlatform(UUID platformId) {
-        return platformManager.getPlatform(platformId);
+        return platforms().getPlatform(platformId);
     }
 
     /**
      * Sets the path start for a specific platform
      */
     public void setPlatformPathStart(UUID platformId, BlockPos pos) {
-        platformManager.setPlatformPathStart(platformId, pos);
+        platforms().setPlatformPathStart(platformId, pos);
     }
 
     /**
      * Sets the path end for a specific platform
      */
     public void setPlatformPathEnd(UUID platformId, BlockPos pos) {
-        platformManager.setPlatformPathEnd(platformId, pos);
+        platforms().setPlatformPathEnd(platformId, pos);
     }
 
     /**
      * Toggles a platform's enabled state
      */
     public void togglePlatformEnabled(UUID platformId) {
-        platformManager.togglePlatformEnabled(platformId);
+        platforms().togglePlatformEnabled(platformId);
     }
 
     /**
      * Checks if we can add more platforms
      */
     public boolean canAddMorePlatforms() {
-        return platformManager.canAddMorePlatforms();
+        return platforms().canAddMorePlatforms();
     }
 
     /**

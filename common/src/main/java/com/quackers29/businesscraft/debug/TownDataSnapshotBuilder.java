@@ -8,13 +8,12 @@ import com.quackers29.businesscraft.data.TownSavedData;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
+import com.quackers29.businesscraft.util.LoadedBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,7 +28,7 @@ import java.util.UUID;
 /**
  * Builds a full-picture SNBT-ready snapshot of BusinessCraft persisted state.
  * <p>
- * Inner town / contract / market / platform compounds come from existing
+ * Inner town (including platforms) / contract / market compounds come from existing
  * {@code save}/{@code toNBT} paths so new persisted keys appear automatically.
  */
 public final class TownDataSnapshotBuilder {
@@ -86,10 +85,10 @@ public final class TownDataSnapshotBuilder {
 
     /**
      * Builds one town entry: {@code dataVersion}, {@code town} ({@link Town#save}), optional
-     * platforms / slim blockEntity, and contracts that touch this town.
+     * blockEntity, and contracts that touch this town.
      */
-    public static CompoundTag buildTownEntry(Town town, int dataVersion, ListTag platforms,
-            CompoundTag blockEntity, Collection<Contract> levelContracts) {
+    public static CompoundTag buildTownEntry(Town town, int dataVersion, CompoundTag blockEntity,
+            Collection<Contract> levelContracts) {
         CompoundTag entry = new CompoundTag();
         entry.putInt(TownSavedData.DATA_VERSION_KEY, dataVersion);
 
@@ -97,9 +96,6 @@ public final class TownDataSnapshotBuilder {
         town.save(townTag);
         entry.put("town", townTag);
 
-        if (platforms != null && !platforms.isEmpty()) {
-            entry.put("platforms", platforms);
-        }
         if (blockEntity != null && !blockEntity.isEmpty()) {
             entry.put("blockEntity", blockEntity);
         }
@@ -153,12 +149,10 @@ public final class TownDataSnapshotBuilder {
 
         CompoundTag townsTag = new CompoundTag();
         for (Town town : towns.values()) {
-            BlockEntityBits bits = extractBlockEntityBits(level, town);
             CompoundTag entry = buildTownEntry(
                     town,
                     TownSavedData.CURRENT_DATA_VERSION,
-                    bits.platforms(),
-                    bits.blockEntity(),
+                    saveBlockEntity(level, town),
                     contracts);
             townsTag.put(town.getId().toString(), entry);
         }
@@ -169,41 +163,31 @@ public final class TownDataSnapshotBuilder {
         return new LevelBuildResult(levelTag, towns.size(), contracts.size());
     }
 
-    private record BlockEntityBits(ListTag platforms, CompoundTag blockEntity) {
-    }
-
-    private static BlockEntityBits extractBlockEntityBits(ServerLevel level, Town town) {
+    /** The loaded Town Centre's own save data, or null. A dump never loads a chunk. */
+    private static CompoundTag saveBlockEntity(ServerLevel level, Town town) {
         TownInterfaceEntity entity = findTownInterface(level, town);
         if (entity == null) {
-            return new BlockEntityBits(null, null);
+            return null;
         }
 
-        CompoundTag beFull = new CompoundTag();
+        CompoundTag tag = new CompoundTag();
         try {
-            entity.saveAdditional(beFull);
+            entity.saveAdditional(tag);
         } catch (Exception e) {
             LOGGER.warn("Failed to serialize TownInterfaceEntity at {} for town {}: {}",
                     town.getPosition(), town.getId(), e.toString());
-            return new BlockEntityBits(null, null);
+            return null;
         }
-
-        ListTag platforms = null;
-        if (beFull.contains("platforms", Tag.TAG_LIST)) {
-            platforms = beFull.getList("platforms", Tag.TAG_COMPOUND);
-            beFull.remove("platforms");
-        }
-        return new BlockEntityBits(platforms, beFull);
+        return tag;
     }
 
     private static TownInterfaceEntity findTownInterface(ServerLevel level, Town town) {
         BlockPos pos = town.getPosition();
-        if (pos != null) {
-            BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof TownInterfaceEntity tie) {
-                UUID beTownId = tie.getTownId();
-                if (beTownId == null || beTownId.equals(town.getId())) {
-                    return tie;
-                }
+        TownInterfaceEntity tie = LoadedBlockEntities.get(level, pos, TownInterfaceEntity.class);
+        if (tie != null) {
+            UUID beTownId = tie.getTownId();
+            if (beTownId == null || beTownId.equals(town.getId())) {
+                return tie;
             }
         }
         return null;

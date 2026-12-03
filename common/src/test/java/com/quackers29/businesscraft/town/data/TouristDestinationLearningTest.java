@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TouristDestinationLearningTest {
@@ -134,15 +135,43 @@ class TouristDestinationLearningTest {
     }
 
     @Test
-    void aResultForAnUnloadedOriginWaitsOnTheTownWithoutLoadingIt() {
-        UUID platformId = platform.getId();
-        TouristDestinationLearning.report(level, origin.getId(), platformId.toString(),
-                PendingRouteEvents.Type.ARRIVAL, destination.getId(), 400, 100);
-        TouristDestinationLearning.report(level, origin.getId(), "not-a-uuid",
-                PendingRouteEvents.Type.ARRIVAL, destination.getId(), 400, 100);
+    void aResultForAnUnloadedOriginAppliesAtOnceWithoutLoadingIt() {
+        UUID platformId = origin.getPlatformManager().addInterfacePlatform(new BlockPos(3, 64, 0));
+        Platform own = origin.getPlatformManager().getPlatform(platformId);
+        own.setDestinationMode(DestinationMode.AUTO);
+        int revision = origin.getRevision();
 
-        assertTrue(TouristDestinationLearning.drainPending(origin, id -> id.equals(platformId) ? platform : null));
-        assertEquals(1, platform.getLearnedRoutes().snapshotEntries().size());
+        Platform found = TouristDestinationLearning.originPlatform(level, origin.getId(), platformId.toString());
+        TouristDestinationLearning.onArrival(level, found, destination.getId(), 400, 100);
+
+        assertTrue(own.getLearnedRoutes().snapshotEntries().containsKey(destination.getId()));
+        assertTrue(origin.getRevision() > revision, "learning marks the town for saving");
+        assertTrue(level.chunkQueries.isEmpty());
+    }
+
+    @Test
+    void unknownOriginPlatformsAreIgnored() {
+        assertNull(TouristDestinationLearning.originPlatform(level, origin.getId(), "not-a-uuid"));
+        assertNull(TouristDestinationLearning.originPlatform(level, origin.getId(), null));
+        assertNull(TouristDestinationLearning.originPlatform(level, origin.getId(), UUID.randomUUID().toString()));
+        assertNull(TouristDestinationLearning.originPlatform(level, UUID.randomUUID(), UUID.randomUUID().toString()));
+        TouristDestinationLearning.onArrival(level, null, destination.getId(), 400, 100);
+        TouristDestinationLearning.onPassedStop(level, null, destination.getId());
+        TouristDestinationLearning.onExpiredWithoutArrival(level, null, destination.getId());
+    }
+
+    @Test
+    void removingATownPurgesItFromEveryTownsPlatformsWithoutLoadingChunks() {
+        UUID platformId = origin.getPlatformManager().addInterfacePlatform(new BlockPos(3, 64, 0));
+        Platform own = origin.getPlatformManager().getPlatform(platformId);
+        own.enableDestination(destination.getId());
+        own.getLearnedRoutes().recordSuccess(destination.getId(), 10, 1.0, 0, 12, 0.05);
+
+        manager.removeTown(level, destination.getId());
+
+        assertTrue(own.getEnabledDestinations().isEmpty());
+        assertTrue(own.getLearnedRoutes().snapshotEntries().isEmpty());
+        assertTrue(level.chunkQueries.isEmpty());
     }
 
     @Test

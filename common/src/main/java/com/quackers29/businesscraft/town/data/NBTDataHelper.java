@@ -17,8 +17,7 @@ import java.util.UUID;
 public class NBTDataHelper {
     private static final Logger LOGGER = LoggerFactory.getLogger(NBTDataHelper.class);
 
-    public void saveToNBT(CompoundTag tag, Object itemHandler, UUID townId, String name,
-            PlatformManager platformManager) {
+    public void saveToNBT(CompoundTag tag, Object itemHandler, UUID townId, String name) {
 
         tag.put("inventory", (CompoundTag) PlatformAccess.getItemHandlers().serializeNBT(itemHandler));
 
@@ -27,11 +26,9 @@ public class NBTDataHelper {
         }
 
         tag.putString("name", name != null ? name : "");
-
-        platformManager.saveToNBT(tag);
     }
 
-    public LoadResult loadFromNBT(CompoundTag tag, Object itemHandler, Level level, PlatformManager platformManager) {
+    public LoadResult loadFromNBT(CompoundTag tag, Object itemHandler, Level level) {
         LoadResult result = new LoadResult();
 
         PlatformAccess.getItemHandlers().deserializeNBT(itemHandler, tag.getCompound("inventory"));
@@ -50,8 +47,6 @@ public class NBTDataHelper {
         if (tag.contains("name")) {
             result.name = tag.getString("name");
         }
-
-        platformManager.loadFromNBT(tag);
 
         return result;
     }

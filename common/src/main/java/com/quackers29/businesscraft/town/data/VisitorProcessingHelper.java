@@ -48,14 +48,13 @@ public class VisitorProcessingHelper {
      * @param level           The server level
      * @param townBlockPos    The position of the town block
      * @param townId          The UUID of the town
-     * @param platformManager The platform manager containing platform data
      * @param visitBuffer     The visit buffer for grouping arrivals
      * @param searchRadius    The search radius for visitor detection
      * @param townName        The name of the town for logging
      * @param changeCallback  Callback to invoke when changes occur
      */
     public void processVisitors(Level level, BlockPos townBlockPos, UUID townId,
-            PlatformManager platformManager, VisitBuffer visitBuffer,
+            VisitBuffer visitBuffer,
             String townName, Runnable changeCallback) {
 
         if (townId == null || !(level instanceof ServerLevel serverLevel))
@@ -69,6 +68,8 @@ public class VisitorProcessingHelper {
         ITownDataProvider provider = thisTown;
         if (provider == null)
             return;
+
+        PlatformManager platformManager = thisTown.getPlatformManager();
 
         // If no platforms, can't check for visitors
         if (platformManager.getPlatformCount() == 0)
@@ -198,9 +199,10 @@ public class VisitorProcessingHelper {
                             serverLevel.getRandom())) {
                         touristBeforeAlight.setRideThroughTownId(townId);
                         touristBeforeAlight.incrementRideOnSkips();
-                        TouristDestinationLearning.report(serverLevel,
-                                UUID.fromString(touristInfo.originTownId), touristInfo.platformId,
-                                PendingRouteEvents.Type.PASS, townId, 0, 0);
+                        TouristDestinationLearning.onPassedStop(serverLevel,
+                                TouristDestinationLearning.originPlatform(serverLevel,
+                                        UUID.fromString(touristInfo.originTownId), touristInfo.platformId),
+                                townId);
                         return false;
                     }
                 }
@@ -252,9 +254,10 @@ public class VisitorProcessingHelper {
                 if (villager instanceof TouristEntity touristForLearning) {
                     long tripDurationTicks = Math.max(0L,
                             serverLevel.getGameTime() - touristForLearning.getSpawnTime());
-                    TouristDestinationLearning.report(serverLevel,
-                            UUID.fromString(touristInfo.originTownId), touristInfo.platformId,
-                            PendingRouteEvents.Type.ARRIVAL, arrivalTownId, distance, tripDurationTicks);
+                    TouristDestinationLearning.onArrival(serverLevel,
+                            TouristDestinationLearning.originPlatform(serverLevel,
+                                    UUID.fromString(touristInfo.originTownId), touristInfo.platformId),
+                            arrivalTownId, distance, tripDurationTicks);
                 }
 
                 // Verify the distance was stored

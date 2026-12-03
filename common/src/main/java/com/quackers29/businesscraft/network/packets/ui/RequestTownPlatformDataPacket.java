@@ -11,11 +11,8 @@ import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.Town;
-import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.platform.Platform;
 
 import java.util.UUID;
-import java.util.List;
 
 /**
  * Packet sent from client to server to request detailed platform data for a
@@ -63,46 +60,13 @@ public class RequestTownPlatformDataPacket implements BCPacket {
                 DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
                         "Processing platform data request for town: {} ({})", town.getName(), townId);
 
-                // Never force-load chunks from a client request
-                if (town.getPosition() == null || !level.hasChunkAt(town.getPosition())) {
-                    LOGGER.debug("Skipped RequestTownPlatformDataPacket from {}: town {} chunk not loaded",
-                            player.getName().getString(), townId);
-                    return;
-                }
+                // Served from the town, so an unloaded town answers too and no chunk is loaded
+                TownPlatformDataResponsePacket response = TownPlatformDataResponsePacket.of(town);
+                PlatformAccess.getNetworkMessages().sendToPlayer(response, player);
 
-                if (level.getBlockEntity(town.getPosition()) instanceof TownInterfaceEntity townEntity) {
-                    List<Platform> platforms = townEntity.getPlatforms();
-
-                    TownPlatformDataResponsePacket response = new TownPlatformDataResponsePacket(townId);
-
-                    // Get live boundary radius from town (single source of truth)
-                    int boundaryRadius = town.getBoundaryRadius();
-                    response.setTownInfo(town.getName(), (int) town.getPopulation(), (int) town.getTouristCount(), boundaryRadius);
-
-                    for (Platform platform : platforms) {
-                        response.addPlatform(
-                                platform.getId(),
-                                platform.getName(),
-                                platform.isEnabled(),
-                                platform.getStartPos(),
-                                platform.getEndPos(),
-                                platform.getEnabledDestinations(),
-                                platform.getSearchRadius(),
-                                platform.getSpread(),
-                                platform.getInterfacePos(),
-                    platform.getDestinationMode());
-                    }
-
-                    PlatformAccess.getNetworkMessages().sendToPlayer(response, player);
-
-                    DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                            "Sent platform data response for town {} with {} platforms",
-                            town.getName(), platforms.size());
-                } else {
-                    DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
-                            "No town block entity found at position {} for town {}",
-                            town.getPosition(), town.getName());
-                }
+                DebugConfig.debug(LOGGER, DebugConfig.NETWORK_PACKETS,
+                        "Sent platform data response for town {} with {} platforms",
+                        town.getName(), response.getPlatforms().size());
 
             } catch (Exception e) {
                 LOGGER.error("Error handling RequestTownPlatformDataPacket", e);

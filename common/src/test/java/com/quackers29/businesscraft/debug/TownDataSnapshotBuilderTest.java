@@ -54,7 +54,6 @@ class TownDataSnapshotBuilderTest {
                 town,
                 TownSavedData.CURRENT_DATA_VERSION,
                 null,
-                null,
                 List.of());
 
         assertEquals(TownSavedData.CURRENT_DATA_VERSION, entry.getInt(TownSavedData.DATA_VERSION_KEY));
@@ -72,24 +71,19 @@ class TownDataSnapshotBuilderTest {
     }
 
     @Test
-    void buildTownEntry_attachesPlatformsAndBlockEntityWhenProvided() {
+    void buildTownEntry_carriesPlatformsInTheTownAndAttachesTheBlockEntity() {
         Town town = new Town(TOWN_A, new BlockPos(0, 64, 0), "Alpha");
-        ListTag platforms = new ListTag();
-        CompoundTag platform = new CompoundTag();
-        platform.putUUID("Id", UUID.randomUUID());
-        platform.putString("Name", "Platform 1");
-        platforms.add(platform);
+        town.getPlatformManager().addInterfacePlatform(new BlockPos(5, 64, 0));
 
         CompoundTag blockEntity = new CompoundTag();
         blockEntity.putUUID("TownId", TOWN_A);
         blockEntity.putString("name", "Alpha");
 
         CompoundTag entry = TownDataSnapshotBuilder.buildTownEntry(
-                town, TownSavedData.CURRENT_DATA_VERSION, platforms, blockEntity, List.of());
+                town, TownSavedData.CURRENT_DATA_VERSION, blockEntity, List.of());
 
-        assertEquals(1, entry.getList("platforms", Tag.TAG_COMPOUND).size());
+        assertEquals(1, entry.getCompound("town").getList("platforms", Tag.TAG_COMPOUND).size());
         assertEquals("Alpha", entry.getCompound("blockEntity").getString("name"));
-        assertFalse(entry.getCompound("blockEntity").contains("searchRadius"));
     }
 
     @Test
@@ -115,7 +109,6 @@ class TownDataSnapshotBuilderTest {
         CompoundTag entry = TownDataSnapshotBuilder.buildTownEntry(
                 new Town(TOWN_A, new BlockPos(0, 64, 0), "Alpha"),
                 TownSavedData.CURRENT_DATA_VERSION,
-                null,
                 null,
                 List.of(sell, buyerMatch, unrelated));
 

@@ -6,6 +6,7 @@ import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.platform.PlatformPlacement;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
+import com.quackers29.businesscraft.util.LoadedBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -169,24 +170,28 @@ public class PlatformInterfaceBlock extends BaseEntityBlock {
             return;
         }
 
-        level.getChunkAt(decision.townCentre());
-        if (!(level.getBlockEntity(decision.townCentre()) instanceof TownInterfaceEntity town)) {
+        Town town = TownManager.get(serverLevel).getTown(decision.townId());
+        if (town == null) {
             reject(level, pos, placer, stack, PlatformPlacement.Reject.OUTSIDE.translationKey());
             return;
         }
-        UUID platformId = town.addInterfacePlatform(pos);
+        UUID platformId = town.getPlatformManager().addInterfacePlatform(pos);
         if (platformId == null) {
-            String key = town.canAddMorePlatforms()
+            String key = town.getPlatformManager().canAddMorePlatforms()
                     ? PlatformPlacement.Reject.TOO_CLOSE.translationKey()
                     : PlatformPlacement.Reject.AT_CAP.translationKey();
             reject(level, pos, placer, stack, key);
             return;
         }
         entity.link(decision.townId(), platformId, decision.townCentre());
-        town.syncPlatforms();
+        TownInterfaceEntity centre = LoadedBlockEntities.get(serverLevel, decision.townCentre(),
+                TownInterfaceEntity.class);
+        if (centre != null) {
+            centre.syncPlatforms();
+        }
     }
 
-    private static List<PlatformPlacement.TownCandidate> candidates(ServerLevel level, BlockPos pos) {
+    static List<PlatformPlacement.TownCandidate> candidates(ServerLevel level, BlockPos pos) {
         List<PlatformPlacement.TownCandidate> list = new ArrayList<>();
         for (Town town : TownManager.get(level).getAllTowns().values()) {
             if (town == null || town.getPosition() == null) {
@@ -196,15 +201,10 @@ public class PlatformInterfaceBlock extends BaseEntityBlock {
             if (distance > town.getBoundaryRadius()) {
                 continue;
             }
-            level.getChunkAt(town.getPosition());
-            int count = 0;
-            List<BlockPos> interfaces = List.of();
-            if (level.getBlockEntity(town.getPosition()) instanceof TownInterfaceEntity townEntity) {
-                count = townEntity.getPlatformCount();
-                interfaces = townEntity.getPlatformInterfacePositions();
-            }
             list.add(new PlatformPlacement.TownCandidate(
-                    town.getId(), town.getPosition(), town.getBoundaryRadius(), count, interfaces));
+                    town.getId(), town.getPosition(), town.getBoundaryRadius(),
+                    town.getPlatformManager().getPlatformCount(),
+                    town.getPlatformManager().getInterfacePositions()));
         }
         return list;
     }
