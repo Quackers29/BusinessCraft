@@ -365,23 +365,19 @@ class TownUpgradeModifiersTest {
 
     @Test
     void idleAiRunsAgainAfterTheConfiguredTicks() throws Exception {
-        int saved = ConfigLoader.researchAiCheckIntervalTicks;
-        ConfigLoader.researchAiCheckIntervalTicks = 100;
-        try {
-            nodes("farm,cat,Farm,,,d,1,wood:10,unlock:farming\n");
-            tick(1); // nothing affordable on the first check
-            town.addResource("wood", 10);
+        nodes("farm,cat,Farm,,,d,1,wood:10,unlock:farming
+");
+        tick(1); // nothing affordable on the first check
+        town.addResource("wood", 10);
 
-            tick(4);
-            assertNull(up.getCurrentResearchNode());
-            tick(1);
-            assertEquals("farm", up.getCurrentResearchNode(), "next check is 100 ticks after the first");
-        } finally {
-            ConfigLoader.researchAiCheckIntervalTicks = saved;
-        }
+        // research.aiCheckIntervalTicks is now a fixed 200, rounded up to a 20-tick step
+        tick(9);
+        assertNull(up.getCurrentResearchNode());
+        tick(1);
+        assertEquals("farm", up.getCurrentResearchNode(), "next check is 200 ticks after the first");
     }
 
-    // --- persistence ---
+// --- persistence ---
 
     @Test
     void nbtRoundTrip_restoresLevelsResearchFlatModifiersAndRecomputesModifiers() throws Exception {

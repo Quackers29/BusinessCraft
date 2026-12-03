@@ -99,11 +99,6 @@ class TownInterfaceSyncTest {
         savedTrading = EconomyConfig.get().tradingEnabled;
         PlatformAccess.itemHandlers = new SimpleItemHandlers() {
             @Override
-            public Object createLazyOptional(Object itemHandler) {
-                return itemHandler;
-            }
-
-            @Override
             public Object serializeNBT(Object handler) {
                 return new CompoundTag();
             }

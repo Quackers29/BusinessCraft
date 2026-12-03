@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.town;
 
 import com.quackers29.businesscraft.data.TownSavedData;
 import com.quackers29.businesscraft.production.ProductionRegistry;
+import com.quackers29.businesscraft.production.RepeatSpec;
 import com.quackers29.businesscraft.production.UpgradeNode;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -184,7 +185,7 @@ class TownDirtyTrackingTest {
     @Test
     void activeResearchTick_dirtiesOnlyOnTransitionsAndCoarseInterval(@TempDir Path dir) {
         try (ProductionTestEnv env = ProductionTestEnv.install(dir)) {
-            UpgradeNode node = new UpgradeNode("test_node", "test", "Test Node", "", List.of(), "", List.of());
+            UpgradeNode node = new UpgradeNode("test_node", "test", "Test Node", RepeatSpec.ONCE, List.of(), "", List.of());
             node.setRequirements(1.0f, List.of()); // 1200 ticks
             RegistryFields.set(UpgradeRegistry.class, "NODES", Map.of("test_node", node));
             data.setDirty(false);
