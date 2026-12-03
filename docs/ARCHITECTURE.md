@@ -49,7 +49,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - Town Centre block entity keeps a client copy for the read-only platform list in UI
 - Loaded Platform Interface blocks drive tourists: each reports its platform from its tick and the level's `PlatformTouristService` (owned by `TownManager`) runs spawning, boarding and arrivals once per town
 - `TownLifecycleHooks` founds towns and links platforms (player placement, or first server tick for blocks that arrived otherwise)
-- Integration point for Create and minecarts
+- Vehicles are adapters in `compat/vehicle/VehicleBoardingRegistry` (minecart, boat, Create seated contraptions; Create is reflective and optional). A loader can register its own adapter or Create method signature
 
 ### UI & Supporting Systems
 - UI framework (tabbed town screen, grid lists, modals) rendering server-built view models
