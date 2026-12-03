@@ -8,6 +8,8 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -144,6 +146,21 @@ class ShowcaseProductionLayoutTest {
             }
         }
         return "";
+    }
+
+    @Test
+    void productionRunScriptUsesTheShowcasePace() throws Exception {
+        Path script = Path.of("..", "tools", "showcase-play.sh");
+        assertTrue(Files.readString(script).contains("sub(/=.*/, \"= " + ShowcaseProductionLayout.PACE + ".0\")"),
+                "tools/showcase-play.sh must write ShowcaseProductionLayout.PACE");
+    }
+
+    @Test
+    void starvingTownIsBelowTheSawmillWoodThreshold() throws Exception {
+        var starving = ShowcaseProductionLayout.TOWNS.get(ShowcaseProductionLayout.STARVING);
+        assertTrue(bundledResource("/assets/businesscraft/config/productions.csv").contains("wood>20%"));
+        assertTrue(starving.stock().stream().filter(s -> s.resource().equals("wood"))
+                .allMatch(s -> s.percentOfCap() < 20), "its sign says it has no sawmill");
     }
 
     @Test

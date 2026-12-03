@@ -10,7 +10,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Existing worlds keep their own CSV files; delete `productions.csv` and `upgrades.csv` from `config/businesscraft/` to get the new defaults.
 
+#### Added
+- Tests that every bundled upgrade cost fits in storage, and that an isolated town on each biome kit keeps progressing over 60 in-game days.
+
 #### Changed
+- Bundled production and research timings are much slower, in real minutes, so an unattended town develops over many in-game days (20 minutes each). Food is eaten and taxes paid once a day, a villager arrives about every two days, a visitor attempt is every 3 minutes, and research takes 20 to 80 minutes before level scaling. Use `production.speedMultiplier` and `research.speedMultiplier` to speed it up.
+- Upgrade costs are retuned so all of them fit in storage (woodcutting, sawmill, research speed and work units could never be paid before).
+- The sawmill runs while wood is above 20% of the cap (was above `minStockPercent`).
+- The `--production` showcase world and the headless production simulation run both pace dials at 20.
 - Farming uses work units instead of making food for free, and `farming_basic` is priced in work units. Every settlement now makes work units from the start; `work_units` (now "Organised Labour") speeds them up and raises the cap. No starting food is added.
 - A work unit recipe fills up to `wu_cap` instead of stalling when one cycle would overshoot it.
 - `upgrades.csv` costs may name `wu`.

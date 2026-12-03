@@ -9,6 +9,22 @@ tags:
 
 ## Systems in this area
 - **CSV Config Data** — Production recipes (`productions.csv`), upgrades (`upgrades.csv`), items (`items.csv`), and biome kits (`biomes.csv`) are installed from the mod jar on first run and validated on load. Recipes keep consumed inputs and conditions in separate columns; upgrade effects start with `stat:`, `unlock:`, `grant:` or `speed:`, and repeats are named (`max=5;cost=1.2`). Format details are in [[Config/Config Overview|Config]].
+- **Default Pace** — The bundled CSVs are slow and meant for towns nobody tends: one in-game day is 20 real minutes, each villager above the upkeep minimum eats 1 food and pays 1 emerald a day, an upgrade takes 1 to 4 days or more at higher levels, and an isolated town takes days to reach woodcutting and months to fill out its tree. Owners and players speed this up with the pace dials.
+
+| Recipe | Cycle (minutes) | Per cycle |
+|---|---|---|
+| Food consumption | 20 | eats 1 food per villager |
+| Population growth | 1 | +0.025 villagers (1 per 2 days) while happy, fed and under `pop_cap` |
+| Tourism | 3 | 1 visitor |
+| Work units | 2 | 0.4 per villager |
+| Farming | 2 | 1 work unit into 8 food (feeds about 80 villagers) |
+| Woodcutting | 4 | 8 wood |
+| Sawmill | 10 | 4 work units, 8 wood, 1 emerald into 8 planks, while wood is above 20% of cap |
+| Taxes | 20 | 1 emerald per villager |
+| Expand border | 60 | +1, only while crowded |
+
+- **No Deadlocks** — `basic_settlement` makes work units as well as granting farming, so a town with empty stores and no trade can always farm again. Population growth uses a one-minute cycle with a fractional output so that a nearly full food store only slows it. Every upgrade cost fits in the base storage of 2000 (the first ten levels of the endless pop cap upgrade included).
+- **Work Units** — `farming` and `sawmill` consume them. A work unit recipe fills up to `wu_cap` and stalls only when the cap is full.
 - **Fractional Amounts** — Recipes with fractional inputs or outputs carry the remainder between cycles (saved with the town), so 0.4 per cycle yields two units every five cycles. A fractional upgrade cost is rounded up to a whole unit; costs in `wu` are paid from work units.
 - **Cadence** — Recipes, tourist generation and research advance once every 20 ticks with the elapsed time credited at once. Time past a completed recipe cycle carries into the next, and a cycle shorter than a step completes several times in it (inputs, conditions and output room are checked for each); cycles that could not run are not banked. A `surplus:` condition is answered once per resource per step. Partial steps are not saved.
 - **Pace Dials** — `production.speedMultiplier` scales every recipe in `productions.csv` (food use and tourist generation included) on top of upgrade speed. `research.speedMultiplier` scales research on top of the town's own speed, after the `research.minSpeedModifier` floor.

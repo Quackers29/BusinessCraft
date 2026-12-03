@@ -94,6 +94,8 @@ public final class ProductionSimulation {
         boolean contracts = ContractConfig.get().enabled;
         boolean eventLog = ProductionConfig.get().eventLog;
         int border = GeneralConfig.get().defaultBorderRadius;
+        double productionPace = ProductionConfig.get().speedMultiplier;
+        double researchPace = ResearchConfig.get().speedMultiplier;
         Map<String, ?> recipes = copyMap(ProductionRegistry.class, "RECIPES");
         Map<String, ?> estimated = copyMap(ProductionRegistry.class, "ESTIMATED_VALUES");
         Map<String, ?> effort = copyMap(ProductionRegistry.class, "EFFORT_VALUES");
@@ -117,6 +119,8 @@ public final class ProductionSimulation {
             ContractConfig.get().enabled = true;
             ProductionConfig.get().eventLog = true;
             GeneralConfig.get().defaultBorderRadius = ShowcaseProductionLayout.BORDER_RADIUS;
+            ProductionConfig.get().speedMultiplier = ShowcaseProductionLayout.PACE;
+            ResearchConfig.get().speedMultiplier = ShowcaseProductionLayout.PACE;
 
             BcRandom.reseed(request.seed());
             GlobalMarket.get().reset();
@@ -175,6 +179,8 @@ public final class ProductionSimulation {
             ContractConfig.get().enabled = contracts;
             ProductionConfig.get().eventLog = eventLog;
             GeneralConfig.get().defaultBorderRadius = border;
+            ProductionConfig.get().speedMultiplier = productionPace;
+            ResearchConfig.get().speedMultiplier = researchPace;
             restoreMap(ProductionRegistry.class, "RECIPES", recipes);
             restoreMap(ProductionRegistry.class, "ESTIMATED_VALUES", estimated);
             restoreMap(ProductionRegistry.class, "EFFORT_VALUES", effort);

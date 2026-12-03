@@ -153,7 +153,7 @@ class TownUpgradeModifiersTest {
         up.unlockNode("basic_settlement");
         town.addResource("wood", 5000);
 
-        // Costs are 2, 4, 8, 16, 32 wood. Benefit replaces: 2, 4, 8, 16, 32.
+        // Costs are 40, 80, 160, 320, 640 wood. Benefit replaces: 2, 4, 8, 16, 32.
         int[] borderAtLevel = { 2, 4, 8, 16, 32 };
         int wood = 5000;
         for (int level = 1; level <= 5; level++) {
@@ -162,7 +162,7 @@ class TownUpgradeModifiersTest {
             up.startResearch("border_expansion");
             assertEquals("border_expansion", up.getCurrentResearchNode());
             up.completeResearch();
-            wood -= 2 << (level - 1);
+            wood -= 40 << (level - 1);
             assertEquals(level, up.getUpgradeLevel("border_expansion"));
             assertEquals(wood, town.getResourceCount("wood"));
             assertEquals(borderAtLevel[level - 1], up.getModifier("border"), 1e-3f);

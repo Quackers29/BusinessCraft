@@ -65,7 +65,7 @@ class UpgradeStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         assertTrue(vm.getUpgradeInfo("woodcutting_basic").isCurrentResearch());
         assertEquals("Researching...", vm.getUpgradeInfo("woodcutting_basic").getStatusText());
         assertEquals("Researching: Woodcutting (0%)", vm.getCurrentResearchStatus());
-        assertEquals("30.0 seconds", vm.getUpgradeInfo("woodcutting_basic").getResearchTimeText());
+        assertEquals("40.0 minutes", vm.getUpgradeInfo("woodcutting_basic").getResearchTimeText());
         assertEquals("Research Speed: 100%", vm.getResearchSpeedText());
     }
 }
