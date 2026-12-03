@@ -971,17 +971,6 @@ public ViewModelCache getVmCache() {
     }
 
     /**
-     * Called when items are added to town buffer storage externally (e.g., from
-     * claim system)
-     * Forces a buffer sync to ensure ItemStackHandler reflects the new items
-     */
-    public void onTownBufferChanged() {
-        if (bufferManager != null) {
-            bufferManager.onTownBufferChanged();
-        }
-    }
-
-    /**
      * Get the buffer handler for direct access (used by PaymentBoardMenu)
      * 
      * @return The buffer handler or null if not initialized
