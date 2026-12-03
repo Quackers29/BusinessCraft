@@ -25,8 +25,9 @@ public class ConfigLoader {
     private static final String DEFAULT_CONFIG_RESOURCE = "/assets/businesscraft/config/businesscraft.toml";
 
     // Vehicle-related config
-    public static volatile boolean enableCreateTrains = true;
+    public static volatile boolean enableCreateSeats = true;
     public static volatile boolean enableMinecarts = true;
+    public static volatile boolean enableBoats = true;
     public static volatile double minecartStopThreshold = 0.001;
     public static volatile int vehiclePositionRetentionSeconds = 60;
     public static volatile int maxTrackedVehicles = 256;
@@ -366,8 +367,9 @@ public class ConfigLoader {
                 townNames = config.getOrElse("general.townNames", getDefaultTownNames());
 
                 // Vehicle settings
-                enableCreateTrains = config.getOrElse("vehicles.enableCreateTrains", true);
+                enableCreateSeats = config.getOrElse("vehicles.enableCreateSeats", true);
                 enableMinecarts = config.getOrElse("vehicles.enableMinecarts", true);
+                enableBoats = config.getOrElse("vehicles.enableBoats", true);
                 minecartStopThreshold = readDouble(config, "vehicles.minecartStopThreshold", 0.001);
                 vehiclePositionRetentionSeconds = readPositiveInt(config, "vehicles.positionRetentionSeconds", 60);
                 maxTrackedVehicles = readPositiveInt(config, "vehicles.maxTrackedVehicles", 256);
@@ -654,18 +656,21 @@ public class ConfigLoader {
                         " Client ticks between data requests while the Platform Interface screen is open. Default 40.");
 
                 // Vehicle settings
-                config.set("vehicles.enableCreateTrains", enableCreateTrains);
-                config.setComment("vehicles.enableCreateTrains", " Enable Create mod train integration");
+                config.set("vehicles.enableCreateSeats", enableCreateSeats);
+                config.setComment("vehicles.enableCreateSeats",
+                        " Tourists board seats on stopped Create contraptions, including trains");
                 config.set("vehicles.enableMinecarts", enableMinecarts);
-                config.setComment("vehicles.enableMinecarts", " Enable minecart detection for tourists");
+                config.setComment("vehicles.enableMinecarts", " Tourists board stopped, empty minecarts");
+                config.set("vehicles.enableBoats", enableBoats);
+                config.setComment("vehicles.enableBoats", " Tourists board stopped boats, one per boat");
                 config.set("vehicles.minecartStopThreshold", minecartStopThreshold);
-                config.setComment("vehicles.minecartStopThreshold", " Minecart stop velocity threshold");
+                config.setComment("vehicles.minecartStopThreshold", " A vehicle that moved less than this many blocks since the last check counts as stopped");
                 config.set("vehicles.positionRetentionSeconds", vehiclePositionRetentionSeconds);
                 config.setComment("vehicles.positionRetentionSeconds",
                         " Seconds a vehicle's last position is remembered after it was last seen. Default 60.");
                 config.set("vehicles.maxTrackedVehicles", maxTrackedVehicles);
                 config.setComment("vehicles.maxTrackedVehicles",
-                        " Most vehicle positions each Town Centre remembers. Default 256.");
+                        " Most vehicle positions each town remembers. Default 256.");
 
                 // Tourist settings
                 config.set("tourists.minPopForTourists", minPopForTourists);

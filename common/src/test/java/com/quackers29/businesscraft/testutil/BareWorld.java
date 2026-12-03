@@ -2,6 +2,10 @@ package com.quackers29.businesscraft.testutil;
 
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -59,6 +63,15 @@ public final class BareWorld {
         try {
             Field field = owner.getDeclaredField(name);
             UNSAFE.putObject(target, UNSAFE.objectFieldOffset(field), value);
+        } catch (NoSuchFieldException e) {
+            throw new IllegalStateException(owner.getSimpleName() + "." + name, e);
+        }
+    }
+
+    public static void setBoolean(Class<?> owner, Object target, String name, boolean value) {
+        try {
+            Field field = owner.getDeclaredField(name);
+            UNSAFE.putBoolean(target, UNSAFE.objectFieldOffset(field), value);
         } catch (NoSuchFieldException e) {
             throw new IllegalStateException(owner.getSimpleName() + "." + name, e);
         }
@@ -169,6 +182,18 @@ public final class BareWorld {
             return found;
         }
 
+        /** Nobody is there to see particles or hear sounds. */
+        @Override
+        public <T extends ParticleOptions> int sendParticles(T particle, double x, double y, double z, int count,
+                double dx, double dy, double dz, double speed) {
+            return 0;
+        }
+
+        @Override
+        public void playSound(Player player, double x, double y, double z, SoundEvent sound, SoundSource source,
+                float volume, float pitch) {
+        }
+
         @Override
         public List<ServerPlayer> players() {
             return List.of();
@@ -176,7 +201,7 @@ public final class BareWorld {
 
         @Override
         public Iterable<Entity> getAllEntities() {
-            return List.of();
+            return entities;
         }
 
         @Override

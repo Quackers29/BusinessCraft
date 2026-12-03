@@ -44,7 +44,7 @@ class ConfigLoaderTest {
     // Snapshot of platform + every static ConfigLoader mutates (comprehensive
     // so that this test does not pollute the rest of the suite).
     private PlatformHelper savedPlatform;
-    private boolean savedEnableCreateTrains, savedEnableMinecarts, savedCraftableTownInterface;
+    private boolean savedEnableCreateSeats, savedEnableMinecarts, savedEnableBoats, savedCraftableTownInterface;
     private boolean savedEnableTouristExpiry, savedNotifyOnTouristDeparture, savedTouristSystemEnabled;
     private boolean savedEnableMilestones, savedPlayerTracking, savedTownBoundaryMessages;
     private boolean savedTradingEnabled, savedProductionEnabled, savedResearchEnabled, savedContractsEnabled;
@@ -76,7 +76,8 @@ class ConfigLoaderTest {
         savedPlatform = PlatformAccess.platform;
 
         // Snapshot every field that loadConfig mutates (order matches source)
-        savedEnableCreateTrains = ConfigLoader.enableCreateTrains;
+        savedEnableCreateSeats = ConfigLoader.enableCreateSeats;
+        savedEnableBoats = ConfigLoader.enableBoats;
         savedEnableMinecarts = ConfigLoader.enableMinecarts;
         savedMaxPlatformSearchRadius = ConfigLoader.maxPlatformSearchRadius;
         savedMinecartStopThreshold = ConfigLoader.minecartStopThreshold;
@@ -151,7 +152,8 @@ class ConfigLoaderTest {
         PlatformAccess.platform = savedPlatform;
 
         // Restore every field (reverse order not required)
-        ConfigLoader.enableCreateTrains = savedEnableCreateTrains;
+        ConfigLoader.enableCreateSeats = savedEnableCreateSeats;
+        ConfigLoader.enableBoats = savedEnableBoats;
         ConfigLoader.enableMinecarts = savedEnableMinecarts;
         ConfigLoader.maxPlatformSearchRadius = savedMaxPlatformSearchRadius;
         ConfigLoader.minecartStopThreshold = savedMinecartStopThreshold;
@@ -257,7 +259,8 @@ class ConfigLoaderTest {
     void defaults_matchDeclaredJavaFieldInitializers() {
         // These are the values that survive when platform is null (caught NPE path)
         // and also the getOrElse fallbacks. Must match source + shipped toml.
-        assertTrue(ConfigLoader.enableCreateTrains);
+        assertTrue(ConfigLoader.enableCreateSeats);
+        assertTrue(ConfigLoader.enableBoats);
         assertTrue(ConfigLoader.enableMinecarts);
         assertEquals(0.001, ConfigLoader.minecartStopThreshold, 1e-9);
 
@@ -344,7 +347,8 @@ class ConfigLoaderTest {
             maxSearchRadius = 40
 
             [vehicles]
-            enableCreateTrains = false
+            enableCreateSeats = false
+            enableBoats = false
             minecartStopThreshold = 0.042
 
             [tourists]
@@ -383,7 +387,8 @@ class ConfigLoaderTest {
         assertTrue(ConfigLoader.craftableTownInterface);
         assertEquals(List.of("Alpha", "Beta"), ConfigLoader.townNames);
 
-        assertFalse(ConfigLoader.enableCreateTrains);
+        assertFalse(ConfigLoader.enableCreateSeats);
+        assertFalse(ConfigLoader.enableBoats);
         assertEquals(0.042, ConfigLoader.minecartStopThreshold, 1e-9);
 
         assertFalse(ConfigLoader.touristSystemEnabled);

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.entity;
 
+import com.quackers29.businesscraft.compat.vehicle.VehicleBoardingRegistry;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
@@ -8,6 +9,7 @@ import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
 import com.quackers29.businesscraft.town.utils.TouristAllocationTracker;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.JourneyProgress;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -173,13 +175,6 @@ public class TouristEntity extends Villager {
         assignSpawnVariety();
         refreshSyncedLabels();
         this.setCustomNameVisible(true);
-
-        PlatformAccess.getTouristHelper().addStandardTouristTags(
-                this,
-                originTown,
-                platform,
-                destinationTownId.toString(),
-                destinationName);
 
         this.setRandomProfession();
         if (!level.isClientSide) {
@@ -420,6 +415,16 @@ public class TouristEntity extends Villager {
 
     public UUID getDestinationTownId() {
         return this.destinationTownId;
+    }
+
+    @Nullable
+    public UUID getSpawnPlatformId() {
+        return this.spawnPlatformId;
+    }
+
+    /** Where this tourist was first placed. */
+    public BlockPos getSpawnPosition() {
+        return BlockPos.containing(spawnPosX, spawnPosY, spawnPosZ);
     }
 
     public boolean isGossiping() {
@@ -852,25 +857,21 @@ public class TouristEntity extends Villager {
     public boolean startRiding(Entity entity, boolean force) {
         boolean result = super.startRiding(entity, force);
 
-        if (result && !this.level().isClientSide) {
-            if (entity instanceof AbstractMinecart || entity.getClass().getName().contains("create.content.trains")) {
-                if (this.level() instanceof ServerLevel serverLevel) {
-                    TouristEffects.playBoarding(serverLevel, this, entity);
-                }
-            }
+        boolean boardedTransport = result && (entity instanceof AbstractMinecart
+                || VehicleBoardingRegistry.shared().isTouristVehicle(entity));
+
+        if (boardedTransport && this.level() instanceof ServerLevel serverLevel) {
+            TouristEffects.playBoarding(serverLevel, this, entity);
         }
 
-        if (result && !hasReceivedRideExtension) {
-            // Check if the vehicle is a minecart or Create train carriage
-            if (entity instanceof AbstractMinecart || entity.getClass().getName().contains("create.content.trains")) {
-                // Recalculate expiry ticks from current config value instead of using static
-                // constant
-                this.expiryTicks = TouristExpiry.initialTicks(ConfigLoader.touristExpiryMinutes);
-                hasReceivedRideExtension = true;
-                DebugConfig.debug(LOGGER, DebugConfig.TOURIST_ENTITY,
-                        "Resetting expiry timer for tourist to {} minutes ({})",
-                        ConfigLoader.touristExpiryMinutes, this.expiryTicks);
-            }
+        if (boardedTransport && !hasReceivedRideExtension) {
+            // Recalculate expiry ticks from current config value instead of using static
+            // constant
+            this.expiryTicks = TouristExpiry.initialTicks(ConfigLoader.touristExpiryMinutes);
+            hasReceivedRideExtension = true;
+            DebugConfig.debug(LOGGER, DebugConfig.TOURIST_ENTITY,
+                    "Resetting expiry timer for tourist to {} minutes ({})",
+                    ConfigLoader.touristExpiryMinutes, this.expiryTicks);
         }
 
         return result;

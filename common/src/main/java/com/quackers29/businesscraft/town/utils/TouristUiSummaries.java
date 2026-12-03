@@ -1,8 +1,6 @@
 package com.quackers29.businesscraft.town.utils;
 
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
-import com.quackers29.businesscraft.api.ITouristHelper;
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.platform.Platform;
@@ -10,7 +8,6 @@ import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
@@ -41,7 +38,6 @@ public final class TouristUiSummaries {
         }
 
         Map<String, Integer> byDestination = new HashMap<>();
-        ITouristHelper helper = PlatformAccess.getTouristHelper();
 
         for (Platform platform : platforms) {
             if (!platform.isEnabled() || !platform.isComplete()) {
@@ -58,13 +54,7 @@ public final class TouristUiSummaries {
                     Math.max(startPos.getY(), endPos.getY()) + 4,
                     Math.max(startPos.getZ(), endPos.getZ()) + searchRadius);
 
-            for (Villager villager : level.getEntitiesOfClass(Villager.class, bounds)) {
-                if (!helper.isTourist(villager)) {
-                    continue;
-                }
-                if (!(villager instanceof TouristEntity tourist)) {
-                    continue;
-                }
+            for (TouristEntity tourist : level.getEntitiesOfClass(TouristEntity.class, bounds)) {
                 if (town.getId().equals(tourist.getOriginTownId())) {
                     String dest = tourist.getDestinationTownName();
                     if (dest == null || dest.isBlank()) {

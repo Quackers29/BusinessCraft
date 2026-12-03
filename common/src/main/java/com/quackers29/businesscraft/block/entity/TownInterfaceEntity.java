@@ -82,8 +82,6 @@ import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformTouristCleanup;
 import com.quackers29.businesscraft.network.packets.platform.RefreshPlatformsPacket;
 import net.minecraft.resources.ResourceLocation;
-import com.quackers29.businesscraft.api.ITouristHelper;
-import com.quackers29.businesscraft.api.ITouristHelper.TouristInfo;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.town.utils.TownNotificationUtils;

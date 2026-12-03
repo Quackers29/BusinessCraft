@@ -38,15 +38,17 @@
     screenRefreshTicks = 40
 
 [vehicles]
-    # Enable Create mod train integration
-    enableCreateTrains = true
-    # Enable minecart detection for tourists
+    # Tourists board seats on stopped Create contraptions, including trains
+    enableCreateSeats = true
+    # Tourists board stopped, empty minecarts
     enableMinecarts = true
-    # Minecart stop velocity threshold
+    # Tourists board stopped boats, one per boat
+    enableBoats = true
+    # A vehicle that moved less than this many blocks since the last check counts as stopped
     minecartStopThreshold = 0.001
     # Seconds a vehicle's last position is remembered after it was last seen
     positionRetentionSeconds = 60
-    # Most vehicle positions each Town Centre remembers
+    # Most vehicle positions each town remembers
     maxTrackedVehicles = 256
 
 [tourists]

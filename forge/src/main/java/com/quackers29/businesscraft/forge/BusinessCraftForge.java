@@ -11,7 +11,6 @@ import com.quackers29.businesscraft.forge.platform.ForgeMenuTypeHelper;
 import com.quackers29.businesscraft.forge.platform.ForgeItemHandlerHelper;
 import com.quackers29.businesscraft.forge.platform.ForgeNetworkMessages;
 
-import com.quackers29.businesscraft.forge.platform.ForgeTouristHelper;
 import com.quackers29.businesscraft.forge.init.ForgeModBlocks;
 import com.quackers29.businesscraft.forge.init.ForgeModEntityTypes;
 import com.quackers29.businesscraft.forge.init.ForgeModBlockEntities;
@@ -72,7 +71,6 @@ public class BusinessCraftForge {
 
     // CLIENT and RENDER are initialized in ForgeClientSetup (client-side only) to
     // prevent server crashes
-    public static final com.quackers29.businesscraft.api.ITouristHelper TOURIST_HELPER = new ForgeTouristHelper();
 
     static {
         // Initialize platform abstractions for common code access early
@@ -86,7 +84,6 @@ public class BusinessCraftForge {
         PlatformAccess.menuTypes = MENU_TYPES;
         PlatformAccess.itemHandlers = ITEM_HANDLERS;
         PlatformAccess.networkMessages = NETWORK_MESSAGES;
-        PlatformAccess.touristHelper = TOURIST_HELPER;
     }
 
     public BusinessCraftForge() {
