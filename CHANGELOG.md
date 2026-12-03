@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Coarse production and research cadence (master plan MA.17)
+
+#### Changed
+- Recipes, tourist generation and research advance once every 20 ticks, crediting the whole second at once. Rates are unchanged; a cycle now finishes on a whole second, so a modified cycle time can run up to a second longer, and no recipe completes more than once a second.
+- An idle town picks its next research on the same cadence, so `research.aiCheckIntervalTicks` is effectively rounded up to a multiple of 20.
+- A `surplus:` recipe condition is worked out once per resource per step and shared by every recipe in that step.
+- Goods a town has won at auction count as in transit until they are delivered, including the moment between a courier window expiring and the snail mail fallback.
+
+#### Internal
+- `ContractBoard` keeps running in-transit totals per town and resource instead of scanning every contract on each lookup; `PassMemo` is gone.
+
 ### Tourist trades in config (master plan M2.21)
 
 #### Changed
@@ -89,6 +100,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Removed
 - The `BCTheme` and `TownInterfaceTheme` wrappers.
+
 ### Tourists run from loaded platforms (master plan MA.2, MA.3)
 
 #### Changed
@@ -127,6 +139,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Removed
 - `SlotBasedStorage#createItemHandler` and the unused `createStorageWrapper` loader wrappers.
 - Config keys `debug.productionEventLog` and `debug.productionEventLogDir`.
+
 ### Dead sync pipelines and duplicate updates (master plan MA.9)
 
 #### Changed
@@ -156,6 +169,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Removed
 - Forge `LazyOptional`/`Capability` methods on `ItemHandlerHelper`, and the unused stage-string and world-render-callback methods on `RenderHelper`.
+
 ### Dead code removal and save-dirtying fix (master plan M1.1, M1.2, MA.16)
 
 #### Changed

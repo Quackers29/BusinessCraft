@@ -295,6 +295,7 @@ public ViewModelCache getVmCache() {
         this.bufferManager = new TownBufferManager(this, null);
 
 
+
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY, "TownInterfaceEntity created at position: {}", pos);
     }
 

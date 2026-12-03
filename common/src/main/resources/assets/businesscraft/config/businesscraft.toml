@@ -265,7 +265,7 @@
     wantsIntervalTicks = 100
     # Slowest research speed multiplier a town can be pushed down to. Default 0.1.
     minSpeedModifier = 0.1
-    # Ticks between an idle town picking its next research. Default 200.
+    # Ticks between an idle town picking its next research, in steps of 20. Default 200.
     aiCheckIntervalTicks = 200
 
 [jade]
