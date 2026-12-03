@@ -13,11 +13,11 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 **Quick start:** tourists do not walk. Carry them by minecart, boat or Create seat between towns. See the guides in `vault/Guides/`.
 
 ### Highlights
-- Production, research and contracts are on by default. Manual trading is off; its Trade button is greyed out.
+- Production, research, contracts and manual trading are on by default. If an owner turns `trading.enabled` off, the Trade button is greyed out.
 - Towns run themselves at a slow default pace and pick their own research. `production.speedMultiplier` and `research.speedMultiplier` change the pace.
 - Production, Upgrades and Resources screens show real recipe states, times, amounts and per-minute rates.
 - Reworked autonomous contract pricing and bidding, with `base_price` in `items.csv` and a separate courier job.
-- Rebuilt trade screen (when enabled): buy and sell at global market prices with a daily limit per player.
+- Rebuilt trade screen: buy and sell at global market prices with a daily limit per player.
 - Destination towns get a small arrival bonus.
 - Tourists also board stopped boats and free seats on stopped Create contraptions (Create not yet verified in game).
 - Tourists spawn, board and arrive from loaded Platform Interfaces; the Town Centre chunk need not be loaded.
@@ -33,6 +33,9 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 - Many UI, persistence and loader-parity fixes. Full detail is under Unreleased.
 
 ## [Unreleased]
+
+### Changed
+- `trading.enabled` now defaults to `true` (was `false`). Setting it to `false` in `businesscraft.toml` still greys out the Trade button with the tooltip "Trading is disabled in config" and blocks trading on the server.
 
 ### Beta documentation (master plan M1.9, M1.10, M1.11 preparation)
 

@@ -27,7 +27,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - **Tourism transport loop**: Town Centre + Platform Interface setup, honest UI, distance payouts
 - **Tourist presentation**: 32 layered looks, names, ranks — see **`docs/TOURIST_MODELS.md`** (not a `config/skins` folder workflow)
 - **Verification**: Automated tests + showcase harness; owner playtest and listings still open (`tasks/todo.md`)
-- **Beta defaults**: `production.enabled`, `research.enabled` and `contracts.enabled` are `true`; `trading.enabled` is `false` (the Trade button is greyed out)
+- **Beta defaults**: `production.enabled`, `research.enabled`, `contracts.enabled` and `trading.enabled` are `true` (when `trading.enabled` is set `false`, the Trade button is greyed out)
 
 **Documentation**: README + roadmaps updated for 0.9; wiki/vault for deeper design notes.
 

@@ -129,7 +129,7 @@ class ConfigLoaderTest {
 
         assertTrue(GeneralConfig.get().townBoundaryMessages);
 
-        assertFalse(EconomyConfig.get().tradingEnabled);
+        assertTrue(EconomyConfig.get().tradingEnabled);
         assertEquals(20, EconomyConfig.get().tradingDailyLimitPerPlayer);
 
         assertTrue(ProductionConfig.get().enabled);

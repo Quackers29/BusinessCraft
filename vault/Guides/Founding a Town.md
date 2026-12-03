@@ -37,7 +37,7 @@ Right-click the block.
 | Production | recipes and research | Upgrades and production lists |
 | Settings | the Platforms list (read only) | Visitor History, Edit Name |
 
-The Trade button is greyed out unless the server turns trading on.
+The Trade button is greyed out if the server turns trading off in config.
 
 ## How a town grows
 - With production on (the default), the town farms, makes work units, collects taxes and gains population while it is happy, fed and below its population cap. It chooses its own research. You do not manage it.

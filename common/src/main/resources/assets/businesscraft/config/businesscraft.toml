@@ -160,7 +160,7 @@
 
 [trading]
     # Enable trading system
-    enabled = false
+    enabled = true
     # Most currency items a town pays for a single manual trade. Overflow past the output slot goes to the player's inventory
     maxPaymentPerTrade = 2304
     # Manual trades (each buy or sale) one player may make per in-game day, across all towns. 0 = no limit

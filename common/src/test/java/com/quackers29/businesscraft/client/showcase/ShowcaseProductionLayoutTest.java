@@ -121,7 +121,7 @@ class ShowcaseProductionLayoutTest {
         assertEquals("true", sectionValue(bundled, "production", "enabled"));
         assertEquals("true", sectionValue(bundled, "research", "enabled"));
         assertEquals("true", sectionValue(bundled, "contracts", "enabled"));
-        assertEquals("false", sectionValue(bundled, "trading", "enabled"));
+        assertEquals("true", sectionValue(bundled, "trading", "enabled"));
         assertEquals(Integer.toString(ShowcaseProductionLayout.BORDER_RADIUS),
                 sectionValue(bundled, "general", "defaultBorderRadius"));
     }
