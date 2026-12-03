@@ -44,7 +44,8 @@ public class UpgradeStatusViewModel implements IViewModel {
         private final String baseResearchTimeText;  // e.g., "5.0 minutes (base)" (before research speed)
         private final String costsText;             // e.g., "Wood: 10, Stone: 5"
         private final String requirementsText;      // e.g., "Tourism Count: 100, Pop: 50"
-        private final String effectsText;           // e.g., "+10% Research Speed, +5 Storage Cap"
+        private final String effectsText;           // gain of the next level, e.g. "Research speed: +25%"
+        private final List<String> levelEffects;    // gain of each level, from level 1
         private final String prerequisitesText;     // e.g., "Requires: Basic Settlement"
         private final float aiScore;                // AI priority score from server
         private final float progressPercentage;     // 0.0 to 1.0 (for progress bars)
@@ -54,7 +55,8 @@ public class UpgradeStatusViewModel implements IViewModel {
                                  boolean isMaxed, boolean canResearch, boolean isCurrentResearch,
                                  String statusText, String progressText, String researchTimeText,
                                  String baseResearchTimeText, String costsText, String requirementsText,
-                                 String effectsText, String prerequisitesText, float aiScore,
+                                 String effectsText, List<String> levelEffects,
+                                 String prerequisitesText, float aiScore,
                                  float progressPercentage) {
             this.nodeId = nodeId;
             this.displayName = displayName;
@@ -74,6 +76,7 @@ public class UpgradeStatusViewModel implements IViewModel {
             this.costsText = costsText;
             this.requirementsText = requirementsText;
             this.effectsText = effectsText;
+            this.levelEffects = new ArrayList<>(levelEffects);
             this.prerequisitesText = prerequisitesText;
             this.aiScore = aiScore;
             this.progressPercentage = progressPercentage;
@@ -98,6 +101,11 @@ public class UpgradeStatusViewModel implements IViewModel {
             this.costsText = buf.readUtf();
             this.requirementsText = buf.readUtf();
             this.effectsText = buf.readUtf();
+            int levels = ServerPacketGuards.readBoundedSize(buf);
+            this.levelEffects = new ArrayList<>(levels);
+            for (int i = 0; i < levels; i++) {
+                this.levelEffects.add(buf.readUtf());
+            }
             this.prerequisitesText = buf.readUtf();
             this.aiScore = buf.readFloat();
             this.progressPercentage = buf.readFloat();
@@ -122,6 +130,8 @@ public class UpgradeStatusViewModel implements IViewModel {
             buf.writeUtf(costsText);
             buf.writeUtf(requirementsText);
             buf.writeUtf(effectsText);
+            buf.writeInt(levelEffects.size());
+            levelEffects.forEach(buf::writeUtf);
             buf.writeUtf(prerequisitesText);
             buf.writeFloat(aiScore);
             buf.writeFloat(progressPercentage);
@@ -146,6 +156,10 @@ public class UpgradeStatusViewModel implements IViewModel {
         public String getCostsText() { return costsText; }
         public String getRequirementsText() { return requirementsText; }
         public String getEffectsText() { return effectsText; }
+        /** What one level adds; the headline text for a level the server did not describe. */
+        public String getEffectsText(int level) {
+            return level >= 1 && level <= levelEffects.size() ? levelEffects.get(level - 1) : effectsText;
+        }
         public String getPrerequisitesText() { return prerequisitesText; }
         public float getAiScore() { return aiScore; }
         public float getProgressPercentage() { return progressPercentage; }
@@ -161,10 +175,11 @@ public class UpgradeStatusViewModel implements IViewModel {
 
     // Overall upgrade summary (pre-calculated by server)
     private final String totalUnlockedUpgrades;     // e.g., "5 upgrades unlocked"
-    private final String currentResearchStatus;     // e.g., "Researching: Basic Farming (45%)", "Idle - Select Research"
+    private final String currentResearchStatus;     // e.g., "Researching: Basic Farming (45%)", "Idle - waiting for resources"
     private final String researchSpeedText;         // e.g., "Research Speed: 150%" (with breakdown)
     private final String researchSpeedTooltip;      // e.g., "Base: 100%\nLibrary: +30%\nSchool (+2): +20%"
     private final float researchSpeedMultiplier;    // e.g., 1.5 for 150% speed
+    private final boolean researchEnabled;          // false when the server has research switched off
 
     public UpgradeStatusViewModel(Map<String, UpgradeDisplayInfo> upgradeInfo,
                                  List<String> unlockedUpgradeIds,
@@ -174,7 +189,8 @@ public class UpgradeStatusViewModel implements IViewModel {
                                  String currentResearchStatus,
                                  String researchSpeedText,
                                  String researchSpeedTooltip,
-                                 float researchSpeedMultiplier) {
+                                 float researchSpeedMultiplier,
+                                 boolean researchEnabled) {
         this.upgradeInfo = new LinkedHashMap<>(upgradeInfo);
         this.unlockedUpgradeIds = new ArrayList<>(unlockedUpgradeIds);
         this.researchableUpgradeIds = new ArrayList<>(researchableUpgradeIds);
@@ -184,6 +200,7 @@ public class UpgradeStatusViewModel implements IViewModel {
         this.researchSpeedText = researchSpeedText;
         this.researchSpeedTooltip = researchSpeedTooltip;
         this.researchSpeedMultiplier = researchSpeedMultiplier;
+        this.researchEnabled = researchEnabled;
     }
 
     public UpgradeStatusViewModel(FriendlyByteBuf buf) {
@@ -221,6 +238,7 @@ public class UpgradeStatusViewModel implements IViewModel {
         this.researchSpeedText = buf.readUtf();
         this.researchSpeedTooltip = buf.readUtf();
         this.researchSpeedMultiplier = buf.readFloat();
+        this.researchEnabled = buf.readBoolean();
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -245,6 +263,7 @@ public class UpgradeStatusViewModel implements IViewModel {
         buf.writeUtf(researchSpeedText);
         buf.writeUtf(researchSpeedTooltip);
         buf.writeFloat(researchSpeedMultiplier);
+        buf.writeBoolean(researchEnabled);
     }
 
     // Client-side getters (NO CALCULATIONS)
@@ -286,6 +305,10 @@ public class UpgradeStatusViewModel implements IViewModel {
 
     public float getResearchSpeedMultiplier() {
         return researchSpeedMultiplier;
+    }
+
+    public boolean isResearchEnabled() {
+        return researchEnabled;
     }
 
     public boolean hasUpgrade(String nodeId) {

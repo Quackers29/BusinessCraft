@@ -3,6 +3,8 @@ package com.quackers29.businesscraft.town.viewmodel;
 import com.quackers29.businesscraft.config.ResearchConfig;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.data.parsers.Effect;
+import com.quackers29.businesscraft.production.ProductionRecipe;
+import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeNode;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.town.Town;
@@ -107,8 +109,9 @@ public class UpgradeStatusViewModelBuilder {
             String costsText = formatCosts(upgrades, nodeId);
             String requirementsText = formatRequirements(upgrades, nodeId);
             
-            // SERVER-SIDE: Format effects
-            String effectsText = formatEffects(node, currentLevel + 1); // Show effects for next level
+            // SERVER-SIDE: Format effects; the headline is the next level's gain, or the last one's when maxed
+            List<String> levelEffects = formatLevelEffects(node, currentLevel, isMaxed);
+            String effectsText = levelEffects.isEmpty() ? "None" : levelEffects.get(levelEffects.size() - 1);
             
             // SERVER-SIDE: Format prerequisites
             String prerequisitesText = formatPrerequisites(node);
@@ -123,7 +126,7 @@ public class UpgradeStatusViewModelBuilder {
                     currentLevel, node.getMaxRepeats(), node.isRepeatable(), isUnlocked,
                     isMaxed, canResearch, isCurrentResearch, statusText, progressText,
                     researchTimeText, baseResearchTimeText, costsText, requirementsText,
-                    effectsText, prerequisitesText, aiScore, progressPercentage
+                    effectsText, levelEffects, prerequisitesText, aiScore, progressPercentage
                 );
 
             upgradeInfo.put(nodeId, info);
@@ -161,15 +164,24 @@ public class UpgradeStatusViewModelBuilder {
             }
         }
 
+        // With research off nothing advances, so only what the town already has is listed
+        boolean researchEnabled = ResearchConfig.get().enabled;
+        if (!researchEnabled) {
+            researchableIds.clear();
+            lockedIds.clear();
+        }
+
         // SERVER-SIDE: Calculate overall summaries
         String totalUnlockedUpgrades = formatTotalUnlocked(unlockedIds.size());
-        String currentResearchStatus = formatCurrentResearch(currentResearchId, upgradeInfo, globalProgressPercentage);
+        String currentResearchStatus = researchEnabled
+                ? formatCurrentResearch(currentResearchId, upgradeInfo, globalProgressPercentage)
+                : "Research disabled";
         String researchSpeedText = formatResearchSpeedText(researchSpeed);
         String researchSpeedTooltip = formatResearchSpeedTooltip(town, upgrades);
 
         return new UpgradeStatusViewModel(upgradeInfo, unlockedIds, researchableIds, lockedIds,
                                          totalUnlockedUpgrades, currentResearchStatus,
-                                         researchSpeedText, researchSpeedTooltip, researchSpeed);
+                                         researchSpeedText, researchSpeedTooltip, researchSpeed, researchEnabled);
     }
 
     // ===== PRIVATE HELPER METHODS (SERVER-SIDE CALCULATIONS) =====
@@ -184,7 +196,8 @@ public class UpgradeStatusViewModelBuilder {
             "Idle - No Research",
             "Research Speed: 100%",
             "Base Speed: 100%",
-            1.0f
+            1.0f,
+            ResearchConfig.get().enabled
         );
     }
 
@@ -284,13 +297,7 @@ public class UpgradeStatusViewModelBuilder {
     }
 
     private static String formatResearchTime(float minutes) {
-        if (minutes <= 0) {
-            return "Instant";
-        } else if (minutes < 1.0f) {
-            return String.format("%.1f seconds", minutes * 60);
-        } else {
-            return String.format("%.1f minutes", minutes);
-        }
+        return minutes <= 0 ? "Instant" : ViewModelText.duration(minutes);
     }
 
     private static String formatBaseResearchTime(float baseMinutes, float scaledMinutes, float researchSpeed) {
@@ -300,7 +307,8 @@ public class UpgradeStatusViewModelBuilder {
 
         // Show base time in parentheses if different from active time
         if (Math.abs(scaledMinutes - baseMinutes) > 0.01f || Math.abs(researchSpeed - 1.0f) > 0.01f) {
-            return String.format("(Base: %.1fm, Scaled: %.1fm)", baseMinutes, scaledMinutes);
+            return String.format("(Base: %s, at this level: %s)", ViewModelText.duration(baseMinutes),
+                    ViewModelText.duration(scaledMinutes));
         }
 
         return "";
@@ -315,13 +323,13 @@ public class UpgradeStatusViewModelBuilder {
         
         List<String> costStrings = new ArrayList<>();
         for (ResourceAmount cost : costs) {
-            // Skip requirements (tourism stats, pop, etc.)
-            if (isRequirement(cost.resourceId)) {
+            // Skip requirements
+            if (TownUpgradeComponent.isRequirement(cost.resourceId)) {
                 continue;
             }
             
-            String resourceName = formatResourceName(cost.resourceId);
-            String amountStr = formatAmount(cost.amount);
+            String resourceName = ViewModelText.name(cost.resourceId);
+            String amountStr = ViewModelText.amount(cost.amount);
             costStrings.add(resourceName + ": " + amountStr);
         }
         
@@ -341,9 +349,9 @@ public class UpgradeStatusViewModelBuilder {
         List<String> reqStrings = new ArrayList<>();
         for (ResourceAmount cost : costs) {
             // Only include requirements (tourism stats, pop, etc.)
-            if (isRequirement(cost.resourceId)) {
-                String resourceName = formatResourceName(cost.resourceId);
-                String amountStr = formatAmount(cost.amount);
+            if (TownUpgradeComponent.isRequirement(cost.resourceId)) {
+                String resourceName = ViewModelText.name(cost.resourceId);
+                String amountStr = ViewModelText.amount(cost.amount);
                 reqStrings.add(resourceName + ": " + amountStr);
             }
         }
@@ -355,15 +363,17 @@ public class UpgradeStatusViewModelBuilder {
         return String.join(", ", reqStrings);
     }
 
-    /** Town statistics a node asks for but never spends. */
-    private static boolean isRequirement(String resourceId) {
-        return resourceId.equals("tourism") || resourceId.startsWith("tourism_")
-                || resourceId.equals("pop") || resourceId.equals("happiness");
+    /** What each level adds, from level 1 up to the next one the town could research. */
+    private static List<String> formatLevelEffects(UpgradeNode node, int currentLevel, boolean isMaxed) {
+        int last = isMaxed ? currentLevel : currentLevel + 1;
+        List<String> levels = new ArrayList<>(last);
+        for (int level = 1; level <= last; level++) {
+            levels.add(formatEffects(node, level));
+        }
+        return levels;
     }
 
-    /**
-     * SERVER-SIDE: Formats upgrade effects for display.
-     */
+    /** What reaching {@code level} adds over the level before, with the node's total from level 2 on. */
     private static String formatEffects(UpgradeNode node, int level) {
         if (node.getEffects() == null || node.getEffects().isEmpty()) {
             return "None";
@@ -371,20 +381,66 @@ public class UpgradeStatusViewModelBuilder {
 
         List<String> effectStrings = new ArrayList<>();
         for (Effect effect : node.getEffects()) {
-            float value = node.calculateEffectValue(effect, level);
-            String target = formatResourceName(effect.getTarget());
-            
-            String valueStr;
-            if (value == (int) value) {
-                valueStr = String.format("%+d", (int) value);
-            } else {
-                valueStr = String.format("%+.1f", value);
+            if (effect.isUnlock()) {
+                // Turned on by the first level; later levels add nothing
+                if (level == 1) {
+                    effectStrings.add(formatUnlock(effect));
+                }
+                continue;
             }
-            
-            effectStrings.add(target + ": " + valueStr);
+            float total = node.calculateEffectValue(effect, level);
+            float gain = total - node.calculateEffectValue(effect, level - 1);
+            if (gain == 0f) {
+                continue;
+            }
+            boolean speed = effect.getVerb() == Effect.Verb.SPEED || "research".equals(effect.getTarget());
+            String text = formatEffectName(effect) + ": " + formatSigned(gain, speed);
+            if (level > 1) {
+                text += " (total " + formatSigned(total, speed) + ")";
+            }
+            effectStrings.add(text);
         }
-        
-        return String.join(", ", effectStrings);
+
+        return effectStrings.isEmpty() ? "None" : String.join(", ", effectStrings);
+    }
+
+    private static String formatUnlock(Effect effect) {
+        if (effect.getVerb() == Effect.Verb.GRANT) {
+            return "Grants " + nodeName(effect.getTarget());
+        }
+        ProductionRecipe recipe = ProductionRegistry.get(effect.getTarget());
+        return "Unlocks " + (recipe != null ? recipe.getDisplayName() : ViewModelText.name(effect.getTarget()));
+    }
+
+    private static String formatEffectName(Effect effect) {
+        String target = effect.getTarget();
+        if (effect.getVerb() == Effect.Verb.SPEED) {
+            ProductionRecipe recipe = ProductionRegistry.get(target);
+            return (recipe != null ? recipe.getDisplayName() : ViewModelText.name(target)) + " speed";
+        }
+        if (target.equals("research")) {
+            return "Research speed";
+        }
+        if (target.equals("storage_cap_all")) {
+            return "Storage for every resource";
+        }
+        if (target.startsWith("storage_cap_")) {
+            return ViewModelText.name(target.substring("storage_cap_".length())) + " storage";
+        }
+        if (target.equals("border")) {
+            return "Border radius";
+        }
+        return ViewModelText.name(target);
+    }
+
+    private static String formatSigned(float value, boolean percent) {
+        float shown = percent ? value * 100f : value;
+        return (shown < 0 ? "" : "+") + ViewModelText.amount(shown) + (percent ? "%" : "");
+    }
+
+    private static String nodeName(String nodeId) {
+        UpgradeNode node = UpgradeRegistry.get(nodeId);
+        return node != null ? node.getDisplayName() : nodeId;
     }
 
     /**
@@ -408,33 +464,6 @@ public class UpgradeStatusViewModelBuilder {
         return String.join(", ", prereqNames);
     }
 
-    private static String formatResourceName(String resourceId) {
-        // Convert "iron_ingot" to "Iron Ingot"
-        // Convert "tourism_count" to "Tourism Count"
-        String[] parts = resourceId.split("_");
-        StringBuilder sb = new StringBuilder();
-        for (String part : parts) {
-            if (sb.length() > 0) {
-                sb.append(" ");
-            }
-            sb.append(part.substring(0, 1).toUpperCase())
-              .append(part.substring(1).toLowerCase());
-        }
-        return sb.toString();
-    }
-
-    private static String formatAmount(float amount) {
-        if (amount >= 1000000) {
-            return String.format("%.1fM", amount / 1000000.0f);
-        } else if (amount >= 1000) {
-            return String.format("%.1fK", amount / 1000.0f);
-        } else if (amount == (int) amount) {
-            return String.valueOf((int) amount);
-        } else {
-            return String.format("%.1f", amount);
-        }
-    }
-
     private static String formatTotalUnlocked(int count) {
         if (count == 0) {
             return "No Upgrades Unlocked";
@@ -449,7 +478,7 @@ public class UpgradeStatusViewModelBuilder {
                                                Map<String, UpgradeStatusViewModel.UpgradeDisplayInfo> upgradeInfo,
                                                float progressPercentage) {
         if (currentResearchId == null || currentResearchId.isEmpty()) {
-            return "Idle - Select Research";
+            return "Idle - waiting for resources";
         }
 
         UpgradeStatusViewModel.UpgradeDisplayInfo info = upgradeInfo.get(currentResearchId);

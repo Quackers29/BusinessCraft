@@ -98,14 +98,18 @@ public class ProductionTab extends BaseTownTab {
                 var productionViewModel = cache.getProductionViewModel();
 
                 if (productionViewModel != null) {
+                    if (!productionViewModel.isProductionEnabled()) {
+                        names.add("Production is disabled");
+                        progress.add("Off");
+                        tooltipList.add("This server has town production turned off\n(production.enabled).");
+                    }
                     for (com.quackers29.businesscraft.town.viewmodel.ProductionStatusViewModel.ProductionRecipeInfo info : productionViewModel
                             .getProductionInfo().values()) {
                         // All display strings come from server view-model
                         names.add(info.getDisplayName());
 
-                        // Column 2: Percentage
-                        int pct = (int) (info.getProgressPercentage() * 100);
-                        progress.add(pct + "%");
+                        // Column 2: progress, or why the recipe is not advancing
+                        progress.add(info.getListText());
 
                         // Tooltip from server string components
                         StringBuilder sb = new StringBuilder();
@@ -146,6 +150,12 @@ public class ProductionTab extends BaseTownTab {
                     progress.add("");
                     return new Object[] { names.toArray(new String[0]), progress.toArray(),
                             tooltipList.toArray(new String[0]) };
+                }
+
+                if (!upgradeViewModel.isResearchEnabled()) {
+                    names.add("Research is disabled");
+                    progress.add("Off");
+                    tooltipList.add("This server has town research turned off\n(research.enabled).");
                 }
 
                 // NEW: Build display from server-calculated view-model data (NO CLIENT
@@ -213,8 +223,9 @@ public class ProductionTab extends BaseTownTab {
                         sb.append("\nTown Priority: ").append(String.format("%.1f", info.getAiScore())).append("\n");
                     }
 
-                    if (!info.getEffectsText().equals("None")) {
-                        sb.append("\nEffects:\n - ").append(info.getEffectsText().replace(", ", "\n - ")).append("\n");
+                    String effects = info.getEffectsText(level);
+                    if (!effects.equals("None")) {
+                        sb.append("\nEffects:\n - ").append(effects.replace(", ", "\n - ")).append("\n");
                     }
 
                     tooltipList.add(sb.toString());

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
@@ -60,5 +61,19 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
         assertEquals("Full", bread.getStatusIndicator());
         assertTrue(bread.getActiveEffects().stream().anyMatch(e -> e.startsWith("Basic Settlement: +")),
                 bread.getActiveEffects().toString());
+    }
+
+    /** Regression: per-minute rates were converted as if they were per day and shown per hour. */
+    @Test
+    void ratesArePerMinuteAndFollowTheServerPace() {
+        town.getUpgrades().unlockNode("basic_settlement");
+        town.addResource("food", 10);
+
+        assertEquals("+4/min", TownResourceViewModelBuilder.buildResourceViewModel(town)
+                .getResourceDisplay(McIds.id(Items.BREAD)).getProductionRate());
+
+        ProductionConfig.get().speedMultiplier = 0.5;
+        assertEquals("+2/min", TownResourceViewModelBuilder.buildResourceViewModel(town)
+                .getResourceDisplay(McIds.id(Items.BREAD)).getProductionRate());
     }
 }

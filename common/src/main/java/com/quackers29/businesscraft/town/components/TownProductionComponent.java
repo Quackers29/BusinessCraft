@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town.components;
 
 import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.data.parsers.AmountExpression;
 import com.quackers29.businesscraft.data.parsers.Condition;
@@ -29,6 +30,38 @@ public class TownProductionComponent implements TownComponent {
      * below {@code production.minPopForUpkeep} do not run it.
      */
     public static final String UPKEEP_RECIPE_ID = "population_maintenance";
+
+    /** What a recipe is doing right now. */
+    public enum RecipeState {
+        /** Advancing towards its next cycle. */
+        RUNNING,
+        /** Food upkeep the town cannot pay: it still advances, and costs villagers when it ends. */
+        STARVING,
+        /** No upgrade has unlocked it. */
+        LOCKED,
+        /** Food upkeep in a town too small to owe any. */
+        NOT_NEEDED,
+        /** Tourist generation while the tourist system is off. */
+        SWITCHED_OFF,
+        UNMET_CONDITION,
+        MISSING_INPUT,
+        OUTPUT_BLOCKED
+    }
+
+    /**
+     * @param detail    the missing resource id for {@code MISSING_INPUT}, the block reason (such as
+     *                  {@code output_full:food}) for {@code OUTPUT_BLOCKED}, otherwise null
+     * @param condition the condition that fails for {@code UNMET_CONDITION}, otherwise null
+     */
+    public record RecipeStatus(RecipeState state, String detail, Condition condition) {
+        private static RecipeStatus of(RecipeState state) {
+            return new RecipeStatus(state, null, null);
+        }
+
+        public boolean isAdvancing() {
+            return state == RecipeState.RUNNING || state == RecipeState.STARVING;
+        }
+    }
 
     private final Town town;
     private final Map<String, Float> recipeProgress = new HashMap<>(); // recipeId -> minutes accumulated
@@ -281,6 +314,47 @@ public class TownProductionComponent implements TownComponent {
         }
     }
 
+    /** Judges a recipe against the town as it is now, by the same checks a step makes. Changes nothing. */
+    public RecipeStatus getRecipeStatus(ProductionRecipe recipe) {
+        if (TOURISM_RECIPE_ID.equals(recipe.getId()) && !TouristConfig.get().enabled) {
+            return RecipeStatus.of(RecipeState.SWITCHED_OFF);
+        }
+        if (town.getUpgrades().getModifier(recipe.getId()) <= 0) {
+            return RecipeStatus.of(RecipeState.LOCKED);
+        }
+        if (isUpkeepExempt(recipe)) {
+            return RecipeStatus.of(RecipeState.NOT_NEEDED);
+        }
+        Condition unmet = firstUnmetCondition(recipe);
+        if (unmet != null) {
+            return new RecipeStatus(RecipeState.UNMET_CONDITION, null, unmet);
+        }
+        String missingInput = findMissingInput(recipe);
+        if (missingInput != null) {
+            return UPKEEP_RECIPE_ID.equals(recipe.getId()) ? RecipeStatus.of(RecipeState.STARVING)
+                    : new RecipeStatus(RecipeState.MISSING_INPUT, missingInput, null);
+        }
+        String blocked = outputBlockReason(recipe);
+        return blocked != null ? new RecipeStatus(RecipeState.OUTPUT_BLOCKED, blocked, null)
+                : RecipeStatus.of(RecipeState.RUNNING);
+    }
+
+    /**
+     * Real minutes one cycle takes in this town, upgrades and the server pace included. A locked
+     * recipe is quoted at its unlock speed.
+     */
+    public float getCycleMinutes(ProductionRecipe recipe) {
+        float modifier = town.getUpgrades().getModifier(recipe.getId());
+        float minutes = modifier > 0.0001f ? getEffectiveCycleTime(recipe)
+                : recipe.getBaseCycleTimeMinutes() / (float) ProductionConfig.get().speedMultiplier;
+        return Math.max(minutes, CoarseStep.MINUTES / MAX_CYCLES_PER_STEP);
+    }
+
+    /** An amount from {@code productions.csv} worked out for this town as it is now. */
+    public float resolveAmount(ResourceAmount amount) {
+        return resolveDynamicAmount(amount).amount();
+    }
+
     /** The first input the town cannot pay for one cycle, or null when it can pay them all. */
     private String findMissingInput(ProductionRecipe recipe) {
         for (ResourceAmount input : recipe.getInputs()) {
@@ -441,6 +515,11 @@ public class TownProductionComponent implements TownComponent {
     }
 
     private boolean checkConditions(ProductionRecipe recipe) {
+        return firstUnmetCondition(recipe) == null;
+    }
+
+    /** The first condition holding this recipe back, or null when they all pass. */
+    private Condition firstUnmetCondition(ProductionRecipe recipe) {
         for (Condition cond : recipe.getConditions()) {
             String target = cond.getTarget(); // "happiness", "pop"
             String op = cond.getOperator();
@@ -462,7 +541,7 @@ public class TownProductionComponent implements TownComponent {
                 }
                 boolean pass = hasSurplus(valStr);
                 if (!pass)
-                    return false;
+                    return cond;
                 continue;
             } else {
                 if (com.quackers29.businesscraft.economy.ResourceRegistry.get(target) != null) {
@@ -551,9 +630,9 @@ public class TownProductionComponent implements TownComponent {
                 pass = Math.abs(targetValue - threshold) < 0.001f;
 
             if (!pass)
-                return false;
+                return cond;
         }
-        return true;
+        return null;
     }
 
     public Map<String, Float> getRecipeProgress() {

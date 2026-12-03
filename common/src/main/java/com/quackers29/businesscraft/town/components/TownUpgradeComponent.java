@@ -188,6 +188,12 @@ public class TownUpgradeComponent implements TownComponent {
         return node.getResearchMinutes() * multiplier;
     }
 
+    /** Town statistics a node's cost list asks the town to have but never spends. */
+    public static boolean isRequirement(String resourceId) {
+        return resourceId.equals("tourism") || resourceId.startsWith("tourism_") || resourceId.equals("tourist")
+                || resourceId.equals("pop") || resourceId.equals("happiness");
+    }
+
     public void startResearch(String nodeId) {
         UpgradeNode node = UpgradeRegistry.get(nodeId);
         if (node == null) {
@@ -234,8 +240,7 @@ public class TownUpgradeComponent implements TownComponent {
         // Deduct
         Map<String, Long> paid = new java.util.LinkedHashMap<>();
         for (ResourceAmount ra : costs) {
-            // Do not consume stats like tourism_count
-            if (ra.resourceId.startsWith("tourism_"))
+            if (isRequirement(ra.resourceId))
                 continue;
 
             long taken = town.getStockService().payCost(ra.resourceId, ra.amount);

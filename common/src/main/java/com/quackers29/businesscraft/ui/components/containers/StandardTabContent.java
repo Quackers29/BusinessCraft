@@ -301,12 +301,12 @@ public class StandardTabContent extends BCComponent {
             int totalRows = names.length;
 
             // Create the grid only once to preserve scroll state
-            // Use 5 columns to simulate 80/20 split (4 cols for Name, 1 col for Status)
+            // 7 columns: 5 for the name, 2 for the status, which is wide enough for words such as "Starving"
             if (grid == null) {
                 DebugConfig.debug(LOGGER, DebugConfig.UI_STANDARD_TAB_CONTENT,
                         "Creating new UIGridBuilder for production list with {} items", totalRows);
 
-                grid = UIGridBuilder.create(x, y, width, height, 5) // 5 columns
+                grid = UIGridBuilder.create(x, y, width, height, 7) // 7 columns
                         .withRowHeight(16)
                         .withMargins(8, 5)
                         .withSpacing(5, 0) // Reduced horizontal spacing
@@ -321,16 +321,16 @@ public class StandardTabContent extends BCComponent {
                 for (int i = 0; i < totalRows; i++) {
                     String tooltip = (tooltips != null && i < tooltips.length) ? tooltips[i] : null;
 
-                    // Name column: Span 4 (80%)
-                    grid.addLabelWithTooltip(i, 0, 1, 4, names[i], tooltip, UiTheme.AQUA);
+                    // Name column
+                    grid.addLabelWithTooltip(i, 0, 1, 5, names[i], tooltip, UiTheme.AQUA);
 
-                    // Status/Progress column: Span 1 (20%)
+                    // Status/Progress column
                     Object statusObj = (i < progress.length) ? progress[i] : "-";
 
                     if (statusObj instanceof StatusSymbol symbol) {
-                        grid.addStatusIcon(i, 4, symbol);
+                        grid.addStatusIcon(i, 5, symbol);
                     } else {
-                        grid.addLabelWithTooltip(i, 4, 1, 1, String.valueOf(statusObj), tooltip, UiTheme.TEXT);
+                        grid.addLabelWithTooltip(i, 5, 1, 2, String.valueOf(statusObj), tooltip, UiTheme.TEXT);
                     }
                 }
 
@@ -344,14 +344,14 @@ public class StandardTabContent extends BCComponent {
 
                 for (int i = 0; i < totalRows; i++) {
                     String tooltip = (tooltips != null && i < tooltips.length) ? tooltips[i] : null;
-                    grid.addLabelWithTooltip(i, 0, 1, 4, names[i], tooltip, UiTheme.AQUA);
+                    grid.addLabelWithTooltip(i, 0, 1, 5, names[i], tooltip, UiTheme.AQUA);
 
                     Object statusObj = (i < progress.length) ? progress[i] : "-";
 
                     if (statusObj instanceof StatusSymbol symbol) {
-                        grid.addStatusIcon(i, 4, symbol);
+                        grid.addStatusIcon(i, 5, symbol);
                     } else {
-                        grid.addLabelWithTooltip(i, 4, 1, 1, String.valueOf(statusObj), tooltip, UiTheme.TEXT);
+                        grid.addLabelWithTooltip(i, 5, 1, 2, String.valueOf(statusObj), tooltip, UiTheme.TEXT);
                     }
                 }
                 grid.updateTotalRows(totalRows);
