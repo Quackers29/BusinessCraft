@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Dead code removal and save-dirtying fix (master plan M1.1, M1.2, MA.16)
+
+#### Changed
+- Idle towns no longer flag the town save every tick. Active research, and advancing production recipes, flag it every 100 ticks, plus on every start and completion. The idle research clock is written with the next real change or at shutdown.
+- Towns flag their own saved data through a direct callback wired by `TownSavedData`, instead of searching every `TownManager` on each change.
+
+#### Removed
+- The unused `TownOverviewSyncPacket` pipeline (the packet, `OverviewSyncSchedule`, `ClientHelper.updateTownOverviewData`, the empty `TownDataCacheManager.updateOverviewData`) and the `general.overviewRefreshTicks` setting. The Overview tab is fed by `TownInterfaceViewModelSyncPacket`.
+- The unused Fabric access widener file `businesscraft.accesswidener`.
+
 ### Documentation
 - Recorded Gareth's verification of master-plan milestones `M1`, `M2` and `MA` in `docs/VERIFIED_MASTER_PLAN.md` (amendments to `M1.4`, `M1.9`, `M2.8`, `M2.16`, `M2.19` and `MA.15`; `M2.18` dropped). Pre-beta `MA` effort is now about 25–40.5 days.
 - Recorded Gareth's verification of master-plan milestones `M3`, `M4` and `M5` in `docs/VERIFIED_MASTER_PLAN.md` (amendments to `M3.1`, `M3.2`, `M3.4`, `M3.8` and `M5.3`; `M3.5` dropped; `M3.8` and `M5.3` need a design pass).
@@ -22,7 +32,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 | `32.0` inactive notice radius | `platforms.inactiveNoticeRadius` | 32.0 |
 | `40` tick link refresh | `platforms.linkRefreshTicks` | 40 |
 | `MAX_HISTORY_SIZE = 50` | `general.maxVisitHistory` | 50 |
-| `OverviewSyncSchedule.REFRESH_TICKS = 20` | `general.overviewRefreshTicks` | 20 |
 | `MAX_TOWN_NAME_LENGTH = 50`, popup `setMaxLength(100)` | `network.maxTownNameLength (existing)` | 30 |
 | `64 * 9 * 6` initial amount | `network.maxInitialResourceAmount` | 3456 |
 | `100` initial item types | `network.maxInitialResourceTypes` | 100 |
@@ -151,7 +160,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Payment buffer changes made by the storage packets are mirrored into the hopper handler at once, and the handler now follows any town-side change even when it holds items, so a hopper pull can no longer write stale slots back (duplicating withdrawals or wiping deposits). Removing items by type only takes plain stacks, so contract, enchanted and named stacks are never consumed or returned stripped. The Forge storage wrapper keeps tags on insert and extract.
   - Contracts find towns in every dimension. An auction whose seller or winner no longer exists is cancelled instead of refunding the winner and still delivering the goods. Cancelled and unbid contracts return the seller's escrowed goods. Breaking a Town Centre drops its input slot and cancels the town's open auctions, bids and undelivered purchases; a sale already paid for is still delivered.
   - Forge: suppressing a tourist vehicle sound no longer throws `UnsupportedOperationException`, and the key input handler no longer cancels the non-cancelable `InputEvent.Key`.
-  - The Town Interface menu sends the town overview once on opening and then once a second (it sent it every tick), and no longer crashes the server tick if the town is removed while the menu is open.
+  - The Town Interface menu no longer crashes the server tick if the town is removed while the menu is open.
   - Tourist deals and their use counts are saved, so one-use trades no longer reset on chunk reload. Arrivals still in the batching window are paid out when the Town Centre unloads or the server stops. A full payment board drops claimed and expired entries before unclaimed rewards.
   - Crash guards: Town Centre save and name lookups without a level, dismissing tourists while iterating the level's entities, cyclic chained upgrades in `upgrades.csv` (stack overflow), empty or malformed strings on the contract detail screen, and out-of-range numbers in numeric popups (treated as cancelled).
 - Network security & codec robustness (Phase 4):
