@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Dev-only production telemetry (MA.20)
+
+#### Changed
+- The production event log and `/bc debug production` are development tools and are no longer in release JARs. Game code reports through the no-op `ProductionTelemetry` hook; dev runs, tests, `productionSim` and `tools/showcase-play.sh --production` register the real log from the `showcase` sourceSet.
+- The log is switched on with the `-Dbusinesscraft.debug.productionEventLog=true` JVM property (directory: `-Dbusinesscraft.debug.productionEventLogDir`).
+
+#### Removed
+- Config keys `debug.productionEventLog` and `debug.productionEventLogDir`.
+
 ### Loader-neutral container and render APIs (M1.3, MA.4)
 
 #### Changed

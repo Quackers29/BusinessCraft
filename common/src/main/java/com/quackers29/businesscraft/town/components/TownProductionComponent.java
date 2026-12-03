@@ -141,7 +141,7 @@ public class TownProductionComponent implements TownComponent {
         if (reason == null) {
             if (previous != null) {
                 stallState.remove(recipeId);
-                com.quackers29.businesscraft.debug.production.ProductionEvents.recipeStall(
+                com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeStall(
                         town, recipeId, previous, null);
             }
             return;
@@ -150,7 +150,7 @@ public class TownProductionComponent implements TownComponent {
             return;
         }
         stallState.put(recipeId, reason);
-        com.quackers29.businesscraft.debug.production.ProductionEvents.recipeStall(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeStall(
                 town, recipeId, previous, reason);
     }
 
@@ -279,7 +279,7 @@ public class TownProductionComponent implements TownComponent {
                         }
                     }
 
-                    com.quackers29.businesscraft.debug.production.ProductionEvents.recipeCompleted(
+                    com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeCompleted(
                             town, recipe.getId(), produced.values().stream().mapToLong(Long::longValue).sum(),
                             consumed, produced);
                     currentProgress = 0f;
@@ -407,7 +407,7 @@ public class TownProductionComponent implements TownComponent {
             outputUnits += applied;
         }
 
-        com.quackers29.businesscraft.debug.production.ProductionEvents.recipeCompleted(
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeCompleted(
                 town, recipe.getId(), outputUnits, consumed, produced);
         town.markDirty();
     }

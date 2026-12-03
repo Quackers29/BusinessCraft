@@ -97,10 +97,6 @@ public class ConfigLoader {
     public static volatile int dailyTickInterval = 24000;
     public static volatile int minStockPercent = 60;
     public static volatile int excessStockPercent = 80;
-    /** Writes the production event CSV. Off unless the toml key or a run override turns it on. */
-    public static volatile boolean productionEventLog = false;
-    /** Empty uses {@code <server run dir>/businesscraft-debug}. */
-    public static volatile String productionEventLogDir = "";
     public static volatile int debugOverlayRefreshTicks = 20;
     public static volatile int debugOverlayScrollStep = 15;
 
@@ -445,8 +441,6 @@ public class ConfigLoader {
                 excessStockPercent = config.getIntOrElse("production.excessStockPercent", 80);
                 researchEnabled = config.getOrElse("research.enabled", false);
                 researchWantsIntervalTicks = readPositiveInt(config, "research.wantsIntervalTicks", 100);
-                productionEventLog = config.getOrElse("debug.productionEventLog", false);
-                productionEventLogDir = config.getOrElse("debug.productionEventLogDir", "");
                 debugOverlayRefreshTicks = readPositiveInt(config, "debug.overlayRefreshTicks", 20);
                 debugOverlayScrollStep = readPositiveInt(config, "debug.overlayScrollStep", 15);
 
@@ -558,11 +552,6 @@ public class ConfigLoader {
         productionEnabled = flag("businesscraft.production.enabled", productionEnabled);
         researchEnabled = flag("businesscraft.research.enabled", researchEnabled);
         contractsEnabled = flag("businesscraft.contracts.enabled", contractsEnabled);
-        productionEventLog = flag("businesscraft.debug.productionEventLog", productionEventLog);
-        String dir = System.getProperty("businesscraft.debug.productionEventLogDir");
-        if (dir != null) {
-            productionEventLogDir = dir;
-        }
     }
 
     private static boolean flag(String key, boolean current) {
@@ -846,12 +835,6 @@ public class ConfigLoader {
                 config.set("research.enabled", researchEnabled);
                 config.setComment("research.enabled", " Let towns research upgrades from upgrades.csv automatically (research is chosen by the town AI, not by players)");
 
-                config.set("debug.productionEventLog", productionEventLog);
-                config.setComment("debug.productionEventLog",
-                        " Write a CSV of production, research, and contract stage changes");
-                config.set("debug.productionEventLogDir", productionEventLogDir);
-                config.setComment("debug.productionEventLogDir",
-                        " Directory for the event CSV. Empty uses <run dir>/businesscraft-debug");
                 config.set("debug.overlayRefreshTicks", debugOverlayRefreshTicks);
                 config.setComment("debug.overlayRefreshTicks",
                         " Client ticks between data requests while the F4 town debug overlay is open. Default 20.");
