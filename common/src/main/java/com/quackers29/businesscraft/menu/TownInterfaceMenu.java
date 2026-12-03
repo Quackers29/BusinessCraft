@@ -34,7 +34,7 @@ import com.quackers29.businesscraft.debug.DebugConfig;
  * Menu container for the Town Interface block.
  * This class manages the data displayed in the Town Interface UI.
  */
-public class TownInterfaceMenu extends AbstractContainerMenu {
+public class TownInterfaceMenu extends AbstractContainerMenu implements TownViewMenu {
     private static final Logger LOGGER = LoggerFactory.getLogger("BusinessCraft/TownInterfaceMenu");
     private final BlockPos pos;
     private final Level level;
@@ -128,12 +128,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
                         BlockEntity be = level.getBlockEntity(pos);
                         if (be instanceof TownInterfaceEntity entity) {
                             entity.setChanged(); // Triggers sendBlockUpdated -> getUpdateTag -> ClientSyncHelper
-                        }
-
-                        // Force a sync of the view models to this player right now
-                        if (be instanceof TownInterfaceEntity entity
-                                && inv.player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                            entity.syncAllTownVMsTo(sp);
                         }
                     }
                 }
@@ -320,6 +314,11 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
      * Gets the BlockPos of this town interface
      */
     public BlockPos getBlockPos() {
+        return pos;
+    }
+
+    @Override
+    public BlockPos getViewedTownPos() {
         return pos;
     }
 

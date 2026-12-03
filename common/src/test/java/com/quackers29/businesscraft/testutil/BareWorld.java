@@ -108,6 +108,7 @@ public final class BareWorld {
         level.savedMarks = new ArrayList<>();
         level.blockUpdates = new ArrayList<>();
         level.entities = new ArrayList<>();
+        level.players = new ArrayList<>();
         return level;
     }
 
@@ -135,6 +136,7 @@ public final class BareWorld {
         public List<BlockPos> blockUpdates;
         /** Entities that area searches may find. */
         public List<Entity> entities;
+        public List<ServerPlayer> players;
 
         private BareLevel() {
             super(null, null, null, null, null, null, null, false, 0L, null, false, null);
@@ -196,7 +198,7 @@ public final class BareWorld {
 
         @Override
         public List<ServerPlayer> players() {
-            return List.of();
+            return players;
         }
 
         @Override

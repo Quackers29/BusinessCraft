@@ -383,8 +383,6 @@ public final class ShowcasePlayServer {
         for (BlockPos pos : TOWN_POS) {
             TownInterfaceEntity entity = MultiplayerSmokeServer.townEntity(level, pos);
             entity.setChanged();
-            entity.updateInterfaceVM();
-            entity.syncAllDirtyTownVMsToPlayers();
         }
     }
 

@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Viewer-scoped town screens (master plan M2.15, MA.10, MA.13)
+
+#### Changed
+- Town view-models (resources, overview, trading, production, upgrades) are sent only to players with a screen of that town open, not to everyone nearby. Opening another town's trade screen no longer picks up a neighbour's prices.
+
+#### Fixed
+- Production and research progress now moves on open screens (refreshed every second).
+- Research priority scores keep updating while a research is running.
+
 ### Honest Production, Upgrades and Resources screens (master plan M2.11 to M2.14)
 
 #### Fixed
