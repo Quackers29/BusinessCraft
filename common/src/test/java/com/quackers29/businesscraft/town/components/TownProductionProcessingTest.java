@@ -29,13 +29,13 @@ import static org.junit.jupiter.api.Assertions.*;
  * stalls, starvation, special outputs (pop, tourist, wu, stat) and NBT.
  *
  * Recipes advance in steps of {@link CoarseStep#TICKS} game ticks, so the helpers count steps. Cycle
- * times in the test CSVs are chosen half a step below a whole number of steps.
+ * times in the test CSVs are whole numbers of steps unless the test is about overshoot.
  */
 class TownProductionProcessingTest {
 
     private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
     /** 6 steps. */
-    private static final String SIX = "0.0917";
+    private static final String SIX = "0.1";
 
     @TempDir
     Path tempDir;

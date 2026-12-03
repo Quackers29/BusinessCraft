@@ -43,6 +43,14 @@ public class TownProductionComponent implements TownComponent {
     private record ResolvedResource(String id, float amount) {
     }
 
+    /** What the cycles of one recipe moved during one step; reported as a single completion. */
+    private static final class StepTotals {
+        private final Map<String, Long> consumed = new java.util.LinkedHashMap<>();
+        private final Map<String, Long> produced = new java.util.LinkedHashMap<>();
+        private long outputUnits;
+        private boolean completed;
+    }
+
     private final AmountExpression.Variables variables = new AmountExpression.Variables() {
         @Override
         public float population() {
@@ -76,6 +84,8 @@ public class TownProductionComponent implements TownComponent {
     private final CoarseStep tourismStep = new CoarseStep();
     private int stepCount = 0;
     private static final int LOG_INTERVAL_STEPS = 5;
+    /** Bounds the work one step can do for a recipe whose cycle is far shorter than a step. */
+    private static final int MAX_CYCLES_PER_STEP = 100;
     private boolean shouldLog = false;
     /** Ticks between persistence marks while any recipe is advancing. */
     private static final int PROGRESS_SAVE_INTERVAL_TICKS = 100;
@@ -200,150 +210,141 @@ public class TownProductionComponent implements TownComponent {
             return;
         }
 
-        // Calculate Cycle Time
         float effectiveTime = getEffectiveCycleTime(recipe);
+        boolean upkeep = UPKEEP_RECIPE_ID.equals(recipe.getId());
+        String missingInput = findMissingInput(recipe);
 
-        // Calculate Inputs Required
-        // Input logic? Plan: "prod_id-input (% on resource inputs)"
-        // Assuming strict "no scaling" for now to keep it simple, or just check stocks.
-
-        // Check Stocks for Inputs
-        boolean hasInputs = true;
-        String missingInput = null;
-        for (ResourceAmount input : recipe.getInputs()) {
-            ResolvedResource resolved = resolveDynamicAmount(input);
-            String resourceId = resolved.id();
-            float required = resolved.amount();
-
-            if (resourceId.equals("pop")) {
-                // Population check? assumed fine or handled by conditions
-            } else if (resourceId.equals("wu")) {
-                if (town.getWorkUnits() < required) {
-                    if (shouldLog)
-                        DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                                "Recipe {} missing input: {} (Need {}, Have {})",
-                                recipe.getId(), resourceId, required, town.getWorkUnits());
-                    hasInputs = false;
-                    missingInput = resourceId;
-                    break;
-                }
-            } else {
-                if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) == null) {
-                    if (shouldLog)
-                        LOGGER.warn("Recipe {} input resource type not found: {}", recipe.getId(), resourceId);
-                    hasInputs = false;
-                    missingInput = resourceId;
-                    break;
-                }
-
-                if (town.getResourceCount(resourceId) < required) {
-                    if (shouldLog)
-                        DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                                "Recipe {} missing input: {} (Need {}, Have {})",
-                                recipe.getId(), resourceId, required, town.getResourceCount(resourceId));
-                    hasInputs = false;
-                    missingInput = resourceId;
-                    break;
-                }
-            }
-        }
-
-        if (!hasInputs) {
-            if (UPKEEP_RECIPE_ID.equals(recipe.getId())) {
-                transitionStall(recipe.getId(), null);
-                // Starvation Logic: Advance progress anyway
-                float currentProgress = recipeProgress.getOrDefault(recipe.getId(), 0f);
-                currentProgress += CoarseStep.MINUTES;
-                progressAdvanced = true;
-
-                if (CoarseStep.reached(currentProgress, effectiveTime)) {
-                    DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                            "STARVATION: Town {} missed {} cycle. No food available.", town.getName(),
-                            recipe.getId());
-
-                    Map<String, Long> consumed = new java.util.LinkedHashMap<>();
-                    Map<String, Long> produced = new java.util.LinkedHashMap<>();
-                    int lost = starvationLoss();
-                    if (lost > 0) {
-                        town.setPopulation((int) town.getPopulation() - lost);
-                        produced.put("pop", (long) -lost);
-
-                        // Notification
-                        net.minecraft.server.level.ServerLevel level = com.quackers29.businesscraft.town.utils.TownNotificationUtils
-                                .getLevelForTown(town);
-                        if (level != null) {
-                            net.minecraft.network.chat.Component message = net.minecraft.network.chat.Component
-                                    .literal(lost == 1 ? "WARNING: A villager has died of starvation!"
-                                            : "WARNING: " + lost + " villagers have died of starvation!")
-                                    .withStyle(net.minecraft.ChatFormatting.RED, net.minecraft.ChatFormatting.BOLD);
-
-                            com.quackers29.businesscraft.town.utils.TownNotificationUtils.broadcastToTown(level, town,
-                                    message);
-                        }
-                    }
-
-                    // Partial Consumption Logic
-                    for (ResourceAmount input : recipe.getInputs()) {
-                        ResolvedResource resolved = resolveDynamicAmount(input);
-                        String resourceId = resolved.id();
-                        if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) != null) {
-                            long available = town.getResourceCount(resourceId);
-                            if (available > 0) {
-                                town.addResource(resourceId, -available); // Consume all
-                                consumed.merge(resourceId, available, Long::sum);
-                                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                                        "STARVATION: Consumed remaining partial stack of {} {}", available,
-                                        resourceId);
-                            }
-                        }
-                    }
-
-                    com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeCompleted(
-                            town, recipe.getId(), produced.values().stream().mapToLong(Long::longValue).sum(),
-                            consumed, produced);
-                    currentProgress = 0f;
-                    town.markDirty();
-                }
-                recipeProgress.put(recipe.getId(), currentProgress);
-            } else {
-                recipeProgress.put(recipe.getId(), 0f);
-                transitionStall(recipe.getId(),
-                        "missing_input:" + (missingInput == null ? "unknown" : missingInput));
-            }
+        // A town that cannot pay upkeep still advances it, and starves when the cycle ends
+        if (missingInput != null && !upkeep) {
+            recipeProgress.put(recipe.getId(), 0f);
+            transitionStall(recipe.getId(), "missing_input:" + missingInput);
             return;
         }
 
         // Check Space for Outputs (Stalling logic)
-        String blocked = outputBlockReason(recipe);
-        if (blocked != null) {
-            if (shouldLog)
-                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                        "Recipe {} stalled: {}", recipe.getId(), blocked);
-            float currentProgress = recipeProgress.getOrDefault(recipe.getId(), 0f);
-            recipeProgress.put(recipe.getId(), currentProgress);
-            transitionStall(recipe.getId(), blocked);
-            return; // Stall
+        if (missingInput == null) {
+            String blocked = outputBlockReason(recipe);
+            if (blocked != null) {
+                if (shouldLog)
+                    DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
+                            "Recipe {} stalled: {}", recipe.getId(), blocked);
+                transitionStall(recipe.getId(), blocked);
+                return; // Stall, keeping progress
+            }
         }
 
         // Advance Progress
         transitionStall(recipe.getId(), null);
-        float currentProgress = recipeProgress.getOrDefault(recipe.getId(), 0f);
-        currentProgress += CoarseStep.MINUTES;
+        float cycleTime = Math.max(effectiveTime, CoarseStep.MINUTES / MAX_CYCLES_PER_STEP);
+        // Progress above one cycle means the cycle got shorter; that is one cycle due, not several
+        float progress = Math.min(recipeProgress.getOrDefault(recipe.getId(), 0f), cycleTime) + CoarseStep.MINUTES;
         progressAdvanced = true;
 
         if (shouldLog)
-            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Recipe {} progress: {}/{}", recipe.getId(),
-                    currentProgress, effectiveTime);
+            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Recipe {} progress: {}/{} minutes",
+                    recipe.getId(), progress, cycleTime);
 
-        if (CoarseStep.reached(currentProgress, effectiveTime)) {
-            // Complete Recipe
-            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Recipe {} COMPLETED for town {}", recipe.getId(),
-                    town.getName());
-            currentProgress = 0f;
-            consumeAndProduce(recipe);
+        // The time past a completed cycle counts towards the next one, so cycles that are not a whole
+        // number of steps (or shorter than a step) keep their rate
+        StepTotals totals = new StepTotals();
+        for (int cycles = 0; cycles < MAX_CYCLES_PER_STEP && CoarseStep.reached(progress, cycleTime); cycles++) {
+            if (cycles > 0) {
+                if (isUpkeepExempt(recipe) || !checkConditions(recipe)) {
+                    break;
+                }
+                missingInput = findMissingInput(recipe);
+                if (missingInput != null ? !upkeep : outputBlockReason(recipe) != null) {
+                    break;
+                }
+            }
+            if (missingInput != null) {
+                starve(recipe, totals);
+            } else {
+                DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Recipe {} COMPLETED for town {}",
+                        recipe.getId(), town.getName());
+                consumeAndProduce(recipe, totals);
+            }
+            totals.completed = true;
+            progress = Math.max(0f, progress - cycleTime);
+        }
+        // Whole cycles that could not run are not banked
+        if (CoarseStep.reached(progress, cycleTime)) {
+            progress %= cycleTime;
         }
 
-        recipeProgress.put(recipe.getId(), currentProgress);
+        recipeProgress.put(recipe.getId(), progress);
+
+        if (totals.completed) {
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeCompleted(
+                    town, recipe.getId(), totals.outputUnits, totals.consumed, totals.produced);
+            town.markDirty();
+        }
+    }
+
+    /** The first input the town cannot pay for one cycle, or null when it can pay them all. */
+    private String findMissingInput(ProductionRecipe recipe) {
+        for (ResourceAmount input : recipe.getInputs()) {
+            ResolvedResource resolved = resolveDynamicAmount(input);
+            String resourceId = resolved.id();
+            float required = resolved.amount();
+            long available;
+
+            if (resourceId.equals("pop")) {
+                continue; // Population is handled by conditions
+            } else if (resourceId.equals("wu")) {
+                available = town.getWorkUnits();
+            } else if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) == null) {
+                if (shouldLog)
+                    LOGGER.warn("Recipe {} input resource type not found: {}", recipe.getId(), resourceId);
+                return resourceId;
+            } else {
+                available = town.getResourceCount(resourceId);
+            }
+
+            if (available < required) {
+                if (shouldLog)
+                    DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
+                            "Recipe {} missing input: {} (Need {}, Have {})",
+                            recipe.getId(), resourceId, required, available);
+                return resourceId;
+            }
+        }
+        return null;
+    }
+
+    /** One upkeep cycle the town could not pay: it loses villagers and eats whatever is left. */
+    private void starve(ProductionRecipe recipe, StepTotals totals) {
+        DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
+                "STARVATION: Town {} missed {} cycle. No food available.", town.getName(), recipe.getId());
+
+        for (ResourceAmount input : recipe.getInputs()) {
+            String resourceId = resolveDynamicAmount(input).id();
+            if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) != null) {
+                long available = town.getResourceCount(resourceId);
+                if (available > 0) {
+                    town.addResource(resourceId, -available); // Consume all
+                    totals.consumed.merge(resourceId, available, Long::sum);
+                }
+            }
+        }
+
+        int lost = starvationLoss();
+        if (lost > 0) {
+            town.setPopulation((int) town.getPopulation() - lost);
+            totals.produced.merge("pop", (long) -lost, Long::sum);
+            totals.outputUnits -= lost;
+
+            net.minecraft.server.level.ServerLevel level = com.quackers29.businesscraft.town.utils.TownNotificationUtils
+                    .getLevelForTown(town);
+            if (level != null) {
+                net.minecraft.network.chat.Component message = net.minecraft.network.chat.Component
+                        .literal(lost == 1 ? "WARNING: A villager has died of starvation!"
+                                : "WARNING: " + lost + " villagers have died of starvation!")
+                        .withStyle(net.minecraft.ChatFormatting.RED, net.minecraft.ChatFormatting.BOLD);
+
+                com.quackers29.businesscraft.town.utils.TownNotificationUtils.broadcastToTown(level, town, message);
+            }
+        }
     }
 
     /** Villagers a missed food cycle costs; never takes the town below the upkeep threshold. */
@@ -352,9 +353,7 @@ public class TownProductionComponent implements TownComponent {
         return Math.max(0, Math.min(ProductionConfig.get().starvationPopulationLoss, aboveThreshold));
     }
 
-    private void consumeAndProduce(ProductionRecipe recipe) {
-        Map<String, Long> consumed = new java.util.LinkedHashMap<>();
-        Map<String, Long> produced = new java.util.LinkedHashMap<>();
+    private void consumeAndProduce(ProductionRecipe recipe, StepTotals totals) {
         // Consume Inputs
         for (ResourceAmount input : recipe.getInputs()) {
             ResolvedResource resolved = resolveDynamicAmount(input);
@@ -374,19 +373,18 @@ public class TownProductionComponent implements TownComponent {
             } else if (resourceId.equals("wu")) {
                 long taken = carry.take(inputKey(recipe, resourceId), amount);
                 town.addWorkUnits(-taken);
-                consumed.merge(resourceId, taken, Long::sum);
+                totals.consumed.merge(resourceId, taken, Long::sum);
                 continue;
             }
 
             if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) != null) {
                 long taken = carry.take(inputKey(recipe, resourceId), amount);
                 town.addResource(resourceId, -taken);
-                consumed.merge(resourceId, taken, Long::sum);
+                totals.consumed.merge(resourceId, taken, Long::sum);
             }
         }
 
         // Produce Outputs
-        long outputUnits = 0L;
         for (ResourceAmount output : recipe.getOutputs()) {
             ResolvedResource resolved = resolveDynamicAmount(output);
             String resId = resolved.id();
@@ -415,13 +413,9 @@ public class TownProductionComponent implements TownComponent {
                     town.getUpgrades().accumulateFlatModifier(resId, amount);
                 }
             }
-            produced.merge(resId, applied, Long::sum);
-            outputUnits += applied;
+            totals.produced.merge(resId, applied, Long::sum);
+            totals.outputUnits += applied;
         }
-
-        com.quackers29.businesscraft.api.ProductionTelemetry.get().recipeCompleted(
-                town, recipe.getId(), outputUnits, consumed, produced);
-        town.markDirty();
     }
 
     private boolean checkConditions(ProductionRecipe recipe) {
@@ -556,8 +550,9 @@ public class TownProductionComponent implements TownComponent {
         carry.restore(storedCarry);
     }
 
+    /** Units per minute the unlocked recipes would make if none of them stalled. */
     public float getProductionRate(String resourceId) {
-        float totalPerDay = 0f;
+        float perMinute = 0f;
         for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
             // Check if unlocked
             if (town.getUpgrades().getModifier(recipe.getId()) <= 0)
@@ -569,16 +564,17 @@ public class TownProductionComponent implements TownComponent {
                     float cycleTime = getEffectiveCycleTime(recipe);
                     if (cycleTime > 0) {
                         ResolvedResource resolvedAmt = resolveDynamicAmount(output);
-                        totalPerDay += (resolvedAmt.amount() / cycleTime);
+                        perMinute += (resolvedAmt.amount() / cycleTime);
                     }
                 }
             }
         }
-        return totalPerDay;
+        return perMinute;
     }
 
+    /** Units per minute the unlocked recipes would use if none of them stalled. */
     public float getConsumptionRate(String resourceId) {
-        float totalPerDay = 0f;
+        float perMinute = 0f;
         for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
             // Check if unlocked
             if (town.getUpgrades().getModifier(recipe.getId()) <= 0 || isUpkeepExempt(recipe))
@@ -598,12 +594,12 @@ public class TownProductionComponent implements TownComponent {
                 if (amount > 0) {
                     float cycleTime = getEffectiveCycleTime(recipe);
                     if (cycleTime > 0) {
-                        totalPerDay += (amount / cycleTime);
+                        perMinute += (amount / cycleTime);
                     }
                 }
             }
         }
-        return totalPerDay;
+        return perMinute;
     }
 
     public Map<String, Float> getActiveRecipes() {

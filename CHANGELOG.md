@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `production.starvationPopulationLoss` (default 1): villagers lost per missed food cycle; 0 turns deaths off.
 
 #### Fixed
+- Time past a completed production cycle now carries into the next one, so recipes run at their `productions.csv` rate instead of being rounded up to whole seconds. A cycle shorter than a second completes several times per step (bundled `sawmill` and `farming` now run at their written rates). The production event log writes one row per recipe per step with the summed amounts.
 - The research speed shown in the Upgrades tab is the speed research actually runs at (town bonuses, `research.minSpeedModifier` floor and global dial).
 - Recipes run, and recipes and upgrades are listed, in the row order of `productions.csv` and `upgrades.csv` instead of a random-looking order.
 
