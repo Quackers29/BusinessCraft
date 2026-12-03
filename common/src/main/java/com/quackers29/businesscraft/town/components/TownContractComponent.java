@@ -7,7 +7,6 @@ import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.service.TownStockService;
-import net.minecraft.nbt.CompoundTag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -486,14 +485,12 @@ public class TownContractComponent implements TownComponent {
         }
     }
 
-    @Override
-    public void save(CompoundTag tag) {
-        tag.putLong("lastContractCheckTime", lastContractCheckTime);
+    public long getLastContractCheckTime() {
+        return lastContractCheckTime;
     }
 
-    @Override
-    public void load(CompoundTag tag) {
-        lastContractCheckTime = tag.getLong("lastContractCheckTime");
+    public void restoreLastContractCheckTime(long time) {
+        lastContractCheckTime = time;
     }
 
     public long getInTransitResourceCount(String resourceId) {

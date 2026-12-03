@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.data;
 
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.town.Town;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -65,7 +66,7 @@ public class TownSavedData extends SavedData {
         CompoundTag townsTag = new CompoundTag();
         towns.forEach((id, town) -> {
             CompoundTag townTag = new CompoundTag();
-            town.save(townTag);
+            TownCodec.write(town, townTag);
             townsTag.put(id.toString(), townTag);
         });
         tag.put("towns", townsTag);
@@ -95,7 +96,7 @@ public class TownSavedData extends SavedData {
         clearTowns();
         if (tag.contains("towns")) {
             CompoundTag townsTag = tag.getCompound("towns");
-            townsTag.getAllKeys().forEach(key -> putTown(Town.load(townsTag.getCompound(key))));
+            townsTag.getAllKeys().forEach(key -> putTown(TownCodec.read(townsTag.getCompound(key))));
         }
     }
 

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.economy;
 
+import com.quackers29.businesscraft.data.codec.MarketCodec;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -201,13 +202,13 @@ class GlobalMarketTest {
         market.recordTrade("iron", 32.0f, 2.25f); // vol=32, price=1.125
 
         CompoundTag tag = new CompoundTag();
-        market.save(tag);
+        MarketCodec.write(market, tag);
 
         // fresh market state
         market.reset();
         assertEquals(1.0f, market.getPrice("wood"));
 
-        market.load(tag);
+        MarketCodec.read(market, tag);
 
         assertEquals(1.5f, market.getPrice("wood"), 1e-6f);
         assertEquals(1.125f, market.getPrice("iron"), 1e-6f);
@@ -223,7 +224,7 @@ class GlobalMarketTest {
         pricesTag.putFloat("new", 0.25f);
         fresh.put("prices", pricesTag);
 
-        market.load(fresh);
+        MarketCodec.read(market, fresh);
 
         assertFalse(market.getPrices().containsKey("old"));
         assertEquals(0.25f, market.getPrice("new"));
@@ -237,7 +238,7 @@ class GlobalMarketTest {
         pricesTag.putFloat("ok", 0.5f);
         tag.put("prices", pricesTag);
 
-        market.load(tag);
+        MarketCodec.read(market, tag);
 
         assertEquals(MIN, market.getPrice("corrupt"), 1e-9f);
         assertEquals(0.5f, market.getPrice("ok"), 1e-6f);
@@ -256,7 +257,7 @@ class GlobalMarketTest {
         volTag.putLong("v", 12345L);
         tag.put("volume", volTag);
 
-        market.load(tag);
+        MarketCodec.read(market, tag);
         // Now trade at a different unit price; blend should start from the loaded 4.0
         market.recordTrade("v", 1.0f, 10.0f);
         // price = (4.0 * 0.9) + (10.0 * 0.1) = 3.6 + 1.0 = 4.6
@@ -266,11 +267,11 @@ class GlobalMarketTest {
     @Test
     void save_ofEmptyMarket_writesEmptyCompounds() {
         CompoundTag tag = new CompoundTag();
-        market.save(tag);
+        MarketCodec.write(market, tag);
         // Should not throw; presence of keys is optional in production load paths.
         // We just ensure roundtrip of an empty market doesn't explode and load leaves defaults.
         market.reset();
-        market.load(tag);
+        MarketCodec.read(market, tag);
         assertEquals(1.0f, market.getPrice("anything"));
     }
 }

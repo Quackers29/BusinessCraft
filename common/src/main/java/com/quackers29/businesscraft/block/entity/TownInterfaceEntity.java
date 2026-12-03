@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.data.codec.PlatformCodec;
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.util.HandlerSlots;
@@ -511,7 +513,7 @@ public ViewModelCache getVmCache() {
             }
 
             if (tag.contains("platforms")) {
-                clientPlatforms.loadFromNBT(tag);
+                PlatformCodec.readList(clientPlatforms, tag);
             }
         }
     }
@@ -644,7 +646,7 @@ public ViewModelCache getVmCache() {
 
         syncResourcesForClient(tag);
 
-        platforms().saveToNBT(tag);
+        PlatformCodec.writeList(platforms(), tag);
 
         return tag;
     }
@@ -841,7 +843,7 @@ public ViewModelCache getVmCache() {
                     if (town != null) {
                         Item item = stack.getItem();
                         stack.shrink(1);
-                        town.getStockService().depositItem(item, 1);
+                        town.getStockService().depositItem(McIds.id(item), 1);
                         queueSlotSync();
                     }
                 }
@@ -867,7 +869,7 @@ public ViewModelCache getVmCache() {
      * @return Map of resources
      */
     public Map<Item, Long> getClientResources() {
-        return clientSyncHelper.getClientResources();
+        return McIds.byItem(clientSyncHelper.getClientResources());
     }
 
     /**
@@ -897,7 +899,7 @@ public ViewModelCache getVmCache() {
      */
     public void updateClientPlatformsFromPacket(net.minecraft.nbt.CompoundTag tag) {
         if (level != null && level.isClientSide()) {
-            clientPlatforms.loadFromNBT(tag);
+            PlatformCodec.readList(clientPlatforms, tag);
             DebugConfig.debug(LOGGER, DebugConfig.PLATFORM_SYSTEM,
                     "[PLATFORM] TownInterfaceEntity updated client platforms from packet");
         }

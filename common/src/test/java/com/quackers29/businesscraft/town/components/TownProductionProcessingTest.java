@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.production.ProductionRegistry;
@@ -489,10 +490,10 @@ class TownProductionProcessingTest {
         float progress = comp.getActiveRecipes().get("farm");
 
         CompoundTag tag = new CompoundTag();
-        comp.save(tag);
+        TownCodec.writeProduction(comp, tag);
 
         TownProductionComponent restored = new TownProductionComponent(town);
-        restored.load(tag);
+        TownCodec.readProduction(restored, tag);
 
         assertEquals(progress, restored.getActiveRecipes().get("farm"), 1e-6f);
     }
@@ -502,7 +503,7 @@ class TownProductionProcessingTest {
         recipes("farm,Farm," + SIX + ",,food:4\n");
         unlock("farm");
         tick(3);
-        comp.load(new CompoundTag());
+        TownCodec.readProduction(comp, new CompoundTag());
         assertTrue(comp.getActiveRecipes().isEmpty());
     }
 

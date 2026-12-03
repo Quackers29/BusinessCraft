@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.mc.McCoords;
+import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformAreaPacket;
@@ -113,7 +115,7 @@ class PlatformInterfaceLinkTest {
         Platform platform = manager.getPlatform(id);
         assertEquals(PlatformSpawn.DEFAULT_RADIUS, platform.getSearchRadius());
         assertEquals(PlatformSpawn.DEFAULT_SPREAD, platform.getSpread());
-        assertEquals(pos, platform.getInterfacePos());
+        assertEquals(McCoords.coord(pos), platform.getInterfacePos());
         assertEquals(List.of(pos), manager.getInterfacePositions());
 
         assertTrue(manager.removePlatform(id));
@@ -156,7 +158,7 @@ class PlatformInterfaceLinkTest {
         saved.put("platforms", list);
 
         PlatformManager manager = new PlatformManager();
-        manager.loadFromNBT(saved);
+        PlatformCodec.readList(manager, saved);
         assertEquals(0, manager.getPlatformCount());
     }
 
@@ -167,24 +169,24 @@ class PlatformInterfaceLinkTest {
         UUID interfaceId = manager.addInterfacePlatform(interfacePos);
         Platform bound = manager.getPlatform(interfaceId);
         bound.setEnabled(false);
-        bound.setStartPos(new BlockPos(20, 65, -2));
-        bound.setEndPos(new BlockPos(20, 65, 4));
+        bound.setStartPos(McCoords.coord(new BlockPos(20, 65, -2)));
+        bound.setEndPos(McCoords.coord(new BlockPos(20, 65, 4)));
         bound.enableDestination(DEST);
         bound.setSearchRadius(8);
         bound.setSpread(20);
 
         CompoundTag saved = new CompoundTag();
-        manager.saveToNBT(saved);
+        PlatformCodec.writeList(manager, saved);
 
         PlatformManager loaded = new PlatformManager();
-        loaded.loadFromNBT(saved);
+        PlatformCodec.readList(loaded, saved);
 
         assertEquals(1, loaded.getPlatformCount());
         Platform loadedBound = loaded.getPlatform(interfaceId);
-        assertEquals(interfacePos, loadedBound.getInterfacePos());
+        assertEquals(McCoords.coord(interfacePos), loadedBound.getInterfacePos());
         assertFalse(loadedBound.isEnabled());
-        assertEquals(new BlockPos(20, 65, -2), loadedBound.getStartPos());
-        assertEquals(new BlockPos(20, 65, 4), loadedBound.getEndPos());
+        assertEquals(McCoords.coord(new BlockPos(20, 65, -2)), loadedBound.getStartPos());
+        assertEquals(McCoords.coord(new BlockPos(20, 65, 4)), loadedBound.getEndPos());
         assertTrue(loadedBound.isDestinationEnabled(DEST));
         assertEquals(8, loadedBound.getSearchRadius());
         assertEquals(8, loadedBound.getSpread());
@@ -202,10 +204,10 @@ class PlatformInterfaceLinkTest {
         UUID other = UUID.randomUUID();
         assertEquals(PlatformManager.RelinkResult.RELINKED,
                 manager.relink(other, new BlockPos(40, 64, 0)));
-        assertEquals(new BlockPos(40, 64, 0), manager.getPlatform(other).getInterfacePos());
+        assertEquals(McCoords.coord(new BlockPos(40, 64, 0)), manager.getPlatform(other).getInterfacePos());
 
         assertEquals(PlatformManager.RelinkResult.DUPLICATE, manager.relink(id, new BlockPos(9, 64, 0)));
-        assertEquals(pos, manager.getPlatform(id).getInterfacePos());
+        assertEquals(McCoords.coord(pos), manager.getPlatform(id).getInterfacePos());
 
         assertEquals(PlatformManager.RelinkResult.DUPLICATE, manager.relink(UUID.randomUUID(), pos));
 
@@ -226,8 +228,8 @@ class PlatformInterfaceLinkTest {
         Platform platform = manager.getPlatform(id);
         platform.setName("North Gate");
         platform.setEnabled(false);
-        platform.setStartPos(new BlockPos(12, 70, -6));
-        platform.setEndPos(new BlockPos(18, 71, 2));
+        platform.setStartPos(McCoords.coord(new BlockPos(12, 70, -6)));
+        platform.setEndPos(McCoords.coord(new BlockPos(18, 71, 2)));
         platform.enableDestination(destOn);
         platform.enableDestination(destOff);
         platform.disableDestination(destOff);
@@ -235,7 +237,7 @@ class PlatformInterfaceLinkTest {
         platform.setSpread(7);
 
         CompoundTag saved = new CompoundTag();
-        manager.saveToNBT(saved);
+        PlatformCodec.writeList(manager, saved);
         CompoundTag raw = saved.getList("platforms", Tag.TAG_COMPOUND).getCompound(0);
         assertEquals(id, raw.getUUID("Id"));
         assertEquals("North Gate", raw.getString("Name"));
@@ -248,14 +250,14 @@ class PlatformInterfaceLinkTest {
         assertEquals(1, raw.getCompound("Destinations").getInt("Count"));
 
         PlatformManager loaded = new PlatformManager();
-        loaded.loadFromNBT(saved);
+        PlatformCodec.readList(loaded, saved);
         Platform again = loaded.getPlatform(id);
         assertEquals(id, again.getId());
         assertEquals("North Gate", again.getName());
         assertFalse(again.isEnabled());
-        assertEquals(new BlockPos(12, 70, -6), again.getStartPos());
-        assertEquals(new BlockPos(18, 71, 2), again.getEndPos());
-        assertEquals(interfacePos, again.getInterfacePos());
+        assertEquals(McCoords.coord(new BlockPos(12, 70, -6)), again.getStartPos());
+        assertEquals(McCoords.coord(new BlockPos(18, 71, 2)), again.getEndPos());
+        assertEquals(McCoords.coord(interfacePos), again.getInterfacePos());
         assertTrue(again.isDestinationEnabled(destOn));
         assertFalse(again.isDestinationEnabled(destOff));
         assertEquals(Set.of(destOn), again.getEnabledDestinations());
@@ -289,19 +291,19 @@ class PlatformInterfaceLinkTest {
             destinations.putUUID("Dest0", DEST);
             tag.put("Destinations", destinations);
 
-            Platform loaded = Platform.fromNBT(tag);
+            Platform loaded = PlatformCodec.read(tag);
             assertEquals(40, loaded.getSearchRadius());
             assertEquals(40, loaded.getSpread());
-            assertEquals(new BlockPos(4, 64, 1), loaded.getStartPos());
-            assertEquals(new BlockPos(9, 64, 1), loaded.getEndPos());
-            assertEquals(new BlockPos(4, 64, 0), loaded.getInterfacePos());
+            assertEquals(McCoords.coord(new BlockPos(4, 64, 1)), loaded.getStartPos());
+            assertEquals(McCoords.coord(new BlockPos(9, 64, 1)), loaded.getEndPos());
+            assertEquals(McCoords.coord(new BlockPos(4, 64, 0)), loaded.getInterfacePos());
             assertTrue(loaded.isDestinationEnabled(DEST));
 
             loaded.setSearchRadius(200);
             loaded.setSpread(80);
             assertEquals(40, loaded.getSearchRadius());
             assertEquals(40, loaded.getSpread());
-            CompoundTag written = loaded.save();
+            CompoundTag written = PlatformCodec.write(loaded);
             assertEquals(40, written.getInt("SearchRadius"));
             assertEquals(40, written.getInt("Spread"));
 
@@ -312,8 +314,8 @@ class PlatformInterfaceLinkTest {
             ConfigLoader.maxPlatformSearchRadius = 20;
             assertEquals(20, remembered.getSearchRadius());
             assertEquals(20, remembered.getSpread());
-            assertEquals(20, remembered.save().getInt("SearchRadius"));
-            assertEquals(20, remembered.save().getInt("Spread"));
+            assertEquals(20, PlatformCodec.write(remembered).getInt("SearchRadius"));
+            assertEquals(20, PlatformCodec.write(remembered).getInt("Spread"));
         } finally {
             ConfigLoader.maxPlatformSearchRadius = savedMax;
         }
@@ -375,13 +377,13 @@ class PlatformInterfaceLinkTest {
             Platform restored = wide.toPlatform();
             assertEquals(15, restored.getSearchRadius());
             assertEquals(15, restored.getSpread());
-            Platform fromDisk = Platform.fromNBT(restored.toNBT());
+            Platform fromDisk = PlatformCodec.read(PlatformCodec.write(restored));
             assertEquals(platformId, fromDisk.getId());
             assertEquals("North Gate", fromDisk.getName());
             assertTrue(fromDisk.isEnabled());
-            assertEquals(start, fromDisk.getStartPos());
-            assertEquals(end, fromDisk.getEndPos());
-            assertEquals(interfacePos, fromDisk.getInterfacePos());
+            assertEquals(McCoords.coord(start), fromDisk.getStartPos());
+            assertEquals(McCoords.coord(end), fromDisk.getEndPos());
+            assertEquals(McCoords.coord(interfacePos), fromDisk.getInterfacePos());
             assertEquals(Set.of(DEST), fromDisk.getEnabledDestinations());
             assertEquals(15, fromDisk.getSearchRadius());
             assertEquals(15, fromDisk.getSpread());

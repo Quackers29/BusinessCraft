@@ -1,5 +1,8 @@
 package com.quackers29.businesscraft.util;
 
+import com.quackers29.businesscraft.testutil.VanillaRegistryExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.block.PlacementRefund;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.ContractBoard;
@@ -29,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * Phase 2 Group A (item loss and duplication) and B6 (slot 0 cargo) regression tests.
  * Test names carry the plan item id (A1..A5, B6).
  */
+@ExtendWith(VanillaRegistryExtension.class)
 class ItemSafetyRegressionTest {
 
     private static final UUID TOWN_A = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
@@ -123,21 +127,21 @@ class ItemSafetyRegressionTest {
     @Test
     void A3_removeFromBuffer_failureDoesNotDestroyItems() {
         TownPaymentBoard board = new TownPaymentBoard();
-        assertTrue(board.addToBuffer(Items.IRON_INGOT, 10));
+        assertTrue(board.addToBuffer(McIds.id(Items.IRON_INGOT), 10));
 
-        assertFalse(board.removeFromBuffer(Items.IRON_INGOT, 20));
+        assertFalse(board.removeFromBuffer(McIds.id(Items.IRON_INGOT), 20));
 
-        assertEquals(10L, board.getBufferStorage().get(Items.IRON_INGOT), "a failed removal must not void items");
+        assertEquals(10L, board.getBufferStorage().get(McIds.id(Items.IRON_INGOT)), "a failed removal must not void items");
     }
 
     @Test
     void A3_removeFromBuffer_successRemovesExactlyTheRequestedCount() {
         TownPaymentBoard board = new TownPaymentBoard();
-        board.addToBuffer(Items.IRON_INGOT, 100);
+        board.addToBuffer(McIds.id(Items.IRON_INGOT), 100);
 
-        assertTrue(board.removeFromBuffer(Items.IRON_INGOT, 70));
+        assertTrue(board.removeFromBuffer(McIds.id(Items.IRON_INGOT), 70));
 
-        assertEquals(30L, board.getBufferStorage().get(Items.IRON_INGOT));
+        assertEquals(30L, board.getBufferStorage().get(McIds.id(Items.IRON_INGOT)));
     }
 
     // --- A4: buffer sync marks the town dirty ---

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.platform.Platform;
@@ -10,7 +11,6 @@ import com.quackers29.businesscraft.town.utils.TouristAllocationTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
@@ -53,8 +53,8 @@ public class TouristSpawningHelper {
             return false;
         }
 
-        BlockPos startPos = platform.getStartPos();
-        BlockPos endPos = platform.getEndPos();
+        BlockPos startPos = McCoords.pos(platform.getStartPos());
+        BlockPos endPos = McCoords.pos(platform.getEndPos());
 
         if (startPos == null || endPos == null)
             return false;

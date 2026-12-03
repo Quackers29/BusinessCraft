@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.block;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.platform.Platform;
@@ -184,8 +185,8 @@ public class TownInterfaceBlock extends BaseEntityBlock {
         if (level == null || platform == null || !platform.isComplete()) {
             return;
         }
-        BlockPos startPos = platform.getStartPos();
-        BlockPos endPos = platform.getEndPos();
+        BlockPos startPos = McCoords.pos(platform.getStartPos());
+        BlockPos endPos = McCoords.pos(platform.getEndPos());
         int startX = startPos.getX();
         int startY = startPos.getY();
         int startZ = startPos.getZ();

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.util;
 
+import com.quackers29.businesscraft.mc.McIds;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -137,7 +138,7 @@ public class ContractItemHelper {
      * Gets the base item for a resource type
      */
     public static Item getBaseItemForResource(String resourceType) {
-        Item item = TownStockService.itemFor(resourceType);
+        Item item = McIds.item(TownStockService.itemIdFor(resourceType));
         return item != null ? item : Items.PAPER; // Fallback for unknown types
     }
 

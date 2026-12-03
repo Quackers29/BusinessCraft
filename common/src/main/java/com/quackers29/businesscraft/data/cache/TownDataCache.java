@@ -43,7 +43,8 @@ public class TownDataCache {
     }
     public Map<Item, Long> getAllResources() {
         return getOrFetchValue("allResources",
-                () -> com.quackers29.businesscraft.town.service.TownStockService.itemView(dataProvider.getAllResources()),
+                () -> com.quackers29.businesscraft.mc.McIds.byItem(com.quackers29.businesscraft.town.service.TownStockService
+                        .itemView(dataProvider.getAllResources())),
                 DEFAULT_TTL);
     }
     public void invalidate(String key) {

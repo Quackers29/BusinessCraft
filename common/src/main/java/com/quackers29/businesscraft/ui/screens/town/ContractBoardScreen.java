@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
+import net.minecraft.world.item.Item;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
@@ -325,9 +326,8 @@ public class ContractBoardScreen extends AbstractContainerScreen<ContractBoardMe
 
         if (resourceType != null) {
             // Get the canonical item for this resource
-            ResourceLocation itemId = resourceType.getCanonicalItemId();
-            Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
-            if (itemObj instanceof net.minecraft.world.item.Item item && item != Items.AIR) {
+            Item item = com.quackers29.businesscraft.mc.McIds.item(resourceType.getCanonicalItemId());
+            if (item != null && item != Items.AIR) {
                 stack = new ItemStack(item);
             } else {
                 stack = new ItemStack(Items.BARRIER);

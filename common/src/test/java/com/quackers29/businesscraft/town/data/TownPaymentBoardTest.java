@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -234,7 +235,7 @@ class TownPaymentBoardTest {
         // Entry now claimed
         assertEquals(ClaimStatus.CLAIMED, board.getRewardById(id).get().getStatus());
         // Buffer received it
-        assertEquals(4, board.getBufferStorageSlots().getTotalCount(Items.EMERALD));
+        assertEquals(4, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.EMERALD)));
     }
 
     @Test
@@ -254,8 +255,8 @@ class TownPaymentBoardTest {
         // Status must be unchanged
         assertEquals(ClaimStatus.UNCLAIMED, board.getRewardById(id).get().getStatus());
         // Buffer still only stones
-        assertEquals(0, board.getBufferStorageSlots().getTotalCount(Items.EMERALD));
-        assertEquals(18, board.getBufferStorageSlots().getTotalCount(Items.STONE));
+        assertEquals(0, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.EMERALD)));
+        assertEquals(18, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.STONE)));
     }
 
     @Test
@@ -412,16 +413,16 @@ class TownPaymentBoardTest {
         assertEquals(ClaimStatus.UNCLAIMED, loaded.getRewardById(id1).get().getStatus());
         assertEquals(ClaimStatus.CLAIMED, loaded.getRewardById(id2).get().getStatus());
         // Buffer contents survived
-        assertEquals(2, loaded.getBufferStorageSlots().getTotalCount(Items.IRON_INGOT));
+        assertEquals(2, loaded.getBufferStorageSlots().getTotalCount(McIds.id(Items.IRON_INGOT)));
     }
 
     // --- buffer accessors (legacy + new) ---
 
     @Test
     void bufferStorageSlots_exposesThe18SlotBacking_andLegacyMapIsConsistent() {
-        board.addToBuffer(Items.EMERALD, 3);
-        assertEquals(3, board.getBufferStorageSlots().getTotalCount(Items.EMERALD));
-        assertEquals(3L, board.getBufferStorage().getOrDefault(Items.EMERALD, 0L));
+        board.addToBuffer(McIds.id(Items.EMERALD), 3);
+        assertEquals(3, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.EMERALD)));
+        assertEquals(3L, board.getBufferStorage().getOrDefault(McIds.id(Items.EMERALD), 0L));
     }
 
     // --- T-012 BUG FIXED: toBuffer claims are now transactional (all-or-nothing) ---
@@ -447,9 +448,9 @@ class TownPaymentBoardTest {
         // Entry still claimable
         assertEquals(ClaimStatus.UNCLAIMED, board.getRewardById(id).get().getStatus());
         // No leak: buffer must be exactly as before the failed claim
-        assertEquals(60, board.getBufferStorageSlots().getTotalCount(Items.EMERALD));
-        assertEquals(0, board.getBufferStorageSlots().getTotalCount(Items.DIAMOND));
-        assertEquals(17, board.getBufferStorageSlots().getTotalCount(Items.STONE));
+        assertEquals(60, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.EMERALD)));
+        assertEquals(0, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.DIAMOND)));
+        assertEquals(17, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.STONE)));
 
         // A later re-claim after space frees up pays out exactly once, in full
         board.getBufferStorageSlots().clearSlot(0);
@@ -457,8 +458,8 @@ class TownPaymentBoardTest {
         TownPaymentBoard.ClaimResult retry = board.claimReward(id, "claimer", true);
         assertTrue(retry.isSuccess());
         assertEquals(ClaimStatus.CLAIMED, board.getRewardById(id).get().getStatus());
-        assertEquals(65, board.getBufferStorageSlots().getTotalCount(Items.EMERALD)); // 60 + 5, no dupes
-        assertEquals(1, board.getBufferStorageSlots().getTotalCount(Items.DIAMOND));
+        assertEquals(65, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.EMERALD))); // 60 + 5, no dupes
+        assertEquals(1, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.DIAMOND)));
     }
 
     @Test
@@ -477,7 +478,7 @@ class TownPaymentBoardTest {
         assertEquals("Buffer storage is full", r.getMessage());
         // Entry remains claimable; nothing was destroyed
         assertEquals(ClaimStatus.UNCLAIMED, board.getRewardById(id).get().getStatus());
-        assertEquals(60, board.getBufferStorageSlots().getTotalCount(Items.EMERALD));
+        assertEquals(60, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.EMERALD)));
     }
 
     // --- T-012 fix: legacy addToBuffer is transactional too (communal storage / overflow path) ---
@@ -489,10 +490,10 @@ class TownPaymentBoardTest {
         }
         board.getBufferStorageSlots().setSlot(17, new ItemStack(Items.EMERALD, 60)); // room for 4
 
-        assertFalse(board.addToBuffer(Items.EMERALD, 10), "10 don't fully fit → must fail");
-        assertEquals(60, board.getBufferStorageSlots().getTotalCount(Items.EMERALD));
+        assertFalse(board.addToBuffer(McIds.id(Items.EMERALD), 10), "10 don't fully fit → must fail");
+        assertEquals(60, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.EMERALD)));
 
-        assertTrue(board.addToBuffer(Items.EMERALD, 4), "exactly the remaining space → must succeed");
-        assertEquals(64, board.getBufferStorageSlots().getTotalCount(Items.EMERALD));
+        assertTrue(board.addToBuffer(McIds.id(Items.EMERALD), 4), "exactly the remaining space → must succeed");
+        assertEquals(64, board.getBufferStorageSlots().getTotalCount(McIds.id(Items.EMERALD)));
     }
 }

@@ -3,7 +3,8 @@ package com.quackers29.businesscraft.economy;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.ConfigWarnings;
 import com.quackers29.businesscraft.config.CsvConfig;
-import net.minecraft.resources.ResourceLocation;
+import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.mc.McIds;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,7 +46,7 @@ public class ResourceRegistry {
                 }
 
                 try {
-                    ResourceLocation itemId = new ResourceLocation(mcItemIdStr);
+                    ResourceId itemId = ResourceId.parse(mcItemIdStr);
                     float basePrice = 1.0f;
                     if (parts.length >= 4 && !parts[3].isEmpty()) {
                         try {
@@ -65,8 +66,9 @@ public class ResourceRegistry {
             LOGGER.error("Failed to load {}", CONFIG_FILE_NAME, e);
         }
 
+        var catalog = McIds.catalog();
         for (ResourceType type : loaded.values()) {
-            type.expand();
+            type.expand(catalog);
         }
         RESOURCES = Collections.unmodifiableMap(loaded);
     }
@@ -77,8 +79,8 @@ public class ResourceRegistry {
     public static Collection<ResourceType> getAll() {
         return RESOURCES.values();
     }
-    public static ResourceType getFor(net.minecraft.world.item.Item item) {
-        ResourceLocation itemId = PlatformAccess.getRegistry().getItemKey(item);
+    /** The resource an item counts towards, or null if none covers it. */
+    public static ResourceType getFor(ResourceId itemId) {
         ResourceType match = null;
         for (ResourceType type : RESOURCES.values()) {
             if (type.getEquivalents().containsKey(itemId)) {
@@ -94,9 +96,8 @@ public class ResourceRegistry {
         return match;
     }
 
-    public static java.util.List<ResourceType> getAllFor(net.minecraft.world.item.Item item) {
+    public static java.util.List<ResourceType> getAllFor(ResourceId itemId) {
         java.util.List<ResourceType> matching = new java.util.ArrayList<>();
-        ResourceLocation itemId = PlatformAccess.getRegistry().getItemKey(item);
         for (ResourceType type : RESOURCES.values()) {
             if (type.getEquivalents().containsKey(itemId)) {
                 matching.add(type);

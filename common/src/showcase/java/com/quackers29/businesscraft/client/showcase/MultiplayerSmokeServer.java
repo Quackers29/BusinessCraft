@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.showcase;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.google.gson.GsonBuilder;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -184,14 +185,14 @@ public final class MultiplayerSmokeServer {
     private static void tighten(ServerLevel level, BlockPos townPos) {
         TownInterfaceEntity townEntity = townEntity(level, townPos);
         for (Platform platform : townEntity.getPlatforms()) {
-            BlockPos pos = platform.getInterfacePos();
+            BlockPos pos = McCoords.pos(platform.getInterfacePos());
             if (pos == null) {
                 continue;
             }
             platform.setSearchRadius(1);
             platform.setSpread(0);
-            platform.setStartPos(pos.north(1));
-            platform.setEndPos(pos.north(2));
+            platform.setStartPos(McCoords.coord(pos.north(1)));
+            platform.setEndPos(McCoords.coord(pos.north(2)));
         }
         townEntity.setTouristSpawningEnabled(false);
         Town town = townEntity.getTown();

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.Town;
@@ -86,17 +87,17 @@ class TownContractComponentTest {
     void saveLoad_lastContractCheckTime_roundtrips() {
         // Initial value is 0 (from field initializer)
         CompoundTag tag1 = new CompoundTag();
-        comp.save(tag1);
+        TownCodec.writeContracts(comp, tag1);
         // The component only persists this one long
         assertTrue(tag1.contains("lastContractCheckTime"));
 
         // Load a synthetic value and verify it survives a subsequent save
         CompoundTag loadTag = new CompoundTag();
         loadTag.putLong("lastContractCheckTime", 1234567890123L);
-        comp.load(loadTag);
+        TownCodec.readContracts(comp, loadTag);
 
         CompoundTag tag2 = new CompoundTag();
-        comp.save(tag2);
+        TownCodec.writeContracts(comp, tag2);
         assertEquals(1234567890123L, tag2.getLong("lastContractCheckTime"));
     }
 

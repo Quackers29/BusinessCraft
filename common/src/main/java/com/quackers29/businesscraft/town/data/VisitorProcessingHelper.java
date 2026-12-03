@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McCoords;
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.JourneyProgress;
@@ -12,8 +14,6 @@ import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,8 +55,8 @@ public class VisitorProcessingHelper {
 
         // Check each platform for visitors
         for (Platform platform : platforms) {
-            BlockPos startPos = platform.getStartPos();
-            BlockPos endPos = platform.getEndPos();
+            BlockPos startPos = McCoords.pos(platform.getStartPos());
+            BlockPos endPos = McCoords.pos(platform.getEndPos());
 
             // Create capsule-shaped AABB around the platform path
             int searchRadius = platform.getSearchRadius();
@@ -372,7 +372,7 @@ public class VisitorProcessingHelper {
         try {
             // Create a reward entry for the tourist payment
             List<net.minecraft.world.item.ItemStack> rewardItems = new ArrayList<>();
-            rewardItems.add(new net.minecraft.world.item.ItemStack(Items.EMERALD, payment));
+            rewardItems.add(McIds.emeralds(payment));
 
             UUID rewardId = town.getPaymentBoard().addReward(
                     RewardSource.TOURIST_PAYMENT,
@@ -417,7 +417,7 @@ public class VisitorProcessingHelper {
             // Add emerald payment if any
             if (payment > 0) {
                 rewardItems
-                        .add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD, payment));
+                        .add(McIds.emeralds(payment));
             }
 
             // Add milestone rewards if any

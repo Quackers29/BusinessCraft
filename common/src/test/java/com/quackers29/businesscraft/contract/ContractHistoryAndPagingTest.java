@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.data.codec.ContractCodec;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder.ContractListResult;
@@ -37,9 +38,9 @@ class ContractHistoryAndPagingTest {
             SellContract sc = contract(true);
             // creation time is the only ordering; make it strictly increasing without sleeping
             net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
-            sc.save(tag);
+            tag.merge(ContractCodec.write(sc));
             tag.putLong("creationTime", 1_000L + i);
-            list.add(new SellContract(tag));
+            list.add((SellContract) ContractCodec.read(tag));
         }
         return list;
     }

@@ -1,13 +1,10 @@
 package com.quackers29.businesscraft.town.service;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.town.Town;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -33,52 +30,44 @@ public class TownStockService {
     // ===== Item boundary =====
 
     /** The ledger id an item is stored under, or null for no item. */
-    public static String idFor(Item item) {
-        if (item == null || item == Items.AIR) {
+    public static String idFor(ResourceId itemId) {
+        if (itemId == null || ResourceId.AIR.equals(itemId)) {
             return null;
         }
-        ResourceType type = ResourceRegistry.getFor(item);
-        if (type != null) {
-            return type.getId();
-        }
-        ResourceLocation key = PlatformAccess.getRegistry().getItemKey(item);
-        return key == null ? null : key.toString();
+        ResourceType type = ResourceRegistry.getFor(itemId);
+        return type != null ? type.getId() : itemId.toString();
     }
 
     /** Ledger units one of this item is worth. */
-    public static float unitValue(Item item) {
-        ResourceType type = ResourceRegistry.getFor(item);
-        return type == null ? 1.0f : type.getUnitValue(item);
+    public static float unitValue(ResourceId itemId) {
+        ResourceType type = ResourceRegistry.getFor(itemId);
+        return type == null ? 1.0f : type.getUnitValue(itemId);
     }
 
-    /** The item a ledger id is handed out or displayed as, or null if there is none. */
-    public static Item itemFor(String resourceId) {
+    /** The registered item a ledger id is handed out or displayed as, or null if there is none. */
+    public static ResourceId itemIdFor(String resourceId) {
         if (resourceId == null) {
             return null;
         }
         ResourceType type = ResourceRegistry.get(resourceId);
         // Unregistered items are keyed by their namespaced registry name
-        ResourceLocation key = type != null ? type.getCanonicalItemId()
-                : resourceId.indexOf(':') >= 0 ? ResourceLocation.tryParse(resourceId) : null;
-        if (key == null) {
-            return null;
-        }
-        Object item = PlatformAccess.getRegistry().getItem(key);
-        return item instanceof Item found && found != Items.AIR ? found : null;
+        ResourceId itemId = type != null ? type.getCanonicalItemId()
+                : resourceId.indexOf(':') >= 0 ? ResourceId.tryParse(resourceId) : null;
+        return McIds.exists(itemId) ? itemId : null;
     }
 
     /** The ledger id of the emeralds contracts are paid in. */
     public static String emeraldId() {
-        return idFor(Items.EMERALD);
+        return idFor(ResourceId.EMERALD);
     }
 
     /** Ledger amounts keyed by display item, for clients that draw icons. */
-    public static Map<Item, Long> itemView(Map<String, Long> amounts) {
-        Map<Item, Long> view = new LinkedHashMap<>();
+    public static Map<ResourceId, Long> itemView(Map<String, Long> amounts) {
+        Map<ResourceId, Long> view = new LinkedHashMap<>();
         amounts.forEach((resourceId, amount) -> {
-            Item item = itemFor(resourceId);
-            if (item != null) {
-                view.merge(item, amount, Long::sum);
+            ResourceId itemId = itemIdFor(resourceId);
+            if (itemId != null) {
+                view.merge(itemId, amount, Long::sum);
             }
         });
         return view;
@@ -88,12 +77,12 @@ public class TownStockService {
      * Takes physical items into stock at their unit value. Fractions of a unit are carried until
      * they add up to a whole one.
      */
-    public void depositItem(Item item, long count) {
-        String resourceId = idFor(item);
+    public void depositItem(ResourceId itemId, long count) {
+        String resourceId = idFor(itemId);
         if (resourceId == null || count <= 0) {
             return;
         }
-        town.depositUnits(resourceId, (double) unitValue(item) * count);
+        town.depositUnits(resourceId, (double) unitValue(itemId) * count);
     }
 
     // ===== Stock and caps =====

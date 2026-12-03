@@ -1,5 +1,8 @@
 package com.quackers29.businesscraft.town.service;
 
+import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
@@ -13,7 +16,6 @@ import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.util.GameClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -68,8 +70,8 @@ class TownStockServiceTest {
     }
 
     private static ResourceType type(String id, String canonical, Map<String, Float> equivalents) {
-        ResourceType type = new ResourceType(id, new ResourceLocation(canonical));
-        equivalents.forEach((item, value) -> type.getEquivalents().put(new ResourceLocation(item), value));
+        ResourceType type = new ResourceType(id, ResourceId.parse(canonical));
+        equivalents.forEach((item, value) -> type.getEquivalents().put(ResourceId.parse(item), value));
         return type;
     }
 
@@ -83,34 +85,34 @@ class TownStockServiceTest {
 
     @Test
     void equivalentItemsShareOneLedgerEntry() {
-        stock.depositItem(Items.OAK_LOG, 3);
-        stock.depositItem(Items.SPRUCE_LOG, 4);
+        stock.depositItem(McIds.id(Items.OAK_LOG), 3);
+        stock.depositItem(McIds.id(Items.SPRUCE_LOG), 4);
 
         assertEquals(Map.of("wood", 7L), town.getAllResources());
     }
 
     @Test
     void anItemNoResourceCoversIsStoredUnderItsRegistryName() {
-        stock.depositItem(Items.NETHER_STAR, 2);
+        stock.depositItem(McIds.id(Items.NETHER_STAR), 2);
 
         assertEquals(2, town.getResourceCount("minecraft:nether_star"));
-        assertEquals(Items.NETHER_STAR, TownStockService.itemFor("minecraft:nether_star"));
+        assertEquals(McIds.id(Items.NETHER_STAR), TownStockService.itemIdFor("minecraft:nether_star"));
     }
 
     @Test
     void unitValuesApplyAndFractionsAreNotTruncated() {
-        stock.depositItem(Items.IRON_BLOCK, 2);
+        stock.depositItem(McIds.id(Items.IRON_BLOCK), 2);
         assertEquals(18, town.getResourceCount("iron"));
 
         for (int i = 0; i < 9; i++) {
-            stock.depositItem(Items.IRON_NUGGET, 1);
+            stock.depositItem(McIds.id(Items.IRON_NUGGET), 1);
         }
         assertEquals(19, town.getResourceCount("iron"));
     }
 
     @Test
     void itemViewShowsCanonicalItems() {
-        assertEquals(Map.of(Items.OAK_LOG, 5L),
+        assertEquals(Map.of(McIds.id(Items.OAK_LOG), 5L),
                 TownStockService.itemView(Map.of("wood", 5L, "no_such_resource", 3L)));
     }
 
@@ -119,7 +121,7 @@ class TownStockServiceTest {
     @Test
     void spruceLogsEscrowedForAnAuctionAreRefundedAsWoodWithoutLoss() {
         ContractBoard board = ContractBoard.headless(towns::get);
-        stock.depositItem(Items.SPRUCE_LOG, 20);
+        stock.depositItem(McIds.id(Items.SPRUCE_LOG), 20);
         SellContract sc = new SellContract(town.getId(), town.getName(), 60_000L, "wood", 15, 1f);
         board.addContract(sc);
         town.addResource("wood", -15);
@@ -137,7 +139,7 @@ class TownStockServiceTest {
         ContractBoard board = ContractBoard.headless(towns::get);
         Town buyer = town("Buyer", 100);
         buyer.addResource("money", 100);
-        stock.depositItem(Items.SPRUCE_LOG, 10);
+        stock.depositItem(McIds.id(Items.SPRUCE_LOG), 10);
         SellContract sc = new SellContract(town.getId(), town.getName(), 60_000L, "wood", 10, 1f);
         board.addContract(sc);
         town.addResource("wood", -10);
@@ -194,14 +196,14 @@ class TownStockServiceTest {
 
     @Test
     void stockEscrowAndFractionsSurviveASaveByResourceId() {
-        stock.depositItem(Items.SPRUCE_LOG, 5);
-        stock.depositItem(Items.IRON_NUGGET, 8);
+        stock.depositItem(McIds.id(Items.SPRUCE_LOG), 5);
+        stock.depositItem(McIds.id(Items.IRON_NUGGET), 8);
         town.addEscrowResource("wood", 2);
         CompoundTag tag = new CompoundTag();
-        town.save(tag);
+        TownCodec.write(town, tag);
 
-        Town loaded = Town.load(tag);
-        loaded.getStockService().depositItem(Items.IRON_NUGGET, 1);
+        Town loaded = TownCodec.read(tag);
+        loaded.getStockService().depositItem(McIds.id(Items.IRON_NUGGET), 1);
 
         assertEquals(5, loaded.getResourceCount("wood"));
         assertEquals(2, loaded.getEscrowResourceCount("wood"));
@@ -262,7 +264,7 @@ class TownStockServiceTest {
     void depositsAreNeverDiscardedAtTheCap() {
         town.getUpgrades().addFlatModifier("storage_cap_all", 1f);
 
-        stock.depositItem(Items.OAK_LOG, 5);
+        stock.depositItem(McIds.id(Items.OAK_LOG), 5);
 
         assertEquals(5, town.getResourceCount("wood"));
     }

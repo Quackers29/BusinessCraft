@@ -1,11 +1,9 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 
 import java.util.*;
 
@@ -78,7 +76,7 @@ public class PlatformManager {
         }
         BlockPos pos = interfacePos.immutable();
         for (Platform existing : platforms) {
-            BlockPos other = existing.getInterfacePos();
+            BlockPos other = McCoords.pos(existing.getInterfacePos());
             if (other == null) {
                 continue;
             }
@@ -90,7 +88,7 @@ public class PlatformManager {
         platform.setName("Platform " + (platforms.size() + 1));
         platform.setEnabled(true);
         platform.setDestinationMode(com.quackers29.businesscraft.config.ConfigLoader.defaultDestinationMode);
-        platform.setInterfacePos(pos);
+        platform.setInterfacePos(McCoords.coord(pos));
         track(platform);
         notifyChanged();
         return platform.getId();
@@ -112,19 +110,19 @@ public class PlatformManager {
                 return RelinkResult.AT_CAP;
             }
             for (Platform other : platforms) {
-                if (pos.equals(other.getInterfacePos())) {
+                if (McCoords.coord(pos).equals(other.getInterfacePos())) {
                     return RelinkResult.DUPLICATE;
                 }
             }
             Platform created = new Platform(platformId);
             created.setName("Platform " + (platforms.size() + 1));
             created.setEnabled(true);
-            created.setInterfacePos(pos);
+            created.setInterfacePos(McCoords.coord(pos));
             track(created);
             notifyChanged();
             return RelinkResult.RELINKED;
         }
-        if (existing.getInterfacePos() == null || !existing.getInterfacePos().equals(pos)) {
+        if (existing.getInterfacePos() == null || !existing.getInterfacePos().equals(McCoords.coord(pos))) {
             return existing.getInterfacePos() == null ? RelinkResult.NOT_OURS : RelinkResult.DUPLICATE;
         }
         return RelinkResult.LINKED;
@@ -134,7 +132,7 @@ public class PlatformManager {
         List<BlockPos> positions = new ArrayList<>();
         for (Platform platform : platforms) {
             if (platform.getInterfacePos() != null) {
-                positions.add(platform.getInterfacePos());
+                positions.add(McCoords.pos(platform.getInterfacePos()));
             }
         }
         return positions;
@@ -177,7 +175,7 @@ public class PlatformManager {
     public boolean setPlatformPathStart(UUID platformId, BlockPos pos) {
         Platform platform = getPlatform(platformId);
         if (platform != null) {
-            platform.setStartPos(pos);
+            platform.setStartPos(McCoords.coord(pos));
             return true;
         }
         return false;
@@ -193,7 +191,7 @@ public class PlatformManager {
     public boolean setPlatformPathEnd(UUID platformId, BlockPos pos) {
         Platform platform = getPlatform(platformId);
         if (platform != null) {
-            platform.setEndPos(pos);
+            platform.setEndPos(McCoords.coord(pos));
             return true;
         }
         return false;
@@ -241,29 +239,10 @@ public class PlatformManager {
         return platforms.size();
     }
 
-    /**
-     * Saves platform data to NBT. The list is written even when empty so a client copy is cleared.
-     * 
-     * @param tag The compound tag to save to
-     */
-    public void saveToNBT(CompoundTag tag) {
-        ListTag platformsTag = new ListTag();
-        for (Platform platform : platforms) {
-            platformsTag.add(platform.toNBT());
-        }
-        tag.put("platforms", platformsTag);
-    }
-
-    /**
-     * Replaces the list with the platforms in {@code tag}. Loading is not a change.
-     * 
-     * @param tag The compound tag to load from
-     */
-    public void loadFromNBT(CompoundTag tag) {
+    /** Replaces the list with stored platforms; ones without an interface block are dropped. Loading is not a change. */
+    public void restorePlatforms(List<Platform> stored) {
         platforms.clear();
-        ListTag platformsTag = tag.getList("platforms", Tag.TAG_COMPOUND);
-        for (int i = 0; i < platformsTag.size(); i++) {
-            Platform platform = Platform.fromNBT(platformsTag.getCompound(i));
+        for (Platform platform : stored) {
             if (platform.getInterfacePos() != null) {
                 track(platform);
             }

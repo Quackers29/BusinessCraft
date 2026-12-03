@@ -2,7 +2,6 @@ package com.quackers29.businesscraft.economy;
 
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
-import net.minecraft.nbt.CompoundTag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -98,36 +97,18 @@ public class GlobalMarket {
         markDirty();
     }
 
-    public void load(CompoundTag tag) {
+    public Map<String, Long> getVolumes() {
+        return java.util.Collections.unmodifiableMap(totalVolume);
+    }
+
+    /** Replaces the contents with stored data, without flagging it for saving. */
+    public void restore(Map<String, Float> storedPrices, Map<String, Long> storedVolume) {
         // Clear existing data first to prevent cross-world contamination
         prices.clear();
         totalVolume.clear();
-
-        if (tag.contains("prices")) {
-            CompoundTag pricesTag = tag.getCompound("prices");
-            for (String key : pricesTag.getAllKeys()) {
-                // Enforce minimum price floor on load to fix corrupted data
-                float loadedPrice = pricesTag.getFloat(key);
-                prices.put(key, Math.max(loadedPrice, minPrice()));
-            }
-        }
-        if (tag.contains("volume")) {
-            CompoundTag volTag = tag.getCompound("volume");
-            for (String key : volTag.getAllKeys()) {
-                totalVolume.put(key, volTag.getLong(key));
-            }
-        }
-
+        // Enforce the price floor on load to fix corrupted data
+        storedPrices.forEach((id, price) -> prices.put(id, Math.max(price, minPrice())));
+        totalVolume.putAll(storedVolume);
         LOGGER.info("GlobalMarket loaded - {} prices, {} volume entries", prices.size(), totalVolume.size());
-    }
-
-    public void save(CompoundTag tag) {
-        CompoundTag pricesTag = new CompoundTag();
-        prices.forEach(pricesTag::putFloat);
-        tag.put("prices", pricesTag);
-
-        CompoundTag volTag = new CompoundTag();
-        totalVolume.forEach(volTag::putLong);
-        tag.put("volume", volTag);
     }
 }

@@ -2,7 +2,6 @@ package com.quackers29.businesscraft.contract;
 
 import com.quackers29.businesscraft.util.BcRandom;
 import com.quackers29.businesscraft.util.GameClock;
-import net.minecraft.nbt.CompoundTag;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -25,8 +24,15 @@ public abstract class Contract {
         this.isCompleted = false;
     }
 
-    public Contract(CompoundTag tag) {
-        load(tag);
+    /** Rebuilds a stored contract. */
+    protected Contract(UUID id, UUID issuerTownId, String issuerTownName, long creationTime, long expiryTime,
+            boolean completed) {
+        this.id = id;
+        this.issuerTownId = issuerTownId;
+        this.issuerTownName = issuerTownName;
+        this.creationTime = creationTime;
+        this.expiryTime = expiryTime;
+        this.isCompleted = completed;
     }
 
     public UUID getId() {
@@ -77,9 +83,7 @@ public abstract class Contract {
 
     public void removeBid(UUID bidder) {
         bids.remove(bidder);
-        if (bidderNames != null) {
-            bidderNames.remove(bidder);
-        }
+        bidderNames.remove(bidder);
     }
 
     public void addBid(UUID bidder, String name, float amount) {
@@ -93,6 +97,11 @@ public abstract class Contract {
         return bidderNames.getOrDefault(bidder, "Unknown Town");
     }
 
+    /** The recorded name of a bidder, or null if none was given. */
+    public String findBidderName(UUID bidder) {
+        return bidderNames.get(bidder);
+    }
+
     public float getHighestBid() {
         return bids.isEmpty() ? 0f : bids.values().stream().max(Float::compare).orElse(0f);
     }
@@ -102,65 +111,6 @@ public abstract class Contract {
                 .max(Map.Entry.comparingByValue(Float::compare))
                 .map(Map.Entry::getKey).orElse(null);
     }
-
-    public void save(CompoundTag tag) {
-        tag.putUUID("id", id);
-        tag.putUUID("issuerTownId", issuerTownId);
-        if (issuerTownName != null) {
-            tag.putString("issuerTownName", issuerTownName);
-        }
-        tag.putLong("creationTime", creationTime);
-        tag.putLong("expiryTime", expiryTime);
-        tag.putBoolean("isCompleted", isCompleted);
-
-        net.minecraft.nbt.ListTag bidsList = new net.minecraft.nbt.ListTag();
-        for (Map.Entry<UUID, Float> entry : bids.entrySet()) {
-            CompoundTag bidTag = new CompoundTag();
-            bidTag.putUUID("bidder", entry.getKey());
-            bidTag.putFloat("amount", entry.getValue());
-            String name = bidderNames.get(entry.getKey());
-            if (name != null) {
-                bidTag.putString("name", name);
-            }
-            bidsList.add(bidTag);
-        }
-        tag.put("bids", bidsList);
-
-        saveAdditional(tag);
-    }
-
-    public void load(CompoundTag tag) {
-        id = tag.getUUID("id");
-        issuerTownId = tag.getUUID("issuerTownId");
-        if (tag.contains("issuerTownName")) {
-            issuerTownName = tag.getString("issuerTownName");
-        } else {
-            issuerTownName = "Unknown Town";
-        }
-        creationTime = tag.getLong("creationTime");
-        expiryTime = tag.getLong("expiryTime");
-        isCompleted = tag.getBoolean("isCompleted");
-
-        bids.clear();
-        bidderNames.clear();
-        if (tag.contains("bids")) {
-            net.minecraft.nbt.ListTag bidsList = tag.getList("bids", 10);
-            for (int i = 0; i < bidsList.size(); i++) {
-                CompoundTag bidTag = bidsList.getCompound(i);
-                UUID bidder = bidTag.getUUID("bidder");
-                bids.put(bidder, bidTag.getFloat("amount"));
-                if (bidTag.contains("name")) {
-                    bidderNames.put(bidder, bidTag.getString("name"));
-                }
-            }
-        }
-
-        loadAdditional(tag);
-    }
-
-    protected abstract void saveAdditional(CompoundTag tag);
-
-    protected abstract void loadAdditional(CompoundTag tag);
 
     public String getFullDateTimeDisplay() {
         java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("MM/dd HH:mm");

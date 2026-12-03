@@ -1,11 +1,11 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 // import net.minecraftforge.items.ItemStackHandler;
@@ -36,7 +36,7 @@ public class TownBufferManager {
     private UUID townId;
 
     // Buffer synchronization tracking
-    private Map<Item, Long> lastKnownTownBuffer = new HashMap<>();
+    private Map<ResourceId, Long> lastKnownTownBuffer = new HashMap<>();
     private boolean bufferNeedsSync = true;
     private boolean suppressBufferCallbacks = false; // Prevents infinite sync loops
 
@@ -145,7 +145,7 @@ public class TownBufferManager {
         if (town == null) {
             return;
         }
-        Map<Item, Long> currentTownBuffer = town.getPaymentBoard().getBufferStorage();
+        Map<ResourceId, Long> currentTownBuffer = town.getPaymentBoard().getBufferStorage();
         if (bufferNeedsSync || !currentTownBuffer.equals(lastKnownTownBuffer)) {
             syncTownDataToBuffer(town.getPaymentBoard().getBufferStorageSlots());
             lastKnownTownBuffer = new HashMap<>(currentTownBuffer);

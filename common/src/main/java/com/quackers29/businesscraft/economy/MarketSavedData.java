@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.economy;
 
+import com.quackers29.businesscraft.data.codec.MarketCodec;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.saveddata.SavedData;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -21,12 +22,12 @@ public class MarketSavedData extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag) {
-        market.save(tag);
+        MarketCodec.write(market, tag);
         return tag;
     }
 
     public void loadFromNbt(CompoundTag tag) {
-        market.load(tag);
+        MarketCodec.read(market, tag);
     }
 
     public static MarketSavedData create() {

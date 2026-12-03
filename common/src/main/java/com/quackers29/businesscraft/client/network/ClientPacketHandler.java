@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.network;
 
+import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.api.ClientHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -171,7 +172,7 @@ public final class ClientPacketHandler {
         CompoundTag platformTag = new CompoundTag();
         ListTag platformsTag = new ListTag();
         for (TownPlatformDataResponsePacket.PlatformInfo platform : packet.getPlatforms().values()) {
-            platformsTag.add(platform.toPlatform().toNBT());
+            platformsTag.add(PlatformCodec.write(platform.toPlatform()));
         }
         platformTag.put("platforms", platformsTag);
         return platformTag;

@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.ui.screens.platform;
 
+import com.quackers29.businesscraft.mc.McCoords;
+import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
 import com.quackers29.businesscraft.client.PlatformPathKeyHandler;
@@ -83,7 +85,7 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
                 && !entity.getPlatformId().equals(packet.getPlatformId())) {
             return;
         }
-        this.snapshot = packet.getPlatformTag() == null ? null : Platform.fromNBT(packet.getPlatformTag());
+        this.snapshot = packet.getPlatformTag() == null ? null : PlatformCodec.read(packet.getPlatformTag());
         this.snapshotTownName = packet.getTownName();
         Map<UUID, String> names = packet.getTownNames();
         Map<UUID, Boolean> enabled = packet.getEnabledState();
@@ -673,8 +675,8 @@ public class PlatformInterfaceScreen extends AbstractContainerScreen<PlatformInt
         if (platform == null || !platform.isComplete()) {
             return "Click two blocks in the world to mark the track.";
         }
-        BlockPos start = platform.getStartPos();
-        BlockPos end = platform.getEndPos();
+        BlockPos start = McCoords.pos(platform.getStartPos());
+        BlockPos end = McCoords.pos(platform.getEndPos());
         return start.getX() + ", " + start.getY() + ", " + start.getZ()
                 + "   →   " + end.getX() + ", " + end.getY() + ", " + end.getZ();
     }

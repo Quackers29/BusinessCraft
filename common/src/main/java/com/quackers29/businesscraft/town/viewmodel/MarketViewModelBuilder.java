@@ -1,13 +1,11 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,10 +34,10 @@ public class MarketViewModelBuilder {
     private static final Logger LOGGER = LoggerFactory.getLogger(MarketViewModelBuilder.class);
 
     /** Every item some resource maps to, with those resources, in one pass over the registry data. */
-    static Map<ResourceLocation, List<ResourceType>> typesByItem(Collection<ResourceType> resources) {
-        Map<ResourceLocation, List<ResourceType>> byItem = new LinkedHashMap<>();
+    static Map<ResourceId, List<ResourceType>> typesByItem(Collection<ResourceType> resources) {
+        Map<ResourceId, List<ResourceType>> byItem = new LinkedHashMap<>();
         for (ResourceType type : resources) {
-            for (ResourceLocation itemId : type.getEquivalents().keySet()) {
+            for (ResourceId itemId : type.getEquivalents().keySet()) {
                 byItem.computeIfAbsent(itemId, id -> new ArrayList<>()).add(type);
             }
         }
@@ -61,16 +59,15 @@ public class MarketViewModelBuilder {
     public static MarketViewModel buildMarketViewModel() {
         DebugConfig.debug(LOGGER, DebugConfig.GLOBAL_MARKET, "[SERVER] Building market view-model...");
 
-        Map<Item, MarketViewModel.MarketPriceInfo> itemPrices = new HashMap<>();
+        Map<ResourceId, MarketViewModel.MarketPriceInfo> itemPrices = new HashMap<>();
         GlobalMarket market = GlobalMarket.get();
 
         // Only items a resource maps to can have a market price; the client defaults the rest to 1.0
         int pricedItems = 0;
-        for (Map.Entry<ResourceLocation, List<ResourceType>> mapping : typesByItem(ResourceRegistry.getAll())
+        for (Map.Entry<ResourceId, List<ResourceType>> mapping : typesByItem(ResourceRegistry.getAll())
                 .entrySet()) {
-            ResourceLocation itemKey = mapping.getKey();
-            Item item = PlatformAccess.getRegistry().getItem(itemKey);
-            if (item == null || item == Items.AIR)
+            ResourceId itemKey = mapping.getKey();
+            if (!McIds.exists(itemKey))
                 continue;
 
             String itemKeyStr = itemKey.toString();
@@ -119,7 +116,7 @@ public class MarketViewModelBuilder {
                     resourceTypeUsed,
                     foundAny);
 
-            itemPrices.put(item, priceInfo);
+            itemPrices.put(itemKey, priceInfo);
 
             if (foundAny) {
                 pricedItems++;
@@ -162,7 +159,7 @@ public class MarketViewModelBuilder {
      *
      * This is a placeholder for future market analysis features.
      */
-    private static String calculateMarketStatus(Map<Item, MarketViewModel.MarketPriceInfo> itemPrices) {
+    private static String calculateMarketStatus(Map<ResourceId, MarketViewModel.MarketPriceInfo> itemPrices) {
         int knownPrices = 0;
         float sumPrices = 0f;
         float maxPrice = 0f;

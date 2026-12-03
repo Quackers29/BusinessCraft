@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.town;
 
+import java.util.function.Consumer;
+import com.quackers29.businesscraft.core.ResourceId;
 import net.minecraft.core.BlockPos;
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import java.util.Map;
 import java.util.HashMap;
@@ -17,12 +18,9 @@ import com.quackers29.businesscraft.town.components.TownContractComponent;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.town.data.PlatformManager;
 import com.quackers29.businesscraft.town.data.TownPaymentBoard;
-import net.minecraft.world.item.Item;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Collections;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import java.util.stream.Collectors;
 
 public class Town implements ITownDataProvider, com.quackers29.businesscraft.town.ai.ITownState {
@@ -124,7 +122,8 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     }
 
     // Stats
-    private float happiness = 50.0f; // 0-100
+    public static final float DEFAULT_HAPPINESS = 50.0f;
+    private float happiness = DEFAULT_HAPPINESS; // 0-100
     private boolean loading;
     private final PlatformManager platformManager = new PlatformManager();
 
@@ -452,202 +451,46 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         markDirty();
     }
 
-    public void save(CompoundTag tag) {
-        tag.putUUID("id", id);
-        tag.putString("name", name);
-        tag.putInt("posX", position.getX());
-        tag.putInt("posY", position.getY());
-        tag.putInt("posZ", position.getZ());
-        tag.putInt("touristCount", touristCount);
-        tag.putString("biome", biome);
-        tag.putString("biomeVariant", biomeVariant);
-        tag.putFloat("happiness", happiness);
-
-        tag.putLong("workUnits", workUnits);
-
-        tag.putLong("totalTouristsArrived", totalTouristsArrived);
-        tag.putDouble("totalTouristDistance", totalTouristDistance);
-        CompoundTag visitorsTag = new CompoundTag();
-        visitors.forEach((visitorId, count) -> {
-            visitorsTag.putLong(visitorId.toString(), count);
-        });
-        tag.put("visitors", visitorsTag);
-        CompoundTag economyTag = new CompoundTag();
-        economy.save(economyTag);
-        tag.put("economy", economyTag);
-
-        CompoundTag productionTag = new CompoundTag();
-        production.save(productionTag);
-        tag.put("production", productionTag);
-
-        CompoundTag upgradesTag = new CompoundTag();
-        upgrades.save(upgradesTag);
-        tag.put("upgrades", upgradesTag);
-
-        platformManager.saveToNBT(tag);
-
-        CompoundTag contractsTag = new CompoundTag();
-        contracts.save(contractsTag);
-        tag.put("contracts", contractsTag);
-
-        tag.putInt("pendingTouristSpawns", pendingTouristSpawns);
-        tag.putBoolean("touristSpawningEnabled", touristSpawningEnabled);
-
-        // Save visit history
-        if (!visitHistory.isEmpty()) {
-            ListTag historyTag = new ListTag();
-            for (VisitHistoryRecord record : visitHistory) {
-                CompoundTag visitTag = new CompoundTag();
-                visitTag.putLong("timestamp", record.getTimestamp());
-
-                // Store UUID instead of name
-                if (record.getOriginTownId() != null) {
-                    visitTag.putUUID("townId", record.getOriginTownId());
-                }
-
-                visitTag.putInt("count", record.getCount());
-
-                // Save origin position
-                if (record.getOriginPos() != null && record.getOriginPos() != BlockPos.ZERO) {
-                    CompoundTag posTag = new CompoundTag();
-                    posTag.putInt("x", record.getOriginPos().getX());
-                    posTag.putInt("y", record.getOriginPos().getY());
-                    posTag.putInt("z", record.getOriginPos().getZ());
-                    visitTag.put("pos", posTag);
-                }
-
-                historyTag.add(visitTag);
-            }
-            tag.put("visitHistory", historyTag);
-        }
-
-        // Save payment board (replaces communal storage)
-        tag.put("paymentBoard", paymentBoard.toNBT());
-
-        // Save wanted resources
-        if (!wantedResources.isEmpty()) {
-            CompoundTag wantsTag = new CompoundTag();
-            wantedResources.forEach(wantsTag::putLong);
-            tag.put("wantedResources", wantsTag);
-        }
-
-        // Save escrowed resources
-        if (!escrowedResources.isEmpty()) {
-            CompoundTag escrowTag = new CompoundTag();
-            escrowedResources.forEach(escrowTag::putLong);
-            tag.put("escrowedResources", escrowTag);
-        }
+    /** The town's own persisted values; components, platforms and the payment board hold theirs. */
+    public record SavedState(int touristCount, long totalTouristsArrived, double totalTouristDistance, String biome,
+            String biomeVariant, long workUnits, float happiness, int pendingTouristSpawns,
+            boolean touristSpawningEnabled, Map<UUID, Long> visitors, List<VisitHistoryRecord> visitHistory,
+            Map<String, Long> wantedResources, Map<String, Long> escrowedResources) {
     }
 
-    public static Town load(CompoundTag tag) {
-        UUID id = tag.getUUID("id");
-        String name = tag.getString("name");
-        BlockPos pos = new BlockPos(
-                tag.getInt("posX"),
-                tag.getInt("posY"),
-                tag.getInt("posZ"));
+    public SavedState captureState() {
+        return new SavedState(touristCount, totalTouristsArrived, totalTouristDistance, biome, biomeVariant,
+                workUnits, happiness, pendingTouristSpawns, touristSpawningEnabled,
+                Collections.unmodifiableMap(visitors), Collections.unmodifiableList(visitHistory),
+                Collections.unmodifiableMap(wantedResources), Collections.unmodifiableMap(escrowedResources));
+    }
 
+    /**
+     * Rebuilds a stored town.
+     *
+     * @param loadParts fills the components, platforms and payment board while the town is still loading
+     */
+    public static Town restore(UUID id, BlockPos pos, String name, SavedState state, Consumer<Town> loadParts) {
         Town town = new Town(id, pos, name);
         town.loading = true;
-
-        // Load tourist count
-        if (tag.contains("touristCount")) {
-            town.touristCount = tag.getInt("touristCount");
-        }
-
-        if (tag.contains("totalTouristsArrived")) {
-            town.totalTouristsArrived = tag.getLong("totalTouristsArrived");
-        }
-
-        if (tag.contains("totalTouristDistance")) {
-            town.totalTouristDistance = tag.getDouble("totalTouristDistance");
-        }
-
-        if (tag.contains("biome")) {
-            town.biome = tag.getString("biome");
-        }
-        if (tag.contains("biomeVariant")) {
-            town.biomeVariant = tag.getString("biomeVariant");
-        }
-
-        if (tag.contains("workUnits")) {
-            long val = tag.getLong("workUnits");
-            town.workUnits = Math.max(0, val); // Sanitize negative values
-        }
-
-        town.platformManager.loadFromNBT(tag);
-
-        if (tag.contains("visitors")) {
-            CompoundTag visitorsTag = tag.getCompound("visitors");
-            visitorsTag.getAllKeys().forEach(key -> {
-                town.visitors.put(UUID.fromString(key), visitorsTag.getLong(key));
-            });
-        }
-        town.economy.load(tag.getCompound("economy"));
-        if (tag.contains("production")) {
-            town.production.load(tag.getCompound("production"));
-        }
-        if (tag.contains("upgrades")) {
-            town.upgrades.load(tag.getCompound("upgrades"));
-        }
-        if (tag.contains("contracts")) {
-            town.contracts.load(tag.getCompound("contracts"));
-        }
-        if (tag.contains("happiness")) {
-            town.happiness = tag.getFloat("happiness");
-        }
-        if (tag.contains("pendingTouristSpawns")) {
-            town.pendingTouristSpawns = tag.getInt("pendingTouristSpawns");
-        }
-
-        town.touristSpawningEnabled = !tag.contains("touristSpawningEnabled") ||
-                tag.getBoolean("touristSpawningEnabled");
-
-        // Load visit history
-        if (tag.contains("visitHistory")) {
-            ListTag historyTag = tag.getList("visitHistory", Tag.TAG_COMPOUND);
-
-            for (int i = 0; i < historyTag.size(); i++) {
-                CompoundTag visitTag = historyTag.getCompound(i);
-
-                long timestamp = visitTag.getLong("timestamp");
-
-                UUID townId = visitTag.contains("townId") ? visitTag.getUUID("townId") : null;
-
-                int count = visitTag.getInt("count");
-
-                BlockPos originPos = BlockPos.ZERO;
-                if (visitTag.contains("pos")) {
-                    CompoundTag posTag = visitTag.getCompound("pos");
-                    originPos = new BlockPos(
-                            posTag.getInt("x"),
-                            posTag.getInt("y"),
-                            posTag.getInt("z"));
-                }
-
-                if (townId != null) {
-                    town.visitHistory.add(new VisitHistoryRecord(timestamp, townId, count, originPos));
-                }
-            }
-        }
-
-        // Load payment board (replaces communal storage)
-        if (tag.contains("paymentBoard")) {
-            town.paymentBoard.fromNBT(tag.getCompound("paymentBoard"));
-        }
-
-        CompoundTag wantsTag = tag.getCompound("wantedResources");
-        for (String key : wantsTag.getAllKeys()) {
-            town.wantedResources.put(key, wantsTag.getLong(key));
-        }
-
-        CompoundTag escrowTag = tag.getCompound("escrowedResources");
-        for (String key : escrowTag.getAllKeys()) {
-            long amount = escrowTag.getLong(key);
+        town.touristCount = state.touristCount();
+        town.totalTouristsArrived = state.totalTouristsArrived();
+        town.totalTouristDistance = state.totalTouristDistance();
+        town.biome = state.biome();
+        town.biomeVariant = state.biomeVariant();
+        town.workUnits = Math.max(0, state.workUnits());
+        town.happiness = state.happiness();
+        town.pendingTouristSpawns = state.pendingTouristSpawns();
+        town.touristSpawningEnabled = state.touristSpawningEnabled();
+        town.visitors.putAll(state.visitors());
+        town.visitHistory.addAll(state.visitHistory());
+        town.wantedResources.putAll(state.wantedResources());
+        state.escrowedResources().forEach((resourceId, amount) -> {
             if (amount > 0) {
-                town.escrowedResources.put(key, amount);
+                town.escrowedResources.put(resourceId, amount);
             }
-        }
+        });
+        loadParts.accept(town);
         town.loading = false;
         town.upgrades.baselineBorder();
         return town;
@@ -843,7 +686,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
      * @param item The item to check
      * @return The amount stored
      */
-    public long getCommunalStorageCount(Item item) {
+    public long getCommunalStorageCount(ResourceId item) {
         return paymentBoard.getBufferStorage().getOrDefault(item, 0L);
     }
 
@@ -852,7 +695,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
      *
      * @return Map of all items and their counts
      */
-    public Map<Item, Long> getAllCommunalStorageItems() {
+    public Map<ResourceId, Long> getAllCommunalStorageItems() {
         return paymentBoard.getBufferStorage();
     }
 

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.town.data.PlatformManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -22,10 +23,10 @@ class LearnedRoutesDirtyTest {
         assertLearningNotifies(manager.getPlatform(id), changes);
 
         CompoundTag tag = new CompoundTag();
-        manager.saveToNBT(tag);
+        PlatformCodec.writeList(manager, tag);
         PlatformManager reloaded = new PlatformManager();
         reloaded.setChangeCallback(changes::incrementAndGet);
-        reloaded.loadFromNBT(tag);
+        PlatformCodec.readList(reloaded, tag);
         assertLearningNotifies(reloaded.getPlatform(id), changes);
     }
 

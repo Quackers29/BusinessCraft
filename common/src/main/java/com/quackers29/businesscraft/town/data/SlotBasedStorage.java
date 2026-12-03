@@ -2,11 +2,12 @@ package com.quackers29.businesscraft.town.data;
 
 // Platform-agnostic storage implementation
 // Minecraft types will be abstracted through platform helpers
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.SlotBasedStorageAccess;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Item;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -179,7 +180,7 @@ public class SlotBasedStorage implements SlotBasedStorageAccess {
 
         SlotBasedStorage staged = this.copy();
         staged.addItem(stack);
-        int placed = staged.getTotalCount(stack.getItem()) - this.getTotalCount(stack.getItem());
+        int placed = staged.getTotalCount(McIds.id(stack.getItem())) - this.getTotalCount(McIds.id(stack.getItem()));
         if (placed < stack.getCount()) {
             return false;
         }
@@ -192,11 +193,12 @@ public class SlotBasedStorage implements SlotBasedStorageAccess {
      * Remove a specific amount of an item from storage. Only plain stacks (see
      * {@link PlayerItemExchange#isPlainStackOf}) take part: a request by item type must never
      * consume enchanted, named, damaged or contract stacks. Use {@link #removeFromSlot} to take those.
-     * @param item Item type to remove
+     * @param itemId Item type to remove
      * @param amount Amount to remove
      * @return Copy of the first stack removed from, holding the removed count; empty if nothing matched
      */
-    public ItemStack removeItem(Item item, int amount) {
+    public ItemStack removeItem(ResourceId itemId, int amount) {
+        var item = McIds.item(itemId);
         if (amount <= 0) {
             return ItemStack.EMPTY;
         }
@@ -250,7 +252,8 @@ public class SlotBasedStorage implements SlotBasedStorageAccess {
     }
 
     /** Count of {@code item} held in plain stacks, i.e. what {@link #removeItem} can take. */
-    public int getPlainCount(Item item) {
+    public int getPlainCount(ResourceId itemId) {
+        var item = McIds.item(itemId);
         int total = 0;
         for (int i = 0; i < slotCount; i++) {
             if (PlayerItemExchange.isPlainStackOf(slots[i], item)) {
@@ -262,10 +265,11 @@ public class SlotBasedStorage implements SlotBasedStorageAccess {
     
     /**
      * Get the total count of a specific item across all slots
-     * @param item Item to count
+     * @param itemId Item to count
      * @return Total count of the item
      */
-    public int getTotalCount(Item item) {
+    public int getTotalCount(ResourceId itemId) {
+        var item = McIds.item(itemId);
         int total = 0;
         for (int i = 0; i < slotCount; i++) {
             ItemStack slotStack = slots[i];

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network.packets.storage;
 
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -106,11 +107,11 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
 
             Item currencyItem = resolveCurrencyItem();
             Item soldItem = itemToTrade.getItem();
-            String resourceId = TownStockService.idFor(soldItem);
-            float unitValue = TownStockService.unitValue(soldItem);
+            String resourceId = TownStockService.idFor(McIds.id(soldItem));
+            float unitValue = TownStockService.unitValue(McIds.id(soldItem));
             float unitPrice = GlobalMarket.get().getPrice(resourceId);
-            String currencyId = TownStockService.idFor(currencyItem);
-            float currencyValue = TownStockService.unitValue(currencyItem);
+            String currencyId = TownStockService.idFor(McIds.id(currencyItem));
+            float currencyValue = TownStockService.unitValue(McIds.id(currencyItem));
 
             Settlement settlement = settle(menu.getInputSlot(), itemToTrade, unitPrice * unitValue,
                     (long) (town.getResourceCount(currencyId) / (double) currencyValue),
@@ -122,7 +123,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
             }
 
             int sold = settlement.sold().getCount();
-            town.getStockService().depositItem(soldItem, sold);
+            town.getStockService().depositItem(McIds.id(soldItem), sold);
             String soldName = soldItem.getDescription().getString();
             int payment = settlement.payment();
             if (payment > 0) {

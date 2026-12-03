@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.platform.Platform;
 import net.minecraft.core.BlockPos;
@@ -80,7 +81,7 @@ public final class LoadedTownAccess {
             return null;
         }
         Platform platform = platformId == null ? null : town.getPlatform(platformId);
-        BlockPos kioskPos = platform == null ? null : platform.getInterfacePos();
+        BlockPos kioskPos = platform == null ? null : McCoords.pos(platform.getInterfacePos());
         if (!ServerPacketGuards.withinPlatformReach(player.getX(), player.getY(), player.getZ(), townPos, kioskPos)) {
             reject(player, townPos, "out of reach of the Town Centre and the platform kiosk");
             return null;

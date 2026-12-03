@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens.platform;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.ui.util.UiRules;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.platform.Platform;
@@ -184,7 +185,7 @@ public class PlatformManagementScreenV2 extends Screen {
             String nameText = platform.getName() == null || platform.getName().isBlank()
                     ? "Platform " + (i + 1)
                     : platform.getName();
-            net.minecraft.core.BlockPos at = platform.getInterfacePos();
+            net.minecraft.core.BlockPos at = McCoords.pos(platform.getInterfacePos());
             String where = at == null ? "no block position" : "at " + at.getX() + ", " + at.getY() + ", " + at.getZ();
             platformListGrid.addLabelWithTooltip(row, 1, nameText,
                     "Open this platform's Platform Interface to change it (" + where + ")", TEXT_COLOR);

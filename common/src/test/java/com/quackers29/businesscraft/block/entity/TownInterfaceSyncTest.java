@@ -1,5 +1,8 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.mc.McCoords;
 import net.minecraft.resources.ResourceLocation;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.api.BlockEntityHelper;
@@ -187,7 +190,7 @@ class TownInterfaceSyncTest {
 
     @Test
     void aBufferWithdrawalSendsNoBlockUpdateOfItsOwn() {
-        town.getPaymentBoard().addToBuffer(Items.EMERALD, 4);
+        town.getPaymentBoard().addToBuffer(McIds.id(Items.EMERALD), 4);
         BareWorld.BarePlayer player = player();
 
         run(new BufferStoragePacket(POS, new ItemStack(Items.EMERALD, 4), 0, false), player);
@@ -216,8 +219,8 @@ class TownInterfaceSyncTest {
     /** The test item registry lists no items, so expansion finds no variants; add them by hand. */
     private static void listIronEquivalents() {
         var equivalents = ResourceRegistry.get("iron").getEquivalents();
-        equivalents.put(new ResourceLocation("iron_block"), 9f);
-        equivalents.put(new ResourceLocation("iron_nugget"), 1f / 9f);
+        equivalents.put(ResourceId.parse("iron_block"), 9f);
+        equivalents.put(ResourceId.parse("iron_nugget"), 1f / 9f);
     }
 
     @Test
@@ -276,7 +279,7 @@ class TownInterfaceSyncTest {
 
         client.load(entity.getUpdateTag());
         assertEquals(1, client.getPlatformCount());
-        assertEquals(new BlockPos(6, 0, 0), client.getPlatform(id).getInterfacePos());
+        assertEquals(McCoords.coord(new BlockPos(6, 0, 0)), client.getPlatform(id).getInterfacePos());
 
         town.getPlatformManager().removePlatform(id);
         client.load(entity.getUpdateTag());

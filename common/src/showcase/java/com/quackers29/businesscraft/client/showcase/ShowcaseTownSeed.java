@@ -27,7 +27,7 @@ public final class ShowcaseTownSeed {
         for (ShowcasePlayLayout.Stock stock : ShowcasePlayLayout.STARTING_STOCK.get(index)) {
             Item item = PlatformAccess.getRegistry().getItem(new ResourceLocation(stock.itemId()));
             if (item != null) {
-                town.getStockService().depositItem(item, stock.amount());
+                town.getStockService().depositItem(com.quackers29.businesscraft.mc.McIds.id(item), stock.amount());
             }
         }
     }

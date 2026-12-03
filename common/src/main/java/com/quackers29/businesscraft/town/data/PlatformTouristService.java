@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
@@ -100,7 +101,7 @@ public final class PlatformTouristService {
 
         if (time % SPAWN_AND_BOARD_INTERVAL_TICKS == 0 && !platforms.isEmpty() && town.canSpawnTourists()) {
             for (Platform platform : platforms) {
-                runtime.vehicles.mountTouristsToVehicles(level, platform.getStartPos(), platform.getEndPos(),
+                runtime.vehicles.mountTouristsToVehicles(level, McCoords.pos(platform.getStartPos()), McCoords.pos(platform.getEndPos()),
                         platform.getSearchRadius(), town.getId());
             }
         }

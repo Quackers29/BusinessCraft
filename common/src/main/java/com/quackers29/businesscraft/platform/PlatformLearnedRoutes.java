@@ -1,9 +1,6 @@
 package com.quackers29.businesscraft.platform;
 
 import com.quackers29.businesscraft.config.ConfigLoader;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -30,7 +27,7 @@ public final class PlatformLearnedRoutes {
         /** Rolling average in-game trip time (ticks), updated on each paid arrival. */
         public double avgTripDurationTicks;
 
-        Entry(double score, long lastUpdateTick, double avgTripDurationTicks) {
+        public Entry(double score, long lastUpdateTick, double avgTripDurationTicks) {
             this.score = score;
             this.lastUpdateTick = lastUpdateTick;
             this.avgTripDurationTicks = avgTripDurationTicks;
@@ -317,38 +314,11 @@ public final class PlatformLearnedRoutes {
         return ids.get(ids.size() - 1);
     }
 
-    public CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        tag.putLong("LastDecayTick", lastDecayTick);
-        ListTag list = new ListTag();
-        for (Map.Entry<UUID, Entry> e : entries.entrySet()) {
-            CompoundTag entryTag = new CompoundTag();
-            entryTag.putUUID("Town", e.getKey());
-            entryTag.putDouble("Score", e.getValue().score);
-            entryTag.putLong("LastTick", e.getValue().lastUpdateTick);
-            entryTag.putDouble("AvgTripTicks", e.getValue().avgTripDurationTicks);
-            list.add(entryTag);
-        }
-        tag.put("Routes", list);
-        return tag;
-    }
-
-    public void load(CompoundTag tag) {
+    /** Replaces the routes with stored ones. Loading is not a change. */
+    public void restore(long storedDecayTick, Map<UUID, Entry> stored) {
         entries.clear();
-        if (tag == null || tag.isEmpty()) {
-            lastDecayTick = -1L;
-            return;
-        }
-        lastDecayTick = tag.contains("LastDecayTick") ? tag.getLong("LastDecayTick") : -1L;
-        ListTag list = tag.getList("Routes", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag entryTag = list.getCompound(i);
-            UUID town = entryTag.getUUID("Town");
-            double score = entryTag.getDouble("Score");
-            long tick = entryTag.contains("LastTick") ? entryTag.getLong("LastTick") : lastDecayTick;
-            double avgTrip = entryTag.contains("AvgTripTicks") ? entryTag.getDouble("AvgTripTicks") : 0;
-            entries.put(town, new Entry(score, tick, avgTrip));
-        }
+        stored.forEach((town, entry) -> entries.put(town, entry.copy()));
+        lastDecayTick = storedDecayTick;
     }
 
     @Override

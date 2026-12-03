@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
@@ -123,8 +124,8 @@ class PlatformTouristServiceTest {
     private Platform platformAt(BlockPos interfacePos) {
         UUID id = town.getPlatformManager().addInterfacePlatform(interfacePos);
         Platform platform = town.getPlatformManager().getPlatform(id);
-        platform.setStartPos(interfacePos.offset(0, 0, 2));
-        platform.setEndPos(interfacePos.offset(0, 0, 6));
+        platform.setStartPos(McCoords.coord(interfacePos.offset(0, 0, 2)));
+        platform.setEndPos(McCoords.coord(interfacePos.offset(0, 0, 6)));
         return platform;
     }
 }

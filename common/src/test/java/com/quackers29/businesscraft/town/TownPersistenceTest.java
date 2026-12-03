@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.data.TownSavedData;
@@ -51,11 +52,11 @@ class TownPersistenceTest {
         town.addEscrowResource("minecraft:diamond", 4);
 
         CompoundTag tag = new CompoundTag();
-        town.save(tag);
+        TownCodec.write(town, tag);
         assertTrue(tag.contains("escrowedResources"));
         assertFalse(tag.contains("escrow"));
 
-        Town loaded = Town.load(tag);
+        Town loaded = TownCodec.read(tag);
         assertEquals(4L, loaded.getEscrowResourceCount("minecraft:diamond"));
     }
 
@@ -65,8 +66,8 @@ class TownPersistenceTest {
         town.setHappiness(72.5f);
 
         CompoundTag tag = new CompoundTag();
-        town.save(tag);
-        Town loaded = Town.load(tag);
+        TownCodec.write(town, tag);
+        Town loaded = TownCodec.read(tag);
         assertEquals(72.5f, loaded.getHappiness(), 0.001f);
     }
 
@@ -89,7 +90,7 @@ class TownPersistenceTest {
     void save_omitsTownSearchRadius_andLoadIgnoresALeftoverKey() {
         Town town = new Town(TOWN_ID, POS, "NoRadius");
         CompoundTag saved = new CompoundTag();
-        town.save(saved);
+        TownCodec.write(town, saved);
         assertFalse(saved.contains("searchRadius"));
 
         CompoundTag legacy = new CompoundTag();
@@ -99,9 +100,47 @@ class TownPersistenceTest {
         legacy.putInt("posY", POS.getY());
         legacy.putInt("posZ", POS.getZ());
         legacy.putInt("searchRadius", 33);
-        Town loaded = Town.load(legacy);
+        Town loaded = TownCodec.read(legacy);
         assertEquals("LegacyRadius", loaded.getName());
         assertEquals(POS, loaded.getPosition());
+    }
+
+    /** Every persisted part of a town survives the codec: writing the loaded town gives the same tag. */
+    @Test
+    void codecRoundTripsEveryPartOfATown() {
+        UUID visitor = UUID.fromString("55555555-5555-5555-5555-555555555555");
+        Town town = new Town(TOWN_ID, POS, "Full");
+        town.setHappiness(61f);
+        town.setWorkUnits(12);
+        town.setTouristCount(3);
+        town.addResource("food", 7);
+        town.depositUnits("iron", 2.5);
+        town.addEscrowResource("wood", 4);
+        town.recordVisit(visitor, 2, new BlockPos(40, 64, -8));
+        town.getUpgrades().addFlatModifier("storage_cap_all", 50f);
+        town.getContracts().restoreLastContractCheckTime(1234L);
+        town.getProduction().restore(java.util.Map.of("farm", 0.25f), java.util.Map.of("out:food", 0.5));
+        town.getUpgrades().restore(java.util.Map.of("basic", 2), "next", 1.5f, 0,
+                new java.util.HashMap<>(town.getUpgrades().getFlatModifiers()));
+        UUID platform = town.getPlatformManager().addInterfacePlatform(new BlockPos(9, 64, 9));
+        town.getPlatformManager().setPlatformPathStart(platform, new BlockPos(9, 64, 11));
+
+        CompoundTag written = TownCodec.write(town);
+        Town loaded = TownCodec.read(written);
+
+        assertEquals(written, TownCodec.write(loaded));
+        assertEquals(7L, loaded.getResourceCount("food"));
+        assertEquals(2L, loaded.getResourceCount("iron"));
+        assertEquals(4L, loaded.getEscrowResourceCount("wood"));
+        assertEquals(12L, loaded.getWorkUnits());
+        assertEquals(2, loaded.getUpgrades().getUpgradeLevels().get("basic"));
+        assertEquals("next", loaded.getUpgrades().getCurrentResearchNode());
+        assertEquals(1234L, loaded.getContracts().getLastContractCheckTime());
+        assertEquals(0.25f, loaded.getProduction().getRecipeProgress().get("farm"));
+        assertEquals(1, loaded.getVisitHistory().size());
+        assertEquals(new BlockPos(40, 64, -8), loaded.getVisitHistory().get(0).getOriginPos());
+        assertEquals(new com.quackers29.businesscraft.core.BlockCoord(9, 64, 11),
+                loaded.getPlatformManager().getPlatform(platform).getStartPos());
     }
 
     private static final class ItemRegistry implements RegistryHelper {

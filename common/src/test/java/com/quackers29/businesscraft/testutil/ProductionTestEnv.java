@@ -134,7 +134,7 @@ public final class ProductionTestEnv implements AutoCloseable {
         @Override public String getPlatformName() { return "test"; }
     }
 
-    private static final class VanillaItemRegistry implements RegistryHelper {
+    static final class VanillaItemRegistry implements RegistryHelper {
         @Override public <T extends net.minecraft.world.level.block.Block> Supplier<T> registerBlock(String n, Supplier<T> b) { return () -> null; }
         @Override public <T extends Item> Supplier<T> registerBlockItem(String n, Supplier<? extends net.minecraft.world.level.block.Block> b) { return () -> null; }
         @Override public <T extends net.minecraft.world.entity.EntityType<?>> Supplier<T> registerEntityType(String n, Supplier<T> e) { return () -> null; }

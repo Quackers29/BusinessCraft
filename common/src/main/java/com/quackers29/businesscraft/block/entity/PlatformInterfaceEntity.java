@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.PlatformInterfaceBlock;
 import com.quackers29.businesscraft.config.ConfigLoader;
@@ -212,7 +213,7 @@ public class PlatformInterfaceEntity extends BlockEntity {
         }
         Town town = TownManager.get(level).getTown(townId);
         Platform platform = ownPlatform(town);
-        if (platform == null || !getBlockPos().equals(platform.getInterfacePos())) {
+        if (platform == null || !McCoords.coord(getBlockPos()).equals(platform.getInterfacePos())) {
             return;
         }
         town.getPlatformManager().removePlatform(platformId);
@@ -243,7 +244,7 @@ public class PlatformInterfaceEntity extends BlockEntity {
             rememberLinkInputs(town);
         }
         Platform platform = active ? ownPlatform(town) : null;
-        if (platform != null && getBlockPos().equals(platform.getInterfacePos())) {
+        if (platform != null && McCoords.coord(getBlockPos()).equals(platform.getInterfacePos())) {
             manager.getPlatformTourists().platformTicked(townId, platformId);
         }
     }

@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.core.ResourceId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -7,10 +9,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import com.quackers29.businesscraft.api.PlatformAccess;
 
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.town.Town;
@@ -129,24 +128,17 @@ public class DistanceMilestoneHelper {
                 return ItemStack.EMPTY;
             }
             
-            // Build resource location (namespace:item)
-            String namespace = parts[0];
-            String itemName = parts[1];
-            ResourceLocation itemId = new ResourceLocation(namespace, itemName);
-            
-            // Get item from registry
-            Object itemObj = PlatformAccess.getRegistry().getItem(itemId);
-            if (itemObj instanceof net.minecraft.world.item.Item item) {
-                if (item == null) {
-                    LOGGER.warn("Unknown item in milestone reward: '{}'", itemId);
-                    return ItemStack.EMPTY;
-                }
+            ResourceId itemId = new ResourceId(parts[0], parts[1]);
+            if (McIds.item(itemId) == null) {
+                LOGGER.warn("Unknown item in milestone reward: '{}'", itemId);
+                return ItemStack.EMPTY;
+            }
 
-                // Parse count (defaults to 1)
-                int count = 1;
-                if (parts.length >= 3) {
-                    try {
-                        count = Integer.parseInt(parts[2]);
+            // Parse count (defaults to 1)
+            int count = 1;
+            if (parts.length >= 3) {
+                try {
+                    count = Integer.parseInt(parts[2]);
                     if (count <= 0) {
                         LOGGER.warn("Invalid reward count '{}' in '{}' - using count 1", parts[2], rewardStr);
                         count = 1;
@@ -156,14 +148,10 @@ public class DistanceMilestoneHelper {
                 }
             }
 
-            ItemStack reward = new ItemStack(item, count);
+            ItemStack reward = McIds.stack(itemId, count);
             DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING, "Parsed reward: {} x{}", itemId, count);
 
             return reward;
-            } else {
-                LOGGER.warn("Failed to cast item from registry: '{}'", itemId);
-                return ItemStack.EMPTY;
-            }
         } catch (Exception e) {
             LOGGER.warn("Failed to parse reward string '{}': {}", rewardStr, e.getMessage());
             return ItemStack.EMPTY;

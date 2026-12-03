@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.BlockEntityHelper;
 import com.quackers29.businesscraft.api.NetworkMessages;
 import com.quackers29.businesscraft.api.PlatformAccess;
@@ -219,8 +220,8 @@ class PlatformDrivenTouristsTest {
 
     private void completePath(Town town, PlatformInterfaceEntity kiosk) {
         Platform platform = town.getPlatformManager().getPlatform(kiosk.getPlatformId());
-        platform.setStartPos(KIOSK.offset(0, 0, 2));
-        platform.setEndPos(KIOSK.offset(0, 0, 6));
+        platform.setStartPos(McCoords.coord(KIOSK.offset(0, 0, 2)));
+        platform.setEndPos(McCoords.coord(KIOSK.offset(0, 0, 6)));
     }
 
     private BareTourist visitorFrom(Town origin, Town destination, BlockPos at) {

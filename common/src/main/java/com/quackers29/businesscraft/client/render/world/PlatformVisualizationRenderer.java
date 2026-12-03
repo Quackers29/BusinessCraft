@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.render.world;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.api.RenderHelper;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
@@ -108,13 +109,13 @@ public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
         for (Platform platform : platformData.getPlatforms()) {
             boolean complete = platform.isComplete();
             if (complete && (platform.isEnabled() || platformData.showPartial())) {
-                BlockPos startPos = platform.getStartPos();
-                BlockPos endPos = platform.getEndPos();
+                BlockPos startPos = McCoords.pos(platform.getStartPos());
+                BlockPos endPos = McCoords.pos(platform.getEndPos());
                 PathRenderer3D.renderPath(poseStack, startPos, endPos, PATH_COLOR, pathConfig);
                 BoundaryRenderer3D.renderRectangularBoundary(
                         poseStack, startPos, endPos, platform.getSearchRadius(), BOUNDARY_COLOR, boundaryConfig);
             } else if (platformData.showPartial()) {
-                BlockPos point = platform.getStartPos() != null ? platform.getStartPos() : platform.getEndPos();
+                BlockPos point = platform.getStartPos() != null ? McCoords.pos(platform.getStartPos()) : McCoords.pos(platform.getEndPos());
                 if (point != null) {
                     PathRenderer3D.renderPath(poseStack, point, point, PATH_COLOR, pathConfig);
                 }

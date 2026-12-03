@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -41,7 +42,7 @@ class TownBufferManagerTest {
         savedHandlers = PlatformAccess.itemHandlers;
         PlatformAccess.itemHandlers = new SimpleItemHandlers();
         town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Buffer");
-        town.getPaymentBoard().addToBuffer(Items.EMERALD, 10);
+        town.getPaymentBoard().addToBuffer(McIds.id(Items.EMERALD), 10);
         manager = new TownBufferManager(() -> town, () -> { });
         manager.onTownBufferChanged();
         hopperView = (SimpleContainer) manager.getBufferHandler();
@@ -54,12 +55,12 @@ class TownBufferManagerTest {
     }
 
     private long stored(net.minecraft.world.item.Item item) {
-        return town.getPaymentBoard().getBufferStorageSlots().getTotalCount(item);
+        return town.getPaymentBoard().getBufferStorageSlots().getTotalCount(McIds.id(item));
     }
 
     @Test
     void withdrawalIsNotDuplicatedByTheNextHopperPull() {
-        assertTrue(town.getPaymentBoard().removeFromBuffer(Items.EMERALD, 6));
+        assertTrue(town.getPaymentBoard().removeFromBuffer(McIds.id(Items.EMERALD), 6));
         manager.onTownBufferChanged();
 
         hopperView.removeItem(0, 1);
@@ -69,7 +70,7 @@ class TownBufferManagerTest {
 
     @Test
     void depositIsNotWipedByTheNextHopperPull() {
-        town.getPaymentBoard().addToBuffer(Items.DIAMOND, 5);
+        town.getPaymentBoard().addToBuffer(McIds.id(Items.DIAMOND), 5);
         manager.onTownBufferChanged();
 
         hopperView.removeItem(0, 1);
@@ -80,7 +81,7 @@ class TownBufferManagerTest {
 
     @Test
     void tickMirrorsTownChangesEvenWhenTheHandlerIsNotNearlyEmpty() {
-        town.getPaymentBoard().addToBuffer(Items.DIAMOND, 5);
+        town.getPaymentBoard().addToBuffer(McIds.id(Items.DIAMOND), 5);
 
         manager.tick();
         hopperView.removeItem(0, 1);

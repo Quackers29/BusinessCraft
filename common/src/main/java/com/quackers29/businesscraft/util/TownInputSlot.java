@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.util;
 
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import net.minecraft.world.item.ItemStack;
 
@@ -19,6 +20,6 @@ public final class TownInputSlot {
         if (ContractItemHelper.isContractItem(stack)) {
             return true;
         }
-        return !stack.hasTag() && ResourceRegistry.getFor(stack.getItem()) != null;
+        return !stack.hasTag() && ResourceRegistry.getFor(McIds.id(stack.getItem())) != null;
     }
 }

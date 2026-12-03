@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import org.slf4j.Logger;
@@ -40,9 +41,9 @@ public class TownPlatformDataResponsePacket implements BCPacket {
         packet.setTownInfo(town.getName(), (int) town.getPopulation(), (int) town.getTouristCount(),
                 town.getBoundaryRadius());
         for (Platform platform : town.getPlatformManager().getPlatforms()) {
-            packet.addPlatform(platform.getId(), platform.getName(), platform.isEnabled(), platform.getStartPos(),
-                    platform.getEndPos(), platform.getEnabledDestinations(), platform.getSearchRadius(),
-                    platform.getSpread(), platform.getInterfacePos(), platform.getDestinationMode());
+            packet.addPlatform(platform.getId(), platform.getName(), platform.isEnabled(), McCoords.pos(platform.getStartPos()),
+                    McCoords.pos(platform.getEndPos()), platform.getEnabledDestinations(), platform.getSearchRadius(),
+                    platform.getSpread(), McCoords.pos(platform.getInterfacePos()), platform.getDestinationMode());
         }
         return packet;
     }
@@ -193,11 +194,11 @@ public class TownPlatformDataResponsePacket implements BCPacket {
             Platform platform = new Platform(id);
             platform.setName(name);
             platform.setEnabled(enabled);
-            platform.setStartPos(startPos);
-            platform.setEndPos(endPos);
+            platform.setStartPos(McCoords.coord(startPos));
+            platform.setEndPos(McCoords.coord(endPos));
             platform.setSearchRadius(searchRadius);
             platform.setSpread(spread);
-            platform.setInterfacePos(interfacePos);
+            platform.setInterfacePos(McCoords.coord(interfacePos));
             for (UUID destinationId : enabledDestinations) {
                 platform.enableDestination(destinationId);
             }
