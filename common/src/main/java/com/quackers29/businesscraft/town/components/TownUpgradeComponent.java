@@ -8,10 +8,6 @@ import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.service.TownBoundaryService;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -457,75 +453,29 @@ public class TownUpgradeComponent implements TownComponent {
         return Collections.unmodifiableMap(upgradeLevels);
     }
 
-    @Override
-    public void save(CompoundTag tag) {
-        // ... existing save logic ...
-        ListTag list = new ListTag();
-        for (Map.Entry<String, Integer> entry : upgradeLevels.entrySet()) {
-            CompoundTag nodeTag = new CompoundTag();
-            nodeTag.putString("id", entry.getKey());
-            nodeTag.putInt("lvl", entry.getValue());
-            list.add(nodeTag);
-        }
-        tag.put("upgradeLevels", list);
-
-        if (currentResearchNode != null) {
-            tag.putString("currentResearch", currentResearchNode);
-            tag.putFloat("researchProgress", researchProgress);
-        } else {
-            tag.putLong("idleTicks", idleTicks);
-        }
-
-        // Save flat modifiers
-        CompoundTag flatTag = new CompoundTag();
-        flatModifiers.forEach(flatTag::putFloat);
-        tag.put("flatModifiers", flatTag);
+    /** Ticks spent without research, which the AI's patience is measured against. */
+    public long getIdleTicks() {
+        return idleTicks;
     }
 
-    @Override
-    public void load(CompoundTag tag) {
+    /** Permanent modifiers, for example from the biome. */
+    public Map<String, Float> getFlatModifiers() {
+        return Collections.unmodifiableMap(flatModifiers);
+    }
+
+    /** Replaces research state with stored data and rebuilds the modifiers. */
+    public void restore(Map<String, Integer> levels, String researchNode, float progress, long storedIdleTicks,
+            Map<String, Float> storedFlatModifiers) {
         unlockedNodes.clear();
         upgradeLevels.clear();
-        flatModifiers.clear();
+        upgradeLevels.putAll(levels);
+        unlockedNodes.addAll(levels.keySet());
+        currentResearchNode = researchNode;
+        researchProgress = progress;
+        idleTicks = storedIdleTicks;
         researchSaveTicks = 0;
-
-        // ... existing load logic for upgradeLevels ...
-        if (tag.contains("upgradeLevels")) {
-            ListTag list = tag.getList("upgradeLevels", Tag.TAG_COMPOUND);
-            for (int i = 0; i < list.size(); i++) {
-                CompoundTag nodeTag = list.getCompound(i);
-                String id = nodeTag.getString("id");
-                int lvl = nodeTag.getInt("lvl");
-                upgradeLevels.put(id, lvl);
-                unlockedNodes.add(id);
-            }
-        } else if (tag.contains("unlockedNodes")) {
-            // Legacy load
-            ListTag list = tag.getList("unlockedNodes", Tag.TAG_STRING);
-            for (int i = 0; i < list.size(); i++) {
-                String id = list.getString(i);
-                upgradeLevels.put(id, 1);
-                unlockedNodes.add(id);
-            }
-        }
-
-        if (tag.contains("currentResearch")) {
-            currentResearchNode = tag.getString("currentResearch");
-            researchProgress = tag.getFloat("researchProgress");
-            idleTicks = 0;
-        } else {
-            currentResearchNode = null;
-            researchProgress = 0;
-            idleTicks = tag.getLong("idleTicks");
-        }
-
-        if (tag.contains("flatModifiers")) {
-            CompoundTag flatTag = tag.getCompound("flatModifiers");
-            for (String key : flatTag.getAllKeys()) {
-                flatModifiers.put(key, flatTag.getFloat(key));
-            }
-        }
-
+        flatModifiers.clear();
+        flatModifiers.putAll(storedFlatModifiers);
         recalculateModifiers();
     }
 }

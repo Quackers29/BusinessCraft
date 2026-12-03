@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.town.components;
 
-import net.minecraft.nbt.CompoundTag;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -31,16 +31,12 @@ final class FractionalCarry {
         return whole;
     }
 
-    CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        remainders.forEach(tag::putDouble);
-        return tag;
+    Map<String, Double> snapshot() {
+        return Collections.unmodifiableMap(new HashMap<>(remainders));
     }
 
-    void load(CompoundTag tag) {
+    void restore(Map<String, Double> stored) {
         remainders.clear();
-        for (String key : tag.getAllKeys()) {
-            remainders.put(key, tag.getDouble(key));
-        }
+        remainders.putAll(stored);
     }
 }

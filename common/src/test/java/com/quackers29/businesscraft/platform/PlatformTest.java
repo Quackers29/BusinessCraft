@@ -1,7 +1,8 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.core.BlockCoord;
+import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.config.ConfigLoader;
-import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * roundtrips, defensive copies, and equals/hash for Platform (the core
  * representation of a town's tourist path endpoint + allowed destinations).
  *
- * No Minecraft bootstrap required — only BlockPos, CompoundTag, UUID (allowed
+ * No Minecraft bootstrap required — only CompoundTag, UUID (allowed
  * per protocol; confirmed in T-001 and others).
  *
  * Documentation: vault/Town/Platforms/Platform Data Model.md
@@ -28,8 +29,8 @@ class PlatformTest {
     private static final UUID DEST_A = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID DEST_B = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
-    private static final BlockPos START = new BlockPos(100, 64, 200);
-    private static final BlockPos END = new BlockPos(150, 64, 200);
+    private static final BlockCoord START = new BlockCoord(100, 64, 200);
+    private static final BlockCoord END = new BlockCoord(150, 64, 200);
 
     // --- ctor + basic state ---
 
@@ -195,8 +196,8 @@ class PlatformTest {
         original.enableDestination(DEST_A);
         original.enableDestination(DEST_B);
 
-        CompoundTag tag = original.save();
-        Platform loaded = new Platform(tag);
+        CompoundTag tag = PlatformCodec.write(original);
+        Platform loaded = PlatformCodec.read(tag);
 
         assertEquals(original, loaded);
         assertEquals("NBT Test", loaded.getName());
@@ -213,8 +214,8 @@ class PlatformTest {
         Platform original = new Platform("No Path", true, null, null);
         original.enableDestination(DEST_A);
 
-        CompoundTag tag = original.save();
-        Platform loaded = Platform.fromNBT(tag);
+        CompoundTag tag = PlatformCodec.write(original);
+        Platform loaded = PlatformCodec.read(tag);
 
         assertEquals(original, loaded);
         assertNull(loaded.getStartPos());
@@ -228,8 +229,8 @@ class PlatformTest {
         Platform original = new Platform("AnyTown", true, START, END);
         // no dests enabled
 
-        CompoundTag tag = original.toNBT();
-        Platform loaded = new Platform(tag);
+        CompoundTag tag = PlatformCodec.write(original);
+        Platform loaded = PlatformCodec.read(tag);
 
         assertTrue(loaded.hasNoEnabledDestinations());
         assertEquals(0, loaded.getDestinations().size());
@@ -251,7 +252,7 @@ class PlatformTest {
         DestinationMode previous = ConfigLoader.defaultDestinationMode;
         try {
             ConfigLoader.defaultDestinationMode = DestinationMode.ANY;
-            Platform loaded = new Platform(tag);
+            Platform loaded = PlatformCodec.read(tag);
             assertEquals(DestinationMode.ANY, loaded.getDestinationMode());
             assertTrue(loaded.isDestinationEnabled(DEST_A));
         } finally {
@@ -267,7 +268,7 @@ class PlatformTest {
         tag.putBoolean("Enabled", true);
         // deliberately no StartX/EndX and no "Destinations"
 
-        Platform p = new Platform(tag);
+        Platform p = PlatformCodec.read(tag);
         assertEquals(ID1, p.getId());
         assertEquals("Minimal", p.getName());
         assertTrue(p.isEnabled());
@@ -277,11 +278,11 @@ class PlatformTest {
     }
 
     @Test
-    void toNBT_and_fromNBT_areAliasesFor_save_and_tagCtor() {
+    void codecRoundtrip_preservesAPlatformWithADestination() {
         Platform p1 = new Platform("Alias", false, START, END);
         p1.enableDestination(DEST_A);
 
-        Platform p2 = Platform.fromNBT(p1.toNBT());
+        Platform p2 = PlatformCodec.read(PlatformCodec.write(p1));
         assertEquals(p1, p2);
     }
 

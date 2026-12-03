@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.menu;
 
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.town.data.RewardEntry;
 import com.quackers29.businesscraft.town.data.TownPaymentBoard;
@@ -336,7 +337,7 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
                         com.quackers29.businesscraft.town.Town town = com.quackers29.businesscraft.town.TownManager.get(sLevel).getTown(townId);
                         if (town != null) {
                             // Remove item from Payment Board buffer storage
-                            boolean success = town.getPaymentBoard().removeFromBuffer(itemStack.getItem(), itemStack.getCount());
+                            boolean success = town.getPaymentBoard().removeFromBuffer(McIds.id(itemStack.getItem()), itemStack.getCount());
                             
                             DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, 
                                 "Directly removed {} {} from payment board buffer storage: {}", 

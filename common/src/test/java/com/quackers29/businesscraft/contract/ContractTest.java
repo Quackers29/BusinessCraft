@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.data.codec.ContractCodec;
 import net.minecraft.nbt.CompoundTag;
 import com.quackers29.businesscraft.util.GameClock;
 import org.junit.jupiter.api.AfterEach;
@@ -43,8 +44,6 @@ class ContractTest {
         TestContract(UUID issuerTownId, String issuerTownName, long duration) {
             super(issuerTownId, issuerTownName, duration);
         }
-        @Override protected void saveAdditional(CompoundTag tag) {}
-        @Override protected void loadAdditional(CompoundTag tag) {}
         @Override public String getType() { return "test"; }
     }
 
@@ -188,16 +187,12 @@ class ContractTest {
 
     @Test
     void saveLoad_roundtripsCoreFieldsAndBidsMapExactly() {
-        TestContract original = makeFresh(120_000);
+        SellContract original = new SellContract(ISSUER, "Issuer Town", 120_000, "wood", 4, 1.0f);
         original.addBid(BIDDER_A, "Town A", 42.0f);
         original.addBid(BIDDER_B, null, 99.5f); // null name -> fallback on load
         original.complete();
 
-        CompoundTag tag = new CompoundTag();
-        original.save(tag);
-
-        TestContract loaded = new TestContract(ISSUER, "Ignored", 1); // values overwritten by load
-        loaded.load(tag);
+        Contract loaded = ContractCodec.read(ContractCodec.write(original));
 
         assertEquals(original.getId(), loaded.getId());
         assertEquals(original.getIssuerTownId(), loaded.getIssuerTownId());
@@ -215,16 +210,19 @@ class ContractTest {
 
     @Test
     void saveLoad_emptyBids_roundtripsClean() {
-        TestContract original = makeFresh(30_000);
-        CompoundTag tag = new CompoundTag();
-        original.save(tag);
-
-        TestContract loaded = makeFresh(1);
-        loaded.load(tag);
+        Contract loaded = ContractCodec.read(
+                ContractCodec.write(new SellContract(ISSUER, "Issuer Town", 30_000, "wood", 4, 1.0f)));
 
         assertEquals(0f, loaded.getHighestBid());
         assertNull(loaded.getHighestBidder());
         assertTrue(loaded.getBids().isEmpty());
+    }
+
+    @Test
+    void codec_unknownType_readsNothing() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("type", "test");
+        assertNull(ContractCodec.read(tag));
     }
 
     @Test

@@ -1,10 +1,10 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,7 +17,7 @@ import java.util.Map;
  * Client performs ZERO item-to-resource resolution or price calculations.
  *
  * This implements the "dumb terminal" pattern where:
- * - Server resolves all Item → ResourceType mappings
+ * - Server resolves all item → ResourceType mappings
  * - Server calculates all prices (including max-price logic for multi-type items)
  * - Client receives ready-to-display price data
  * - No ResourceRegistry access on client
@@ -62,13 +62,13 @@ public class MarketViewModel {
     }
 
     // Map of items to their pre-calculated market prices
-    private final Map<Item, MarketPriceInfo> itemPrices;
+    private final Map<ResourceId, MarketPriceInfo> itemPrices;
 
     // Overall market summary (pre-calculated by server)
     private final String marketStatus;              // "Active", "Stable", "Volatile"
     private final int totalPricedItems;             // "127 items with known prices"
 
-    public MarketViewModel(Map<Item, MarketPriceInfo> itemPrices, String marketStatus, int totalPricedItems) {
+    public MarketViewModel(Map<ResourceId, MarketPriceInfo> itemPrices, String marketStatus, int totalPricedItems) {
         this.itemPrices = new HashMap<>(itemPrices);
         this.marketStatus = marketStatus;
         this.totalPricedItems = totalPricedItems;
@@ -82,8 +82,8 @@ public class MarketViewModel {
         for (int i = 0; i < count; i++) {
             var resourceLocation = buf.readResourceLocation();
             var priceInfo = new MarketPriceInfo(buf);
-            var item = (Item) PlatformAccess.getRegistry().getItem(resourceLocation);
-            if (item != null) {
+            ResourceId item = McIds.id(resourceLocation);
+            if (McIds.item(item) != null) {
                 this.itemPrices.put(item, priceInfo);
             }
         }
@@ -96,8 +96,8 @@ public class MarketViewModel {
     public void toBytes(FriendlyByteBuf buf) {
         // Pre-filter entries with valid registry keys so count always matches written records
         List<Map.Entry<ResourceLocation, MarketPriceInfo>> entries = new ArrayList<>(itemPrices.size());
-        for (Map.Entry<Item, MarketPriceInfo> entry : itemPrices.entrySet()) {
-            var key = (ResourceLocation) PlatformAccess.getRegistry().getItemKey(entry.getKey());
+        for (Map.Entry<ResourceId, MarketPriceInfo> entry : itemPrices.entrySet()) {
+            ResourceLocation key = McIds.location(entry.getKey());
             if (key != null && entry.getValue() != null) {
                 entries.add(Map.entry(key, entry.getValue()));
             }
@@ -115,11 +115,11 @@ public class MarketViewModel {
     }
 
     // Client-side getters (NO CALCULATIONS, NO REGISTRY ACCESS)
-    public Map<Item, MarketPriceInfo> getItemPrices() {
+    public Map<ResourceId, MarketPriceInfo> getItemPrices() {
         return itemPrices;
     }
 
-    public MarketPriceInfo getPriceInfo(Item item) {
+    public MarketPriceInfo getPriceInfo(ResourceId item) {
         return itemPrices.get(item);
     }
 
@@ -127,7 +127,7 @@ public class MarketViewModel {
      * Gets price value for an item (same behavior as old ClientGlobalMarket.getPrice())
      * Returns 1.0f if no price is known (same fallback as before)
      */
-    public float getPriceValue(Item item) {
+    public float getPriceValue(ResourceId item) {
         MarketPriceInfo info = itemPrices.get(item);
         return (info != null) ? info.getPriceValue() : 1.0f;
     }
@@ -140,7 +140,7 @@ public class MarketViewModel {
         return totalPricedItems;
     }
 
-    public boolean hasPrice(Item item) {
+    public boolean hasPrice(ResourceId item) {
         return itemPrices.containsKey(item);
     }
 }

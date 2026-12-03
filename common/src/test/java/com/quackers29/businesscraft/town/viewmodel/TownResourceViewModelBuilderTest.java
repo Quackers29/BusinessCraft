@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.mc.McIds;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +23,7 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
         TownResourceViewModel vm = TownResourceViewModelBuilder.buildResourceViewModel(town);
         assertEquals("No Economy", vm.getOverallStatus());
         assertEquals("Unknown", vm.getEconomicTrend());
-        assertFalse(vm.hasResource(Items.BREAD));
+        assertFalse(vm.hasResource(McIds.id(Items.BREAD)));
     }
 
     @Test
@@ -33,14 +34,14 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
 
         TownResourceViewModel vm = TownResourceViewModelBuilder.buildResourceViewModel(town);
 
-        TownResourceViewModel.ResourceDisplayInfo bread = vm.getResourceDisplay(Items.BREAD);
+        TownResourceViewModel.ResourceDisplayInfo bread = vm.getResourceDisplay(McIds.id(Items.BREAD));
         assertEquals("1.5K", bread.getCurrentAmount());
         assertEquals("No Production", bread.getProductionRate());
         assertEquals("No Consumption", bread.getConsumptionRate());
         assertEquals("", bread.getInTransit());
         assertEquals("Unlimited", bread.getCapacity(), "no storage upgrade yet");
         assertFalse(bread.isCapacityFull());
-        assertFalse(vm.hasResource(Items.NETHER_STAR));
+        assertFalse(vm.hasResource(McIds.id(Items.NETHER_STAR)));
         assertEquals(7, vm.getPopulation());
     }
 
@@ -52,7 +53,7 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
         town.addResource("food", (long) cap);
 
         TownResourceViewModel.ResourceDisplayInfo bread =
-                TownResourceViewModelBuilder.buildResourceViewModel(town).getResourceDisplay(Items.BREAD);
+                TownResourceViewModelBuilder.buildResourceViewModel(town).getResourceDisplay(McIds.id(Items.BREAD));
 
         assertTrue(bread.isCapacityFull());
         assertEquals("Full", bread.getCapacityPercentage());

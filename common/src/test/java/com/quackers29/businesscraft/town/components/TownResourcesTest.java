@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
 import org.junit.jupiter.api.BeforeEach;
@@ -200,10 +201,10 @@ class TownResourcesTest {
         resources.addResource("food", -5); // zero it; entry retained with 0
 
         CompoundTag tag = new CompoundTag();
-        resources.save(tag);
+        TownCodec.writeResources(resources, tag);
 
         TownResources loaded = new TownResources();
-        loaded.load(tag);
+        TownCodec.readResources(loaded, tag);
 
         assertEquals(42, loaded.getResourceCount("money"));
         assertEquals(1, loaded.getResourceCount("minecraft:diamond"));
@@ -218,7 +219,7 @@ class TownResourcesTest {
         resTag.putLong("money", -99L);
         tag.put("resources", resTag);
 
-        resources.load(tag);
+        TownCodec.readResources(resources, tag);
 
         assertEquals(0, resources.getResourceCount("money"));
     }
@@ -229,9 +230,9 @@ class TownResourcesTest {
         assertEquals(0, resources.getResourceCount("iron"));
 
         CompoundTag tag = new CompoundTag();
-        resources.save(tag);
+        TownCodec.writeResources(resources, tag);
         TownResources loaded = new TownResources();
-        loaded.load(tag);
+        TownCodec.readResources(loaded, tag);
         loaded.deposit("iron", 0.6);
 
         assertEquals(1, loaded.getResourceCount("iron"));
@@ -253,10 +254,10 @@ class TownResourcesTest {
         economy.addResource("food", 2);
 
         CompoundTag tag = new CompoundTag();
-        economy.save(tag);
+        TownCodec.writeEconomy(economy, tag);
 
         TownEconomyComponent loaded = new TownEconomyComponent();
-        loaded.load(tag);
+        TownCodec.readEconomy(loaded, tag);
 
         assertEquals(123, loaded.getPopulation());
         assertEquals(7, loaded.getResourceCount("money"));

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.tabs;
 
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
 import com.quackers29.businesscraft.ui.layout.BCFlowLayout;
 import com.quackers29.businesscraft.ui.components.containers.StandardTabContent;
@@ -60,7 +61,7 @@ public class ResourcesTab extends BaseTownTab {
 
             // 1. Check if work units should be displayed (from view-model)
             if (resourceViewModel != null) {
-                Map<Item, TownResourceViewModel.ResourceDisplayInfo> displayData = resourceViewModel.getResourceDisplayData();
+                Map<Item, TownResourceViewModel.ResourceDisplayInfo> displayData = McIds.byItem(resourceViewModel.getResourceDisplayData());
                 
                 // Work units should be first if present (Items.AIR key)
                 if (displayData.containsKey(net.minecraft.world.item.Items.AIR)) {
@@ -79,7 +80,7 @@ public class ResourcesTab extends BaseTownTab {
             com.quackers29.businesscraft.block.entity.TownInterfaceEntity te = parentScreen.getMenu()
                     .getTownInterfaceEntity();
             if (te != null) {
-                Map<Item, Long> wanted = te.getClientSyncHelper().getClientWantedResources();
+                Map<Item, Long> wanted = McIds.byItem(te.getClientSyncHelper().getClientWantedResources());
                 wanted.forEach((item, amount) -> {
                     // Ensure wanted items are visible in the list even if stock is 0
                     if (!resources.containsKey(item)) {
@@ -118,13 +119,13 @@ public class ResourcesTab extends BaseTownTab {
                 com.quackers29.businesscraft.block.entity.TownInterfaceEntity te = parentScreen.getMenu()
                         .getTownInterfaceEntity();
                 if (te != null) {
-                    wanted = te.getClientSyncHelper().getClientWantedResources();
+                    wanted = McIds.byItem(te.getClientSyncHelper().getClientWantedResources());
                 }
 
                 // Add tooltip for Work Units (AIR) from view-model
                 TownResourceViewModel resourceViewModel = cache.getResourceViewModel();
                 if (resourceViewModel != null) {
-                    Map<Item, TownResourceViewModel.ResourceDisplayInfo> displayData = resourceViewModel.getResourceDisplayData();
+                    Map<Item, TownResourceViewModel.ResourceDisplayInfo> displayData = McIds.byItem(resourceViewModel.getResourceDisplayData());
                     if (displayData.containsKey(net.minecraft.world.item.Items.AIR)) {
                         TownResourceViewModel.ResourceDisplayInfo wuInfo = displayData.get(net.minecraft.world.item.Items.AIR);
                         StringBuilder sb = new StringBuilder();
@@ -156,7 +157,7 @@ public class ResourcesTab extends BaseTownTab {
 
                     // Add Escrow info
                     if (te != null) {
-                        Map<Item, Long> escrow = te.getClientSyncHelper().getClientEscrowedResources();
+                        Map<Item, Long> escrow = McIds.byItem(te.getClientSyncHelper().getClientEscrowedResources());
                         if (escrow.containsKey(item) && escrow.get(item) > 0) {
                             sb.append(String.format(" (+%d Escrow)", escrow.get(item)));
                         }
@@ -173,7 +174,7 @@ public class ResourcesTab extends BaseTownTab {
                     // Replaces deprecated getResourceStats() method
                     TownResourceViewModel.ResourceDisplayInfo info = cache != null
                             && cache.getResourceViewModel() != null
-                                    ? cache.getResourceViewModel().getResourceDisplay(item)
+                                    ? cache.getResourceViewModel().getResourceDisplay(McIds.id(item))
                                     : null;
 
                     // Base stats from view-model (pre-calculated by server)

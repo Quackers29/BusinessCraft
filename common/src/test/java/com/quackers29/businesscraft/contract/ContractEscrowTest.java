@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.data.codec.ContractCodec;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -171,8 +172,8 @@ class ContractEscrowTest {
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
 
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
-        sc.save(tag);
-        SellContract loaded = new SellContract(tag);
+        tag.merge(ContractCodec.write(sc));
+        SellContract loaded = (SellContract) ContractCodec.read(tag);
 
         assertEquals(new SellContract.BidEscrow(10, COURIER_COST), loaded.getBidEscrow(bidderA.getId()));
     }

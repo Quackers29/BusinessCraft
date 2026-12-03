@@ -17,7 +17,7 @@ import com.quackers29.businesscraft.town.service.TownBoundaryService;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.core.Holder;
-import net.minecraft.world.item.Items;
+
 import com.quackers29.businesscraft.town.data.PlatformTouristService;
 import com.quackers29.businesscraft.town.data.TouristDestinationLearning;
 import com.quackers29.businesscraft.town.utils.TownNotificationUtils;

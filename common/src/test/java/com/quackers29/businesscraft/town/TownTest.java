@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -651,7 +652,7 @@ class TownTest {
     @Test
     void save_writesNoPersonalStorage() {
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
-        town.save(tag);
+        TownCodec.write(town, tag);
         assertFalse(tag.contains("personalStorage"));
     }
 }

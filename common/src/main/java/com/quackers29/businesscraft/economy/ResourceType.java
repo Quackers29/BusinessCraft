@@ -1,17 +1,10 @@
 package com.quackers29.businesscraft.economy;
 
-import com.quackers29.businesscraft.util.BCIds;
-import com.quackers29.businesscraft.api.PlatformAccess;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import com.quackers29.businesscraft.core.ResourceId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,22 +12,30 @@ import java.util.Map;
 public class ResourceType {
     private static final Logger LOGGER = LoggerFactory.getLogger(ResourceType.class);
 
+    /**
+     * What matching needs to know about a registered item.
+     *
+     * @param foodSaturation the saturation modifier, or null when the item is not food
+     */
+    public record ItemFacts(ResourceId id, Float foodSaturation) {
+    }
+
     private final String id;
-    private final ResourceLocation canonicalItemId;
+    private final ResourceId canonicalItemId;
     private final float baseValue;
     /** Item ids and {@code #item} tags from the {@code equivalents} column, each worth one unit. */
     private final List<String> listedEquivalents;
-    private final Map<ResourceLocation, Float> equivalents = new HashMap<>();
+    private final Map<ResourceId, Float> equivalents = new HashMap<>();
 
-    public ResourceType(String id, ResourceLocation canonicalItemId) {
+    public ResourceType(String id, ResourceId canonicalItemId) {
         this(id, canonicalItemId, 1.0f);
     }
 
-    public ResourceType(String id, ResourceLocation canonicalItemId, float baseValue) {
+    public ResourceType(String id, ResourceId canonicalItemId, float baseValue) {
         this(id, canonicalItemId, baseValue, List.of());
     }
 
-    public ResourceType(String id, ResourceLocation canonicalItemId, float baseValue,
+    public ResourceType(String id, ResourceId canonicalItemId, float baseValue,
             List<String> listedEquivalents) {
         this.listedEquivalents = List.copyOf(listedEquivalents);
         this.id = id;
@@ -46,11 +47,7 @@ public class ResourceType {
         return id;
     }
 
-    public ResourceLocation getCanonicalItemId() {
-        return canonicalItemId;
-    }
-
-    public ResourceLocation getMcItemId() {
+    public ResourceId getCanonicalItemId() {
         return canonicalItemId;
     }
 
@@ -58,7 +55,7 @@ public class ResourceType {
         return baseValue;
     }
 
-    public Map<ResourceLocation, Float> getEquivalents() {
+    public Map<ResourceId, Float> getEquivalents() {
         return equivalents;
     }
 
@@ -70,38 +67,38 @@ public class ResourceType {
         return new ResourceType(id, canonicalItemId, baseValue, listedEquivalents);
     }
 
-    public void expand() {
+    /** Rebuilds the equivalents from the registered items. */
+    public void expand(Collection<ItemFacts> allItems) {
+        expand(allItems, tag -> List.of());
+    }
+
+    /** Rebuilds the equivalents from the registered items and a tag resolver. */
+    public void expand(Collection<ItemFacts> allItems,
+            java.util.function.Function<String, Collection<ResourceId>> tagItems) {
         equivalents.put(canonicalItemId, 1.0f);
 
-        Item canonicalItem = (Item) PlatformAccess.getRegistry().getItem(canonicalItemId);
-        if (canonicalItem == null || canonicalItem == Items.AIR) {
+        ItemFacts canonical = allItems.stream().filter(f -> canonicalItemId.equals(f.id())).findFirst().orElse(null);
+        if (canonical == null || ResourceId.AIR.equals(canonicalItemId)) {
             LOGGER.warn("Canonical item {} for resource {} not found in registry", canonicalItemId, id);
             return;
         }
 
-        Iterable<Item> allItems = PlatformAccess.getRegistry().getItems();
-
-        for (Item item : allItems) {
-            ResourceLocation itemId = PlatformAccess.getRegistry().getItemKey(item);
+        for (ItemFacts item : allItems) {
+            ResourceId itemId = item.id();
             if (itemId.equals(canonicalItemId))
                 continue;
 
             // Food saturation logic
-            if ("food".equals(id) && item.isEdible()) {
-                FoodProperties foodProps = item.getFoodProperties();
-                FoodProperties canonicalProps = canonicalItem.getFoodProperties();
-
-                if (foodProps != null && canonicalProps != null) {
-                    float saturationRatio = foodProps.getSaturationModifier() / canonicalProps.getSaturationModifier();
-                    if (saturationRatio > 0.1f && saturationRatio < 10.0f) {
-                        equivalents.put(itemId, saturationRatio);
-                    }
+            if ("food".equals(id) && item.foodSaturation() != null && canonical.foodSaturation() != null) {
+                float saturationRatio = item.foodSaturation() / canonical.foodSaturation();
+                if (saturationRatio > 0.1f && saturationRatio < 10.0f) {
+                    equivalents.put(itemId, saturationRatio);
                 }
             }
 
             // Heuristics for other resources
             // This is "fuzzy" matching based on name
-            String path = itemId.getPath();
+            String path = itemId.path();
             if (id.equals("iron")) {
                 if (path.contains("iron_ingot")) {
                     equivalents.put(itemId, 1.0f);
@@ -117,30 +114,28 @@ public class ResourceType {
             }
         }
 
-        addListedEquivalents();
+        addListedEquivalents(tagItems);
 
         LOGGER.info("Expanded resource {}: found {} equivalents", id, equivalents.size());
     }
 
     /** A tag adds nothing until the datapacks have loaded; the registry re-expands then. */
-    @SuppressWarnings("deprecation") // builtInRegistryHolder is the vanilla way to test an item tag
-    private void addListedEquivalents() {
+    private void addListedEquivalents(java.util.function.Function<String, Collection<ResourceId>> tagItems) {
         for (String entry : listedEquivalents) {
             if (!entry.startsWith("#")) {
-                equivalents.putIfAbsent(BCIds.parse(entry), 1.0f);
+                ResourceId rid = ResourceId.tryParse(entry);
+                if (rid != null) {
+                    equivalents.putIfAbsent(rid, 1.0f);
+                }
                 continue;
             }
-            TagKey<Item> tag = TagKey.create(Registries.ITEM, BCIds.parse(entry.substring(1)));
-            for (Item item : PlatformAccess.getRegistry().getItems()) {
-                if (item.builtInRegistryHolder().is(tag)) {
-                    equivalents.putIfAbsent(PlatformAccess.getRegistry().getItemKey(item), 1.0f);
-                }
+            for (ResourceId rid : tagItems.apply(entry.substring(1))) {
+                equivalents.putIfAbsent(rid, 1.0f);
             }
         }
     }
 
-    public float getUnitValue(Item item) {
-        ResourceLocation key = PlatformAccess.getRegistry().getItemKey(item);
-        return equivalents.getOrDefault(key, 0.0f);
+    public float getUnitValue(ResourceId itemId) {
+        return equivalents.getOrDefault(itemId, 0.0f);
     }
 }

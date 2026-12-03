@@ -3,7 +3,6 @@ package com.quackers29.businesscraft.contract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModelBuilder;
 import com.quackers29.businesscraft.util.BCTimeUtils;
-import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,14 +36,6 @@ class ContractDetailViewModelBuilderTest {
     private static final class GenericContract extends Contract {
         GenericContract(UUID issuerId, String issuerName, long durationMs) {
             super(issuerId, issuerName, durationMs);
-        }
-
-        @Override
-        protected void saveAdditional(CompoundTag tag) {
-        }
-
-        @Override
-        protected void loadAdditional(CompoundTag tag) {
         }
 
         @Override

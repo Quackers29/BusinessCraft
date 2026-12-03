@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
+import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
@@ -106,7 +107,7 @@ public class RefreshDestinationsPacket implements BCPacket {
     }
 
     public void setSnapshot(Platform platform, String townName) {
-        this.platformTag = platform == null ? null : platform.toNBT();
+        this.platformTag = platform == null ? null : PlatformCodec.write(platform);
         this.townName = townName == null ? "" : townName;
     }
 

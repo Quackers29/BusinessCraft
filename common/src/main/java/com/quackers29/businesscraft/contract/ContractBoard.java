@@ -346,8 +346,8 @@ public class ContractBoard {
                     } else {
                         int rewardAmount = (int) sc.getCourierReward();
                         if (rewardAmount > 0) {
-                            net.minecraft.world.item.ItemStack emeralds = new net.minecraft.world.item.ItemStack(
-                                    net.minecraft.world.item.Items.EMERALD, rewardAmount);
+                            net.minecraft.world.item.ItemStack emeralds = com.quackers29.businesscraft.mc.McIds
+                                    .emeralds(rewardAmount);
                             List<net.minecraft.world.item.ItemStack> rewards = new ArrayList<>();
                             rewards.add(emeralds);
 

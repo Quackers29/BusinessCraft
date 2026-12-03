@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network.packets.platform;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
 import com.quackers29.businesscraft.network.PacketContext;
@@ -82,7 +83,7 @@ public class SetPlatformEnabledPacket implements BCPacket {
                     // Update enabled state
                     platform.setEnabled(enabled);
                     if (level instanceof ServerLevel serverLevel && platform.getInterfacePos() != null) {
-                        BlockPos interfacePos = platform.getInterfacePos();
+                        BlockPos interfacePos = McCoords.pos(platform.getInterfacePos());
                         if (serverLevel.hasChunkAt(interfacePos)
                                 && serverLevel.getBlockEntity(interfacePos) instanceof PlatformInterfaceEntity platformInterface) {
                             platformInterface.syncLamp();

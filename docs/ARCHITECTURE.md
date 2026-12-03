@@ -57,6 +57,12 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - Town map: `TownMapModal` wires `TownMapState` (layout, camera, selection, projection, hit tests; unit tested), `TownMapRenderer` and `TownMapInputHandler`
 - Network layer (platform/town/storage/UI packets), debug system (`DebugConfig`), data helpers
 
+### Domain model and Minecraft boundary
+- `core/ResourceId` and `core/BlockCoord` are plain Java. `town`, `economy`, `contract` and `production` name items by `ResourceId`; ledger ids (items.csv `item_id`) stay strings
+- `mc/McIds` and `mc/McCoords` are where ids and coordinates become `Item`, `ItemStack` and `BlockPos`
+- Persistence lives in `data/codec` (`TownCodec`, `ContractCodec`, `MarketCodec`, `PlatformCodec`); those domain classes expose state and `restore` methods. The payment board (`TownPaymentBoard`, `RewardEntry`, `SlotBasedStorage`) holds real `ItemStack`s and keeps its own NBT
+- `DomainImportCleanlinessTest` fails if Minecraft imports return to the decoupled code
+
 ## Loader boundaries
 - **Automation**: `TownInterfaceEntity` is a vanilla `WorldlyContainer`; its face rules are the only definition of what goes in and out. Loaders only register access to it (Forge: `TownInterfaceItemCapability` via `AttachCapabilitiesEvent`; Fabric: `ItemStorage.SIDED`). No loader subclasses the block entity, and common APIs expose no capability types.
 - **Claim buffer**: the loader handler from `ItemHandlerHelper#createBufferHandler` holds no stacks; it reads and writes the town's `SlotBasedStorage` through `TownBufferManager`.

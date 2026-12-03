@@ -1,8 +1,9 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.core.ResourceId;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -150,12 +151,12 @@ public class TownPaymentBoard {
      * Get buffer storage items (legacy compatibility method)
      * Converts SlotBasedStorage to Map format for existing code
      */
-    public Map<Item, Long> getBufferStorage() {
-        Map<Item, Long> itemMap = new HashMap<>();
+    public Map<ResourceId, Long> getBufferStorage() {
+        Map<ResourceId, Long> itemMap = new HashMap<>();
         for (int i = 0; i < bufferStorage.getSlotCount(); i++) {
             ItemStack stack = bufferStorage.getSlot(i);
             if (!stack.isEmpty()) {
-                itemMap.merge(stack.getItem(), (long) stack.getCount(), Long::sum);
+                itemMap.merge(McIds.id(stack.getItem()), (long) stack.getCount(), Long::sum);
             }
         }
         return Collections.unmodifiableMap(itemMap);
@@ -175,7 +176,7 @@ public class TownPaymentBoard {
      * whether the items were stored (e.g. communal storage, inventory overflow).
      * Note: Individual ItemStack counts are still limited to int (MC API constraint).
      */
-    public boolean addToBuffer(Item item, long count) {
+    public boolean addToBuffer(ResourceId item, long count) {
         if (count <= 0) return true;
 
         // ItemStack counts are limited to int, so we add in chunks if needed
@@ -183,7 +184,10 @@ public class TownPaymentBoard {
         long remaining = count;
         while (remaining > 0) {
             int chunkSize = (int) Math.min(remaining, Integer.MAX_VALUE);
-            ItemStack stackToAdd = new ItemStack(item, chunkSize);
+            ItemStack stackToAdd = McIds.stack(item, chunkSize);
+            if (stackToAdd.isEmpty()) {
+                return false;
+            }
             if (!staged.addItemFully(stackToAdd)) {
                 return false;
             }
@@ -215,7 +219,7 @@ public class TownPaymentBoard {
      * Atomic: the available count is checked first, so a failed removal never
      * destroys part of the buffer.
      */
-    public boolean removeFromBuffer(Item item, long count) {
+    public boolean removeFromBuffer(ResourceId item, long count) {
         if (count <= 0) return true;
 
         long available = bufferStorage.getPlainCount(item);

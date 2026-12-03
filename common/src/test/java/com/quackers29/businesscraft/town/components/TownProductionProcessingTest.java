@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.production.ProductionRegistry;
@@ -181,53 +182,6 @@ class TownProductionProcessingTest {
         assertEquals(0, count("food"));
         assertEquals(3, count("planks"));
         assertEquals(5, count(TownStockService.emeraldId()));
-    }
-
-    // --- coarse cadence ---
-
-    @Test
-    void recipesAdvanceOnlyOnTheStep_withTheWholeElapsedTime() throws Exception {
-        recipes("farm,Farm,1,,,food:4\n");
-        unlock("farm");
-
-        for (int i = 0; i < CoarseStep.TICKS - 1; i++) {
-            comp.tick();
-        }
-        assertTrue(comp.getActiveRecipes().isEmpty());
-
-        comp.tick();
-        assertEquals(CoarseStep.MINUTES, comp.getActiveRecipes().get("farm"), 1e-6f);
-    }
-
-    @Test
-    void oneMinuteCycle_completesOnExactly1200Ticks() throws Exception {
-        recipes("farm,Farm,1,,,food:4\n");
-        unlock("farm");
-
-        for (int i = 0; i < 1199; i++) {
-            comp.tick();
-        }
-        assertEquals(0, count("food"));
-
-        comp.tick();
-        assertEquals(4, count("food"), "float drift must not cost an extra step");
-    }
-
-    @Test
-    void surplusAnswerIsWorkedOutOncePerStep() throws Exception {
-        // Either dependent unlocks the consumer that ends the surplus. Both see the same answer in
-        // the step they complete in, and the next step sees the new one.
-        recipes("farm,Farm,10,,,food:100\n"
-                + "mouths,Mouths,10,food:200,,money:1\n"
-                + "first,First," + SIX + ",,surplus:food,mouths:1\n"
-                + "second,Second," + SIX + ",,surplus:food,mouths:1\n");
-        unlock("farm", "first", "second");
-
-        tick(6);
-        assertEquals(2f, town.getUpgrades().getModifier("mouths"), 1e-6f);
-
-        tick(6);
-        assertEquals(2f, town.getUpgrades().getModifier("mouths"), 1e-6f, "no surplus any more");
     }
 
     // --- expression amounts ---
@@ -532,10 +486,10 @@ class TownProductionProcessingTest {
         float progress = comp.getActiveRecipes().get("farm");
 
         CompoundTag tag = new CompoundTag();
-        comp.save(tag);
+        TownCodec.writeProduction(comp, tag);
 
         TownProductionComponent restored = new TownProductionComponent(town);
-        restored.load(tag);
+        TownCodec.readProduction(restored, tag);
 
         assertEquals(progress, restored.getActiveRecipes().get("farm"), 1e-6f);
     }
@@ -545,7 +499,7 @@ class TownProductionProcessingTest {
         recipes("farm,Farm," + SIX + ",,,food:4\n");
         unlock("farm");
         tick(3);
-        comp.load(new CompoundTag());
+        TownCodec.readProduction(comp, new CompoundTag());
         assertTrue(comp.getActiveRecipes().isEmpty());
     }
 

@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.data;
 
+import com.quackers29.businesscraft.data.codec.ContractCodec;
 import com.quackers29.businesscraft.contract.Contract;
-import com.quackers29.businesscraft.contract.SellContract;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -36,14 +36,7 @@ public class ContractSavedData extends SavedData {
             ListTag list = tag.getList("contracts", Tag.TAG_COMPOUND);
 
             for (int i = 0; i < list.size(); i++) {
-                CompoundTag contractTag = list.getCompound(i);
-                String type = contractTag.getString("type");
-                Contract contract = null;
-
-                if ("sell".equals(type)) {
-                    contract = new SellContract(contractTag);
-                }
-
+                Contract contract = ContractCodec.read(list.getCompound(i));
                 if (contract != null) {
                     data.activeContracts.add(contract);
                 }
@@ -59,10 +52,7 @@ public class ContractSavedData extends SavedData {
         ListTag list = new ListTag();
 
         for (Contract c : activeContracts) {
-            CompoundTag contractTag = new CompoundTag();
-            contractTag.putString("type", c.getType());
-            c.save(contractTag);
-            list.add(contractTag);
+            list.add(ContractCodec.write(c));
         }
 
         tag.put("contracts", list);

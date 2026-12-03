@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.api;
 
+import com.quackers29.businesscraft.core.ResourceId;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.Item;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -17,9 +17,9 @@ public interface ITownDataProvider {
 
     Map<String, Long> getAllResources();
 
-    long getCommunalStorageCount(Item item);
+    long getCommunalStorageCount(ResourceId item);
 
-    Map<Item, Long> getAllCommunalStorageItems();
+    Map<ResourceId, Long> getAllCommunalStorageItems();
 
     long getPopulation();
 

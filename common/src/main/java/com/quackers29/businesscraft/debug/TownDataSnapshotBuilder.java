@@ -1,5 +1,8 @@
 package com.quackers29.businesscraft.debug;
 
+import com.quackers29.businesscraft.data.codec.ContractCodec;
+import com.quackers29.businesscraft.data.codec.TownCodec;
+import com.quackers29.businesscraft.data.codec.MarketCodec;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
@@ -63,7 +66,7 @@ public final class TownDataSnapshotBuilder {
         root.put("levels", levelsTag);
 
         CompoundTag marketTag = new CompoundTag();
-        GlobalMarket.get().save(marketTag);
+        MarketCodec.write(GlobalMarket.get(), marketTag);
         root.put("market", marketTag);
         boolean marketPresent = marketTag.contains("prices") || marketTag.contains("volume");
 
@@ -93,7 +96,7 @@ public final class TownDataSnapshotBuilder {
         entry.putInt(TownSavedData.DATA_VERSION_KEY, dataVersion);
 
         CompoundTag townTag = new CompoundTag();
-        town.save(townTag);
+        TownCodec.write(town, townTag);
         entry.put("town", townTag);
 
         if (blockEntity != null && !blockEntity.isEmpty()) {
@@ -113,10 +116,7 @@ public final class TownDataSnapshotBuilder {
     public static ListTag serializeContracts(Collection<Contract> contracts) {
         ListTag list = new ListTag();
         for (Contract contract : contracts) {
-            CompoundTag contractTag = new CompoundTag();
-            contractTag.putString("type", contract.getType());
-            contract.save(contractTag);
-            list.add(contractTag);
+            list.add(ContractCodec.write(contract));
         }
         return list;
     }

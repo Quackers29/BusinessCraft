@@ -8,9 +8,7 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.production.ProductionRecipe;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.town.Town;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,6 +59,7 @@ public class TownProductionComponent implements TownComponent {
             return town.getUpgrades().getModifier(name);
         }
     };
+
 
     private ResolvedResource resolveDynamicAmount(ResourceAmount amount) {
         return new ResolvedResource(amount.parsed.resourceId(), amount.parsed.evaluate(variables));
@@ -521,22 +520,20 @@ public class TownProductionComponent implements TownComponent {
         return true;
     }
 
-    @Override
-    public void save(CompoundTag tag) {
-        CompoundTag progressTag = new CompoundTag();
-        recipeProgress.forEach(progressTag::putFloat);
-        tag.put("recipeProgress", progressTag);
-        tag.put("recipeCarry", carry.save());
+    public Map<String, Float> getRecipeProgress() {
+        return java.util.Collections.unmodifiableMap(recipeProgress);
     }
 
-    @Override
-    public void load(CompoundTag tag) {
+    /** Output and input fractions waiting to become whole units. */
+    public Map<String, Double> getRecipeCarry() {
+        return carry.snapshot();
+    }
+
+    /** Replaces progress with stored data. */
+    public void restore(Map<String, Float> storedProgress, Map<String, Double> storedCarry) {
         recipeProgress.clear();
-        carry.load(tag.getCompound("recipeCarry"));
-        if (tag.contains("recipeProgress")) {
-            CompoundTag progressTag = tag.getCompound("recipeProgress");
-            progressTag.getAllKeys().forEach(key -> recipeProgress.put(key, progressTag.getFloat(key)));
-        }
+        recipeProgress.putAll(storedProgress);
+        carry.restore(storedCarry);
     }
 
     public float getProductionRate(String resourceId) {

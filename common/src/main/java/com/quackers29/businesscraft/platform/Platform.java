@@ -1,12 +1,10 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.core.BlockCoord;
 import java.util.UUID;
 import java.util.Map;
 import java.util.HashMap;
 import com.quackers29.businesscraft.config.ConfigLoader;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -17,9 +15,9 @@ public class Platform {
     private UUID id;
     private String name;
     private boolean enabled;
-    private BlockPos startPos;
-    private BlockPos endPos;
-    private BlockPos interfacePos;
+    private BlockCoord startPos;
+    private BlockCoord endPos;
+    private BlockCoord interfacePos;
     private int searchRadius = PlatformSpawn.DEFAULT_RADIUS;
     private int spread = PlatformSpawn.DEFAULT_SPREAD;
     private Set<UUID> enabledDestinations = new HashSet<>();
@@ -48,117 +46,12 @@ public class Platform {
     /**
      * Create a new platform with the given name, enabled state, and path
      */
-    public Platform(String name, boolean enabled, BlockPos startPos, BlockPos endPos) {
+    public Platform(String name, boolean enabled, BlockCoord startPos, BlockCoord endPos) {
         this.id = UUID.randomUUID();
         this.name = name;
         this.enabled = enabled;
         this.startPos = startPos;
         this.endPos = endPos;
-    }
-
-    /**
-     * Create a platform from NBT data
-     */
-    public Platform(CompoundTag tag) {
-        this.id = tag.getUUID("Id");
-        this.name = tag.getString("Name");
-        this.enabled = tag.getBoolean("Enabled");
-
-        if (tag.contains("StartX")) {
-            this.startPos = new BlockPos(
-                    tag.getInt("StartX"),
-                    tag.getInt("StartY"),
-                    tag.getInt("StartZ"));
-        }
-
-        if (tag.contains("EndX")) {
-            this.endPos = new BlockPos(
-                    tag.getInt("EndX"),
-                    tag.getInt("EndY"),
-                    tag.getInt("EndZ"));
-        }
-
-        // Load enabled destinations
-        if (tag.contains("Destinations")) {
-            CompoundTag destTag = tag.getCompound("Destinations");
-            int count = destTag.getInt("Count");
-            for (int i = 0; i < count; i++) {
-                if (destTag.contains("Dest" + i)) {
-                    enabledDestinations.add(destTag.getUUID("Dest" + i));
-                }
-            }
-        }
-
-        if (tag.contains("InterfaceX")) {
-            this.interfacePos = new BlockPos(
-                    tag.getInt("InterfaceX"),
-                    tag.getInt("InterfaceY"),
-                    tag.getInt("InterfaceZ"));
-        }
-
-        if (tag.contains("SearchRadius")) {
-            this.searchRadius = tag.getInt("SearchRadius");
-        }
-        if (tag.contains("Spread")) {
-            this.spread = tag.getInt("Spread");
-        }
-
-        if (tag.contains("DestinationMode")) {
-            this.destinationMode = DestinationMode.fromConfig(tag.getString("DestinationMode"),
-                    ConfigLoader.defaultDestinationMode);
-        } else {
-            this.destinationMode = ConfigLoader.defaultDestinationMode;
-        }
-
-        if (tag.contains("LearnedRoutes")) {
-            learnedRoutes.load(tag.getCompound("LearnedRoutes"));
-        }
-
-        applySpawnLimits();
-    }
-
-    /**
-     * Save this platform to NBT
-     */
-    public CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        tag.putUUID("Id", id);
-        tag.putString("Name", name);
-        tag.putBoolean("Enabled", enabled);
-
-        if (startPos != null) {
-            tag.putInt("StartX", startPos.getX());
-            tag.putInt("StartY", startPos.getY());
-            tag.putInt("StartZ", startPos.getZ());
-        }
-
-        if (endPos != null) {
-            tag.putInt("EndX", endPos.getX());
-            tag.putInt("EndY", endPos.getY());
-            tag.putInt("EndZ", endPos.getZ());
-        }
-
-        // Save enabled destinations
-        CompoundTag destTag = new CompoundTag();
-        destTag.putInt("Count", enabledDestinations.size());
-        int i = 0;
-        for (UUID destId : enabledDestinations) {
-            destTag.putUUID("Dest" + i, destId);
-            i++;
-        }
-        tag.put("Destinations", destTag);
-
-        tag.putInt("SearchRadius", getSearchRadius());
-        tag.putInt("Spread", getSpread());
-        tag.putString("DestinationMode", destinationMode.toConfigValue());
-        tag.put("LearnedRoutes", learnedRoutes.save());
-        if (interfacePos != null) {
-            tag.putInt("InterfaceX", interfacePos.getX());
-            tag.putInt("InterfaceY", interfacePos.getY());
-            tag.putInt("InterfaceZ", interfacePos.getZ());
-        }
-
-        return tag;
     }
 
     /** Called after any change, including learned routes, so the owning town can flag itself for saving. */
@@ -217,14 +110,14 @@ public class Platform {
     /**
      * Get the start position of this platform
      */
-    public BlockPos getStartPos() {
+    public BlockCoord getStartPos() {
         return startPos;
     }
 
     /**
      * Set the start position of this platform
      */
-    public void setStartPos(BlockPos startPos) {
+    public void setStartPos(BlockCoord startPos) {
         if (!java.util.Objects.equals(this.startPos, startPos)) {
             this.startPos = startPos;
             changed();
@@ -234,14 +127,14 @@ public class Platform {
     /**
      * Get the end position of this platform
      */
-    public BlockPos getEndPos() {
+    public BlockCoord getEndPos() {
         return endPos;
     }
 
     /**
      * Set the end position of this platform
      */
-    public void setEndPos(BlockPos endPos) {
+    public void setEndPos(BlockCoord endPos) {
         if (!java.util.Objects.equals(this.endPos, endPos)) {
             this.endPos = endPos;
             changed();
@@ -251,14 +144,13 @@ public class Platform {
     /**
      * World position of the Platform Interface block that owns this platform.
      */
-    public BlockPos getInterfacePos() {
+    public BlockCoord getInterfacePos() {
         return interfacePos;
     }
 
-    public void setInterfacePos(BlockPos interfacePos) {
-        BlockPos pos = interfacePos == null ? null : interfacePos.immutable();
-        if (!java.util.Objects.equals(this.interfacePos, pos)) {
-            this.interfacePos = pos;
+    public void setInterfacePos(BlockCoord interfacePos) {
+        if (!java.util.Objects.equals(this.interfacePos, interfacePos)) {
+            this.interfacePos = interfacePos;
             changed();
         }
     }
@@ -289,9 +181,10 @@ public class Platform {
         }
     }
 
-    private void applySpawnLimits() {
-        this.searchRadius = PlatformSpawn.clampRadius(this.searchRadius);
-        this.spread = PlatformSpawn.clampSpread(this.spread, this.searchRadius);
+    /** Sets a stored radius and spread together, clamped to the current limits. Loading is not a change. */
+    public void restoreSpawnArea(int storedRadius, int storedSpread) {
+        this.searchRadius = PlatformSpawn.clampRadius(storedRadius);
+        this.spread = PlatformSpawn.clampSpread(storedSpread, this.searchRadius);
     }
 
     /**
@@ -412,25 +305,6 @@ public class Platform {
                 yield n == 1 ? "1 town" : n + " towns";
             }
         };
-    }
-
-    /**
-     * Convert this platform to an NBT tag
-     * 
-     * @return The NBT tag
-     */
-    public CompoundTag toNBT() {
-        return save();
-    }
-
-    /**
-     * Create a platform from an NBT tag
-     * 
-     * @param tag The NBT tag
-     * @return The platform
-     */
-    public static Platform fromNBT(CompoundTag tag) {
-        return new Platform(tag);
     }
 
     @Override

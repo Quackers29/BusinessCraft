@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
@@ -193,8 +194,8 @@ class ToggleHonestyTest {
 
     private void seedResource(String id, Item item) throws Exception {
         ResourceLocation rl = BuiltInRegistries.ITEM.getKey(item);
-        ResourceType rt = new ResourceType(id, rl);
-        rt.getEquivalents().put(rl, 1.0f);
+        ResourceType rt = new ResourceType(id, McIds.id(rl));
+        rt.getEquivalents().put(McIds.id(rl), 1.0f);
         Map<String, ResourceType> map = RegistryFields.mutableMap(ResourceRegistry.class, "RESOURCES");
         map.put(id, rt);
     }

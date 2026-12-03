@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -70,7 +71,7 @@ public final class TownLifecycleHooks {
         BlockPos pos = entity.getBlockPos();
         for (Town town : manager.getAllTowns().values()) {
             for (Platform platform : town.getPlatformManager().getPlatforms()) {
-                if (pos.equals(platform.getInterfacePos())) {
+                if (McCoords.coord(pos).equals(platform.getInterfacePos())) {
                     entity.link(town.getId(), platform.getId(), town.getPosition());
                     return null;
                 }

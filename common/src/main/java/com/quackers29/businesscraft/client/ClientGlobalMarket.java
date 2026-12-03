@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client;
 
+import com.quackers29.businesscraft.mc.McIds;
 import net.minecraft.world.item.Item;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.town.viewmodel.MarketViewModel;
@@ -35,7 +36,7 @@ public class ClientGlobalMarket {
 
     public float getPrice(Item item) {
         if (marketViewModel != null) {
-            return marketViewModel.getPriceValue(item);
+            return marketViewModel.getPriceValue(McIds.id(item));
         }
         LOGGER.warn("[CLIENT] Market view-model not available, using fallback price");
         return 1.0f;

@@ -24,6 +24,7 @@ public class TownBufferManager {
     private Level level;
     private UUID townId;
 
+
     private final Supplier<Town> townSource;
     private final Runnable markChanged;
 
@@ -84,6 +85,7 @@ public class TownBufferManager {
             Town town = townSource.get();
             return town == null ? ItemStack.EMPTY : town.getPaymentBoard().getBufferStorageSlots().peekSlot(slot);
         }
+
 
         @Override
         public void setStack(int slot, ItemStack stack) {

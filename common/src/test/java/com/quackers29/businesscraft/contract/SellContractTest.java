@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.data.codec.ContractCodec;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.AfterEach;
@@ -95,6 +96,7 @@ class SellContractTest {
     @Test
     void sellContract_load_clampsQuantityAndPrice() {
         CompoundTag tag = new CompoundTag();
+        tag.putString("type", "sell");
         tag.putUUID("id", UUID.randomUUID());
         tag.putUUID("issuerTownId", ISSUER);
         tag.putString("issuerTownName", "S");
@@ -108,8 +110,8 @@ class SellContractTest {
         tag.putBoolean("isDelivered", false);
         // no bids, no courier/delivery fields (optionals)
 
-        SellContract sc = new SellContract(tag);
-        // clamps re-applied in loadAdditional exactly as in ctor
+        SellContract sc = (SellContract) ContractCodec.read(tag);
+        // clamps re-applied in the codec exactly as in ctor
         assertEquals(1L, sc.getQuantity());
         assertEquals(0.01f, sc.getPricePerUnit());
     }
@@ -291,9 +293,9 @@ class SellContractTest {
         sc.setAcceptedBid(190f);
 
         CompoundTag tag = new CompoundTag();
-        sc.save(tag);
+        tag.merge(ContractCodec.write(sc));
 
-        SellContract loaded = new SellContract(tag);
+        SellContract loaded = (SellContract) ContractCodec.read(tag);
         assertEquals(190f, loaded.getHighestBid());
         assertEquals(WINNER, loaded.getHighestBidder());
         assertEquals("Two", loaded.getBidderName(WINNER));
@@ -316,9 +318,9 @@ class SellContractTest {
         sc.complete();
 
         CompoundTag tag = new CompoundTag();
-        sc.save(tag);
+        tag.merge(ContractCodec.write(sc));
 
-        SellContract loaded = new SellContract(tag);
+        SellContract loaded = (SellContract) ContractCodec.read(tag);
         assertTrue(loaded.isSnailMail());
         assertEquals(12.0f, loaded.getCourierReward());
         assertEquals(9876543210L, loaded.getCourierAcceptedTime());
@@ -344,9 +346,9 @@ class SellContractTest {
         // leave expiry/creation as set by ctor
 
         CompoundTag tag = new CompoundTag();
-        sc.save(tag);
+        tag.merge(ContractCodec.write(sc));
 
-        SellContract loaded = new SellContract(tag);
+        SellContract loaded = (SellContract) ContractCodec.read(tag);
 
         assertEquals("iron", loaded.getResourceId());
         assertEquals(100L, loaded.getQuantity());
@@ -378,8 +380,8 @@ class SellContractTest {
         assertEquals(WINNER, sc.getBuyerTownId());
 
         CompoundTag tag = new CompoundTag();
-        sc.save(tag);
-        SellContract loaded = new SellContract(tag);
+        tag.merge(ContractCodec.write(sc));
+        SellContract loaded = (SellContract) ContractCodec.read(tag);
         assertEquals(WINNER, loaded.getBuyerTownId());
     }
 
@@ -391,14 +393,15 @@ class SellContractTest {
         assertEquals("Unknown Town", sc.getBidderName(BIDDER));
 
         CompoundTag tag = new CompoundTag();
-        sc.save(tag);
-        SellContract loaded = new SellContract(tag);
+        tag.merge(ContractCodec.write(sc));
+        SellContract loaded = (SellContract) ContractCodec.read(tag);
         assertEquals("Unknown Town", loaded.getBidderName(BIDDER));
     }
 
     @Test
     void clampingSurvivesSaveLoad_badValuesInTag() {
         CompoundTag tag = new CompoundTag();
+        tag.putString("type", "sell");
         tag.putUUID("id", UUID.randomUUID());
         tag.putUUID("issuerTownId", ISSUER);
         tag.putString("issuerTownName", "S");
@@ -412,7 +415,7 @@ class SellContractTest {
         tag.putBoolean("isDelivered", false);
         tag.putLong("deliveredAmount", 0L);
 
-        SellContract loaded = new SellContract(tag);
+        SellContract loaded = (SellContract) ContractCodec.read(tag);
         assertEquals(10_000_000L, loaded.getQuantity());
         assertEquals(1_000_000f, loaded.getPricePerUnit());
     }

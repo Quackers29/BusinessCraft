@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.TownInterfaceBlock;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -20,7 +21,7 @@ public final class PlatformPathSync {
             return;
         }
         town.syncPlatforms();
-        BlockPos anchor = platform.getInterfacePos() != null ? platform.getInterfacePos() : town.getBlockPos();
+        BlockPos anchor = platform.getInterfacePos() != null ? McCoords.pos(platform.getInterfacePos()) : town.getBlockPos();
         if (PlatformAccess.getNetworkMessages() != null) {
             PlatformAccess.getNetworkMessages().sendToPlayer(
                     new PlatformVisualizationPacket(anchor, platform.getId()), player);

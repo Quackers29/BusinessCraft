@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.block;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.NetworkMessages;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
@@ -131,7 +132,7 @@ class UnloadedTownPlatformTest {
         entity.refreshLink(level);
 
         assertTrue(entity.isActive());
-        assertEquals(KIOSK, town.getPlatformManager().getPlatform(platformId).getInterfacePos());
+        assertEquals(McCoords.coord(KIOSK), town.getPlatformManager().getPlatform(platformId).getInterfacePos());
     }
 
     private PlatformInterfaceEntity interfaceAt(BlockPos pos) {

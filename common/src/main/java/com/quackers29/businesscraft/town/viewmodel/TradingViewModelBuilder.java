@@ -1,15 +1,12 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
-import com.quackers29.businesscraft.util.BCIds;
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.service.TownStockService;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import java.text.DecimalFormat;
 import java.util.HashMap;
 import java.util.Map;
@@ -35,15 +32,11 @@ public class TradingViewModelBuilder {
 
         // Determine currency name once
         String currencyName = "Emeralds";
-        Item currencyItem = Items.EMERALD;
-        try {
-            ResourceLocation currencyLoc = BCIds.parse(ConfigLoader.currencyItem);
-            Item item = BuiltInRegistries.ITEM.get(currencyLoc);
-            if (item != Items.AIR) {
-                currencyName = item.getDescription().getString();
-                currencyItem = item;
-            }
-        } catch (Exception ignored) {
+        ResourceId currencyItem = ResourceId.EMERALD;
+        ResourceId configured = ResourceId.tryParse(ConfigLoader.currencyItem);
+        if (McIds.exists(configured)) {
+            currencyName = McIds.displayName(configured);
+            currencyItem = configured;
         }
 
         // Create a set to track processed resource IDs
@@ -62,11 +55,8 @@ public class TradingViewModelBuilder {
             float price = com.quackers29.businesscraft.economy.GlobalMarket.get().getPrice(id);
 
             String displayName = type.getId();
-            if (type.getMcItemId() != null) {
-                Item item = BuiltInRegistries.ITEM.get(type.getMcItemId());
-                if (item != Items.AIR) {
-                    displayName = item.getDescription().getString();
-                }
+            if (McIds.exists(type.getCanonicalItemId())) {
+                displayName = McIds.displayName(type.getCanonicalItemId());
             }
 
             addResourceInfo(infoMap, id, displayName, stock, cap, price, currencyName, town, currencyItem);
@@ -83,8 +73,8 @@ public class TradingViewModelBuilder {
             float stock = entry.getValue();
             float cap = stockService.getStorageCap(id);
             float price = com.quackers29.businesscraft.economy.GlobalMarket.get().getPrice(id);
-            Item item = TownStockService.itemFor(id);
-            String displayName = item == null ? id : item.getDescription().getString();
+            ResourceId item = TownStockService.itemIdFor(id);
+            String displayName = item == null ? id : McIds.displayName(item);
 
             addResourceInfo(infoMap, id, displayName, stock, cap, price, currencyName, town, currencyItem);
         }
@@ -94,7 +84,7 @@ public class TradingViewModelBuilder {
 
     private static void addResourceInfo(Map<String, TradingViewModel.TradingResourceInfo> infoMap,
             String id, String displayName, float stock, float cap, float price,
-            String currencyName, Town town, Item currencyItem) {
+            String currencyName, Town town, ResourceId currencyItem) {
 
         // Logic:
         // "Buy" means Player buys from Town. Town needs Stock > 0.

@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town.components;
 
 import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.town.ai.TownResearchAI;
@@ -288,7 +289,7 @@ class TownUpgradeModifiersTest {
         nodes("base,cat,Base,,,d,0,,stat:pop_cap:1\n"
                 + "need,cat,Need,,base,d,1,,unlock:farming\n"
                 + "pricey,cat,Pricey,,,d,1,wood:100,unlock:farming\n"
-                + "twice,cat,Twice,max=2;cost=1.0,,d,1,,stat:pop_cap:1\n");
+                + "twice,cat,Twice,max=2,,d,1,,stat:pop_cap:1\n");
         town.addResource("wood", 10);
 
         up.startResearch("need");
@@ -392,10 +393,10 @@ class TownUpgradeModifiersTest {
         town.addResource("wood", 50);
         up.startResearch("pop_cap_upgrade");
         CompoundTag tag = new CompoundTag();
-        up.save(tag);
+        TownCodec.writeUpgrades(up, tag);
 
         TownUpgradeComponent restored = new TownUpgradeComponent(town);
-        restored.load(tag);
+        TownCodec.readUpgrades(restored, tag);
 
         assertEquals(up.getUpgradeLevels(), restored.getUpgradeLevels());
         assertEquals(up.getUnlockedNodes(), restored.getUnlockedNodes());
@@ -410,10 +411,10 @@ class TownUpgradeModifiersTest {
         up.startResearch("farm");
         tick(10);
         CompoundTag tag = new CompoundTag();
-        up.save(tag);
+        TownCodec.writeUpgrades(up, tag);
 
         TownUpgradeComponent restored = new TownUpgradeComponent(town);
-        restored.load(tag);
+        TownCodec.readUpgrades(restored, tag);
 
         assertEquals("farm", restored.getCurrentResearchNode());
         assertEquals(10 * CoarseStep.MINUTES, restored.getResearchProgress(), 1e-6f);
@@ -423,7 +424,7 @@ class TownUpgradeModifiersTest {
     void load_emptyTag_resetsEverything() throws Exception {
         bundled();
         up.unlockNode("basic_settlement");
-        up.load(new CompoundTag());
+        TownCodec.readUpgrades(up, new CompoundTag());
         assertTrue(up.getUpgradeLevels().isEmpty());
         assertEquals(0f, up.getModifier("pop_cap"));
         assertNull(up.getCurrentResearchNode());

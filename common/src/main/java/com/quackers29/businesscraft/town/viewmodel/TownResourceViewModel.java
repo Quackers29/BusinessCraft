@@ -1,9 +1,9 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.core.ResourceId;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.town.viewmodel.IViewModel;
 
@@ -145,7 +145,7 @@ public class TownResourceViewModel implements IViewModel {
     }
 
     // Map of resources to their display information
-    private final Map<Item, ResourceDisplayInfo> resourceDisplayData;
+    private final Map<ResourceId, ResourceDisplayInfo> resourceDisplayData;
 
     // Overall town resource summary (pre-calculated)
     private final String totalResourcesDisplay; // "15 different resources"
@@ -157,7 +157,7 @@ public class TownResourceViewModel implements IViewModel {
     private final long touristCount; // Current tourist count
     private final long maxTourists; // Maximum tourists allowed
 
-    public TownResourceViewModel(Map<Item, ResourceDisplayInfo> resourceDisplayData,
+    public TownResourceViewModel(Map<ResourceId, ResourceDisplayInfo> resourceDisplayData,
             String totalResourcesDisplay,
             String overallStatus,
             String economicTrend,
@@ -181,8 +181,8 @@ public class TownResourceViewModel implements IViewModel {
         for (int i = 0; i < resourceCount; i++) {
             var resourceLocation = buf.readResourceLocation();
             var displayInfo = new ResourceDisplayInfo(buf);
-            var item = (Item) PlatformAccess.getRegistry().getItem(resourceLocation);
-            if (item != null) {
+            ResourceId item = McIds.id(resourceLocation);
+            if (McIds.item(item) != null) {
                 this.resourceDisplayData.put(item, displayInfo);
             }
         }
@@ -201,8 +201,8 @@ public class TownResourceViewModel implements IViewModel {
     public void toBytes(FriendlyByteBuf buf) {
         // Pre-filter entries with valid registry keys so count always matches written records
         List<Map.Entry<ResourceLocation, ResourceDisplayInfo>> entries = new ArrayList<>(resourceDisplayData.size());
-        for (Map.Entry<Item, ResourceDisplayInfo> entry : resourceDisplayData.entrySet()) {
-            var key = (ResourceLocation) PlatformAccess.getRegistry().getItemKey(entry.getKey());
+        for (Map.Entry<ResourceId, ResourceDisplayInfo> entry : resourceDisplayData.entrySet()) {
+            ResourceLocation key = McIds.location(entry.getKey());
             if (key != null && entry.getValue() != null) {
                 entries.add(Map.entry(key, entry.getValue()));
             }
@@ -226,11 +226,11 @@ public class TownResourceViewModel implements IViewModel {
     }
 
     // Client-side getters (NO CALCULATIONS)
-    public Map<Item, ResourceDisplayInfo> getResourceDisplayData() {
+    public Map<ResourceId, ResourceDisplayInfo> getResourceDisplayData() {
         return resourceDisplayData;
     }
 
-    public ResourceDisplayInfo getResourceDisplay(Item item) {
+    public ResourceDisplayInfo getResourceDisplay(ResourceId item) {
         return resourceDisplayData.get(item);
     }
 
@@ -246,7 +246,7 @@ public class TownResourceViewModel implements IViewModel {
         return economicTrend;
     }
 
-    public boolean hasResource(Item item) {
+    public boolean hasResource(ResourceId item) {
         return resourceDisplayData.containsKey(item);
     }
 

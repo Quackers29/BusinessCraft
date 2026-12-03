@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
@@ -37,7 +38,7 @@ class ProductionFractionTest {
         assertEquals(1, total);
         assertEquals(0, carry.take("k", 0.5f));
         FractionalCarry reloaded = new FractionalCarry();
-        reloaded.load(carry.save());
+        reloaded.restore(carry.snapshot());
         assertEquals(1, reloaded.take("k", 0.5f));
     }
 
@@ -61,8 +62,8 @@ class ProductionFractionTest {
             assertEquals(10, town.getResourceCount("wood"));
 
             CompoundTag saved = new CompoundTag();
-            town.getProduction().save(saved);
-            town.getProduction().load(saved);
+            TownCodec.writeProduction(town.getProduction(), saved);
+            TownCodec.readProduction(town.getProduction(), saved);
             for (int i = 0; i < 6 * CoarseStep.TICKS; i++) {
                 town.getProduction().tick();
             }

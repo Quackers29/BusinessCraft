@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
-import net.minecraft.nbt.CompoundTag;
+
 import com.quackers29.businesscraft.config.ConfigLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,22 +47,9 @@ public class TownEconomyComponent implements TownComponent {
         // Can implement daily economic updates later
     }
 
-    @Override
-    public void save(CompoundTag tag) {
-        // Save population separately
-        tag.putInt("population", population);
-
-        // Save all resources using the TownResources
-        resources.save(tag);
-    }
-
-    @Override
-    public void load(CompoundTag tag) {
-        // Load population
-        population = tag.getInt("population");
-
-        // Load resources
-        resources.load(tag);
+    /** Sets the stored population as it was saved. */
+    public void restorePopulation(int stored) {
+        population = stored;
     }
 
     // Getters

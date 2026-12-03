@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -7,14 +9,10 @@ import com.quackers29.businesscraft.menu.PaymentBoardMenu;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.service.TownStockService;
-import com.quackers29.businesscraft.util.BCIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,9 +27,9 @@ public class ClientSyncHelper {
     private static final Logger LOGGER = LoggerFactory.getLogger(ClientSyncHelper.class);
 
     // Client-side caches (using Long for large-scale economies)
-    private final Map<Item, Long> clientResources = new HashMap<>();
-    private final Map<Item, Long> clientEscrowedResources = new HashMap<>();
-    private final Map<Item, Long> clientWantedResources = new HashMap<>();
+    private final Map<ResourceId, Long> clientResources = new HashMap<>();
+    private final Map<ResourceId, Long> clientEscrowedResources = new HashMap<>();
+    private final Map<ResourceId, Long> clientWantedResources = new HashMap<>();
 
     /**
      * Adds resource data to the provided tag for client-side rendering
@@ -49,14 +47,8 @@ public class ClientSyncHelper {
         CompoundTag resourcesTag = new CompoundTag();
 
         // Add all resources to the tag
-        TownStockService.itemView(provider.getAllResources()).forEach((item, count) -> {
-            Object keyObj = PlatformAccess.getRegistry().getItemKey(item);
-            if (keyObj != null) {
-                resourcesTag.putLong(keyObj.toString(), count);
-            } else {
-                LOGGER.warn("Skipping invalid item {} in resources sync (null registry key)", item);
-            }
-        });
+        TownStockService.itemView(provider.getAllResources())
+                .forEach((item, count) -> resourcesTag.putLong(item.toString(), count));
 
         // Add resources tag to the update tag
         tag.put("clientResources", resourcesTag);
@@ -75,24 +67,14 @@ public class ClientSyncHelper {
             clientResources.clear();
 
             for (String key : resourcesTag.getAllKeys()) {
-                try {
-                    ResourceLocation resourceLocation = BCIds.parse(key);
-                    Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
-
-                    if (itemObj instanceof net.minecraft.world.item.Item item) {
-                        if (item != null && item != Items.AIR) {
-                            long count = resourcesTag.getLong(key);
-                            clientResources.put(item, count);
-                            DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,
-                                    "  - Loaded resource: {} = {}", key, count);
-                        } else {
-                            LOGGER.warn("  - Item resolved to null or AIR for key: {}", key);
-                        }
-                    } else {
-                        LOGGER.warn("  - Item registry object is not an Item for key: {}", key);
-                    }
-                } catch (Exception e) {
-                    LOGGER.error("Error loading client resource: {}", key, e);
+                ResourceId item = ResourceId.tryParse(key);
+                if (McIds.exists(item)) {
+                    long count = resourcesTag.getLong(key);
+                    clientResources.put(item, count);
+                    DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,
+                            "  - Loaded resource: {} = {}", key, count);
+                } else {
+                    LOGGER.warn("  - Unknown or empty item for key: {}", key);
                 }
             }
             DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,
@@ -107,15 +89,12 @@ public class ClientSyncHelper {
         if (town == null)
             return;
 
-        Map<Item, Long> escrow = TownStockService.itemView(town.getEscrowedResources());
+        Map<ResourceId, Long> escrow = TownStockService.itemView(town.getEscrowedResources());
         CompoundTag escrowTag = new CompoundTag();
 
         if (!escrow.isEmpty()) {
             escrow.forEach((item, count) -> {
-                Object keyObj = PlatformAccess.getRegistry().getItemKey(item);
-                if (keyObj != null) {
-                    escrowTag.putLong(keyObj.toString(), count);
-                }
+                escrowTag.putLong(item.toString(), count);
             });
         }
         tag.put("clientEscrowedResources", escrowTag);
@@ -127,21 +106,15 @@ public class ClientSyncHelper {
             clientEscrowedResources.clear();
 
             for (String key : escrowTag.getAllKeys()) {
-                try {
-                    ResourceLocation resourceLocation = BCIds.parse(key);
-                    Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
-                    if (itemObj instanceof net.minecraft.world.item.Item item) {
-                        long count = escrowTag.getLong(key);
-                        clientEscrowedResources.put(item, count);
-                    }
-                } catch (Exception e) {
-                    LOGGER.error("Error loading client escrowed resource: {}", key, e);
+                ResourceId item = ResourceId.tryParse(key);
+                if (McIds.item(item) != null) {
+                    clientEscrowedResources.put(item, escrowTag.getLong(key));
                 }
             }
         }
     }
 
-    public Map<Item, Long> getClientWantedResources() {
+    public Map<ResourceId, Long> getClientWantedResources() {
         return Collections.unmodifiableMap(clientWantedResources);
     }
 
@@ -149,16 +122,13 @@ public class ClientSyncHelper {
         if (town == null)
             return;
 
-        Map<Item, Long> wants = TownStockService.itemView(town.getWantedResources());
+        Map<ResourceId, Long> wants = TownStockService.itemView(town.getWantedResources());
         // Always send the tag, even if empty, to ensure client clears old data
         CompoundTag wantsTag = new CompoundTag();
 
         if (!wants.isEmpty()) {
             wants.forEach((item, count) -> {
-                Object keyObj = PlatformAccess.getRegistry().getItemKey(item);
-                if (keyObj != null) {
-                    wantsTag.putLong(keyObj.toString(), count);
-                }
+                wantsTag.putLong(item.toString(), count);
             });
         }
         tag.put("clientWantedResources", wantsTag);
@@ -170,25 +140,19 @@ public class ClientSyncHelper {
             clientWantedResources.clear();
 
             for (String key : wantsTag.getAllKeys()) {
-                try {
-                    ResourceLocation resourceLocation = BCIds.parse(key);
-                    Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
-                    if (itemObj instanceof net.minecraft.world.item.Item item) {
-                        long count = wantsTag.getLong(key);
-                        clientWantedResources.put(item, count);
-                    }
-                } catch (Exception e) {
-                    LOGGER.error("Error loading client wanted resource: {}", key, e);
+                ResourceId item = ResourceId.tryParse(key);
+                if (McIds.item(item) != null) {
+                    clientWantedResources.put(item, wantsTag.getLong(key));
                 }
             }
         }
     }
 
-    public Map<Item, Long> getClientResources() {
+    public Map<ResourceId, Long> getClientResources() {
         return clientResources;
     }
 
-    public Map<Item, Long> getClientEscrowedResources() {
+    public Map<ResourceId, Long> getClientEscrowedResources() {
         return Collections.unmodifiableMap(clientEscrowedResources);
     }
 

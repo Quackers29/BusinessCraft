@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McCoords;
+import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.platform.Platform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -146,8 +148,8 @@ class PlatformManagerTest {
         assertEquals(before + 3, changeCount.get());
 
         Platform p = manager.getPlatform(id);
-        assertEquals(START_A, p.getStartPos());
-        assertEquals(END_A, p.getEndPos());
+        assertEquals(McCoords.coord(START_A), p.getStartPos());
+        assertEquals(McCoords.coord(END_A), p.getEndPos());
         assertFalse(p.isEnabled());
     }
 
@@ -214,7 +216,7 @@ class PlatformManagerTest {
     @Test
     void saveToNBT_emptyList_writesAnEmptyListSoACopyIsCleared() {
         CompoundTag tag = new CompoundTag();
-        manager.saveToNBT(tag);
+        PlatformCodec.writeList(manager, tag);
         assertTrue(tag.contains("platforms"));
         assertTrue(tag.getList("platforms", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty());
     }
@@ -227,7 +229,7 @@ class PlatformManagerTest {
         manager.setPlatformPathEnd(id, END_A);
 
         CompoundTag tag = new CompoundTag();
-        manager.saveToNBT(tag);
+        PlatformCodec.writeList(manager, tag);
 
         assertTrue(tag.contains("platforms"));
         // structure is a ListTag under the key; size check via roundtrip below
@@ -252,10 +254,10 @@ class PlatformManagerTest {
         manager.togglePlatformEnabled(id2);
 
         CompoundTag tag = new CompoundTag();
-        manager.saveToNBT(tag);
+        PlatformCodec.writeList(manager, tag);
 
         PlatformManager loaded = new PlatformManager();
-        loaded.loadFromNBT(tag);
+        PlatformCodec.readList(loaded, tag);
 
         assertEquals(2, loaded.getPlatformCount());
         Platform p1 = loaded.getPlatform(id1);
@@ -263,13 +265,13 @@ class PlatformManagerTest {
         assertNotNull(p1);
         assertNotNull(p2);
 
-        assertEquals(START_A, p1.getStartPos());
-        assertEquals(END_A, p1.getEndPos());
+        assertEquals(McCoords.coord(START_A), p1.getStartPos());
+        assertEquals(McCoords.coord(END_A), p1.getEndPos());
         assertTrue(p1.isDestinationEnabled(dest));
         assertTrue(p1.isEnabled());
 
-        assertEquals(START_B, p2.getStartPos());
-        assertEquals(END_B, p2.getEndPos());
+        assertEquals(McCoords.coord(START_B), p2.getStartPos());
+        assertEquals(McCoords.coord(END_B), p2.getEndPos());
         assertFalse(p2.isEnabled());
     }
 
@@ -280,7 +282,7 @@ class PlatformManagerTest {
         CompoundTag emptyish = new CompoundTag();
         // no "platforms" key
 
-        manager.loadFromNBT(emptyish);
+        PlatformCodec.readList(manager, emptyish);
         assertEquals(0, manager.getPlatformCount());
     }
 

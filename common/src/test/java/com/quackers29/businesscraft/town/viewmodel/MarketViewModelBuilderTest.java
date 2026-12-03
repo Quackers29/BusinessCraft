@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
 import com.quackers29.businesscraft.economy.GlobalMarket;
@@ -43,10 +45,10 @@ class MarketViewModelBuilderTest {
                     case "getItemKey" -> BuiltInRegistries.ITEM.getKey((Item) args[0]);
                     default -> throw new AssertionError("unexpected registry call " + method.getName());
                 });
-        ResourceType wood = new ResourceType("wood", new ResourceLocation("minecraft:oak_log"));
-        wood.getEquivalents().put(new ResourceLocation("minecraft:oak_log"), 1.0f);
-        wood.getEquivalents().put(new ResourceLocation("minecraft:birch_log"), 1.0f);
-        wood.getEquivalents().put(new ResourceLocation("missing:log"), 1.0f);
+        ResourceType wood = new ResourceType("wood", ResourceId.parse("minecraft:oak_log"));
+        wood.getEquivalents().put(ResourceId.parse("minecraft:oak_log"), 1.0f);
+        wood.getEquivalents().put(ResourceId.parse("minecraft:birch_log"), 1.0f);
+        wood.getEquivalents().put(ResourceId.parse("missing:log"), 1.0f);
         RegistryFields.set(ResourceRegistry.class, "RESOURCES", Map.of("wood", wood));
     }
 
@@ -58,7 +60,7 @@ class MarketViewModelBuilderTest {
 
     @Test
     void containsOnlyResourceMappedItems() {
-        assertEquals(Set.of(Items.OAK_LOG, Items.BIRCH_LOG),
+        assertEquals(Set.of(McIds.id(Items.OAK_LOG), McIds.id(Items.BIRCH_LOG)),
                 MarketViewModelBuilder.buildMarketViewModel().getItemPrices().keySet());
     }
 
@@ -67,7 +69,7 @@ class MarketViewModelBuilderTest {
         GlobalMarket.get().reset();
         MarketViewModel vm = MarketViewModelBuilder.buildMarketViewModel();
 
-        MarketViewModel.MarketPriceInfo oak = vm.getPriceInfo(Items.OAK_LOG);
+        MarketViewModel.MarketPriceInfo oak = vm.getPriceInfo(McIds.id(Items.OAK_LOG));
         assertEquals(1.0f, oak.getPriceValue());
         assertEquals("1.0 emerald", oak.getPriceDisplay());
         assertFalse(oak.hasKnownPrice());

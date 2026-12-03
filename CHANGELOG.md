@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Domain model decoupled from Minecraft (master plan MA.6, part 1)
+
+#### Changed
+- Internal: new pure-Java `ResourceId` and `BlockCoord` value types. The `town`, `economy`, `contract` and `production` packages no longer use Minecraft's `Item`/`Items`; platforms store `BlockCoord` positions.
+- Internal: town, contract, market and platform NBT code moved into `data/codec` (`TownCodec`, `ContractCodec`, `MarketCodec`, `PlatformCodec`). The saved keys are unchanged.
+
+#### Removed
+- Loading of the old `unlockedNodes` upgrade list and of learned routes without a `LastTick`.
+
 ### Coarse production and research cadence (master plan MA.17)
 
 #### Changed
@@ -62,7 +71,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Fixed
 - Planks other than oak now count as planks.
 - Town creation no longer crashes when every applicable biome kit has weight 0.
-
 ### Dead wrapper cleanup (master plan MA.19)
 
 #### Removed

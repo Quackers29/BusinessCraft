@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network.packets.storage;
 
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.core.BlockPos;
@@ -144,7 +145,7 @@ public class BufferStoragePacket extends BaseBlockEntityPacket {
                 if (!PlayerItemExchange.tryTake(player, item, itemCount)) {
                     success = false;
                 } else {
-                    success = town.getPaymentBoard().addToBuffer(item, itemCount);
+                    success = town.getPaymentBoard().addToBuffer(McIds.id(item), itemCount);
                     if (!success) {
                         PlayerItemExchange.give(player, item, itemCount);
                     }

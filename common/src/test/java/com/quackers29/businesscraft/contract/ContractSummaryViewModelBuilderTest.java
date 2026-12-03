@@ -44,14 +44,6 @@ class ContractSummaryViewModelBuilderTest {
         }
 
         @Override
-        protected void saveAdditional(CompoundTag tag) {
-        }
-
-        @Override
-        protected void loadAdditional(CompoundTag tag) {
-        }
-
-        @Override
         public String getType() {
             return "generic";
         }

@@ -1,5 +1,8 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.testutil.VanillaRegistryExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -27,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * Documentation: vault/Town/Storage/Slot-Based Storage.md
  * (note was complete before tests; this extends only the Test coverage section)
  */
+@ExtendWith(VanillaRegistryExtension.class)
 class SlotBasedStorageTest {
 
     @BeforeAll
@@ -163,7 +167,7 @@ class SlotBasedStorageTest {
         assertEquals(64, s.getSlot(0).getCount());
         assertEquals(6, s.getSlot(1).getCount());
         assertEquals(5, s.getSlot(2).getCount());
-        assertEquals(70, s.getTotalCount(Items.EMERALD));
+        assertEquals(70, s.getTotalCount(McIds.id(Items.EMERALD)));
     }
 
     @Test
@@ -201,7 +205,7 @@ class SlotBasedStorageTest {
 
         // 10 more into the empty slot 1
         assertTrue(s.addItemFully(new ItemStack(Items.EMERALD, 10)));
-        assertEquals(74, s.getTotalCount(Items.EMERALD));
+        assertEquals(74, s.getTotalCount(McIds.id(Items.EMERALD)));
     }
 
     @Test
@@ -226,12 +230,12 @@ class SlotBasedStorageTest {
         assertTrue(s.addItem(tagged));
         // Two separate stacks of emerald
         assertEquals(2, countNonEmptySlots(s));
-        assertEquals(8, s.getTotalCount(Items.EMERALD));
+        assertEquals(8, s.getTotalCount(McIds.id(Items.EMERALD)));
 
         // A removal by item type only takes the plain stack
-        ItemStack removed = s.removeItem(Items.EMERALD, 10);
+        ItemStack removed = s.removeItem(McIds.id(Items.EMERALD), 10);
         assertEquals(plain.getCount(), removed.getCount());
-        assertEquals(tagged.getCount(), s.getTotalCount(Items.EMERALD));
+        assertEquals(tagged.getCount(), s.getTotalCount(McIds.id(Items.EMERALD)));
     }
 
     @Test
@@ -250,9 +254,9 @@ class SlotBasedStorageTest {
     void removeItem_nonPositive_returnsEmpty_noMutation() {
         SlotBasedStorage s = new SlotBasedStorage(1);
         s.setSlot(0, new ItemStack(Items.EMERALD, 5));
-        assertTrue(s.removeItem(Items.EMERALD, 0).isEmpty());
-        assertTrue(s.removeItem(Items.EMERALD, -3).isEmpty());
-        assertEquals(5, s.getTotalCount(Items.EMERALD));
+        assertTrue(s.removeItem(McIds.id(Items.EMERALD), 0).isEmpty());
+        assertTrue(s.removeItem(McIds.id(Items.EMERALD), -3).isEmpty());
+        assertEquals(5, s.getTotalCount(McIds.id(Items.EMERALD)));
     }
 
     @Test
@@ -263,11 +267,11 @@ class SlotBasedStorageTest {
         s.setSlot(2, new ItemStack(Items.DIAMOND, 2));
 
         // remove 5 emerald: takes all 4 from 0 (blanks it), 1 from 1
-        ItemStack rem = s.removeItem(Items.EMERALD, 5);
+        ItemStack rem = s.removeItem(McIds.id(Items.EMERALD), 5);
         assertEquals(5, rem.getCount());
         assertTrue(s.getSlot(0).isEmpty());
         assertEquals(5, s.getSlot(1).getCount());
-        assertEquals(2, s.getTotalCount(Items.DIAMOND));
+        assertEquals(2, s.getTotalCount(McIds.id(Items.DIAMOND)));
     }
 
     @Test
@@ -275,9 +279,9 @@ class SlotBasedStorageTest {
         SlotBasedStorage s = new SlotBasedStorage(1);
         s.setSlot(0, new ItemStack(Items.EMERALD, 3));
 
-        ItemStack rem = s.removeItem(Items.EMERALD, 10);
+        ItemStack rem = s.removeItem(McIds.id(Items.EMERALD), 10);
         assertEquals(3, rem.getCount());
-        assertEquals(0, s.getTotalCount(Items.EMERALD));
+        assertEquals(0, s.getTotalCount(McIds.id(Items.EMERALD)));
         assertTrue(s.isEmpty());
     }
 
@@ -289,7 +293,7 @@ class SlotBasedStorageTest {
         s.addItem(tagged);
         s.addItem(new ItemStack(Items.EMERALD, 2));
 
-        ItemStack rem = s.removeItem(Items.EMERALD, 99);
+        ItemStack rem = s.removeItem(McIds.id(Items.EMERALD), 99);
         assertEquals(2, rem.getCount());
         assertNull(rem.getTag());
         assertTrue(ItemStack.isSameItemSameTags(tagged, s.getSlot(0)));
@@ -301,7 +305,7 @@ class SlotBasedStorageTest {
         SlotBasedStorage s = new SlotBasedStorage(1);
         s.setSlot(0, new ItemStack(Items.IRON_PICKAXE)); // carries {Damage:0}
 
-        ItemStack rem = s.removeItem(Items.IRON_PICKAXE, 1);
+        ItemStack rem = s.removeItem(McIds.id(Items.IRON_PICKAXE), 1);
         assertTrue(ItemStack.isSameItemSameTags(new ItemStack(Items.IRON_PICKAXE), rem));
     }
 
@@ -333,8 +337,8 @@ class SlotBasedStorageTest {
         SlotBasedStorage s = new SlotBasedStorage(3);
         s.setSlot(0, new ItemStack(Items.EMERALD, 7));
         s.setSlot(2, new ItemStack(Items.EMERALD, 11));
-        assertEquals(0, s.getTotalCount(Items.DIAMOND));
-        assertEquals(18, s.getTotalCount(Items.EMERALD));
+        assertEquals(0, s.getTotalCount(McIds.id(Items.DIAMOND)));
+        assertEquals(18, s.getTotalCount(McIds.id(Items.EMERALD)));
     }
 
     @Test
@@ -345,7 +349,7 @@ class SlotBasedStorageTest {
         assertFalse(s.isEmpty());
         s.clear();
         assertTrue(s.isEmpty());
-        assertEquals(0, s.getTotalCount(Items.BREAD));
+        assertEquals(0, s.getTotalCount(McIds.id(Items.BREAD)));
     }
 
     // --- NBT roundtrips ---
@@ -453,8 +457,8 @@ class SlotBasedStorageTest {
         assertEquals(-1, s.findEmptySlot());
         assertEquals(-1, s.findStackableSlot(new ItemStack(Items.EMERALD, 1)));
         assertFalse(s.addItem(new ItemStack(Items.EMERALD, 1)));
-        assertTrue(s.removeItem(Items.EMERALD, 1).isEmpty());
-        assertEquals(0, s.getTotalCount(Items.EMERALD));
+        assertTrue(s.removeItem(McIds.id(Items.EMERALD), 1).isEmpty());
+        assertEquals(0, s.getTotalCount(McIds.id(Items.EMERALD)));
         assertTrue(s.isEmpty());
         // NBT still roundtrips the declared 0
         CompoundTag tag = s.toNBT();

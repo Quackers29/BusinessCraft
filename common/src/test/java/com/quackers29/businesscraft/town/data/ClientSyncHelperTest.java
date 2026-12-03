@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
@@ -109,10 +111,10 @@ class ClientSyncHelperTest {
      */
     private static class TestProvider implements ITownDataProvider {
         private final Map<String, Long> resources;
-        private final Map<Item, Long> communal;
+        private final Map<ResourceId, Long> communal;
         private final List<VisitHistoryRecord> visits;
 
-        TestProvider(Map<String, Long> resources, Map<Item, Long> communal, List<VisitHistoryRecord> visits) {
+        TestProvider(Map<String, Long> resources, Map<ResourceId, Long> communal, List<VisitHistoryRecord> visits) {
             this.resources = resources != null ? resources : Collections.emptyMap();
             this.communal = communal != null ? communal : Collections.emptyMap();
             this.visits = visits != null ? visits : Collections.emptyList();
@@ -123,8 +125,8 @@ class ClientSyncHelperTest {
         @Override public void addResource(String resourceId, long count) {}
         @Override public long getResourceCount(String resourceId) { return 0; }
         @Override public Map<String, Long> getAllResources() { return resources; }
-        @Override public long getCommunalStorageCount(Item item) { return 0; }
-        @Override public Map<Item, Long> getAllCommunalStorageItems() { return communal; }
+        @Override public long getCommunalStorageCount(ResourceId item) { return 0; }
+        @Override public Map<ResourceId, Long> getAllCommunalStorageItems() { return communal; }
         @Override public long getPopulation() { return 0; }
         @Override public long getTouristCount() { return 0; }
         @Override public long getMaxTourists() { return 0; }
@@ -159,8 +161,8 @@ class ClientSyncHelperTest {
         // (PlatformAccess is static, still our double from @BeforeEach)
         reader.loadResourcesFromTag(tag);
 
-        Map<Item, Long> loaded = reader.getClientResources();
-        assertEquals(42L, loaded.get(Items.IRON_INGOT));
+        Map<ResourceId, Long> loaded = reader.getClientResources();
+        assertEquals(42L, loaded.get(McIds.id(Items.IRON_INGOT)));
         // Hand-computed: the key written is BuiltInRegistries.ITEM.getKey(IRON_INGOT).toString()
         // which after McBootstrap is "minecraft:iron_ingot"; load parses it back to the same Item.
     }
@@ -181,7 +183,7 @@ class ClientSyncHelperTest {
         helper.loadResourcesFromTag(emptyish);
 
         // Original seeded value should still be there (no clear happened per the "if (contains)" guard)
-        assertEquals(7L, helper.getClientResources().get(Items.COAL));
+        assertEquals(7L, helper.getClientResources().get(McIds.id(Items.COAL)));
     }
 
     @Test
@@ -195,7 +197,7 @@ class ClientSyncHelperTest {
         helper.loadResourcesFromTag(tag);
         helper.loadEscrowedResourcesFromTag(tag);
         helper.loadWantedResourcesFromTag(tag);
-        assertEquals(3L, helper.getClientWantedResources().get(Items.COAL));
+        assertEquals(3L, helper.getClientWantedResources().get(McIds.id(Items.COAL)));
 
         helper.clearAll();
 

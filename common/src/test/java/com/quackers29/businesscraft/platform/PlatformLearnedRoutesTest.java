@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.platform;
 
+import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
@@ -30,9 +31,9 @@ class PlatformLearnedRoutesTest {
         routes.recordSuccess(DEST_NEAR, 1000, 1.0, SHORT_TRIP, 12, 0.05);
         routes.recordSuccess(DEST_NEAR, 2000, 1.0, LONG_TRIP, 12, 0.05);
 
-        CompoundTag tag = routes.save();
+        CompoundTag tag = PlatformCodec.writeRoutes(routes);
         PlatformLearnedRoutes loaded = new PlatformLearnedRoutes();
-        loaded.load(tag);
+        PlatformCodec.readRoutes(loaded, tag);
 
         assertEquals(routes, loaded);
         PlatformLearnedRoutes.Entry entry = loaded.snapshotEntries().get(DEST_NEAR);

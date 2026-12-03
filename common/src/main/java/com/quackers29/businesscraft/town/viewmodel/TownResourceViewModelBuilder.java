@@ -1,10 +1,11 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.town.Town;
-import net.minecraft.world.item.Item;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -33,7 +34,7 @@ public class TownResourceViewModelBuilder {
             return createEmptyViewModel();
         }
 
-        Map<Item, TownResourceViewModel.ResourceDisplayInfo> displayData = new HashMap<>();
+        Map<ResourceId, TownResourceViewModel.ResourceDisplayInfo> displayData = new HashMap<>();
         Map<String, Long> resources = town.getAllResources();
 
         // Calculate factor to convert daily rates to per-hour rates (SERVER-SIDE ONLY)
@@ -47,7 +48,7 @@ public class TownResourceViewModelBuilder {
         long workUnits = town.getWorkUnits();
         long workUnitCap = town.getWorkUnitCap();
         if (workUnits > 0 || workUnitCap > 0) {
-            displayData.put(net.minecraft.world.item.Items.AIR, createWorkUnitsDisplayInfo(
+            displayData.put(ResourceId.AIR, createWorkUnitsDisplayInfo(
                     (int) workUnits, (int) workUnitCap, hourFactor, town));
             // Note: Work units don't contribute to shortage/fullCapacity counts
         }
@@ -57,7 +58,7 @@ public class TownResourceViewModelBuilder {
             String resourceId = entry.getKey();
             long currentAmount = entry.getValue();
 
-            Item item = TownStockService.itemFor(resourceId);
+            ResourceId item = TownStockService.itemIdFor(resourceId);
             if (ResourceRegistry.get(resourceId) == null || item == null)
                 continue;
 
@@ -70,7 +71,7 @@ public class TownResourceViewModelBuilder {
             long inTransitAmount = town.getInTransitResourceCount(resourceId);
 
             // FORMAT ALL VALUES AS DISPLAY STRINGS (client receives these ready-to-display)
-            String displayName = getItemDisplayName(item);
+            String displayName = McIds.translationKey(item);
             String currentAmountStr = formatAmount(currentAmount);
             String productionRateStr = formatProductionRate(prodPerHour);
             String consumptionRateStr = formatConsumptionRate(consPerHour);
@@ -163,11 +164,6 @@ public class TownResourceViewModelBuilder {
                 displayName, currentAmountStr, productionRateStr, consumptionRateStr,
                 capacityStr, capacityPercentageStr, inTransitStr, statusIndicator,
                 isShortage, isCapacityFull, activeEffects);
-    }
-
-    private static String getItemDisplayName(Item item) {
-        // TODO: Could be enhanced with localization support
-        return item.getDescriptionId(); // Fallback to basic name
     }
 
     private static String formatAmount(long amount) {

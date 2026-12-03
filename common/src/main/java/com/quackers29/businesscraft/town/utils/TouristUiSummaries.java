@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.utils;
 
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.entity.TouristEntity;
@@ -43,8 +44,8 @@ public final class TouristUiSummaries {
             if (!platform.isEnabled() || !platform.isComplete()) {
                 continue;
             }
-            BlockPos startPos = platform.getStartPos();
-            BlockPos endPos = platform.getEndPos();
+            BlockPos startPos = McCoords.pos(platform.getStartPos());
+            BlockPos endPos = McCoords.pos(platform.getEndPos());
             int searchRadius = platform.getSearchRadius();
             AABB bounds = new AABB(
                     Math.min(startPos.getX(), endPos.getX()) - searchRadius,

@@ -1,7 +1,5 @@
 package com.quackers29.businesscraft.town.components;
 
-import com.quackers29.businesscraft.util.BCIds;
-import net.minecraft.nbt.CompoundTag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -79,19 +77,15 @@ public class TownResources {
         return Collections.unmodifiableMap(resources);
     }
 
-    public void save(CompoundTag tag) {
-        CompoundTag resourcesTag = new CompoundTag();
-        resources.forEach(resourcesTag::putLong);
-        tag.put("resources", resourcesTag);
-        tag.put("resourceFractions", fractions.save());
+    /** The parts of a unit waiting to become whole ones. */
+    public Map<String, Double> getFractions() {
+        return fractions.snapshot();
     }
 
-    public void load(CompoundTag tag) {
+    /** Replaces the ledger with stored data; negative amounts become zero. */
+    public void restore(Map<String, Long> stored, Map<String, Double> storedFractions) {
         resources.clear();
-        CompoundTag resourcesTag = tag.getCompound("resources");
-        for (String key : resourcesTag.getAllKeys()) {
-            resources.put(key, Math.max(0L, resourcesTag.getLong(key)));
-        }
-        fractions.load(tag.getCompound("resourceFractions"));
+        stored.forEach((id, count) -> resources.put(id, Math.max(0L, count)));
+        fractions.restore(storedFractions);
     }
 }

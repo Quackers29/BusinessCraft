@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
 import com.quackers29.businesscraft.config.ConfigLoader;
-import net.minecraft.nbt.CompoundTag;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -28,8 +27,7 @@ public class SellContract extends Contract {
         }
     }
 
-    // No initializer: the tag constructor runs load() from the super constructor, before field initializers.
-    private Map<UUID, BidEscrow> bidEscrows;
+    private final Map<UUID, BidEscrow> bidEscrows = new HashMap<>();
     /** Courier cost still held in the winner's escrow after the auction closed. */
     private int escrowedCourierCost;
 
@@ -65,11 +63,15 @@ public class SellContract extends Contract {
         this.courierReward = 0f;
         this.courierAcceptedTime = 0L;
         this.deliveredAmount = 0;
-        this.bidEscrows = new HashMap<>();
     }
 
-    public SellContract(CompoundTag tag) {
-        super(tag);
+    /** Rebuilds a stored contract; quantity and price are clamped to the current limits. */
+    public SellContract(UUID id, UUID issuerTownId, String issuerTownName, long creationTime, long expiryTime,
+            boolean completed, String resourceId, long quantity, float pricePerUnit) {
+        super(id, issuerTownId, issuerTownName, creationTime, expiryTime, completed);
+        this.resourceId = resourceId;
+        this.quantity = clampQuantity(quantity);
+        this.pricePerUnit = clampUnitPrice(pricePerUnit);
     }
 
     public String getResourceId() {
@@ -204,86 +206,6 @@ public class SellContract extends Contract {
 
     public float getCurrentBid() {
         return pricePerUnit * quantity;
-    }
-
-    @Override
-    protected void saveAdditional(CompoundTag tag) {
-        tag.putString("resourceId", resourceId);
-        tag.putLong("quantity", quantity);
-        tag.putFloat("pricePerUnit", pricePerUnit);
-        if (buyerTownId != null) {
-            tag.putUUID("buyerTownId", buyerTownId);
-        }
-        if (winningTownId != null) {
-            tag.putUUID("winningTownId", winningTownId);
-        }
-        if (winningTownName != null) {
-            tag.putString("winningTownName", winningTownName);
-        }
-        tag.putFloat("acceptedBid", acceptedBid);
-        tag.putBoolean("isDelivered", isDelivered);
-
-        if (courierId != null) {
-            tag.putUUID("courierId", courierId);
-        }
-        tag.putFloat("courierReward", courierReward);
-        tag.putLong("courierAcceptedTime", courierAcceptedTime);
-        tag.putLong("deliveredAmount", deliveredAmount);
-
-        net.minecraft.nbt.ListTag escrowList = new net.minecraft.nbt.ListTag();
-        for (Map.Entry<UUID, BidEscrow> entry : bidEscrows.entrySet()) {
-            CompoundTag escrowTag = new CompoundTag();
-            escrowTag.putUUID("bidder", entry.getKey());
-            escrowTag.putInt("bid", entry.getValue().bid());
-            escrowTag.putInt("courierCost", entry.getValue().courierCost());
-            escrowList.add(escrowTag);
-        }
-        tag.put("bidEscrows", escrowList);
-        tag.putInt("escrowedCourierCost", escrowedCourierCost);
-    }
-
-    @Override
-    protected void loadAdditional(CompoundTag tag) {
-        resourceId = tag.getString("resourceId");
-        long loadedQty = tag.getLong("quantity");
-        this.quantity = clampQuantity(loadedQty); // Sanitize loaded quantity
-        float loadedPrice = tag.getFloat("pricePerUnit");
-        this.pricePerUnit = clampUnitPrice(loadedPrice);
-        if (tag.hasUUID("buyerTownId")) {
-            buyerTownId = tag.getUUID("buyerTownId");
-        }
-        if (tag.hasUUID("winningTownId")) {
-            winningTownId = tag.getUUID("winningTownId");
-        }
-        if (tag.contains("winningTownName")) {
-            winningTownName = tag.getString("winningTownName");
-        }
-        acceptedBid = tag.getFloat("acceptedBid");
-        isDelivered = tag.getBoolean("isDelivered");
-
-        if (tag.hasUUID("courierId")) {
-            courierId = tag.getUUID("courierId");
-        }
-        if (tag.contains("courierReward")) {
-            courierReward = tag.getFloat("courierReward");
-        }
-        if (tag.contains("courierAcceptedTime")) {
-            courierAcceptedTime = tag.getLong("courierAcceptedTime");
-        }
-        if (tag.contains("deliveredAmount")) {
-            deliveredAmount = tag.getLong("deliveredAmount");
-        }
-
-        bidEscrows = new HashMap<>();
-        net.minecraft.nbt.ListTag escrowList = tag.getList("bidEscrows", 10);
-        for (int i = 0; i < escrowList.size(); i++) {
-            CompoundTag escrowTag = escrowList.getCompound(i);
-            if (escrowTag.hasUUID("bidder")) {
-                bidEscrows.put(escrowTag.getUUID("bidder"),
-                        new BidEscrow(escrowTag.getInt("bid"), escrowTag.getInt("courierCost")));
-            }
-        }
-        escrowedCourierCost = Math.max(0, tag.getInt("escrowedCourierCost"));
     }
 
     @Override

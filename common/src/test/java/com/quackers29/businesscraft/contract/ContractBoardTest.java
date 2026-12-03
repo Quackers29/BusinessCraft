@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.data.codec.ContractCodec;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.Town;
@@ -183,6 +184,7 @@ class ContractBoardTest {
     void sellContract_load_clampsQuantityAndPrice() {
         CompoundTag tag = new CompoundTag();
         // minimal valid Contract base fields + Sell extras
+        tag.putString("type", "sell");
         tag.putUUID("id", UUID.randomUUID());
         tag.putUUID("issuerTownId", ISSUER);
         tag.putString("issuerTownName", "S");
@@ -196,7 +198,7 @@ class ContractBoardTest {
         tag.putFloat("acceptedBid", 0f);
         tag.putBoolean("isDelivered", false);
 
-        SellContract sc = new SellContract(tag);
+        SellContract sc = (SellContract) ContractCodec.read(tag);
         assertEquals(1L, sc.getQuantity());
         assertEquals(0.01f, sc.getPricePerUnit());
     }
@@ -210,9 +212,9 @@ class ContractBoardTest {
         sc.addBid(BIDDER2, "Two", 190f);
 
         CompoundTag tag = new CompoundTag();
-        sc.save(tag);
+        tag.merge(ContractCodec.write(sc));
 
-        SellContract loaded = new SellContract(tag);
+        SellContract loaded = (SellContract) ContractCodec.read(tag);
         assertEquals(190f, loaded.getHighestBid());
         assertEquals(BIDDER2, loaded.getHighestBidder());
         assertEquals("Two", loaded.getBidderName(BIDDER2));

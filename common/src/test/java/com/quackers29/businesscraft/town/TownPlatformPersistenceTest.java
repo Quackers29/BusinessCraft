@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town;
 
+import com.quackers29.businesscraft.data.codec.TownCodec;
+import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.data.TownSavedData;
 import com.quackers29.businesscraft.platform.DestinationMode;
 import com.quackers29.businesscraft.platform.Platform;
@@ -32,8 +34,8 @@ class TownPlatformPersistenceTest {
         data.putTown(town);
         UUID id = town.getPlatformManager().addInterfacePlatform(INTERFACE);
         Platform platform = town.getPlatformManager().getPlatform(id);
-        platform.setStartPos(new BlockPos(6, 64, 2));
-        platform.setEndPos(new BlockPos(6, 64, 8));
+        platform.setStartPos(McCoords.coord(new BlockPos(6, 64, 2)));
+        platform.setEndPos(McCoords.coord(new BlockPos(6, 64, 8)));
         platform.enableDestination(DEST);
         platform.setDestinationMode(DestinationMode.AUTO);
         platform.getLearnedRoutes().recordSuccess(DEST, 100, 2.0, 400, 12, 0.05);
@@ -43,7 +45,7 @@ class TownPlatformPersistenceTest {
         Platform again = loaded.getPlatformManager().getPlatform(id);
 
         assertEquals(platform, again);
-        assertEquals(INTERFACE, again.getInterfacePos());
+        assertEquals(McCoords.coord(INTERFACE), again.getInterfacePos());
         assertEquals(Set.of(DEST), again.getEnabledDestinations());
         assertTrue(again.getLearnedRoutes().snapshotEntries().containsKey(DEST));
         assertEquals(0, loaded.getRevision(), "loading is not a change");
@@ -59,8 +61,8 @@ class TownPlatformPersistenceTest {
 
         assertFlags(data, town, () -> platform.setEnabled(false));
         assertFlags(data, town, () -> platform.setName("North Gate"));
-        assertFlags(data, town, () -> platform.setStartPos(new BlockPos(6, 64, 2)));
-        assertFlags(data, town, () -> platform.setEndPos(new BlockPos(6, 64, 8)));
+        assertFlags(data, town, () -> platform.setStartPos(McCoords.coord(new BlockPos(6, 64, 2))));
+        assertFlags(data, town, () -> platform.setEndPos(McCoords.coord(new BlockPos(6, 64, 8))));
         assertFlags(data, town, () -> platform.setSearchRadius(25));
         assertFlags(data, town, () -> platform.setSpread(5));
         assertFlags(data, town, () -> platform.setDestinationMode(DestinationMode.ANY));
@@ -76,10 +78,10 @@ class TownPlatformPersistenceTest {
         Town town = new Town(TOWN, new BlockPos(0, 64, 0), "Alpha");
         UUID id = town.getPlatformManager().addInterfacePlatform(INTERFACE);
         CompoundTag tag = new CompoundTag();
-        town.save(tag);
+        TownCodec.write(town, tag);
 
         TownSavedData data = TownSavedData.create();
-        Town loaded = Town.load(tag);
+        Town loaded = TownCodec.read(tag);
         data.putTown(loaded);
 
         assertFlags(data, loaded, () -> loaded.getPlatformManager().getPlatform(id).setEnabled(false));

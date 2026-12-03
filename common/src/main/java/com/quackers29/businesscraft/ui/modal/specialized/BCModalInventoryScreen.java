@@ -354,7 +354,7 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
             if (vm != null) {
                 currencyName = vm.getCurrencyName();
                 com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                        .getFor(inputStack.getItem());
+                        .getFor(com.quackers29.businesscraft.mc.McIds.id(inputStack.getItem()));
                 if (type != null) {
                     var info = vm.getResourceInfo().get(type.getId());
                     if (info != null) {
@@ -440,7 +440,7 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
                     // Unified ID Lookup Logic
                     String resourceId = null;
                     com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                            .getFor(inputStack.getItem());
+                            .getFor(com.quackers29.businesscraft.mc.McIds.id(inputStack.getItem()));
 
                     if (type != null) {
                         resourceId = type.getId();

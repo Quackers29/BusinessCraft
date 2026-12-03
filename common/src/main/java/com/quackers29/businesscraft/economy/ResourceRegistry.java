@@ -4,8 +4,9 @@ import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.CsvConfig;
 import com.quackers29.businesscraft.config.ValidationReport;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.data.parsers.DataParser;
-import net.minecraft.resources.ResourceLocation;
+import com.quackers29.businesscraft.mc.McIds;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,7 +41,7 @@ public class ResourceRegistry {
                 report.warning(CONFIG_FILE_NAME, row.lineNumber(),
                         "duplicate item_id '" + id + "'; later row replaces the earlier one");
             }
-            ResourceLocation itemId = BCIds.tryParse(mcItemIdStr);
+            ResourceId itemId = ResourceId.tryParse(mcItemIdStr);
             if (itemId == null) {
                 report.error(CONFIG_FILE_NAME, row.lineNumber(), "invalid mc_item_id '" + mcItemIdStr
                         + "'; it must be one item (tags go in equivalents); row skipped");
@@ -50,7 +51,7 @@ public class ResourceRegistry {
             List<String> equivalents = new ArrayList<>();
             for (String entry : DataParser.tokens(parts[3])) {
                 String name = entry.startsWith("#") ? entry.substring(1) : entry;
-                if (!name.isEmpty() && BCIds.tryParse(name) != null) {
+                if (!name.isEmpty() && ResourceId.tryParse(name) != null) {
                     equivalents.add(entry);
                 } else {
                     report.error(CONFIG_FILE_NAME, row.lineNumber(),
@@ -81,8 +82,9 @@ public class ResourceRegistry {
     }
 
     private static void publish(Map<String, ResourceType> loaded) {
+        var catalog = McIds.catalog();
         for (ResourceType type : loaded.values()) {
-            type.expand();
+            type.expand(catalog, McIds::itemsInTag);
         }
         RESOURCES = Collections.unmodifiableMap(loaded);
     }
@@ -93,8 +95,8 @@ public class ResourceRegistry {
     public static Collection<ResourceType> getAll() {
         return RESOURCES.values();
     }
-    public static ResourceType getFor(net.minecraft.world.item.Item item) {
-        ResourceLocation itemId = PlatformAccess.getRegistry().getItemKey(item);
+    /** The resource an item counts towards, or null if none covers it. */
+    public static ResourceType getFor(ResourceId itemId) {
         ResourceType match = null;
         for (ResourceType type : RESOURCES.values()) {
             if (type.getEquivalents().containsKey(itemId)) {
@@ -110,9 +112,8 @@ public class ResourceRegistry {
         return match;
     }
 
-    public static java.util.List<ResourceType> getAllFor(net.minecraft.world.item.Item item) {
+    public static java.util.List<ResourceType> getAllFor(ResourceId itemId) {
         java.util.List<ResourceType> matching = new java.util.ArrayList<>();
-        ResourceLocation itemId = PlatformAccess.getRegistry().getItemKey(item);
         for (ResourceType type : RESOURCES.values()) {
             if (type.getEquivalents().containsKey(itemId)) {
                 matching.add(type);

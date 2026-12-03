@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.util;
 
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
@@ -80,8 +81,8 @@ class ContractItemHelperTest {
         // "iron" resolves to iron_ingot (real after bootstrap)
         // "wood" resolves to oak_log (common default in ResourceType usage)
         cur.clear();
-        cur.put("iron", new ResourceType("iron", new ResourceLocation("minecraft:iron_ingot"), 2.0f));
-        cur.put("wood", new ResourceType("wood", new ResourceLocation("minecraft:oak_log"), 0.5f));
+        cur.put("iron", new ResourceType("iron", ResourceId.parse("minecraft:iron_ingot"), 2.0f));
+        cur.put("wood", new ResourceType("wood", ResourceId.parse("minecraft:oak_log"), 0.5f));
     }
 
     @AfterEach

@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.economy;
 
+import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
@@ -125,7 +127,7 @@ class ResourceRegistryTest {
 
         @Override
         public Iterable<Item> getItems() {
-            // Full set required for ResourceType.expand() to discover wood/iron/coal/food variants
+            // Full set required for ResourceType.expand(McIds.catalog()) to discover wood/iron/coal/food variants
             return BuiltInRegistries.ITEM;
         }
     }
@@ -154,52 +156,52 @@ class ResourceRegistryTest {
 
     @Test
     void resourceType_canonicalAlwaysPresentAtOne_afterExpand() throws Exception {
-        ResourceType wood = new ResourceType("wood", new ResourceLocation("minecraft:oak_log"), 0.5f,
-                List.of("#minecraft:logs"));
+        ResourceType wood = new ResourceType("wood", ResourceId.parse("minecraft:oak_log"), 0.5f,
+                java.util.List.of("#minecraft:logs"));
         bindItemTag("logs", Items.OAK_LOG, Items.BIRCH_LOG);
-        wood.expand();
-        assertEquals(1.0f, wood.getUnitValue(Items.OAK_LOG), 1e-6f);
-        assertEquals(1.0f, wood.getUnitValue(Items.BIRCH_LOG), 1e-6f); // from the tag
+        wood.expand(McIds.catalog(), McIds::itemsInTag);
+        assertEquals(1.0f, wood.getUnitValue(McIds.id(Items.OAK_LOG)), 1e-6f);
+        assertEquals(1.0f, wood.getUnitValue(McIds.id(Items.BIRCH_LOG)), 1e-6f); // from the tag
     }
 
     @Test
     void resourceType_ironNuggetAndBlock_haveExactMultipliers() {
-        ResourceType iron = new ResourceType("iron", new ResourceLocation("minecraft:iron_ingot"), 2.0f);
-        iron.expand();
+        ResourceType iron = new ResourceType("iron", ResourceId.parse("minecraft:iron_ingot"), 2.0f);
+        iron.expand(McIds.catalog());
         // Hand-computed from MC block recipe (9 ingots) and nugget (1/9)
-        assertEquals(9.0f, iron.getUnitValue(Items.IRON_BLOCK), 1e-6f);
-        assertEquals(1.0f / 9.0f, iron.getUnitValue(Items.IRON_NUGGET), 1e-6f);
-        assertEquals(1.0f, iron.getUnitValue(Items.IRON_INGOT), 1e-6f);
+        assertEquals(9.0f, iron.getUnitValue(McIds.id(Items.IRON_BLOCK)), 1e-6f);
+        assertEquals(1.0f / 9.0f, iron.getUnitValue(McIds.id(Items.IRON_NUGGET)), 1e-6f);
+        assertEquals(1.0f, iron.getUnitValue(McIds.id(Items.IRON_INGOT)), 1e-6f);
     }
 
     @Test
     void listedEquivalents_tagMembersAndItemIds() {
         bindItemTag("planks", Items.OAK_PLANKS, Items.BIRCH_PLANKS);
-        ResourceType planks = new ResourceType("planks", new ResourceLocation("minecraft:oak_planks"), 1f,
+        ResourceType planks = new ResourceType("planks", ResourceId.parse("minecraft:oak_planks"), 1f,
                 List.of("#minecraft:planks", "minecraft:stick"));
-        planks.expand();
+        planks.expand(McIds.catalog(), McIds::itemsInTag);
 
-        assertEquals(1.0f, planks.getUnitValue(Items.BIRCH_PLANKS));
-        assertEquals(1.0f, planks.getUnitValue(Items.STICK));
-        assertEquals(0.0f, planks.getUnitValue(Items.STONE));
+        assertEquals(1.0f, planks.getUnitValue(McIds.id(Items.BIRCH_PLANKS)));
+        assertEquals(1.0f, planks.getUnitValue(McIds.id(Items.STICK)));
+        assertEquals(0.0f, planks.getUnitValue(McIds.id(Items.STONE)));
     }
 
     @Test
     void refreshTags_picksUpTagsThatLoadedAfterTheCsv() {
         ResourceRegistry.load(); // tags are not bound yet, as at game start
-        assertNull(ResourceRegistry.getFor(Items.BIRCH_PLANKS));
+        assertNull(ResourceRegistry.getFor(McIds.id(Items.BIRCH_PLANKS)));
         ResourceType before = ResourceRegistry.get("planks");
 
         bindItemTag("planks", Items.OAK_PLANKS, Items.BIRCH_PLANKS);
         ResourceRegistry.refreshTags();
 
-        assertEquals("planks", ResourceRegistry.getFor(Items.BIRCH_PLANKS).getId(),
+        assertEquals("planks", ResourceRegistry.getFor(McIds.id(Items.BIRCH_PLANKS)).getId(),
                 "bundled planks lists #minecraft:planks");
-        assertEquals(0.0f, before.getUnitValue(Items.BIRCH_PLANKS), "the old snapshot is not edited");
+        assertEquals(0.0f, before.getUnitValue(McIds.id(Items.BIRCH_PLANKS)), "the old snapshot is not edited");
 
         BuiltInRegistries.ITEM.resetTags();
         ResourceRegistry.refreshTags();
-        assertNull(ResourceRegistry.getFor(Items.BIRCH_PLANKS), "a removed tag member is dropped");
+        assertNull(ResourceRegistry.getFor(McIds.id(Items.BIRCH_PLANKS)), "a removed tag member is dropped");
     }
 
     @SuppressWarnings("deprecation")
@@ -211,36 +213,36 @@ class ResourceRegistryTest {
 
     @Test
     void resourceType_coalOnlyPlainCoal_noBlocksOrOre() {
-        ResourceType coal = new ResourceType("coal", new ResourceLocation("minecraft:coal"));
-        coal.expand();
-        assertEquals(1.0f, coal.getUnitValue(Items.COAL));
-        assertEquals(0.0f, coal.getUnitValue(Items.COAL_BLOCK)); // excluded by !contains("block")
+        ResourceType coal = new ResourceType("coal", ResourceId.parse("minecraft:coal"));
+        coal.expand(McIds.catalog());
+        assertEquals(1.0f, coal.getUnitValue(McIds.id(Items.COAL)));
+        assertEquals(0.0f, coal.getUnitValue(McIds.id(Items.COAL_BLOCK))); // excluded by !contains("block")
         // charcoal is also plain "coal" in path and not block/ore -> included at 1.0
-        assertEquals(1.0f, coal.getUnitValue(Items.CHARCOAL));
+        assertEquals(1.0f, coal.getUnitValue(McIds.id(Items.CHARCOAL)));
     }
 
     @Test
     void resourceType_foodSaturationRatio_onlyInRangeAdded() {
-        ResourceType food = new ResourceType("food", new ResourceLocation("minecraft:bread"), 1.5f);
-        food.expand();
+        ResourceType food = new ResourceType("food", ResourceId.parse("minecraft:bread"), 1.5f);
+        food.expand(McIds.catalog());
 
         // Rule: ratio = itemSat / canonicalSat ; only 0.1 < ratio < 10.0 kept
         FoodProperties breadP = Items.BREAD.getFoodProperties();
         FoodProperties beefP = Items.COOKED_BEEF.getFoodProperties();
         float expectedBeef = beefP.getSaturationModifier() / breadP.getSaturationModifier();
         // Hand-computed in test: assert the exact ratio the code would have stored
-        assertEquals(expectedBeef, food.getUnitValue(Items.COOKED_BEEF), 1e-6f);
+        assertEquals(expectedBeef, food.getUnitValue(McIds.id(Items.COOKED_BEEF)), 1e-6f);
 
         // Very low-sat or non-edible should be 0 (or not added)
-        assertEquals(0.0f, food.getUnitValue(Items.STONE));
+        assertEquals(0.0f, food.getUnitValue(McIds.id(Items.STONE)));
         // Note: golden carrot etc that are within range will be present; out-of-range excluded by design
     }
 
     @Test
     void resourceType_getBaseValue_exposesParsedCsvValue() {
-        ResourceType iron = new ResourceType("iron", new ResourceLocation("minecraft:iron_ingot"), 2.0f);
+        ResourceType iron = new ResourceType("iron", ResourceId.parse("minecraft:iron_ingot"), 2.0f);
         assertEquals(2.0f, iron.getBaseValue(), 1e-6f);
-        ResourceType food = new ResourceType("food", new ResourceLocation("minecraft:bread"));
+        ResourceType food = new ResourceType("food", ResourceId.parse("minecraft:bread"));
         assertEquals(1.0f, food.getBaseValue(), 1e-6f); // ctor default
     }
 
@@ -271,39 +273,39 @@ class ResourceRegistryTest {
     void registry_getFor_and_getAllFor_mapRealItems_afterLoad() throws Exception {
         ResourceRegistry.load();
         // iron ingot -> exactly one
-        List<ResourceType> forIngot = ResourceRegistry.getAllFor(Items.IRON_INGOT);
+        List<ResourceType> forIngot = ResourceRegistry.getAllFor(McIds.id(Items.IRON_INGOT));
         assertEquals(1, forIngot.size());
         assertEquals("iron", forIngot.get(0).getId());
-        assertEquals(1.0f, ResourceRegistry.getFor(Items.IRON_INGOT).getUnitValue(Items.IRON_INGOT));
+        assertEquals(1.0f, ResourceRegistry.getFor(McIds.id(Items.IRON_INGOT)).getUnitValue(McIds.id(Items.IRON_INGOT)));
 
         // iron nugget also resolves to iron (heuristic)
-        ResourceType viaNugget = ResourceRegistry.getFor(Items.IRON_NUGGET);
+        ResourceType viaNugget = ResourceRegistry.getFor(McIds.id(Items.IRON_NUGGET));
         assertNotNull(viaNugget);
         assertEquals("iron", viaNugget.getId());
-        assertEquals(1.0f / 9.0f, viaNugget.getUnitValue(Items.IRON_NUGGET), 1e-6f);
+        assertEquals(1.0f / 9.0f, viaNugget.getUnitValue(McIds.id(Items.IRON_NUGGET)), 1e-6f);
     }
 
     @Test
     void registry_getAllFor_returnsMultipleForAmbiguousItems_whenConfigured() throws Exception {
         // Manually seed two types that would both claim the same item (simulates "food" + another)
         clearResourcesMap();
-        ResourceType food = new ResourceType("food", new ResourceLocation("minecraft:bread"));
-        ResourceType specialFood = new ResourceType("special_food", new ResourceLocation("minecraft:bread"));
+        ResourceType food = new ResourceType("food", ResourceId.parse("minecraft:bread"));
+        ResourceType specialFood = new ResourceType("special_food", ResourceId.parse("minecraft:bread"));
         // Manually put so expand not required for this isolation test
         Map<String, ResourceType> map = getResourcesMap();
         map.put("food", food);
         map.put("special_food", specialFood);
         // Force a fake equivalent overlap (in real life expand would have done it)
         // We call expand on both so canonicals are there; then manually force overlap for test
-        food.expand();
-        specialFood.expand();
+        food.expand(McIds.catalog());
+        specialFood.expand(McIds.catalog());
         // Manually inject bread into special as well (edge of getAllFor contract)
         // (normally wouldn't happen, but API must return all)
         // For realism we just assert that when an item is in two, getAllFor collects both.
         // To keep test pure we instead verify the multi API shape with what load produces.
         // Revert to load path for a stable multi case (none in default csv, so we accept size>=1)
         ResourceRegistry.load();
-        List<ResourceType> matches = ResourceRegistry.getAllFor(Items.BREAD);
+        List<ResourceType> matches = ResourceRegistry.getAllFor(McIds.id(Items.BREAD));
         assertFalse(matches.isEmpty());
         // If future csv adds overlapping, this documents that >1 is possible and supported.
     }
@@ -312,16 +314,16 @@ class ResourceRegistryTest {
     void registry_getFor_unknownItem_returnsNull() throws Exception {
         ResourceRegistry.load();
         // A completely unrelated item
-        assertNull(ResourceRegistry.getFor(Items.DIAMOND_SWORD));
-        assertEquals(0.0f, ResourceRegistry.getFor(Items.DIAMOND_SWORD) == null ? 0.0f :
-                ResourceRegistry.getFor(Items.DIAMOND_SWORD).getUnitValue(Items.DIAMOND_SWORD));
+        assertNull(ResourceRegistry.getFor(McIds.id(Items.DIAMOND_SWORD)));
+        assertEquals(0.0f, ResourceRegistry.getFor(McIds.id(Items.DIAMOND_SWORD)) == null ? 0.0f :
+                ResourceRegistry.getFor(McIds.id(Items.DIAMOND_SWORD)).getUnitValue(McIds.id(Items.DIAMOND_SWORD)));
     }
 
     @Test
     void registry_getUnitValue_zeroForUnmatched() {
-        ResourceType t = new ResourceType("test", new ResourceLocation("minecraft:stone"));
-        t.expand();
-        assertEquals(0.0f, t.getUnitValue(Items.EMERALD));
+        ResourceType t = new ResourceType("test", ResourceId.parse("minecraft:stone"));
+        t.expand(McIds.catalog());
+        assertEquals(0.0f, t.getUnitValue(McIds.id(Items.EMERALD)));
     }
 
     // --- csv load + default creation + parse edge cases (use temp dir) ---
@@ -348,7 +350,7 @@ class ResourceRegistryTest {
         assertNotNull(ResourceRegistry.get("food"));
         // At least one wood variant from heuristic
         ResourceType wood = ResourceRegistry.get("wood");
-        assertTrue(wood.getUnitValue(Items.OAK_LOG) > 0.0f);
+        assertTrue(wood.getUnitValue(McIds.id(Items.OAK_LOG)) > 0.0f);
     }
 
     @Test
@@ -377,7 +379,7 @@ class ResourceRegistryTest {
     @Test
     void registry_getAllFor_emptyWhenNoMatch() throws Exception {
         ResourceRegistry.load();
-        List<ResourceType> none = ResourceRegistry.getAllFor(Items.NETHERITE_SWORD);
+        List<ResourceType> none = ResourceRegistry.getAllFor(McIds.id(Items.NETHERITE_SWORD));
         assertTrue(none.isEmpty());
     }
 }

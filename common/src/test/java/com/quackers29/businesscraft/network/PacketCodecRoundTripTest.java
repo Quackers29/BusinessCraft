@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network;
 
+import com.quackers29.businesscraft.mc.McIds;
 import java.util.ArrayList;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
@@ -210,8 +211,8 @@ class PacketCodecRoundTripTest {
             MarketViewModel decoded = new MarketViewModel(buf);
             assertEquals(0, buf.readableBytes());
             assertEquals(1, decoded.getItemPrices().size());
-            assertNotNull(decoded.getPriceInfo(Items.EMERALD));
-            assertEquals(1.0f, decoded.getPriceValue(Items.EMERALD), 1e-6f);
+            assertNotNull(decoded.getPriceInfo(McIds.id(Items.EMERALD)));
+            assertEquals(1.0f, decoded.getPriceValue(McIds.id(Items.EMERALD)), 1e-6f);
             assertEquals("Stable", decoded.getMarketStatus());
             assertEquals(1, decoded.getTotalPricedItems());
         } finally {
@@ -242,7 +243,7 @@ class PacketCodecRoundTripTest {
             TownResourceViewModel decoded = new TownResourceViewModel(buf);
             assertEquals(0, buf.readableBytes());
             assertEquals(1, decoded.getResourceCount());
-            assertEquals("Wheat", decoded.getResourceDisplay(Items.WHEAT).getDisplayName());
+            assertEquals("Wheat", decoded.getResourceDisplay(McIds.id(Items.WHEAT)).getDisplayName());
             assertEquals("1 resource", decoded.getTotalResourcesDisplay());
             assertEquals(15L, decoded.getPopulation());
             assertEquals(4L, decoded.getTouristCount());
@@ -628,7 +629,7 @@ class PacketCodecRoundTripTest {
                             "Wheat", "120", "+6/hr", "-2/hr", "500", "24%", "+10", "Surplus",
                             false, false, List.of("Granary +50"));
                     var vm = new TownResourceViewModel(
-                            Map.of(Items.WHEAT, info), "1 resource", "Healthy", "Growing", 14L, 5L, 20L);
+                            Map.of(McIds.id(Items.WHEAT), info), "1 resource", "Healthy", "Growing", 14L, 5L, 20L);
                     return new ResourceViewModelSyncPacket(POS_A, vm);
                 },
                 (a, b) -> {
@@ -641,8 +642,8 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getPopulation(), vb.getPopulation());
                     assertEquals(va.getTouristCount(), vb.getTouristCount());
                     assertEquals(va.getMaxTourists(), vb.getMaxTourists());
-                    var ia = va.getResourceDisplay(Items.WHEAT);
-                    var ib = vb.getResourceDisplay(Items.WHEAT);
+                    var ia = va.getResourceDisplay(McIds.id(Items.WHEAT));
+                    var ib = vb.getResourceDisplay(McIds.id(Items.WHEAT));
                     assertNotNull(ib);
                     assertEquals(ia.getDisplayName(), ib.getDisplayName());
                     assertEquals(ia.getCurrentAmount(), ib.getCurrentAmount());
@@ -699,7 +700,7 @@ class PacketCodecRoundTripTest {
         addSample(m, MarketViewModelSyncPacket.class,
                 () -> {
                     var price = new MarketViewModel.MarketPriceInfo("2.5 emeralds", 2.5f, "food", true);
-                    var vm = new MarketViewModel(Map.of(Items.WHEAT, price), "Active", 1);
+                    var vm = new MarketViewModel(Map.of(McIds.id(Items.WHEAT), price), "Active", 1);
                     return new MarketViewModelSyncPacket(vm);
                 },
                 (a, b) -> {
@@ -707,7 +708,7 @@ class PacketCodecRoundTripTest {
                     var vb = b.getMarketViewModel();
                     assertEquals(va.getMarketStatus(), vb.getMarketStatus());
                     assertEquals(va.getTotalPricedItems(), vb.getTotalPricedItems());
-                    assertEquals(va.getPriceValue(Items.WHEAT), vb.getPriceValue(Items.WHEAT), 1e-6f);
+                    assertEquals(va.getPriceValue(McIds.id(Items.WHEAT)), vb.getPriceValue(McIds.id(Items.WHEAT)), 1e-6f);
                 });
 
         addSample(m, TownInterfaceViewModelSyncPacket.class,
