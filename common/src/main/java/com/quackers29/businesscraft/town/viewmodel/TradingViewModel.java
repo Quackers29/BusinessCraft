@@ -13,13 +13,17 @@ public class TradingViewModel {
     // Info for each tradable resource
     private final Map<String, TradingResourceInfo> resourceInfo;
 
+    // What selling one of each item pays, keyed by item id
+    private final Map<String, ItemQuote> itemQuotes;
+
     // Global trading settings/status
     private final String currencyName;
     private final String lastUpdatedText;
 
-    public TradingViewModel(Map<String, TradingResourceInfo> resourceInfo, String currencyName,
-            String lastUpdatedText) {
+    public TradingViewModel(Map<String, TradingResourceInfo> resourceInfo, Map<String, ItemQuote> itemQuotes,
+            String currencyName, String lastUpdatedText) {
         this.resourceInfo = resourceInfo;
+        this.itemQuotes = itemQuotes;
         this.currencyName = currencyName;
         this.lastUpdatedText = lastUpdatedText;
     }
@@ -28,12 +32,28 @@ public class TradingViewModel {
         return Collections.unmodifiableMap(resourceInfo);
     }
 
+    public Map<String, ItemQuote> getItemQuotes() {
+        return Collections.unmodifiableMap(itemQuotes);
+    }
+
+    /** The server's quote for an item, or null for one it does not list. */
+    public ItemQuote getQuote(String itemId) {
+        return itemQuotes.get(itemId);
+    }
+
     public String getCurrencyName() {
         return currencyName;
     }
 
     public String getLastUpdatedText() {
         return lastUpdatedText;
+    }
+
+    /**
+     * Which resource an item is stocked as, and the price of one item: the resource's unit price times
+     * the units the item is worth.
+     */
+    public record ItemQuote(String resourceId, float pricePerItem) {
     }
 
     /**

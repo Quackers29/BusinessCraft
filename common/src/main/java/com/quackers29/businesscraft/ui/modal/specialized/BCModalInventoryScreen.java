@@ -353,19 +353,10 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
             TradingViewModel vm = getTradingViewModel();
             if (vm != null) {
                 currencyName = vm.getCurrencyName();
-                com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                        .getFor(com.quackers29.businesscraft.mc.McIds.id(inputStack.getItem()));
-                if (type != null) {
-                    var info = vm.getResourceInfo().get(type.getId());
-                    if (info != null) {
-                        float totalValue = itemCount * info.pricePerUnit();
-                        earnings = (int) totalValue;
-                    }
-                } else {
-                    // Fallback for unregistered items (shouldn't really happen if filter works)
-                    // or maybe default logic
-                    earnings = itemCount; // 1:1 fallback?
-                }
+                TradingViewModel.ItemQuote quote = vm
+                        .getQuote(com.quackers29.businesscraft.mc.McIds.id(inputStack.getItem()).toString());
+                // An item the server does not quote shows 1:1
+                earnings = quote != null ? (int) (itemCount * quote.pricePerItem()) : itemCount;
             } else {
                 // Fallback to legacy if no VM
                 earnings = Math.max(1, itemCount / 10);
@@ -437,27 +428,15 @@ public class BCModalInventoryScreen<T extends AbstractContainerMenu> extends Abs
                 if (vm != null) {
                     currencyName = vm.getCurrencyName();
 
-                    // Unified ID Lookup Logic
-                    String resourceId = null;
-                    com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                            .getFor(com.quackers29.businesscraft.mc.McIds.id(inputStack.getItem()));
-
-                    if (type != null) {
-                        resourceId = type.getId();
-                    } else {
-                        resourceId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(inputStack.getItem())
-                                .toString();
-                    }
-
-                    if (resourceId != null) {
-                        var info = vm.getResourceInfo().get(resourceId);
-                        if (info != null) {
-                            isRegistered = true;
-                            pricePerUnit = info.pricePerUnit();
-                            earnings = (int) (itemCount * pricePerUnit);
-                            stockDisplay = info.stockDisplay();
-                            statusText = info.statusText();
-                        }
+                    TradingViewModel.ItemQuote quote = vm
+                            .getQuote(com.quackers29.businesscraft.mc.McIds.id(inputStack.getItem()).toString());
+                    var info = quote == null ? null : vm.getResourceInfo().get(quote.resourceId());
+                    if (info != null) {
+                        isRegistered = true;
+                        pricePerUnit = quote.pricePerItem();
+                        earnings = (int) (itemCount * pricePerUnit);
+                        stockDisplay = info.stockDisplay();
+                        statusText = info.statusText();
                     }
                 }
 

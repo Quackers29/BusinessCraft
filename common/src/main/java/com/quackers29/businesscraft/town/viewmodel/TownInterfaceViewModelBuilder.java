@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
+import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.town.utils.TouristUiSummaries;
@@ -111,6 +113,7 @@ public class TownInterfaceViewModelBuilder {
                 (int) totalTouristsArrived,
                 totalTouristDistance,
                 borderRadius,
+                JourneyProgress.formatTownNotoriety(totalTouristDistance, EconomyConfig.get().notorietyDistances),
                 warning,
                 waitingSummary,
                 recentSummary);
@@ -126,6 +129,7 @@ public class TownInterfaceViewModelBuilder {
                 0,    // totalTouristsArrived
                 0.0,  // totalTouristDistance
                 50f,  // borderRadius default
+                "—",  // notorietyDisplay
                 "Town Data Unavailable",
                 "—",
                 "—");

@@ -14,6 +14,7 @@ public class ContractSummaryViewModel {
     private final UUID contractId;
     private final String contractType;
     private final String resourceId;
+    private final String iconItemId;
     private final long quantity;
     private final UUID issuerTownId;
     private final String issuerTownName;
@@ -32,6 +33,7 @@ public class ContractSummaryViewModel {
             UUID contractId,
             String contractType,
             String resourceId,
+            String iconItemId,
             long quantity,
             UUID issuerTownId,
             String issuerTownName,
@@ -47,6 +49,7 @@ public class ContractSummaryViewModel {
         this.contractId = contractId;
         this.contractType = contractType;
         this.resourceId = resourceId;
+        this.iconItemId = iconItemId;
         this.quantity = quantity;
         this.issuerTownId = issuerTownId;
         this.issuerTownName = issuerTownName;
@@ -65,6 +68,7 @@ public class ContractSummaryViewModel {
         this.contractId = buf.readUUID();
         this.contractType = buf.readUtf();
         this.resourceId = buf.readUtf();
+        this.iconItemId = buf.readUtf();
         this.quantity = buf.readLong();
         this.issuerTownId = buf.readUUID();
         this.issuerTownName = buf.readUtf();
@@ -83,6 +87,7 @@ public class ContractSummaryViewModel {
         buf.writeUUID(contractId);
         buf.writeUtf(contractType);
         buf.writeUtf(resourceId);
+        buf.writeUtf(iconItemId);
         buf.writeLong(quantity);
         buf.writeUUID(issuerTownId);
         buf.writeUtf(issuerTownName);
@@ -100,6 +105,8 @@ public class ContractSummaryViewModel {
     public UUID getContractId() { return contractId; }
     public String getContractType() { return contractType; }
     public String getResourceId() { return resourceId; }
+    /** Item the server picked to picture the resource; empty when there is none. */
+    public String getIconItemId() { return iconItemId; }
     public long getQuantity() { return quantity; }
     public UUID getIssuerTownId() { return issuerTownId; }
     public String getIssuerTownName() { return issuerTownName; }

@@ -67,6 +67,7 @@ public class TownInterfaceViewModel implements IViewModel {
     private final int totalTouristsArrived;
     private final double totalTouristDistance;
     private final float borderRadius;
+    private final String notorietyDisplay; // tier and travelled distance
 
     // Warnings (Server-side validation)
     private final String primaryWarning; // e.g. "Town Hall Missing!" or empty
@@ -92,6 +93,7 @@ public class TownInterfaceViewModel implements IViewModel {
             int totalTouristsArrived,
             double totalTouristDistance,
             float borderRadius,
+            String notorietyDisplay,
             String primaryWarning,
             String waitingTouristsSummary,
             String recentArrivalsSummary) {
@@ -111,6 +113,7 @@ public class TownInterfaceViewModel implements IViewModel {
         this.totalTouristsArrived = totalTouristsArrived;
         this.totalTouristDistance = totalTouristDistance;
         this.borderRadius = borderRadius;
+        this.notorietyDisplay = notorietyDisplay;
         this.primaryWarning = primaryWarning;
         this.waitingTouristsSummary = waitingTouristsSummary;
         this.recentArrivalsSummary = recentArrivalsSummary;
@@ -133,6 +136,7 @@ public class TownInterfaceViewModel implements IViewModel {
         this.totalTouristsArrived = buf.readInt();
         this.totalTouristDistance = buf.readDouble();
         this.borderRadius = buf.readFloat();
+        this.notorietyDisplay = buf.readUtf();
         this.primaryWarning = buf.readUtf();
         this.waitingTouristsSummary = buf.readUtf();
         this.recentArrivalsSummary = buf.readUtf();
@@ -155,6 +159,7 @@ public class TownInterfaceViewModel implements IViewModel {
         buf.writeInt(totalTouristsArrived);
         buf.writeDouble(totalTouristDistance);
         buf.writeFloat(borderRadius);
+        buf.writeUtf(notorietyDisplay);
         buf.writeUtf(primaryWarning);
         buf.writeUtf(waitingTouristsSummary);
         buf.writeUtf(recentArrivalsSummary);
@@ -231,6 +236,10 @@ public class TownInterfaceViewModel implements IViewModel {
 
     public float getBorderRadius() {
         return borderRadius;
+    }
+
+    public String getNotorietyDisplay() {
+        return notorietyDisplay;
     }
 
     public String getWaitingTouristsSummary() {

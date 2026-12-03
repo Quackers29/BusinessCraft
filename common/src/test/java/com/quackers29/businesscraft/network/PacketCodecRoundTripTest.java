@@ -728,7 +728,7 @@ class PacketCodecRoundTripTest {
                             TownInterfaceViewModel.Status.NORMAL,
                             TownInterfaceViewModel.Status.NORMAL,
                             TownInterfaceViewModel.Status.WARNING,
-                            true, false, 42, 12345.5, 18.0f,
+                            true, false, 42, 12345.5, 18.0f, "Known · 12.3km",
                             "", "3 waiting", "2 recent");
                     return new TownInterfaceViewModelSyncPacket(POS_A, vm);
                 },
@@ -741,6 +741,7 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getPopulationDisplay(), vb.getPopulationDisplay());
                     assertEquals(va.getWorkUnitsStatus(), vb.getWorkUnitsStatus());
                     assertEquals(va.getFigures(), vb.getFigures());
+                    assertEquals(va.getNotorietyDisplay(), vb.getNotorietyDisplay());
                     assertEquals(va.isSpawningEnabled(), vb.isSpawningEnabled());
                     assertEquals(va.getTotalTouristsArrived(), vb.getTotalTouristsArrived());
                     assertEquals(va.getTotalTouristDistance(), vb.getTotalTouristDistance(), 1e-6);
@@ -752,7 +753,9 @@ class PacketCodecRoundTripTest {
                     var info = new TradingViewModel.TradingResourceInfo(
                             "food", "Food", "100/500", 100f, 500f, 1.5f, "1.5E",
                             true, true, "Available", "Click to trade");
-                    var vm = new TradingViewModel(Map.of("food", info), "Emeralds", "Just now");
+                    var vm = new TradingViewModel(Map.of("food", info),
+                            Map.of("minecraft:bread", new TradingViewModel.ItemQuote("food", 1.5f)),
+                            "Emeralds", "Just now");
                     return new TradingViewModelSyncPacket(vm);
                 },
                 (a, b) -> {
@@ -761,12 +764,13 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getCurrencyName(), vb.getCurrencyName());
                     assertEquals(va.getLastUpdatedText(), vb.getLastUpdatedText());
                     assertEquals(va.getResourceInfo(), vb.getResourceInfo());
+                    assertEquals(va.getItemQuotes(), vb.getItemQuotes());
                 });
 
         addSample(m, ContractListSyncPacket.class,
                 () -> {
                     var summary = new ContractSummaryViewModel(
-                            UUID_A, "sell", "food", 50L, UUID_B, "Oakville",
+                            UUID_A, "sell", "food", "minecraft:bread", 50L, UUID_B, "Oakville",
                             "2m", "80E", "Open", "1.6E", 80f, true, false, false, false);
                     return new ContractListSyncPacket(
                             "auction", List.of(summary), 0, 20, 1, false, 123456L);
@@ -781,6 +785,7 @@ class PacketCodecRoundTripTest {
                     assertEquals(1, b.getContracts().size());
                     assertEquals(a.getContracts().get(0).getContractId(), b.getContracts().get(0).getContractId());
                     assertEquals(80f, b.getContracts().get(0).getHighestBid());
+                    assertEquals("minecraft:bread", b.getContracts().get(0).getIconItemId());
                 });
 
         addSample(m, ContractDetailSyncPacket.class,
