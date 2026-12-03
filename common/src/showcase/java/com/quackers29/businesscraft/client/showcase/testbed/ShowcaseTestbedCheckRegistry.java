@@ -14,9 +14,10 @@ import java.util.function.Supplier;
 public final class ShowcaseTestbedCheckRegistry {
     private static final Map<String, Supplier<ShowcaseTestbedCheck>> CHECKS = new LinkedHashMap<>();
     /** Checks run when the property is blank or {@code all}. The example template is opt-in. */
-    private static final List<String> DEFAULT_CHECKS = List.of("trade-contract");
+    private static final List<String> DEFAULT_CHECKS = List.of("tourism-oasis", "trade-contract");
 
     static {
+        register("tourism-oasis", TourismOnlyOasisCheck::new);
         register("trade-contract", TradeContractCheck::new);
         register("example-dev-item", ExampleDevItemCheck::new);
         register("conductor-clipboard", ConductorClipboardCheck::new);
@@ -63,6 +64,7 @@ public final class ShowcaseTestbedCheckRegistry {
 
     public static Map<String, String> descriptions() {
         Map<String, String> out = new LinkedHashMap<>();
+        out.put("tourism-oasis", "Oasis Settlement with production off: population 5, tourism recipe, platform spawn.");
         out.put("trade-contract", "Sell auction between town A and B: list, detail UI, bid, time-skip completion.");
         out.put("example-dev-item", "Template check. Not part of the default set; pass the name to run it.");
         return Collections.unmodifiableMap(out);
