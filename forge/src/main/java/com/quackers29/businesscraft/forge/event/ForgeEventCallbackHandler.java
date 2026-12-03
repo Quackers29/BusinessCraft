@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.forge.event;
 
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.EventCallbacks;
+import com.quackers29.businesscraft.api.RenderHelper;
 import com.quackers29.businesscraft.event.RightClickDispatch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -147,17 +148,13 @@ public class ForgeEventCallbackHandler {
 
         @SubscribeEvent
         public static void onRenderLevelStage(RenderLevelStageEvent event) {
-            // Normalize stage name: remove "minecraft:" prefix and convert to uppercase
-            String stageStr = event.getStage().toString();
-            if (stageStr.startsWith("minecraft:")) {
-                stageStr = stageStr.substring("minecraft:".length());
+            if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+                return;
             }
-            String stageName = stageStr.toUpperCase();
-            float partialTick = event.getPartialTick();
-
-            // Invoke all registered callbacks for this stage
+            RenderHelper.WorldRenderContextRecord context = new RenderHelper.WorldRenderContextRecord(
+                    event.getPoseStack(), event.getCamera(), event.getPartialTick());
             for (EventCallbacks.RenderLevelCallback callback : renderLevelCallbacks) {
-                callback.onRenderLevel(stageName, partialTick, event);
+                callback.onRenderLevel(context);
             }
         }
     }

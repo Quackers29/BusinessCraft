@@ -59,8 +59,7 @@ class ProductionEventLogTest {
     @Test
     void toggleOffDoesNotCallTheSupplierOrWrite() throws Exception {
         Path dir = Files.createTempDirectory("bc-log-off");
-        boolean previous = ConfigLoader.productionEventLog;
-        ConfigLoader.productionEventLog = false;
+        String previous = System.clearProperty(ProductionEventLog.ENABLED_PROPERTY);
         try {
             ProductionEventLog.onServerStarted(dir);
             AtomicBoolean called = new AtomicBoolean();
@@ -71,7 +70,9 @@ class ProductionEventLogTest {
             assertFalse(called.get());
             assertEquals(0, Files.list(dir).count());
         } finally {
-            ConfigLoader.productionEventLog = previous;
+            if (previous != null) {
+                System.setProperty(ProductionEventLog.ENABLED_PROPERTY, previous);
+            }
         }
     }
 

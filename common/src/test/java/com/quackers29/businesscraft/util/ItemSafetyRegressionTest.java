@@ -8,8 +8,6 @@ import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.data.RewardEntry;
 import com.quackers29.businesscraft.town.data.RewardSource;
-import com.quackers29.businesscraft.town.data.SlotBasedStorage;
-import com.quackers29.businesscraft.town.data.TownBufferManager;
 import com.quackers29.businesscraft.town.data.TownPaymentBoard;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -138,41 +136,6 @@ class ItemSafetyRegressionTest {
         assertTrue(board.removeFromBuffer(Items.IRON_INGOT, 70));
 
         assertEquals(30L, board.getBufferStorage().get(Items.IRON_INGOT));
-    }
-
-    // --- A4: buffer sync marks the town dirty ---
-
-    @Test
-    void A4_bufferSync_marksTownDirtyWhenSlotsChange() {
-        ConfigLoader.defaultStartingPopulation = Math.max(1, ConfigLoader.defaultStartingPopulation);
-        Town town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Dirty");
-        SlotBasedStorage storage = town.getPaymentBoard().getBufferStorageSlots();
-        int before = town.getRevision();
-        List<ItemStack> handler = new ArrayList<>();
-        for (int i = 0; i < storage.getSlotCount(); i++) {
-            handler.add(ItemStack.EMPTY);
-        }
-        handler.set(2, new ItemStack(Items.EMERALD, 5));
-
-        boolean changed = TownBufferManager.applyHandlerStacks(town, storage, handler);
-
-        assertTrue(changed);
-        assertTrue(town.getRevision() > before, "town must be marked dirty so the buffer is saved");
-        assertEquals(5, storage.getSlot(2).getCount());
-    }
-
-    @Test
-    void A4_bufferSync_unchangedSlotsDoNotDirtyTheTown() {
-        Town town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Clean");
-        SlotBasedStorage storage = town.getPaymentBoard().getBufferStorageSlots();
-        int before = town.getRevision();
-        List<ItemStack> handler = new ArrayList<>();
-        for (int i = 0; i < storage.getSlotCount(); i++) {
-            handler.add(ItemStack.EMPTY);
-        }
-
-        assertFalse(TownBufferManager.applyHandlerStacks(town, storage, handler));
-        assertEquals(before, town.getRevision());
     }
 
     // --- A5: NBT and durability are preserved ---

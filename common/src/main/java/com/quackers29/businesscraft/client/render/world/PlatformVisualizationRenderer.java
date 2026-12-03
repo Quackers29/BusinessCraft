@@ -44,8 +44,7 @@ public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
 
     public PlatformVisualizationRenderer() {
         super(new RenderConfig()
-                .maxRenderDistance(() -> ConfigLoader.platformRenderDistance)
-                .renderStage(RenderHelper.RenderStage.AFTER_TRANSLUCENT_BLOCKS));
+                .maxRenderDistance(() -> ConfigLoader.platformRenderDistance));
     }
 
     @Override
@@ -78,20 +77,13 @@ public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
     }
 
     @Override
-    protected void renderVisualization(Object renderEvent, VisualizationData visualization) {
+    protected void renderVisualization(RenderHelper.WorldRenderContextRecord context, VisualizationData visualization) {
         PlatformVisualizationData platformData = visualization.getData(PlatformVisualizationData.class);
         if (platformData == null) {
             return;
         }
 
-        RenderHelper renderHelper = com.quackers29.businesscraft.api.PlatformAccess.getRender();
-        if (renderHelper == null)
-            return;
-
-        Object poseStackObj = renderHelper.getPoseStack(renderEvent);
-        if (!(poseStackObj instanceof com.mojang.blaze3d.vertex.PoseStack poseStack)) {
-            return;
-        }
+        com.mojang.blaze3d.vertex.PoseStack poseStack = context.poseStack();
 
         LineRenderer3D.LineConfig lineConfig = new LineRenderer3D.LineConfig()
                 .thickness(0.05f)
@@ -123,7 +115,7 @@ public class PlatformVisualizationRenderer extends WorldVisualizationRenderer {
     }
 
     @Override
-    protected void onPreRender(Object renderEvent, Level level) {
+    protected void onPreRender(Level level) {
         VisualizationManager.getInstance().cleanupExpired(VisualizationManager.TYPE_PLATFORM);
     }
 

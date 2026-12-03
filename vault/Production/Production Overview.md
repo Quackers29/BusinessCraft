@@ -12,7 +12,7 @@ tags:
 - **Fractional Amounts** — Recipes with fractional inputs or outputs carry the remainder between cycles (saved with the town), so 0.4 per cycle yields two units every five cycles. Upgrade costs in `wu` are paid from work units.
 - **Upgrade Registry & Scaling** — Upgrade nodes define research time, resource costs, prerequisites, repeatability, and effects. Repeatable upgrades multiply resource costs and research minutes by their cost multiplier per unlock; effect values scale linearly or compound by level and drive both gameplay and UI display.
 - **Estimated Effort & Baseline Pricing** — Production recipes are walked recursively to estimate effort in minutes per unit output (cycle time plus input efforts divided by yield, cheapest path wins). Baseline emerald prices come from effort and are overridden by live Global Market trading activity.
-- **Production Event Log** — Optional CSV log of completed production, research, and contract events, enabled via `[debug] productionEventLog`.
+- **Production Event Log** — Development-only CSV log of completed production, research, and contract events, enabled with the `-Dbusinesscraft.debug.productionEventLog=true` JVM property or `tools/showcase-play.sh start --production`. It is not part of release JARs.
 
 - **Chained upgrades** — An upgrade whose effect names another upgrade raises that one too; a cycle in `upgrades.csv` stops when it returns to a node already being raised.
 
