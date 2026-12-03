@@ -24,8 +24,8 @@ A won lot counts against the buyer's storage room as in transit until delivered,
 
 Sell contracts are created only by towns, autonomously, from surplus stock ([[Town/Town Overview|Town]]). Players take part as couriers. Completed sales update [[Economy/Economy Overview|Economy]] global market prices, and contract items and payouts land on each town's Payment Board. Contract timings and feature toggles live in [[Config/Config Overview|Config]] (`businesscraft.toml`).
 
-## Manual player trading (`trading.enabled`, off by default)
-While trading is off the Trade button on the Resources tab is greyed out with the tooltip "Trading is disabled in config", and the server refuses to open the trade screen or to trade. The toggle reaches the client through the town menu's synced container data.
+## Manual player trading (`trading.enabled`, on by default)
+If a server turns trading off, the Trade button on the Resources tab is greyed out with the tooltip "Trading is disabled in config", and the server refuses to open the trade screen or to trade. The toggle reaches the client through the town menu's synced container data.
 
 The trade screen shows the town's name, the trades the player has left today, a **Sell to town** side (input slot, Sell button, payment slot) and a **Buy from town** side (the town's stock with unit prices, a quantity of 1, 16 or 64, and Buy). Both use the [[Economy/Economy Overview|Global Market]] price index; there is no separate player price list. The server builds the view-model for each viewer and checks and prices every trade again.
 

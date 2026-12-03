@@ -39,7 +39,7 @@ expect() {
 expect contracts enabled true
 expect production enabled true
 expect research enabled true
-expect trading enabled false
+expect trading enabled true
 expect general defaultBorderRadius 10
 expect production speedMultiplier 20.0
 expect research speedMultiplier 20.0

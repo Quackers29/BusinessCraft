@@ -34,7 +34,7 @@ public final class EconomyConfig implements ConfigDomain {
     public double marketFailedAuctionDropRate = 0.05;
     public double marketPriceLearningRate = 0.1;
     public boolean milestonesEnabled = true;
-    public boolean tradingEnabled = false;
+    public boolean tradingEnabled = true;
     public int tradingMaxPaymentPerTrade = 2304;
     public int tradingDailyLimitPerPlayer = 20;
     public int paymentBoardMaxRewards = 100;

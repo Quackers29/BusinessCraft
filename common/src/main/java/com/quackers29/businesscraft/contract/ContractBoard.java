@@ -18,6 +18,10 @@ import java.util.UUID;
 
 public class ContractBoard {
     public static final int COURIER_PICKUP_MARGIN = 10;
+    /** Minimum delivery window for a courier job, even between adjacent towns. */
+    static final long MIN_COURIER_DELIVERY_MILLIS = 120_000L;
+    /** Grace period kept alive while a courier is actively handing in cargo (e.g. via hopper). */
+    static final long ACTIVE_DELIVERY_GRACE_MILLIS = 60_000L;
     /** Delivered contracts kept in the world save; the oldest are pruned beyond this. */
     public static final int MAX_STORED_HISTORY = 500;
 
@@ -330,6 +334,12 @@ public class ContractBoard {
 
         {
             sc.addDeliveredAmount(amount);
+            if (!sc.isDeliveryComplete()) {
+                long minExpiry = com.quackers29.businesscraft.util.GameClock.millis() + ACTIVE_DELIVERY_GRACE_MILLIS;
+                if (sc.getExpiryTime() < minExpiry) {
+                    sc.extendExpiry(ACTIVE_DELIVERY_GRACE_MILLIS);
+                }
+            }
             inTransit.update(sc);
             markDirty();
 
@@ -398,6 +408,17 @@ public class ContractBoard {
     }
 
     /**
+     * Delivery window granted when a courier accepts a job: at least the distance-based time,
+     * with a floor so nearby towns and hopper-fed stacks cannot time out mid-delivery.
+     */
+    static long courierDeliveryDurationMillis(double distance, long quantity) {
+        long distanceDuration = (long) (distance
+                * ContractConfig.get().courierDeliveryMinutesPerMeter * 60000L);
+        long hopperFloor = MIN_COURIER_DELIVERY_MILLIS + Math.max(0L, quantity) * 500L;
+        return Math.max(distanceDuration, hopperFloor);
+    }
+
+    /**
      * Gives a player the courier job of a won auction that nobody carries yet. The player has to be
      * standing at the seller town.
      */
@@ -438,8 +459,7 @@ public class ContractBoard {
         if (destTown != null) {
             distance = Math.sqrt(sellerTown.getPosition().distSqr(destTown.getPosition()));
         }
-        long deliveryDuration = (long) (distance
-                * ContractConfig.get().courierDeliveryMinutesPerMeter * 60000L);
+        long deliveryDuration = courierDeliveryDurationMillis(distance, sc.getQuantity());
 
         sc.extendExpiry(deliveryDuration);
         String destTownName = sc.getWinningTownName() != null ? sc.getWinningTownName() : "Unknown";
