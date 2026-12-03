@@ -7,6 +7,7 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
+import com.quackers29.businesscraft.town.viewmodel.TownInterfaceViewModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
@@ -182,23 +183,9 @@ public class TownInterfaceMenu extends AbstractContainerMenu implements TownView
     }
 
     public int getTownPopulation() {
-        // CLIENT SIDE: Use cached ViewModel if available
         if (level != null && level.isClientSide()) {
-            if (level.getBlockEntity(pos) instanceof TownInterfaceEntity townEntity) {
-                var vm = townEntity.getVmCache().get(com.quackers29.businesscraft.town.viewmodel.TownInterfaceViewModel.class);
-                if (vm != null) {
-                    try {
-                        String disp = vm.getPopulationDisplay(); // e.g. "5 / 10"
-                        if (disp.contains("/")) {
-                            return Integer.parseInt(disp.split("/")[0].trim());
-                        }
-                        return Integer.parseInt(disp.trim());
-                    } catch (NumberFormatException e) {
-                        return 0;
-                    }
-                }
-            }
-            return 0; // Fallback if no VM yet
+            var figures = clientFigures();
+            return figures == null ? 0 : (int) figures.population();
         }
 
         // SERVER SIDE: Direct access
@@ -209,30 +196,22 @@ public class TownInterfaceMenu extends AbstractContainerMenu implements TownView
         return 0;
     }
 
-    /**
-     * Gets the current number of tourists in this town
-     */
+    /** The synced numbers, or null before the first view-model arrives. */
+    private TownInterfaceViewModel.Figures clientFigures() {
+        if (level.getBlockEntity(pos) instanceof TownInterfaceEntity townEntity) {
+            var vm = townEntity.getVmCache().get(TownInterfaceViewModel.class);
+            return vm == null ? null : vm.getFigures();
+        }
+        return null;
+    }
+
     /**
      * Gets the current number of tourists in this town
      */
     public int getCurrentTourists() {
-        // CLIENT SIDE: Use cached ViewModel if available
         if (level != null && level.isClientSide()) {
-            if (level.getBlockEntity(pos) instanceof TownInterfaceEntity townEntity) {
-                var vm = townEntity.getVmCache().get(com.quackers29.businesscraft.town.viewmodel.TownInterfaceViewModel.class);
-                if (vm != null) {
-                    try {
-                        String disp = vm.getTouristsDisplay(); // e.g. "2 / 5"
-                        if (disp.contains("/")) {
-                            return Integer.parseInt(disp.split("/")[0].trim());
-                        }
-                        return Integer.parseInt(disp.trim());
-                    } catch (NumberFormatException e) {
-                        return 0;
-                    }
-                }
-            }
-            return 0;
+            var figures = clientFigures();
+            return figures == null ? 0 : (int) figures.tourists();
         }
 
         // SERVER SIDE
@@ -393,23 +372,9 @@ public class TownInterfaceMenu extends AbstractContainerMenu implements TownView
     }
 
     public int getWorkUnits() {
-        // CLIENT SIDE
         if (level != null && level.isClientSide()) {
-            if (level.getBlockEntity(pos) instanceof TownInterfaceEntity townEntity) {
-                var vm = townEntity.getVmCache().get(com.quackers29.businesscraft.town.viewmodel.TownInterfaceViewModel.class);
-                if (vm != null) {
-                    try {
-                        String disp = vm.getWorkUnitsDisplay(); // e.g. "10 / 20"
-                        if (disp.contains("/")) {
-                            return Integer.parseInt(disp.split("/")[0].trim());
-                        }
-                        return Integer.parseInt(disp.trim());
-                    } catch (NumberFormatException e) {
-                        return 0;
-                    }
-                }
-            }
-            return 0;
+            var figures = clientFigures();
+            return figures == null ? 0 : (int) figures.workUnits();
         }
 
         // SERVER SIDE
@@ -420,23 +385,9 @@ public class TownInterfaceMenu extends AbstractContainerMenu implements TownView
     }
 
     public int getWorkUnitCap() {
-        // CLIENT SIDE
         if (level != null && level.isClientSide()) {
-            if (level.getBlockEntity(pos) instanceof TownInterfaceEntity townEntity) {
-                var vm = townEntity.getVmCache().get(com.quackers29.businesscraft.town.viewmodel.TownInterfaceViewModel.class);
-                if (vm != null) {
-                    try {
-                        String disp = vm.getWorkUnitsDisplay(); // e.g. "10 / 20"
-                        if (disp.contains("/")) {
-                            return Integer.parseInt(disp.split("/")[1].trim());
-                        }
-                        return 0;
-                    } catch (NumberFormatException e) {
-                        return 0;
-                    }
-                }
-            }
-            return 0;
+            var figures = clientFigures();
+            return figures == null ? 0 : (int) figures.workUnitCap();
         }
 
         // SERVER SIDE

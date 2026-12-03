@@ -102,6 +102,8 @@ public class ContractDetailViewModelBuilder {
                 destinationTownName,
                 courierRewardDisplay,
                 acceptedBidDisplay,
+                highestBid,
+                sc.getDeliveredAmount(),
                 canBid,
                 canAcceptCourier,
                 isExpired,
@@ -154,6 +156,8 @@ public class ContractDetailViewModelBuilder {
                 null, // destinationTownName
                 null, // courierRewardDisplay
                 null, // acceptedBidDisplay
+                0f, // highestBid
+                0L, // deliveredAmount
                 false,
                 false,
                 BCTimeUtils.isExpired(contract.getExpiryTime(), serverTime),

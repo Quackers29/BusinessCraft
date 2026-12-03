@@ -262,7 +262,8 @@ public class ContractDetailScreen extends Screen {
         // Time Remaining
         String timeDisplay = hasDetail ? detailViewModel.getTimeRemainingDisplay() : summaryViewModel.getTimeRemainingDisplay();
         g.drawString(font, "Time Left:", x + 10, textY, labelColor);
-        int timeColor = timeDisplay.equals("Expired") ? UiTheme.OFF_BG : valueColor;
+        boolean expired = hasDetail ? detailViewModel.isExpired() : summaryViewModel.isExpired();
+        int timeColor = expired ? UiTheme.OFF_BG : valueColor;
         g.drawString(font, timeDisplay, x + 80, textY, timeColor);
         textY += 18;
 
@@ -299,7 +300,7 @@ public class ContractDetailScreen extends Screen {
         } else {
             // Summary only - show highest bid info
             String highestBidDisplay = summaryViewModel.getHighestBidDisplay();
-            if (highestBidDisplay.equals("No bids")) {
+            if (summaryViewModel.getHighestBid() <= 0) {
                 g.drawString(font, "No bids yet", x + 20, textY, UiTheme.MUTED);
             } else {
                 g.drawString(font, "Highest: " + highestBidDisplay + " ⭐", x + 20, textY, UiTheme.ON_BG);
@@ -344,7 +345,7 @@ public class ContractDetailScreen extends Screen {
                 if (detailViewModel.getDeliveryProgressDisplay() != null) {
                     g.drawString(font, "Progress:", x + 20, textY, labelColor);
                     String progress = detailViewModel.getDeliveryProgressDisplay();
-                    int progressColor = ContractDisplayText.isProgressComplete(progress) ? UiTheme.ON_BG : UiTheme.GOLD;
+                    int progressColor = detailViewModel.getDeliveredAmount() >= detailViewModel.getQuantity() ? UiTheme.ON_BG : UiTheme.GOLD;
                     g.drawString(font, progress, x + 90, textY, progressColor);
                 }
             } else {
@@ -355,9 +356,8 @@ public class ContractDetailScreen extends Screen {
             // Final delivery status
             textY += 12;
             g.drawString(font, "Status:", x + 20, textY, labelColor);
-            String statusDisplay = detailViewModel.getStatusDisplay();
-            String status = statusDisplay.contains("Delivered") ? "Delivered ✓" : "Pending";
-            int statusColor = statusDisplay.contains("Delivered") ? UiTheme.ON_BG : UiTheme.GOLD;
+            String status = detailViewModel.isDelivered() ? "Delivered ✓" : "Pending";
+            int statusColor = detailViewModel.isDelivered() ? UiTheme.ON_BG : UiTheme.GOLD;
             g.drawString(font, status, x + 90, textY, statusColor);
         }
     }

@@ -102,6 +102,7 @@ public class TownInterfaceViewModelBuilder {
                 touristDisplay,
                 happyDisplay,
                 wuDisplay,
+                new TownInterfaceViewModel.Figures(pop, cap, tourists, maxTourists, happiness, wu, wuCap),
                 popStatus,
                 happyStatus,
                 wuStatus,
@@ -119,6 +120,7 @@ public class TownInterfaceViewModelBuilder {
         return new TownInterfaceViewModel(
                 message, "Unknown", "Unknown",
                 "-/-", "-/-", "-%", "-/-",
+                new TownInterfaceViewModel.Figures(0, 0, 0, 0, 50f, 0, 0),
                 Status.CRITICAL, Status.CRITICAL, Status.CRITICAL,
                 false, false,
                 0,    // totalTouristsArrived

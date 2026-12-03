@@ -49,6 +49,21 @@ class TownInterfaceViewModelBuilderTest extends ViewModelBuilderFixture {
     }
 
     @Test
+    void figuresCarryTheNumbersBehindTheDisplayStrings() {
+        town.setPopulation(3);
+        town.setHappiness(64.6f);
+        TownInterfaceViewModel.Figures figures = build().getFigures();
+
+        assertEquals(3, figures.population());
+        assertEquals(5, figures.populationCap());
+        assertEquals(64.6f, figures.happiness());
+        assertEquals(town.getTouristCount(), figures.tourists());
+        assertEquals(town.getMaxTourists(), figures.maxTourists());
+        assertEquals(town.getWorkUnits(), figures.workUnits());
+        assertEquals(town.getWorkUnitCap(), figures.workUnitCap());
+    }
+
+    @Test
     void happinessStatusFollowsItsBands() {
         float[] values = { 10f, 40f, 65f, 95f };
         Status[] expected = { Status.CRITICAL, Status.WARNING, Status.NORMAL, Status.INFO };

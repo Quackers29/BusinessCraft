@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Fixed
 - Production and research progress now moves on open screens (refreshed every second).
 - Research priority scores keep updating while a research is running.
+- Screens read exact numbers from the server instead of re-parsing display text, so large Work Unit stocks are no longer rounded (`1.2K`) in the Resources list, and contract delivery progress turns green when complete.
 
 ### Honest Production, Upgrades and Resources screens (master plan M2.11 to M2.14)
 

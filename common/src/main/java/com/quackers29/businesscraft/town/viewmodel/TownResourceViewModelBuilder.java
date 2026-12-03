@@ -93,7 +93,7 @@ public class TownResourceViewModelBuilder {
 
             // Create display info (all calculations complete)
             TownResourceViewModel.ResourceDisplayInfo displayInfo = new TownResourceViewModel.ResourceDisplayInfo(
-                    displayName, currentAmountStr, productionRateStr, consumptionRateStr,
+                    displayName, currentAmountStr, currentAmount, productionRateStr, consumptionRateStr,
                     capacityStr, capacityPercentageStr, inTransitStr, statusIndicator,
                     isShortage, isCapacityFull,
                     activeEffects);
@@ -157,7 +157,7 @@ public class TownResourceViewModelBuilder {
         java.util.List<String> activeEffects = new java.util.ArrayList<>();
         
         return new TownResourceViewModel.ResourceDisplayInfo(
-                displayName, currentAmountStr, productionRateStr, consumptionRateStr,
+                displayName, currentAmountStr, workUnits, productionRateStr, consumptionRateStr,
                 capacityStr, capacityPercentageStr, inTransitStr, statusIndicator,
                 isShortage, isCapacityFull, activeEffects);
     }

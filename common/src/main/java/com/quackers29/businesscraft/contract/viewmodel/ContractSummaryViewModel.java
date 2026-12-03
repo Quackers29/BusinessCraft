@@ -10,6 +10,7 @@ import java.util.UUID;
  */
 public class ContractSummaryViewModel {
 
+    private final float highestBid;
     private final UUID contractId;
     private final String contractType;
     private final String resourceId;
@@ -38,6 +39,7 @@ public class ContractSummaryViewModel {
             String highestBidDisplay,
             String statusDisplay,
             String priceDisplay,
+            float highestBid,
             boolean canBid,
             boolean canAcceptCourier,
             boolean isExpired,
@@ -52,6 +54,7 @@ public class ContractSummaryViewModel {
         this.highestBidDisplay = highestBidDisplay;
         this.statusDisplay = statusDisplay;
         this.priceDisplay = priceDisplay;
+        this.highestBid = highestBid;
         this.canBid = canBid;
         this.canAcceptCourier = canAcceptCourier;
         this.isExpired = isExpired;
@@ -69,6 +72,7 @@ public class ContractSummaryViewModel {
         this.highestBidDisplay = buf.readUtf();
         this.statusDisplay = buf.readUtf();
         this.priceDisplay = buf.readUtf();
+        this.highestBid = buf.readFloat();
         this.canBid = buf.readBoolean();
         this.canAcceptCourier = buf.readBoolean();
         this.isExpired = buf.readBoolean();
@@ -86,6 +90,7 @@ public class ContractSummaryViewModel {
         buf.writeUtf(highestBidDisplay);
         buf.writeUtf(statusDisplay);
         buf.writeUtf(priceDisplay);
+        buf.writeFloat(highestBid);
         buf.writeBoolean(canBid);
         buf.writeBoolean(canAcceptCourier);
         buf.writeBoolean(isExpired);
@@ -102,6 +107,8 @@ public class ContractSummaryViewModel {
     public String getHighestBidDisplay() { return highestBidDisplay; }
     public String getStatusDisplay() { return statusDisplay; }
     public String getPriceDisplay() { return priceDisplay; }
+    /** The leading bid in emeralds; 0 when nobody has bid. */
+    public float getHighestBid() { return highestBid; }
     public boolean canBid() { return canBid; }
     public boolean canAcceptCourier() { return canAcceptCourier; }
     public boolean isExpired() { return isExpired; }
