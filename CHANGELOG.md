@@ -11,6 +11,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Fixed
 - Recipes run, and recipes and upgrades are listed, in the row order of `productions.csv` and `upgrades.csv` instead of a random-looking order.
 
+#### Changed
+- Each level of a repeatable `storage_cap_*` upgrade adds its capacity on top of the earlier levels (bundled `cap_upgrade`: 4000, 8800, 14560, ...). Other repeatable effects still replace the previous level's value.
+
 ### Config validate, reload and CSV hot-reload (master plan M2.3, M2.4)
 
 #### Added

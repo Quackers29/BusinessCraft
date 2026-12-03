@@ -5,6 +5,8 @@ import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import java.util.List;
 
 public class UpgradeNode {
+    private static final String STORAGE_CAP_PREFIX = "storage_cap_";
+
     private final String id;
     private final String category;
     private final String displayName;
@@ -101,6 +103,18 @@ public class UpgradeNode {
         // Level 2: Mult^1 = 1.1 -> Base * 1.1 etc.
         float benefitMultiplier = repeat.benefitMultiplier();
         boolean useExponentialBenefit = Math.abs(benefitMultiplier - 1.0f) > 0.0001f;
+
+        if (useExponentialBenefit && effect.getTarget().startsWith(STORAGE_CAP_PREFIX)) {
+            // Storage is built, not replaced: every level adds its own capacity on top of the
+            // earlier ones. Base 4000, Mult 1.2: 4000, then 4000 + 4800, and so on.
+            float total = 0f;
+            float perLevel = effect.getValue();
+            for (int i = 0; i < level; i++) {
+                total += perLevel;
+                perLevel *= benefitMultiplier;
+            }
+            return total;
+        }
 
         if (useExponentialBenefit) {
             // User requested explicit sequence: 2, 4, 8 for Base 2, Mult 2.

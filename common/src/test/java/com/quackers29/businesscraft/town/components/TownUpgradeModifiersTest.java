@@ -375,6 +375,18 @@ class TownUpgradeModifiersTest {
         assertEquals("farm", up.getCurrentResearchNode(), "next check is 200 ticks after the first");
     }
 
+    @Test
+    void repeatedStorageUpgrade_addsEveryLevelToTheStorageCap() throws Exception {
+        bundled();
+        up.unlockNode("basic_settlement");
+        float base = up.getModifier("storage_cap_all");
+
+        up.unlockNode("cap_upgrade");
+        up.unlockNode("cap_upgrade");
+
+        assertEquals(base + 4000f + 4800f, up.getModifier("storage_cap_all"), 1e-2f);
+    }
+
     // --- persistence ---
 
     @Test

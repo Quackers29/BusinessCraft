@@ -181,4 +181,30 @@ class UpgradeNodeTest {
         Effect numericOne = Effect.stat("border", 1.0f);
         assertEquals(4.0f, node.calculateEffectValue(numericOne, 3), 1e-6f);
     }
+
+    // --- storage capacity accumulates (M2.6) ---
+
+    @Test
+    void storageCapWithABenefitMultiplier_sumsEveryLevel() {
+        UpgradeNode node = nodeWithBenefitMult(1.2f);
+        for (String target : List.of("storage_cap_all", "storage_cap_wood")) {
+            Effect cap = Effect.stat(target, 4000f);
+            assertEquals(0f, node.calculateEffectValue(cap, 0), 1e-3f);
+            assertEquals(4000f, node.calculateEffectValue(cap, 1), 1e-3f);
+            assertEquals(8800f, node.calculateEffectValue(cap, 2), 1e-2f);
+            assertEquals(14560f, node.calculateEffectValue(cap, 3), 1e-2f);
+        }
+    }
+
+    @Test
+    void storageCapWithoutABenefitMultiplier_isStillBaseTimesLevel() {
+        assertEquals(12000f, nodeLinearDefault().calculateEffectValue(Effect.stat("storage_cap_all", 4000f), 3), 1e-3f);
+    }
+
+    @Test
+    void otherCapsKeepCurrentLevelReplaceSemantics() {
+        UpgradeNode node = nodeWithBenefitMult(1.2f);
+        assertEquals(1440f, node.calculateEffectValue(Effect.stat("wu_cap", 1000f), 3), 1e-2f);
+        assertEquals(144f, node.calculateEffectValue(Effect.stat("pop_cap", 100f), 3), 1e-3f);
+    }
 }
