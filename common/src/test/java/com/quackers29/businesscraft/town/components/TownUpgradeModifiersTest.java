@@ -347,7 +347,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void researchAdvancesOnlyOnTheStep() throws Exception {
-        nodes("farm,cat,Farm,,,d,1,,farming\n");
+        nodes("farm,cat,Farm,,,d,1,,unlock:farming\n");
         up.startResearch("farm");
 
         for (int i = 0; i < CoarseStep.TICKS - 1; i++) {
@@ -368,7 +368,7 @@ class TownUpgradeModifiersTest {
         int saved = ConfigLoader.researchAiCheckIntervalTicks;
         ConfigLoader.researchAiCheckIntervalTicks = 100;
         try {
-            nodes("farm,cat,Farm,,,d,1,wood:10,farming\n");
+            nodes("farm,cat,Farm,,,d,1,wood:10,unlock:farming\n");
             tick(1); // nothing affordable on the first check
             town.addResource("wood", 10);
 
