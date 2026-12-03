@@ -109,7 +109,7 @@ class TownProductionProcessingTest {
 
         tick(5);
         assertEquals(0, count("food"));
-        assertEquals(5f / 1200f / Float.parseFloat(SIX), comp.getActiveRecipes().get("farm"), 1e-3f);
+        assertEquals(5 * CoarseStep.MINUTES / Float.parseFloat(SIX), comp.getActiveRecipes().get("farm"), 1e-3f);
 
         tick(1);
         assertEquals(4, count("food"));
@@ -574,7 +574,7 @@ class TownProductionProcessingTest {
     @Test
     void expandBorder_runsWhileCrowded_andStopsWhenTheTownHasRoom() throws Exception {
         GeneralConfig.get().defaultBorderRadius = 10;
-        recipes("border_expansion_production,Expand," + SIX + ",pop:>80%pop_cap;crowding:>1,border:1\n");
+        recipes("border_expansion_production,Expand," + SIX + ",,pop>80%pop_cap;crowding>1,border:1\n");
         env.writeCsv("biomes.csv",
                 "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n"
                         + "minecraft:plains,test,Test Town,d,10,,pop:10\n");

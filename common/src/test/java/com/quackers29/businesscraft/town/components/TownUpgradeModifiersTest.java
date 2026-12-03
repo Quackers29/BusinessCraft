@@ -247,7 +247,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void startResearch_deductsCost_andCompletesAfterScaledTime() throws Exception {
-        nodes("farm,cat,Farm,,,d," + SIX + ",wood:10,farming\n");
+        nodes("farm,cat,Farm,,,d," + SIX + ",wood:10,unlock:farming\n");
         town.addResource("wood", 25);
 
         up.startResearch("farm");
@@ -313,7 +313,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void repeatableResearch_costAndTimeScaleWithLevel() throws Exception {
-        nodes("rep,cat,Rep,3:2.0,,d,0.001,wood:10,pop_cap:5\n");
+        nodes("rep,cat,Rep,max=3;cost=2.0,,d,0.001,wood:10,stat:pop_cap:5\n");
         town.addResource("wood", 1000);
 
         up.startResearch("rep");

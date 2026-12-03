@@ -165,7 +165,7 @@ class TownTourismRecipeOwnershipTest {
         // Double-run guard: production.tick skips tourism; tourist path runs it once
         TouristConfig.get().enabled = true;
         ProductionConfig.get().enabled = true;
-        town.tick();
+        townStep();
         assertEquals(1, town.getPendingTouristSpawns());
     }
 
