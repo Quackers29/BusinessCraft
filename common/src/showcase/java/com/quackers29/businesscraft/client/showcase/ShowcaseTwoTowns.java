@@ -235,7 +235,7 @@ public final class ShowcaseTwoTowns {
         } else if (verifyTicks == 10) {
             ShowcaseNavigator.runStep(minecraft, active, "press-button:id:" + UiButtonIds.TRADE);
         } else if (verifyTicks >= 80) {
-            boolean tradeOk = minecraft.screen instanceof BCModalInventoryScreen<?>;
+            boolean tradeOk = minecraft.screen instanceof BCModalInventoryScreen;
             recordStep("verify_trade_ui_town_b", tradeOk, Map.of("screen", String.valueOf(minecraft.screen)));
             if (!tradeOk) {
                 fail("verify_trade_ui_town_b");

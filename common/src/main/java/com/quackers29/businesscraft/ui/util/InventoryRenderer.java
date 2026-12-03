@@ -17,7 +17,6 @@ public class InventoryRenderer {
     public static final int BUTTON_HOVER_COLOR = UiTheme.BUTTON_HOVER;
     public static final int TEXT_COLOR = UiTheme.TEXT;
     public static final int TEXT_SHADOW_COLOR = 0xFF000000;   // Black text shadow
-    public static final int LABEL_BG_COLOR = 0x80000000;      // Semi-transparent black for text background
     public static final int SLOT_BORDER_COLOR = 0xFF555555;   // Darker gray for slot borders
     public static final int INVENTORY_BORDER_COLOR = 0xFFBBBBBB; // Lighter gray for inventory border
     public static final int SLOT_BG_COLOR = 0x50000000;       // Slot background color
@@ -92,23 +91,6 @@ public class InventoryRenderer {
                 drawSlotBorder(guiGraphics, x - 1, y - 1, 18, 18, SLOT_BORDER_COLOR);
             }
         }
-    }
-    
-    /**
-     * Draws a single inventory slot with border.
-     * 
-     * @param guiGraphics The GuiGraphics instance to draw with
-     * @param x The x position
-     * @param y The y position
-     * @param color The slot background color
-     * @param borderColor The border color
-     */
-    public static void drawSlot(GuiGraphics guiGraphics, int x, int y, int color, int borderColor) {
-        // Draw slot background
-        guiGraphics.fill(x, y, x + 16, y + 16, color);
-        
-        // Draw slot border
-        drawSlotBorder(guiGraphics, x - 1, y - 1, 18, 18, borderColor);
     }
     
     /**
@@ -212,24 +194,6 @@ public class InventoryRenderer {
         int blue = (int) Math.min(255, (color & 0xFF) * factor);
         
         return (alpha << 24) | (red << 16) | (green << 8) | blue;
-    }
-    
-    /**
-     * Draws a text label with background for better visibility.
-     * 
-     * @param guiGraphics The GuiGraphics instance to draw with
-     * @param font The font to use
-     * @param text The text to display
-     * @param x The x position
-     * @param y The y position
-     */
-    public static void drawLabel(GuiGraphics guiGraphics, Font font, String text, int x, int y) {
-        // Draw background
-        int textWidth = font.width(text);
-        guiGraphics.fill(x - 2, y - 2, x + textWidth + 2, y + 10, LABEL_BG_COLOR);
-        
-        // Draw text with shadow
-        guiGraphics.drawString(font, text, x, y, TEXT_COLOR, true);
     }
     
     /**

@@ -49,7 +49,7 @@ public class CommonClientSetup {
 
         MenuScreens.register(CommonModMenuTypes.TOWN_INTERFACE_MENU.get(), TownInterfaceScreen::new);
         MenuScreens.register(CommonModMenuTypes.PAYMENT_BOARD_MENU.get(), PaymentBoardScreen::new);
-        MenuScreens.<TradeMenu, BCModalInventoryScreen<TradeMenu>>register(CommonModMenuTypes.TRADE_MENU.get(),
+        MenuScreens.<TradeMenu, BCModalInventoryScreen>register(CommonModMenuTypes.TRADE_MENU.get(),
                 BCModalInventoryScreen::createTradeScreen);
         MenuScreens.register(CommonModMenuTypes.CONTRACT_BOARD_MENU.get(), ContractBoardScreen::new);
         MenuScreens.register(CommonModMenuTypes.TOURIST_MENU.get(),

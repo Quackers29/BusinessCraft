@@ -1,5 +1,8 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.data.TradeLimitSavedData;
+import com.quackers29.businesscraft.economy.TradeLimitLedger;
+import com.quackers29.businesscraft.network.packets.storage.BuyResourcePacket;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.mc.McIds;
@@ -199,6 +202,8 @@ class TownInterfaceSyncTest {
     @Test
     void aTradeSyncsTheTownOnce() {
         EconomyConfig.get().tradingEnabled = true;
+        town.addResource("money", 100);
+        GlobalMarket.get().setPrice("food", 1f);
         BareWorld.BarePlayer player = player();
         TradeMenu menu = new TradeMenu(1, player.getInventory(), POS);
         menu.getInputSlot().set(new ItemStack(Items.BREAD, 3));
@@ -269,6 +274,105 @@ class TownInterfaceSyncTest {
 
         assertEquals(18, town.getResourceCount("iron"));
         assertEquals(100 - (long) (18 * unitPrice), town.getResourceCount("money"));
+    }
+
+    private BareWorld.BarePlayer trader(int emeralds) {
+        EconomyConfig.get().tradingEnabled = true;
+        BareWorld.BarePlayer player = player();
+        player.getInventory().add(new ItemStack(Items.EMERALD, emeralds));
+        BareWorld.setField(Player.class, player, "containerMenu", new TradeMenu(1, player.getInventory(), POS));
+        return player;
+    }
+
+    @Test
+    void aPurchaseMovesStockAndCurrencyAtTheMarketPrice() {
+        town.addResource("food", 50);
+        GlobalMarket.get().setPrice("food", 0.5f);
+        BareWorld.BarePlayer player = trader(64);
+
+        run(new BuyResourcePacket(POS, "minecraft:bread", 15), player);
+
+        assertEquals(35, town.getResourceCount("food"));
+        assertEquals(8, town.getResourceCount("money"), "7.5 rounds up");
+        assertEquals(56, player.getInventory().countItem(Items.EMERALD));
+        assertEquals(15, player.getInventory().countItem(Items.BREAD));
+        assertEquals(1, TradeLimitSavedData.allowance(level, player.getUUID()).used());
+    }
+
+    @Test
+    void aRefusedPurchaseChangesNothingAndUsesUpNoTrade() {
+        town.addResource("food", 10);
+        town.addResource("money", 10);
+        GlobalMarket.get().setPrice("food", 1f);
+        BareWorld.BarePlayer player = trader(3);
+
+        run(new BuyResourcePacket(POS, "minecraft:bread", 5), player); // too dear
+        run(new BuyResourcePacket(POS, "minecraft:bread", 11), player); // more than stocked
+        run(new BuyResourcePacket(POS, "minecraft:emerald", 1), player); // the currency
+        run(new BuyResourcePacket(POS, "minecraft:bread", 0), player);
+        run(new BuyResourcePacket(POS, "minecraft:bread", BuyResourcePacket.MAX_COUNT + 1), player);
+
+        assertEquals(10, town.getResourceCount("food"));
+        assertEquals(10, town.getResourceCount("money"));
+        assertEquals(3, player.getInventory().countItem(Items.EMERALD));
+        assertEquals(0, player.getInventory().countItem(Items.BREAD));
+        assertEquals(0, TradeLimitSavedData.allowance(level, player.getUUID()).used());
+    }
+
+    @Test
+    void aPurchaseNeedsAnOpenTradeMenu() {
+        town.addResource("food", 10);
+        BareWorld.BarePlayer player = trader(10);
+        BareWorld.setField(Player.class, player, "containerMenu", new TownInterfaceMenu(1, player.getInventory(), POS));
+
+        run(new BuyResourcePacket(POS, "minecraft:bread", 1), player);
+
+        assertEquals(10, town.getResourceCount("food"));
+        assertEquals(10, player.getInventory().countItem(Items.EMERALD));
+    }
+
+    @Test
+    void salesAndPurchasesShareOneDailyLimitThatResetsNextDay() {
+        int saved = EconomyConfig.get().tradingDailyLimitPerPlayer;
+        EconomyConfig.get().tradingDailyLimitPerPlayer = 2;
+        try {
+            town.addResource("food", 50);
+            town.addResource("money", 50);
+            GlobalMarket.get().setPrice("food", 1f);
+            BareWorld.BarePlayer player = trader(10);
+            TradeMenu menu = (TradeMenu) player.containerMenu;
+
+            run(new BuyResourcePacket(POS, "minecraft:bread", 1), player);
+            menu.getInputSlot().set(new ItemStack(Items.BREAD, 4));
+            run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 2), TradeMenu.SLOT_INPUT), player);
+            player.messages.clear();
+            run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 2), TradeMenu.SLOT_INPUT), player);
+            run(new BuyResourcePacket(POS, "minecraft:bread", 1), player);
+
+            assertEquals(51, town.getResourceCount("food"));
+            assertEquals(2, menu.getInputSlot().getItem().getCount());
+            assertEquals(List.of("You have reached today's trade limit.", "You have reached today's trade limit."),
+                    player.messages);
+
+            level.gameTime += TradeLimitLedger.TICKS_PER_DAY;
+            run(new BuyResourcePacket(POS, "minecraft:bread", 1), player);
+            assertEquals(50, town.getResourceCount("food"));
+        } finally {
+            EconomyConfig.get().tradingDailyLimitPerPlayer = saved;
+        }
+    }
+
+    @Test
+    void aSaleThatWouldPayNothingTakesNothing() {
+        BareWorld.BarePlayer player = trader(0); // the town has no money
+        TradeMenu menu = (TradeMenu) player.containerMenu;
+        menu.getInputSlot().set(new ItemStack(Items.BREAD, 5));
+
+        run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 5), TradeMenu.SLOT_INPUT), player);
+
+        assertEquals(5, menu.getInputSlot().getItem().getCount());
+        assertEquals(0, town.getResourceCount("food"));
+        assertEquals(0, TradeLimitSavedData.allowance(level, player.getUUID()).used());
     }
 
     @Test

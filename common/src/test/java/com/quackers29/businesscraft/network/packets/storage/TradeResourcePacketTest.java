@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network.packets.storage;
 
+import com.quackers29.businesscraft.economy.TradePricing;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.Slot;
@@ -64,13 +65,13 @@ class TradeResourcePacketTest {
 
     @Test
     void paymentIsCappedAndNeverOverflows() {
-        assertEquals(7, TradeResourcePacket.computePayment(10, 2.0f, 7, 100));
-        assertEquals(5, TradeResourcePacket.computePayment(10, 2.0f, 100, 5));
-        assertEquals(100, TradeResourcePacket.computePayment(64, 1.0e30f, Long.MAX_VALUE, 100));
-        assertEquals(0, TradeResourcePacket.computePayment(64, Float.POSITIVE_INFINITY, 100, 100));
-        assertEquals(0, TradeResourcePacket.computePayment(64, Float.NaN, 100, 100));
-        assertEquals(0, TradeResourcePacket.computePayment(64, -1.0f, 100, 100));
-        assertEquals(0, TradeResourcePacket.computePayment(1, 0.5f, 100, 100));
+        assertEquals(7, TradePricing.saleValue(10, 2.0f, 7, 100));
+        assertEquals(5, TradePricing.saleValue(10, 2.0f, 100, 5));
+        assertEquals(100, TradePricing.saleValue(64, 1.0e30f, Long.MAX_VALUE, 100));
+        assertEquals(0, TradePricing.saleValue(64, Float.POSITIVE_INFINITY, 100, 100));
+        assertEquals(0, TradePricing.saleValue(64, Float.NaN, 100, 100));
+        assertEquals(0, TradePricing.saleValue(64, -1.0f, 100, 100));
+        assertEquals(0, TradePricing.saleValue(1, 0.5f, 100, 100));
     }
 
     @Test

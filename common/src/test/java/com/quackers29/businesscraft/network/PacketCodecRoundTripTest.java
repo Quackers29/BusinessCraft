@@ -28,6 +28,7 @@ import com.quackers29.businesscraft.network.packets.storage.BufferStoragePacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardClaimPacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardRequestPacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponsePacket;
+import com.quackers29.businesscraft.network.packets.storage.BuyResourcePacket;
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import com.quackers29.businesscraft.network.packets.town.SetTownNamePacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
@@ -142,7 +143,7 @@ class PacketCodecRoundTripTest {
 
     @Test
     void allPacketIdsAndTypesAreUniqueAndLookupMatches() {
-        assertEquals(47, CommonPackets.ALL.size(), "Expected all 47 concrete packets in CommonPackets.ALL");
+        assertEquals(48, CommonPackets.ALL.size(), "Expected all 48 concrete packets in CommonPackets.ALL");
         Set<ResourceLocation> ids = new HashSet<>();
         Set<Class<?>> types = new HashSet<>();
 
@@ -425,6 +426,14 @@ class PacketCodecRoundTripTest {
         addSample(m, OpenPaymentBoardPacket.class,
                 () -> new OpenPaymentBoardPacket(POS_A),
                 (a, b) -> assertEquals(a.getPos(), b.getPos()));
+
+        addSample(m, BuyResourcePacket.class,
+                () -> new BuyResourcePacket(POS_A, "minecraft:wheat", 16),
+                (a, b) -> {
+                    assertEquals(a.getPos(), b.getPos());
+                    assertEquals(a.getItemId(), b.getItemId());
+                    assertEquals(a.getCount(), b.getCount());
+                });
 
         addSample(m, OpenTradeMenuPacket.class,
                 () -> new OpenTradeMenuPacket(POS_A),
@@ -755,7 +764,11 @@ class PacketCodecRoundTripTest {
                             true, true, "Available", "Click to trade");
                     var vm = new TradingViewModel(Map.of("food", info),
                             Map.of("minecraft:bread", new TradingViewModel.ItemQuote("food", 1.5f)),
-                            "Emeralds", "Just now");
+                            "Emeralds", "Just now",
+                            new TradingViewModel.Desk("Oakville", "minecraft:emerald", 40, 1.0f,
+                                    List.of(new TradingViewModel.BuyOffer("minecraft:bread", "Bread", 1.5f, 100,
+                                            "1.5"))),
+                            TradingViewModel.Allowance.of(20, 3));
                     return new TradingViewModelSyncPacket(vm);
                 },
                 (a, b) -> {
@@ -765,6 +778,8 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getLastUpdatedText(), vb.getLastUpdatedText());
                     assertEquals(va.getResourceInfo(), vb.getResourceInfo());
                     assertEquals(va.getItemQuotes(), vb.getItemQuotes());
+                    assertEquals(va.getDesk(), vb.getDesk());
+                    assertEquals(va.getAllowance(), vb.getAllowance());
                 });
 
         addSample(m, ContractListSyncPacket.class,

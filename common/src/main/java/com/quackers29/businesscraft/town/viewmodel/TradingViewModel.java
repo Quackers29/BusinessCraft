@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -20,12 +21,32 @@ public class TradingViewModel {
     private final String currencyName;
     private final String lastUpdatedText;
 
+    private final Desk desk;
+
+    // The receiving player's daily trade limit
+    private final Allowance allowance;
+
     public TradingViewModel(Map<String, TradingResourceInfo> resourceInfo, Map<String, ItemQuote> itemQuotes,
-            String currencyName, String lastUpdatedText) {
+            String currencyName, String lastUpdatedText, Desk desk, Allowance allowance) {
+        this.desk = desk;
+        this.allowance = allowance;
         this.resourceInfo = resourceInfo;
         this.itemQuotes = itemQuotes;
         this.currencyName = currencyName;
         this.lastUpdatedText = lastUpdatedText;
+    }
+
+    public Desk getDesk() {
+        return desk;
+    }
+
+    public Allowance getAllowance() {
+        return allowance;
+    }
+
+    /** This model with one player's daily limit filled in. */
+    public TradingViewModel withAllowance(Allowance value) {
+        return new TradingViewModel(resourceInfo, itemQuotes, currencyName, lastUpdatedText, desk, value);
     }
 
     public Map<String, TradingResourceInfo> getResourceInfo() {
@@ -47,6 +68,39 @@ public class TradingViewModel {
 
     public String getLastUpdatedText() {
         return lastUpdatedText;
+    }
+
+    /**
+     * The town's side of the trade screen.
+     *
+     * @param currencyItemId   item trades are paid in
+     * @param salePayoutCap    most currency the town pays for one sale right now
+     * @param unquotedPrice    what one item without a quote sells for
+     * @param offers           what the town sells, sorted by name
+     */
+    public record Desk(String townName, String currencyItemId, int salePayoutCap, float unquotedPrice,
+            List<BuyOffer> offers) {
+        public static final Desk EMPTY = new Desk("", "minecraft:emerald", 0, 0f, List.of());
+    }
+
+    /** One item the town sells from stock, at the global market price. */
+    public record BuyOffer(String itemId, String displayName, float pricePerItem, int available, String priceDisplay) {
+    }
+
+    /** A player's manual trades today. A {@code limit} of 0 means no limit. */
+    public record Allowance(int limit, int used, String text) {
+        public static final Allowance UNLIMITED = of(0, 0);
+
+        public static Allowance of(int limit, int used) {
+            if (limit <= 0) {
+                return new Allowance(0, used, "No daily limit");
+            }
+            return new Allowance(limit, used, "Trades left today: " + Math.max(0, limit - used) + "/" + limit);
+        }
+
+        public boolean exhausted() {
+            return limit > 0 && used >= limit;
+        }
     }
 
     /**

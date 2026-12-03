@@ -19,6 +19,7 @@ import com.quackers29.businesscraft.network.packets.platform.SetPlatformDestinat
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformDestinationPacket;
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformEnabledPacket;
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformPathCreationModePacket;
+import com.quackers29.businesscraft.network.packets.storage.BuyResourcePacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferStoragePacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardClaimPacket;
@@ -115,6 +116,9 @@ public final class CommonPackets {
             c2s("trade_resource", TradeResourcePacket.class,
                     TradeResourcePacket::encode, TradeResourcePacket::decode,
                     TradeResourcePacket::handle),
+            c2s("buy_resource", BuyResourcePacket.class,
+                    BuyResourcePacket::encode, BuyResourcePacket::decode,
+                    BuyResourcePacket::handle),
             c2s("payment_board_request", PaymentBoardRequestPacket.class,
                     PaymentBoardRequestPacket::encode, PaymentBoardRequestPacket::decode,
                     PaymentBoardRequestPacket::handle),

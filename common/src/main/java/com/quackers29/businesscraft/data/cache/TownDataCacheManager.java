@@ -67,6 +67,11 @@ public class TownDataCacheManager {
         }
     }
 
+    /** Forgets the last trading view-model, which may describe another town. */
+    public static void clearTradingViewModel() {
+        globalTradingViewModel = null;
+    }
+
     /**
      * Updates the global trading view-model.
      * Called by TradingViewModelSyncPacket.

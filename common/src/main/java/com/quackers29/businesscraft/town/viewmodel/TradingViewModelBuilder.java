@@ -3,11 +3,16 @@ package com.quackers29.businesscraft.town.viewmodel;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.economy.GlobalMarket;
+import com.quackers29.businesscraft.economy.ReferencePrices;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import java.text.DecimalFormat;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -19,12 +24,15 @@ public class TradingViewModelBuilder {
 
     private static final ThreadLocal<DecimalFormat> PRICE_FORMAT =
             ThreadLocal.withInitial(() -> new DecimalFormat("#,##0.##"));
+    private static final ThreadLocal<DecimalFormat> OFFER_PRICE_FORMAT =
+            ThreadLocal.withInitial(() -> new DecimalFormat("#,##0.###"));
     private static final ThreadLocal<DecimalFormat> STOCK_FORMAT =
             ThreadLocal.withInitial(() -> new DecimalFormat("#,##0"));
 
     public static TradingViewModel build(Town town) {
         if (town == null) {
-            return new TradingViewModel(Map.of(), Map.of(), "Unknown", "No Town Data");
+            return new TradingViewModel(Map.of(), Map.of(), "Unknown", "No Town Data",
+                    TradingViewModel.Desk.EMPTY, TradingViewModel.Allowance.UNLIMITED);
         }
 
         Map<String, TradingViewModel.TradingResourceInfo> infoMap = new HashMap<>();
@@ -52,7 +60,7 @@ public class TradingViewModelBuilder {
             float stock = stockService.getStock(id);
             float cap = stockService.getStorageCap(id);
             // Use GlobalMarket price instead of static base value
-            float price = com.quackers29.businesscraft.economy.GlobalMarket.get().getPrice(id);
+            float price = GlobalMarket.get().getPrice(id);
 
             String displayName = type.getId();
             if (McIds.exists(type.getCanonicalItemId())) {
@@ -72,26 +80,59 @@ public class TradingViewModelBuilder {
 
             float stock = entry.getValue();
             float cap = stockService.getStorageCap(id);
-            float price = com.quackers29.businesscraft.economy.GlobalMarket.get().getPrice(id);
+            float price = GlobalMarket.get().getPrice(id);
             ResourceId item = TownStockService.itemIdFor(id);
             String displayName = item == null ? id : McIds.displayName(item);
 
             addResourceInfo(infoMap, id, displayName, stock, cap, price, currencyName, town, currencyItem);
         }
 
-        return new TradingViewModel(infoMap, quoteItems(infoMap), currencyName,
-                "Updated: " + java.time.LocalTime.now().toString());
+        float currencyValue = TownStockService.unitValue(currencyItem);
+        long townFunds = (long) (town.getResourceCount(currencyId) / (double) currencyValue);
+        TradingViewModel.Desk desk = new TradingViewModel.Desk(town.getName(), currencyItem.toString(),
+                (int) Math.max(0, Math.min(townFunds, EconomyConfig.get().tradingMaxPaymentPerTrade)),
+                ReferencePrices.unknownPrice(), buyOffers(town, infoMap, currencyId));
+
+        return new TradingViewModel(infoMap, quoteItems(infoMap, currencyId), currencyName,
+                "Updated: " + java.time.LocalTime.now().toString(), desk, TradingViewModel.Allowance.UNLIMITED);
     }
 
-    /** Every item that stocks a listed resource, priced as a sale of it is settled. */
+    /** What the town can sell: each stocked resource as its canonical item. */
+    private static List<TradingViewModel.BuyOffer> buyOffers(Town town,
+            Map<String, TradingViewModel.TradingResourceInfo> listed, String currencyId) {
+        List<TradingViewModel.BuyOffer> offers = new ArrayList<>();
+        for (TradingViewModel.TradingResourceInfo info : listed.values()) {
+            ResourceId item = TownStockService.itemIdFor(info.resourceId());
+            if (item == null || info.resourceId().equals(currencyId)
+                    || !info.resourceId().equals(TownStockService.idFor(item))) {
+                continue;
+            }
+            float unitValue = TownStockService.unitValue(item);
+            int available = (int) Math.min(Integer.MAX_VALUE,
+                    town.getResourceCount(info.resourceId()) / (double) unitValue + 1.0e-4);
+            if (available <= 0) {
+                continue;
+            }
+            float price = info.pricePerUnit() * unitValue;
+            offers.add(new TradingViewModel.BuyOffer(item.toString(), McIds.displayName(item), price, available,
+                    OFFER_PRICE_FORMAT.get().format(price)));
+        }
+        offers.sort(Comparator.comparing(TradingViewModel.BuyOffer::displayName)
+                .thenComparing(TradingViewModel.BuyOffer::itemId));
+        return offers;
+    }
+
+    /** Every item that stocks a listed or market-priced resource, priced as a sale of it is settled. */
     private static Map<String, TradingViewModel.ItemQuote> quoteItems(
-            Map<String, TradingViewModel.TradingResourceInfo> listed) {
+            Map<String, TradingViewModel.TradingResourceInfo> listed, String currencyId) {
         java.util.Set<ResourceId> items = new java.util.HashSet<>();
         for (ResourceType type : ResourceRegistry.getAll()) {
             items.add(type.getCanonicalItemId());
             items.addAll(type.getEquivalents().keySet());
         }
-        for (String id : listed.keySet()) {
+        java.util.Set<String> priced = new java.util.HashSet<>(listed.keySet());
+        priced.addAll(GlobalMarket.get().getPrices().keySet());
+        for (String id : priced) {
             ResourceId item = TownStockService.itemIdFor(id);
             if (item != null) {
                 items.add(item);
@@ -101,10 +142,9 @@ public class TradingViewModelBuilder {
         Map<String, TradingViewModel.ItemQuote> quotes = new HashMap<>();
         for (ResourceId item : items) {
             String id = TownStockService.idFor(item);
-            TradingViewModel.TradingResourceInfo info = id == null ? null : listed.get(id);
-            if (info != null) {
-                quotes.put(item.toString(),
-                        new TradingViewModel.ItemQuote(id, info.pricePerUnit() * TownStockService.unitValue(item)));
+            if (id != null && !id.equals(currencyId) && priced.contains(id)) {
+                quotes.put(item.toString(), new TradingViewModel.ItemQuote(id,
+                        GlobalMarket.get().getPrice(id) * TownStockService.unitValue(item)));
             }
         }
         return quotes;

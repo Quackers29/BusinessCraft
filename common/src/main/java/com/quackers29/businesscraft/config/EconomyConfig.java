@@ -36,6 +36,7 @@ public final class EconomyConfig implements ConfigDomain {
     public boolean milestonesEnabled = true;
     public boolean tradingEnabled = false;
     public int tradingMaxPaymentPerTrade = 2304;
+    public int tradingDailyLimitPerPlayer = 20;
     public int paymentBoardMaxRewards = 100;
     public int paymentRewardExpiryDays = 7;
     public int paymentExpiredPurgeDays = 30;
@@ -56,6 +57,7 @@ public final class EconomyConfig implements ConfigDomain {
         milestonesEnabled = in.bool("milestones.enabled", milestonesEnabled);
         tradingEnabled = in.bool("trading.enabled", tradingEnabled);
         tradingMaxPaymentPerTrade = in.positiveInt("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade);
+        tradingDailyLimitPerPlayer = in.nonNegativeInt("trading.dailyLimitPerPlayer", tradingDailyLimitPerPlayer);
         paymentBoardMaxRewards = in.positiveInt("payment.maxRewards", paymentBoardMaxRewards);
         paymentRewardExpiryDays = in.positiveInt("payment.rewardExpiryDays", paymentRewardExpiryDays);
         paymentExpiredPurgeDays = in.positiveInt("payment.expiredPurgeDays", paymentExpiredPurgeDays);
@@ -88,6 +90,8 @@ public final class EconomyConfig implements ConfigDomain {
                 " Enable trading system");
         out.set("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade,
                 " Most currency items a town pays for a single manual trade. Overflow past the output slot goes to the player's inventory");
+        out.set("trading.dailyLimitPerPlayer", tradingDailyLimitPerPlayer,
+                " Manual trades (each buy or sale) one player may make per in-game day, across all towns. 0 = no limit");
         out.set("payment.maxRewards", paymentBoardMaxRewards,
                 " Rewards a town payment board keeps; the oldest are dropped beyond this.");
         out.set("payment.rewardExpiryDays", paymentRewardExpiryDays,

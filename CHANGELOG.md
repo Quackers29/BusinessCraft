@@ -6,6 +6,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Trade screen: buy and sell with daily limits (master plan MA.15, part 2; U1=B)
+
+Trading stays off by default (`trading.enabled = false`).
+
+#### Added
+- Players can buy from a town's stock at the global market price, paying with emeralds (or `economy.currencyItem`) from their inventory.
+- `trading.dailyLimitPerPlayer` (default 20, 0 = no limit): sales plus purchases per player per in-game day, enforced and saved by the server.
+
+#### Changed
+- The trade screen is rebuilt with a sell side, a buy list, server-sent prices and the trades left today, using the shared UI colours.
+- A sale that would pay nothing is refused instead of taking the items. The currency item itself cannot be sold.
+
 ### Town screen code collapsed onto one pattern (master plan MA.15, part 1)
 
 No gameplay or visual changes intended.

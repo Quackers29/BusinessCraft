@@ -10,6 +10,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.FriendlyByteBuf;
+import com.quackers29.businesscraft.network.packets.storage.BuyResourcePacket;
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import net.minecraft.core.BlockPos;
 
@@ -32,10 +33,13 @@ public class TradeMenu extends AbstractContainerMenu implements TownViewMenu {
     private final Level level;
     
     // Slot positions
-    public static final int SLOT_INPUT_X = 44;
-    public static final int SLOT_INPUT_Y = 36;
-    public static final int SLOT_OUTPUT_X = 116;
-    public static final int SLOT_OUTPUT_Y = 36;
+    public static final int SLOT_INPUT_X = 26;
+    public static final int SLOT_INPUT_Y = 40;
+    public static final int SLOT_OUTPUT_X = 134;
+    public static final int SLOT_OUTPUT_Y = 40;
+    public static final int INVENTORY_X = 8;
+    public static final int INVENTORY_Y = 108;
+    public static final int HOTBAR_Y = 166;
     
     // Constructor for client-side creation
     public TradeMenu(int containerId, Inventory playerInventory) {
@@ -78,13 +82,13 @@ public class TradeMenu extends AbstractContainerMenu implements TownViewMenu {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 
-                        8 + col * 18, 84 + row * 18));
+                        INVENTORY_X + col * 18, INVENTORY_Y + row * 18));
             }
         }
         
         // Add slots for player hotbar (1 row of 9)
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, 8 + col * 18, 142));
+            this.addSlot(new Slot(playerInventory, col, INVENTORY_X + col * 18, HOTBAR_Y));
         }
     }
     
@@ -173,6 +177,11 @@ public class TradeMenu extends AbstractContainerMenu implements TownViewMenu {
         PlatformAccess.getNetworkMessages().sendToServer(
                 new TradeResourcePacket(townBlockPos, stack.copy(), SLOT_INPUT));
         return true;
+    }
+
+    /** Client side: asks the server to sell this player {@code count} of an item from town stock. */
+    public void requestPurchase(String itemId, int count) {
+        PlatformAccess.getNetworkMessages().sendToServer(new BuyResourcePacket(townBlockPos, itemId, count));
     }
 
     public Slot getInputSlot() {
