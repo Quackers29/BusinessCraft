@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.config.PlatformConfig;
 import com.quackers29.businesscraft.mc.McCoords;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.PlatformInterfaceBlock;
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformLamp;
 import com.quackers29.businesscraft.platform.PlatformPlacement;

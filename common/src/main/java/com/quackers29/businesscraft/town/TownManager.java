@@ -14,10 +14,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import java.util.HashMap;
+
 import com.quackers29.businesscraft.town.service.TownBoundaryService;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.core.Holder;
+
 import com.quackers29.businesscraft.town.data.PlatformTouristService;
 import com.quackers29.businesscraft.town.data.TouristDestinationLearning;
 import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
@@ -199,7 +201,7 @@ public class TownManager {
         savedData.putTown(town);
         com.quackers29.businesscraft.world.BiomeRegistry.BiomeKit kit = null;
         if (level != null) {
-            com.quackers29.businesscraft.debug.production.ProductionEventContext.setGameTick(level.getGameTime());
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().setGameTick(level.getGameTime());
             // Read the block biome before town_created, so the row is not the Town default.
             String biomeIdString = level.getBiome(pos).unwrapKey().map(k -> k.location().toString())
                     .orElse("minecraft:plains");
@@ -216,7 +218,7 @@ public class TownManager {
                 town.setBiomeVariant(kit.variantName);
             }
         }
-        com.quackers29.businesscraft.debug.production.ProductionEvents.townCreated(town);
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().townCreated(town);
         if (kit != null) {
             applyBiomeKit(town, kit);
         }
@@ -389,7 +391,7 @@ public class TownManager {
             return;
         }
         if (level != null) {
-            com.quackers29.businesscraft.debug.production.ProductionEventContext.setGameTick(level.getGameTime());
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().setGameTick(level.getGameTime());
         }
         for (Town town : savedData.getTowns().values()) {
             town.tick();

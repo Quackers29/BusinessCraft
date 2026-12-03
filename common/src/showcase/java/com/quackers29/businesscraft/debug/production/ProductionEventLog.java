@@ -25,10 +25,14 @@ import java.util.TreeMap;
 
 /**
  * Writes one CSV per run and a per-town summary when the run ends.
- * Registered as the single {@link ProductionEventListener} while the toggle is on.
+ * Registered as the single {@link ProductionEventListener} while {@link #ENABLED_PROPERTY} is true.
  */
 public final class ProductionEventLog implements ProductionEventListener {
     private static final Logger LOGGER = LoggerFactory.getLogger(ProductionEventLog.class);
+    /** Set to {@code true} for one process to write the event CSV. */
+    public static final String ENABLED_PROPERTY = "businesscraft.debug.productionEventLog";
+    /** Directory for the CSV. Unset or empty uses {@code <server run dir>/businesscraft-debug}. */
+    public static final String DIRECTORY_PROPERTY = "businesscraft.debug.productionEventLogDir";
     public static final List<String> COLUMNS = List.of(
             "real_time", "game_tick", "town_name", "town_id", "event_type",
             "subject_id", "amount", "details", "stock");
@@ -80,8 +84,8 @@ public final class ProductionEventLog implements ProductionEventListener {
     }
 
     /**
-     * Opens the log for a dedicated or integrated server. Does nothing when the
-     * toml toggle (and any run override) is off.
+     * Opens the log for a dedicated or integrated server. Does nothing unless
+     * {@link #ENABLED_PROPERTY} is true.
      */
     public static void onServerStarted(Path runDirectory) {
         if (!ProductionConfig.get().eventLog || isOpen()) {

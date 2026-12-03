@@ -18,7 +18,6 @@ public final class ConfigReader {
     private final Function<String, Object> source;
 
     private final List<String> problems = new ArrayList<>();
-
     public ConfigReader(Function<String, Object> source) {
         this.source = source;
     }
@@ -27,7 +26,6 @@ public final class ConfigReader {
     public List<String> problems() {
         return List.copyOf(problems);
     }
-
     public boolean bool(String key, boolean fallback) {
         Object raw = source.apply(key);
         if (raw == null) {

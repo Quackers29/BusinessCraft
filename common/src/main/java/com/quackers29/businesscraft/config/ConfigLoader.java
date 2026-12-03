@@ -179,6 +179,61 @@ public class ConfigLoader {
         return value;
     }
 
+    public static void saveConfig() {
+        try {
+            Path configFile = configFile();
+            try (CommentedFileConfig config = open(configFile)) {
+                DomainConfigs.save((key, value, comment) -> {
+                    config.set(key, toToml(config, value));
+                    config.setComment(key, comment);
+                });
+                config.save();
+            }
+            LOGGER.info("Saved BusinessCraft configuration to {}", configFile);
+        } catch (Exception e) {
+            LOGGER.error("Failed to save config: {}", e.getMessage(), e);
+        }
+    }
+
+    private static Path configFile() throws IOException {
+        Path configDir = com.quackers29.businesscraft.api.PlatformAccess.platform.getConfigDirectory();
+        if (!Files.exists(configDir)) {
+            Files.createDirectories(configDir);
+        }
+        return configDir.resolve(CONFIG_FILE_NAME);
+    }
+
+    private static CommentedFileConfig open(Path file) {
+        return CommentedFileConfig.builder(file)
+                .preserveInsertionOrder()
+                .build();
+    }
+
+    /** NightConfig tables become plain maps, so the domain holders never see the TOML library. */
+    private static Object plain(Object value) {
+        if (value instanceof UnmodifiableConfig table) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            table.valueMap().forEach((key, entry) -> map.put(key, plain(entry)));
+            return map;
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().map(ConfigLoader::plain).toList();
+        }
+        return value;
+    }
+
+    private static Object toToml(CommentedConfig parent, Object value) {
+        if (value instanceof Map<?, ?> map) {
+            CommentedConfig table = parent.createSubConfig();
+            map.forEach((key, entry) -> table.set(String.valueOf(key), toToml(table, entry)));
+            return table;
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().map(entry -> toToml(parent, entry)).toList();
+        }
+        return value;
+    }
+
     /**
      * System properties set for one process (the showcase launcher) win over the toml file
      * and are not written back, so the next run stays at the file's values.

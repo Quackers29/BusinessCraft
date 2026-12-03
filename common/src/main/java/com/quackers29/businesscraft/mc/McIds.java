@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.mc;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.economy.ResourceType;
+import com.quackers29.businesscraft.util.BCIds;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
@@ -37,7 +38,7 @@ public final class McIds {
     }
 
     public static ResourceLocation location(ResourceId id) {
-        return id == null ? null : new ResourceLocation(id.namespace(), id.path());
+        return id == null ? null : BCIds.of(id.namespace(), id.path());
     }
 
     /** The registered item, or null when the id is null or unknown. */

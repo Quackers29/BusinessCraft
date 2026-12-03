@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.command;
 
 import com.quackers29.businesscraft.config.NetworkConfig;
+
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 import com.quackers29.businesscraft.testutil.McBootstrap;

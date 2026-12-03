@@ -19,6 +19,36 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Fixed
 - An unreadable `businesscraft.toml` no longer stops the CSV files from loading.
 
+### Config split by domain and pruned (master plan MA.6, part 2; K1)
+
+#### Changed
+- Internal: settings live in nine plain-Java domain holders (`GeneralConfig`, `PlatformConfig`, `TouristConfig`, `EconomyConfig`, `ContractConfig`, `ProductionConfig`, `ResearchConfig`, `NetworkConfig`, `VisualizationConfig`); `ConfigLoader` is only the TOML adapter.
+- `businesscraft.toml` now lists 72 settings a server owner or player would change (was 135). Defaults are unchanged. Nothing is migrated.
+- A reload publishes all settings together: a key deleted from the file returns to its default, a wrongly typed value falls back with a warning, and an unreadable file keeps the current settings.
+
+#### Removed
+- 63 internal or unused keys, now fixed at their former defaults (full list with values in `vault/Config/Config Overview.md`): `general.configReloadDebounceMillis`, `general.maxVisitHistory`, `platforms.radiusStep`, `platforms.radiusStepFast`, `platforms.inactiveNoticeRadius`, `platforms.screenRefreshTicks`, `vehicles.minecartStopThreshold`, `vehicles.positionRetentionSeconds`, `vehicles.maxTrackedVehicles`, `tourists.arrivalDwellTicks`, `tourists.arrivalStillThreshold`, `tourists.autoPruneFloor`, `tourists.autoMaxLearnedTowns`, `tourists.autoMinScoreForLearning`, `tourists.autoExpiryPenalty`, `tourists.autoFadeTripMultiplier`, `tourists.autoRideOnDistanceBonusScale`, `tourists.autoRideOnDistanceReferenceBlocks`, `tourists.autoRideOnSkipPenalty`, `tourists.autoRideOnMaxStayChance`, `tourists.autoPassReachWeight`, `tourists.visitBufferTimeoutMillis`, `tourists.spawnAttempts`, `tourists.movementThreshold`, `tourists.positionUpdateTicks`, `tourists.stationaryThreshold`, `tourists.speedThreshold`, `tourists.speedReactionCooldownTicks`, `economy.marketMinPrice`, `economy.estimatedPricePerEffort`, `contracts.courierPickupMargin`, `contracts.pageSize`, `contracts.historyLimit`, `contracts.maxStoredHistory`, `contracts.visibleBids`, `contracts.checkIntervalTicks`, `contracts.minBidIncrement`, `contracts.minBidIncrementShare`, `contracts.maxQuantity`, `contracts.minUnitPrice`, `contracts.maxUnitPrice`, `player.playerTracking`, `player.boundaryMessageCooldownMillis`, `player.trackingIntervalTicks`, `player.minMoveDistance`, `visualization.maxActive`, `visualization.boundarySyncIntervalMillis`, `visualization.townSearchRadius`, `research.wantsIntervalTicks`, `research.aiCheckIntervalTicks`, `jade.maxLearnedRoutesInTooltip`, `debug.overlayRefreshTicks`, `debug.overlayScrollStep`, `network.maxTownNameLength`, `network.maxPlatformNameLength`, `network.maxPacketStringLength`, `network.maxContractPageSize`, `network.maxContractPageIndex`, `network.maxStorageSlotIndex`, `network.maxItemTransferCount`, `network.slotSyncIntervalTicks`, `network.maxBidAmount`, `network.townInterfaceSyncRadius`.
+
+### Domain model decoupled from Minecraft (master plan MA.6, part 1)
+
+#### Changed
+- Internal: new pure-Java `ResourceId` and `BlockCoord` value types. The `town`, `economy`, `contract` and `production` packages no longer use Minecraft's `Item`/`Items`; platforms store `BlockCoord` positions.
+- Internal: town, contract, market and platform NBT code moved into `data/codec` (`TownCodec`, `ContractCodec`, `MarketCodec`, `PlatformCodec`). The saved keys are unchanged.
+
+#### Removed
+- Loading of the old `unlockedNodes` upgrade list and of learned routes without a `LastTick`.
+
+### Coarse production and research cadence (master plan MA.17)
+
+#### Changed
+- Recipes, tourist generation and research advance once every 20 ticks, crediting the whole second at once. Rates are unchanged; a cycle now finishes on a whole second, so a modified cycle time can run up to a second longer, and no recipe completes more than once a second.
+- An idle town picks its next research on the same cadence, so `research.aiCheckIntervalTicks` is effectively rounded up to a multiple of 20.
+- A `surplus:` recipe condition is worked out once per resource per step and shared by every recipe in that step.
+- Goods a town has won at auction count as in transit until they are delivered, including the moment between a courier window expiring and the snail mail fallback.
+
+#### Internal
+- `ContractBoard` keeps running in-transit totals per town and resource instead of scanning every contract on each lookup; `PassMemo` is gone.
+
 ### Tourist trades in config (master plan M2.21)
 
 #### Changed
@@ -27,6 +57,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Added
 - Validation for `tourist_trades.csv`: unknown items, bad counts or levels, unknown list names, clashing rows and lists over 31 rows are reported, and the affected tourists fall back to their type's deals or the ticket alone.
+### Town stock by resource id (master plan MA.7, MA.8)
+
+#### Changed
+- Town stock, auction escrow and wants are kept by `items.csv` resource id instead of by item, so equivalent items share one balance. Existing town saves are not converted (pre-alpha): start a new world.
+- Items deposited in the Town Centre slot or sold to a town count at their resource unit value (iron block 9, nugget a ninth, foods by saturation), and manual sales are paid on that value. Fractions are kept until they make a whole unit.
+- Towns no longer bid on an auction whose lot would not fit their storage cap with held, escrowed and incoming stock.
+- A fractional upgrade cost is rounded up instead of truncated to free.
+
+#### Fixed
+- Auctioning spruce logs (or any non-canonical equivalent) no longer strands them in escrow or settles against oak logs, and such stock now counts towards recipes, upgrades and trading.
+- Iron nuggets are worth exactly a ninth of an ingot (was 0.11).
+- The resource list names storage upgrades that raise one resource's cap.
+
+#### Removed
+- The `trading.restockRate` and `trading.defaultMaxStock` settings and the unused virtual trading stock they drove.
+- Internal: `TownTradingComponent`, replaced by `TownStockService`.
 
 ### Typed CSV config (master plan M2.1, M2.2)
 
@@ -48,24 +94,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Planks other than oak now count as planks.
 - Town creation no longer crashes when every applicable biome kit has weight 0.
 
-### Config split by domain and pruned (master plan MA.6, part 2; K1)
-
-#### Changed
-- Internal: settings live in nine plain-Java domain holders (`GeneralConfig`, `PlatformConfig`, `TouristConfig`, `EconomyConfig`, `ContractConfig`, `ProductionConfig`, `ResearchConfig`, `NetworkConfig`, `VisualizationConfig`); `ConfigLoader` is only the TOML adapter.
-- `businesscraft.toml` now lists 72 settings a server owner or player would change (was 135). Defaults are unchanged. Nothing is migrated.
-- A reload publishes all settings together: a key deleted from the file returns to its default, a wrongly typed value falls back with a warning, and an unreadable file keeps the current settings.
-
-#### Removed
-- 63 internal or unused keys, now fixed at their former defaults (full list with values in `vault/Config/Config Overview.md`): `general.configReloadDebounceMillis`, `general.maxVisitHistory`, `platforms.radiusStep`, `platforms.radiusStepFast`, `platforms.inactiveNoticeRadius`, `platforms.screenRefreshTicks`, `vehicles.minecartStopThreshold`, `vehicles.positionRetentionSeconds`, `vehicles.maxTrackedVehicles`, `tourists.arrivalDwellTicks`, `tourists.arrivalStillThreshold`, `tourists.autoPruneFloor`, `tourists.autoMaxLearnedTowns`, `tourists.autoMinScoreForLearning`, `tourists.autoExpiryPenalty`, `tourists.autoFadeTripMultiplier`, `tourists.autoRideOnDistanceBonusScale`, `tourists.autoRideOnDistanceReferenceBlocks`, `tourists.autoRideOnSkipPenalty`, `tourists.autoRideOnMaxStayChance`, `tourists.autoPassReachWeight`, `tourists.visitBufferTimeoutMillis`, `tourists.spawnAttempts`, `tourists.movementThreshold`, `tourists.positionUpdateTicks`, `tourists.stationaryThreshold`, `tourists.speedThreshold`, `tourists.speedReactionCooldownTicks`, `economy.marketMinPrice`, `economy.estimatedPricePerEffort`, `contracts.courierPickupMargin`, `contracts.pageSize`, `contracts.historyLimit`, `contracts.maxStoredHistory`, `contracts.visibleBids`, `contracts.checkIntervalTicks`, `contracts.minBidIncrement`, `contracts.minBidIncrementShare`, `contracts.maxQuantity`, `contracts.minUnitPrice`, `contracts.maxUnitPrice`, `player.playerTracking`, `player.boundaryMessageCooldownMillis`, `player.trackingIntervalTicks`, `player.minMoveDistance`, `visualization.maxActive`, `visualization.boundarySyncIntervalMillis`, `visualization.townSearchRadius`, `research.wantsIntervalTicks`, `research.aiCheckIntervalTicks`, `jade.maxLearnedRoutesInTooltip`, `debug.overlayRefreshTicks`, `debug.overlayScrollStep`, `network.maxTownNameLength`, `network.maxPlatformNameLength`, `network.maxPacketStringLength`, `network.maxContractPageSize`, `network.maxContractPageIndex`, `network.maxStorageSlotIndex`, `network.maxItemTransferCount`, `network.slotSyncIntervalTicks`, `network.maxBidAmount`, `network.townInterfaceSyncRadius`.
-
-### Domain model decoupled from Minecraft (master plan MA.6, part 1)
-
-#### Changed
-- Internal: new pure-Java `ResourceId` and `BlockCoord` value types. The `town`, `economy`, `contract` and `production` packages no longer use Minecraft's `Item`/`Items`; platforms store `BlockCoord` positions.
-- Internal: town, contract, market and platform NBT code moved into `data/codec` (`TownCodec`, `ContractCodec`, `MarketCodec`, `PlatformCodec`). The saved keys are unchanged.
-
-#### Removed
-- Loading of the old `unlockedNodes` upgrade list and of learned routes without a `LastTick`.
 
 ### Town stock by resource id (master plan MA.7, MA.8)
 
@@ -108,6 +136,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - With overlapping platforms, a moving vehicle could be treated as stopped and boarded.
 - Tourist-only vehicle sounds are now muted on clients, which never received the old tags.
 
+### One UI theme and a split town map (master plan MA.14)
+
+#### Changed
+- Town screens read colours straight from `UiTheme`.
+- The town map is now `TownMapModal` (the screen and server messages) with `TownMapState` (layout, camera, selection, projection and hit tests), `TownMapRenderer` and `TownMapInputHandler`.
+- Town map labels are hidden by the selection box using its actual bounds.
+
+#### Fixed
+- Recenter on the town map also clears the selected platform, so the next click on empty map starts a drag.
+- Platform paths and the town boundary no longer risk integer overflow when clipped at very high map zoom.
+
+#### Removed
+- The `BCTheme` and `TownInterfaceTheme` wrappers.
+
 ### Tourists run from loaded platforms (master plan MA.2, MA.3)
 
 #### Changed
@@ -133,6 +175,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Removed
 - The pending learned-route queue (`PendingRouteEvents`) and the `tourists.autoMaxPendingRouteEvents` setting.
 
+### Live claim buffer and dev-only production telemetry (MA.20)
+
+#### Changed
+- The claim buffer handler used by hoppers, pipes and the Payment Board is now a live view of the town's stored buffer. The 10-tick polling copy is gone.
+- The production event log and `/bc debug production` are development tools and are no longer in release JARs. Game code reports through the no-op `ProductionTelemetry` hook; dev runs, tests, `productionSim` and `tools/showcase-play.sh --production` register the real log from the `showcase` sourceSet.
+- The log is switched on with the `-Dbusinesscraft.debug.productionEventLog=true` JVM property (directory: `-Dbusinesscraft.debug.productionEventLogDir`).
+
+#### Fixed
+- Forge: shift-clicking only part of a claim buffer stack out of the Payment Board now marks the town for saving, so the taken items cannot reappear after a restart.
+
+#### Removed
+- `SlotBasedStorage#createItemHandler` and the unused `createStorageWrapper` loader wrappers.
+- Config keys `debug.productionEventLog` and `debug.productionEventLogDir`.
+
 ### Dead sync pipelines and duplicate updates (master plan MA.9)
 
 #### Changed
@@ -145,6 +201,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Unused client caches for visit history, communal storage, personal storage and town names in `ClientSyncHelper` and `TownDataCache`.
 - The unused `ContainerDataHelper` menu-sync path.
 
+### Version shims ahead of 1.21.1 (MA.5)
+
+#### Changed
+- Common code now builds resource ids through `util/BCIds` and reads, writes, compares, saves and loads `ItemStack` NBT through `util/ItemStackTags`, so the 1.21.1 port changes two classes instead of every call site. No behaviour or save-format change. A unit test fails if a direct call reappears in `common/src/main/java`.
+
+### Loader-neutral container and render APIs (M1.3, MA.4)
+
+#### Changed
+- The Town Centre is reached by automation through its vanilla `WorldlyContainer` on both loaders. Forge attaches an item-handler capability over it; Fabric registers item storage for it. `ForgeTownInterfaceEntity` and `FabricTownInterfaceEntity` are gone; both loaders register `TownInterfaceEntity` itself (same block entity id).
+- Forge: pipes can no longer pull items back out of the Town Centre input slot from the top or sides, matching vanilla hoppers and Fabric. The claim buffer still empties from below only.
+- World outlines receive a typed `RenderHelper.WorldRenderContextRecord` (pose stack, camera, partial tick) from each loader once translucent blocks are drawn.
+
+#### Fixed
+- Fabric no longer looks up the render event's pose stack and stage by reflection (`WorldRenderContext` has no stage method).
+
+#### Removed
+- Forge `LazyOptional`/`Capability` methods on `ItemHandlerHelper`, and the unused stage-string and world-render-callback methods on `RenderHelper`.
+
 ### Dead code removal and save-dirtying fix (master plan M1.1, M1.2, MA.16)
 
 #### Changed
@@ -156,6 +230,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The unused Fabric access widener file `businesscraft.accesswidener`.
 
 ### Documentation
+- Added `docs/STEERING_QUESTIONS.md`: 52 prioritised questions for Gareth on current (to `0.9.0-beta` and `v1.0`) and future (`v2.0`, `v3.0`) development, grouped by theme, with the ones that block upcoming PRs marked. Nothing here changes game behaviour.
+- Added `docs/CSV_FORMAT_ASSESSMENT.md` (`M2.20`): compares a typed CSV format with the current cell syntax and weighs where tourist trade deals should live. It is a decision gate; no code or behaviour changes yet.
 - Recorded Gareth's verification of master-plan milestones `M1`, `M2` and `MA` in `docs/VERIFIED_MASTER_PLAN.md` (amendments to `M1.4`, `M1.9`, `M2.8`, `M2.16`, `M2.19` and `MA.15`; `M2.18` dropped). Pre-beta `MA` effort is now about 25–40.5 days.
 - Recorded Gareth's verification of master-plan milestones `M3`, `M4` and `M5` in `docs/VERIFIED_MASTER_PLAN.md` (amendments to `M3.1`, `M3.2`, `M3.4`, `M3.8` and `M5.3`; `M3.5` dropped; `M3.8` and `M5.3` need a design pass).
 

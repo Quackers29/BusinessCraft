@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.town;
 
 import com.quackers29.businesscraft.data.TownSavedData;
 import com.quackers29.businesscraft.production.ProductionRegistry;
+import com.quackers29.businesscraft.production.RepeatSpec;
 import com.quackers29.businesscraft.production.UpgradeNode;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -93,6 +94,26 @@ class TownDirtyTrackingTest {
     }
 
     @Test
+    void idleTown_ticksWithoutDirtyingTheSaveOnceSettled(@TempDir Path dir) {
+        try (ProductionTestEnv env = ProductionTestEnv.install(dir)) {
+            RegistryFields.set(UpgradeRegistry.class, "NODES", Map.of());
+            RegistryFields.set(ProductionRegistry.class, "RECIPES", Map.of());
+            for (int i = 0; i < 40; i++) {
+                town.tick();
+            }
+            int revision = town.getRevision();
+            data.setDirty(false);
+
+            for (int i = 0; i < 500; i++) {
+                town.tick();
+            }
+
+            assertFalse(data.isDirty());
+            assertEquals(revision, town.getRevision());
+        }
+    }
+
+    @Test
     void workUnitCosts_areReadAndPaidFromWorkUnits() {
         town.getUpgrades().addFlatModifier("wu_cap", 100f);
         town.addWorkUnits(40);
@@ -164,7 +185,7 @@ class TownDirtyTrackingTest {
     @Test
     void activeResearchTick_dirtiesOnlyOnTransitionsAndCoarseInterval(@TempDir Path dir) {
         try (ProductionTestEnv env = ProductionTestEnv.install(dir)) {
-            UpgradeNode node = new UpgradeNode("test_node", "test", "Test Node", com.quackers29.businesscraft.production.RepeatSpec.ONCE, List.of(), "", List.of());
+            UpgradeNode node = new UpgradeNode("test_node", "test", "Test Node", RepeatSpec.ONCE, List.of(), "", List.of());
             node.setRequirements(1.0f, List.of()); // 1200 ticks
             RegistryFields.set(UpgradeRegistry.class, "NODES", Map.of("test_node", node));
             data.setDirty(false);

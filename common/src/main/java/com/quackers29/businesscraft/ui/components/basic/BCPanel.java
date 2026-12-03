@@ -1,8 +1,6 @@
 package com.quackers29.businesscraft.ui.components.basic;
 
-import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
-import com.quackers29.businesscraft.ui.templates.BCTheme;
-
+import com.quackers29.businesscraft.ui.theme.UiTheme;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import java.util.ArrayList;
@@ -524,7 +522,7 @@ public class BCPanel extends BCComponent {
     }
 
     /**
-     * Create a panel between two points with default styling from the current theme
+     * Create a panel between two points with default {@link UiTheme} styling
      * 
      * @param x1 Starting X coordinate
      * @param y1 Starting Y coordinate
@@ -534,10 +532,6 @@ public class BCPanel extends BCComponent {
      *         styling
      */
     public static BCPanel createBetweenPoints(int x1, int y1, int x2, int y2) {
-        BCTheme theme = BCTheme.get();
-        return createBetweenPoints(x1, y1, x2, y2,
-                theme.getPanelBackground(),
-                theme.getPanelBorder(),
-                theme.hasRoundedCorners() ? 3 : 0);
+        return createBetweenPoints(x1, y1, x2, y2, UiTheme.PANEL, UiTheme.BORDER, 3);
     }
 }

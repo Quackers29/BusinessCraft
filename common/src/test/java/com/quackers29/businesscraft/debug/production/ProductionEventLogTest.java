@@ -119,9 +119,9 @@ class ProductionEventLogTest {
         PlatformAccess.registry = new SimItems();
         ProductionConfig.get().enabled = true;
         Map<String, ProductionRecipe> recipes = recipes();
-        ProductionRecipe cycle = new ProductionRecipe("test_cycle", "Cycle", 1f / 1200f,
+        ProductionRecipe cycle = new ProductionRecipe("test_cycle", "Cycle", 20f / 1200f,
                 List.of(), List.of(new ResourceAmount("pop", "1")), List.of());
-        ProductionRecipe stall = new ProductionRecipe("test_stall", "Stall", 1f / 1200f,
+        ProductionRecipe stall = new ProductionRecipe("test_stall", "Stall", 20f / 1200f,
                 List.of(), List.of(new ResourceAmount("tourist", "1")), List.of());
         recipes.put(cycle.getId(), cycle);
         recipes.put(stall.getId(), stall);
@@ -133,7 +133,7 @@ class ProductionEventLogTest {
             TownManager.createHeadless().addExistingTown(town);
             town.getUpgrades().addFlatModifier("test_cycle", 1f);
             town.getUpgrades().addFlatModifier("test_stall", 1f);
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 100; i++) {
                 ProductionEventContext.setGameTick(i + 1L);
                 town.tick();
             }
