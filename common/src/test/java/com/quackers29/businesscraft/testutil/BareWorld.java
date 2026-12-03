@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraft.world.phys.Vec3;
 import sun.misc.Unsafe;
@@ -88,6 +89,8 @@ public final class BareWorld {
         level.storage = storage;
         level.chunkQueries = new ArrayList<>();
         level.loaded = new LinkedHashMap<>();
+        level.savedMarks = new ArrayList<>();
+        level.blockUpdates = new ArrayList<>();
         return level;
     }
 
@@ -109,6 +112,10 @@ public final class BareWorld {
         public List<BlockPos> chunkQueries;
         public LinkedHashMap<BlockPos, BlockEntity> loaded;
         public long gameTime;
+        /** Positions whose block entity was marked for saving. */
+        public List<BlockPos> savedMarks;
+        /** Positions a client block update was sent for. */
+        public List<BlockPos> blockUpdates;
 
         private BareLevel() {
             super(null, null, null, null, null, null, null, false, 0L, null, false, null);
@@ -131,6 +138,16 @@ public final class BareWorld {
                 throw new AssertionError("block entity lookup in an unloaded chunk at " + pos);
             }
             return loaded.get(pos);
+        }
+
+        @Override
+        public void blockEntityChanged(BlockPos pos) {
+            savedMarks.add(pos);
+        }
+
+        @Override
+        public void sendBlockUpdated(BlockPos pos, BlockState oldState, BlockState newState, int flags) {
+            blockUpdates.add(pos);
         }
 
         @Override

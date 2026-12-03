@@ -25,7 +25,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Block;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -143,10 +142,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
 
             menu.broadcastChanges();
             townManager.markDirty();
-            townInterfaceEntity.setChanged();
             townInterfaceEntity.syncTownData();
-            serverLevel.sendBlockUpdated(pos, townInterfaceEntity.getBlockState(),
-                    townInterfaceEntity.getBlockState(), Block.UPDATE_ALL);
         });
     }
 

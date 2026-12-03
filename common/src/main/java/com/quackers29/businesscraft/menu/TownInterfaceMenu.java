@@ -390,41 +390,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
         return Collections.emptyMap();
     }
 
-    /**
-     * Get all items in the town's communal storage
-     * 
-     * @return Map of items and their quantities in communal storage
-     */
-    public Map<Item, Long> getAllCommunalStorageItems() {
-        if (town != null) {
-            return town.getAllCommunalStorageItems();
-        }
-
-        // Try to get communal storage from town entity
-        if (level != null) {
-            if (level.getBlockEntity(pos) instanceof TownInterfaceEntity townEntity) {
-                // On client-side, we need to get cached communal storage from the entity
-                // directly
-                if (level.isClientSide()) {
-                    return townEntity.getClientCommunalStorage();
-                }
-                // On server-side, get from TownManager
-                else {
-                    UUID entityTownId = townEntity.getTownId();
-                    if (entityTownId != null && level instanceof ServerLevel serverLevel) {
-                        Town townFromEntity = TownManager.get(serverLevel).getTown(entityTownId);
-                        if (townFromEntity != null) {
-                            return townFromEntity.getAllCommunalStorageItems();
-                        }
-                    }
-                }
-            }
-        }
-
-        // Return empty map if no communal storage found
-        return Collections.emptyMap();
-    }
-
     public int getWorkUnits() {
         // CLIENT SIDE
         if (level != null && level.isClientSide()) {
