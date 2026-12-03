@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.util.ItemStackTags;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.town.Town;
@@ -190,7 +191,7 @@ public class TownBufferManager {
             ItemStack storageStack = slotStorage.getSlot(i);
 
             // Check if slot contents changed
-            if (!ItemStack.isSameItemSameTags(handlerStack, storageStack) ||
+            if (!ItemStackTags.isSameItemSameData(handlerStack, storageStack) ||
                     handlerStack.getCount() != storageStack.getCount()) {
                 slotStorage.setSlot(i, handlerStack);
                 bufferChanged = true;

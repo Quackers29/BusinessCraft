@@ -75,30 +75,6 @@ public final class SimpleItemHandlers implements ItemHandlerHelper {
     }
 
     @Override
-    public Object createLazyOptional(Object itemHandler) {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public boolean isItemHandlerCapability(Object capability) {
-        return false;
-    }
-
-    @Override
-    public Object getEmptyLazyOptional() {
-        return null;
-    }
-
-    @Override
-    public Object castLazyOptional(Object lazyOptional, Object capability) {
-        return lazyOptional;
-    }
-
-    @Override
-    public void invalidateLazyOptional(Object lazyOptional) {
-    }
-
-    @Override
     public Object serializeNBT(Object itemHandler) {
         throw new UnsupportedOperationException();
     }

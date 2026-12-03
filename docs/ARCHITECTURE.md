@@ -53,6 +53,10 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - UI framework (tabbed town screen, grid lists, modals) rendering server-built view models
 - Network layer (platform/town/storage/UI packets), debug system (`DebugConfig`), data helpers
 
+## Loader boundaries
+- **Automation**: `TownInterfaceEntity` is a vanilla `WorldlyContainer`; its face rules are the only definition of what goes in and out. Loaders only register access to it (Forge: `TownInterfaceItemCapability` via `AttachCapabilitiesEvent`; Fabric: `ItemStorage.SIDED`). No loader subclasses the block entity, and common APIs expose no capability types.
+- **World rendering**: each loader builds a `RenderHelper.WorldRenderContextRecord` after translucent blocks and passes it to the common renderers. No reflection or stage strings.
+
 ## Architecture Principles
 - Common-first (all logic in `common/`)
 - Component and Provider patterns for clean separation

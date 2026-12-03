@@ -208,7 +208,6 @@ public class ConfigLoader {
     public static volatile int maxVisitHistory = 50;
     /** Ticks between a town recalculating the resources it wants. Default 20. */
     /** Ticks between server refreshes of an open town overview menu. Default 20. */
-    public static volatile int overviewRefreshTicks = 20;
     /** Largest amount of one item accepted as a new town's initial resources. Default 3456. */
     public static volatile int maxInitialResourceAmount = 3456;
     /** Most different item types accepted as a new town's initial resources. Default 100. */
@@ -491,7 +490,6 @@ public class ConfigLoader {
                 platformNoticeRadius = readPositiveDouble(config, "platforms.inactiveNoticeRadius", 32.0);
                 platformLinkRefreshTicks = readPositiveInt(config, "platforms.linkRefreshTicks", 40);
                 maxVisitHistory = readPositiveInt(config, "general.maxVisitHistory", 50);
-                overviewRefreshTicks = readPositiveInt(config, "general.overviewRefreshTicks", 20);
                 maxInitialResourceAmount = readPositiveInt(config, "network.maxInitialResourceAmount", 3456);
                 maxInitialResourceTypes = readPositiveInt(config, "network.maxInitialResourceTypes", 100);
                 townInterfaceSyncRadius = readPositiveDouble(config, "network.townInterfaceSyncRadius", 64.0);
@@ -921,9 +919,6 @@ public class ConfigLoader {
                 config.set("general.maxVisitHistory", maxVisitHistory);
                 config.setComment("general.maxVisitHistory",
                         " Visit history entries each town keeps. Default 50.");
-                config.set("general.overviewRefreshTicks", overviewRefreshTicks);
-                config.setComment("general.overviewRefreshTicks",
-                        " Ticks between server refreshes of an open town overview menu. Default 20.");
                 config.set("network.maxInitialResourceAmount", maxInitialResourceAmount);
                 config.setComment("network.maxInitialResourceAmount",
                         " Largest amount of one item accepted as a new town's initial resources. Default 3456.");

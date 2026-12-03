@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.util.BCIds;
 import net.minecraft.server.level.ServerPlayer;
 import com.quackers29.businesscraft.menu.PaymentBoardMenu;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
@@ -97,7 +98,7 @@ public class ClientSyncHelper {
 
             for (String key : resourcesTag.getAllKeys()) {
                 try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
+                    ResourceLocation resourceLocation = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
 
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
@@ -131,7 +132,7 @@ public class ClientSyncHelper {
 
             for (String key : communalTag.getAllKeys()) {
                 try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
+                    ResourceLocation resourceLocation = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
                         if (item != null && item != Items.AIR) {
@@ -171,7 +172,7 @@ public class ClientSyncHelper {
 
             for (String key : escrowTag.getAllKeys()) {
                 try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
+                    ResourceLocation resourceLocation = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
                         long count = escrowTag.getLong(key);
@@ -216,7 +217,7 @@ public class ClientSyncHelper {
 
             for (String key : wantsTag.getAllKeys()) {
                 try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
+                    ResourceLocation resourceLocation = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
                         long count = wantsTag.getLong(key);
