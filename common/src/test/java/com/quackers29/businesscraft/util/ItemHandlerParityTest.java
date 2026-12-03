@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.util;
 
+import com.quackers29.businesscraft.testutil.ArraySlots;
 import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
@@ -16,7 +17,6 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -66,8 +66,8 @@ class ItemHandlerParityTest {
 
     @Test
     void bufferContainer_refusesInsertionButAllowsExtraction() {
-        AtomicInteger changes = new AtomicInteger();
-        SimpleContainer buffer = VanillaContainerHandlers.extractionOnly(2, changes::incrementAndGet);
+        ArraySlots slots = new ArraySlots(2);
+        SimpleContainer buffer = VanillaContainerHandlers.bufferView(slots);
         ItemStack offered = new ItemStack(Items.EMERALD, 4);
 
         assertFalse(buffer.canPlaceItem(0, offered));
@@ -75,10 +75,10 @@ class ItemHandlerParityTest {
         assertEquals(4, buffer.addItem(offered).getCount());
         assertTrue(buffer.isEmpty());
 
-        buffer.setItem(0, new ItemStack(Items.EMERALD, 4)); // the mod itself fills it
+        slots.stacks[0] = new ItemStack(Items.EMERALD, 4); // the mod itself fills it
         assertEquals(3, VanillaContainerHandlers.extract(buffer, 0, 3, false).getCount());
-        assertEquals(1, buffer.getItem(0).getCount());
-        assertTrue(changes.get() >= 2);
+        assertEquals(1, slots.stacks[0].getCount());
+        assertEquals(1, slots.changes);
     }
 
     @Test

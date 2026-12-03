@@ -13,7 +13,8 @@ public interface ItemHandlerHelper {
 
     Object createWithdrawalOnlySlot(Object itemHandler, int index, int x, int y);
 
-    Object createCustomItemStackHandler(int size, Runnable onContentsChanged);
+    /** A live view of {@code storage} that automation and menus may take from but never insert into. */
+    Object createBufferHandler(SlotBasedStorageAccess storage);
 
     /** A handler that takes insertions only when {@code accepts} allows the stack. */
     Object createFilteredItemStackHandler(int size,
@@ -26,6 +27,4 @@ public interface ItemHandlerHelper {
     Object extractItem(Object itemHandler, int slot, int amount, boolean simulate);
 
     Object insertItem(Object itemHandler, int slot, Object stack, boolean simulate);
-
-    Object createStorageWrapper(SlotBasedStorageAccess storage);
 }

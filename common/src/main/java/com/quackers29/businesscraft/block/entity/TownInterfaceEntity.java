@@ -599,11 +599,6 @@ public ViewModelCache getVmCache() {
                     syncTradingViewModelToNearbyPlayers();
                 }
             }
-
-            if (bufferManager != null) {
-                bufferManager.setLevel(level);
-                bufferManager.tick();
-            }
         }
 
         if (!level.isClientSide && townId != null) {
@@ -1227,17 +1222,6 @@ public ViewModelCache getVmCache() {
      */
     public boolean canAddMorePlatforms() {
         return platformManager.canAddMorePlatforms();
-    }
-
-    /**
-     * Called when items are added to town buffer storage externally (e.g., from
-     * claim system)
-     * Forces a buffer sync to ensure ItemStackHandler reflects the new items
-     */
-    public void onTownBufferChanged() {
-        if (bufferManager != null) {
-            bufferManager.onTownBufferChanged();
-        }
     }
 
     /**

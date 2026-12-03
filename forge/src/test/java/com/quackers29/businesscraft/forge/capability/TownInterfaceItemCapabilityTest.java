@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.forge.capability;
 
+import com.quackers29.businesscraft.town.Town;
+import net.minecraft.core.BlockPos;
 import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -47,7 +49,8 @@ class TownInterfaceItemCapabilityTest {
         capability = new TownInterfaceItemCapability(town); // before the fields exist, as in the constructor
         set(unsafe, "itemHandler", PlatformAccess.itemHandlers
                 .createFilteredItemStackHandler(1, TownInputSlot::accepts, () -> { }));
-        set(unsafe, "bufferManager", new TownBufferManager(town, null));
+        Town founded = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Hopper");
+        set(unsafe, "bufferManager", new TownBufferManager(() -> founded, () -> { }, t -> { }));
     }
 
     @AfterEach

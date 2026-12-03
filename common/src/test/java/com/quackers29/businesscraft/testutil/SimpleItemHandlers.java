@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.testutil;
 
 import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.SlotBasedStorageAccess;
+import com.quackers29.businesscraft.util.VanillaContainerHandlers;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 
@@ -16,16 +17,16 @@ public final class SimpleItemHandlers implements ItemHandlerHelper {
     }
 
     @Override
-    public Object createCustomItemStackHandler(int size, Runnable onContentsChanged) {
-        SimpleContainer container = new SimpleContainer(size);
-        container.addListener(c -> onContentsChanged.run());
-        return container;
+    public Object createBufferHandler(SlotBasedStorageAccess storage) {
+        return VanillaContainerHandlers.bufferView(storage);
     }
 
     @Override
     public Object createFilteredItemStackHandler(int size, java.util.function.Predicate<ItemStack> accepts,
             Runnable onContentsChanged) {
-        return createCustomItemStackHandler(size, onContentsChanged);
+        SimpleContainer container = new SimpleContainer(size);
+        container.addListener(c -> onContentsChanged.run());
+        return container;
     }
 
     @Override
@@ -81,11 +82,6 @@ public final class SimpleItemHandlers implements ItemHandlerHelper {
 
     @Override
     public void deserializeNBT(Object itemHandler, Object nbt) {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Object createStorageWrapper(SlotBasedStorageAccess storage) {
         throw new UnsupportedOperationException();
     }
 }

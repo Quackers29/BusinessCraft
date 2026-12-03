@@ -1,5 +1,8 @@
 package com.quackers29.businesscraft.block.entity;
 
+import com.quackers29.businesscraft.town.Town;
+import net.minecraft.core.BlockPos;
+import java.util.UUID;
 import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.testutil.BareWorld;
@@ -44,7 +47,8 @@ class TownCentreHopperTest {
         town = BareWorld.allocate(TownInterfaceEntity.class);
         BareWorld.setField(TownInterfaceEntity.class, town, "itemHandler", PlatformAccess.itemHandlers
                 .createFilteredItemStackHandler(1, TownInputSlot::accepts, () -> { }));
-        BareWorld.setField(TownInterfaceEntity.class, town, "bufferManager", new TownBufferManager(town, null));
+        Town founded = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Hopper");
+        BareWorld.setField(TownInterfaceEntity.class, town, "bufferManager", new TownBufferManager(() -> founded, () -> { }, t -> { }));
     }
 
     @AfterEach
