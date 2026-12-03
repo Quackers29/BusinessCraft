@@ -1,18 +1,19 @@
 package com.quackers29.businesscraft.economy;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.config.ConfigWarnings;
 import com.quackers29.businesscraft.config.CsvConfig;
+import com.quackers29.businesscraft.config.ValidationReport;
 import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.data.parsers.DataParser;
 import com.quackers29.businesscraft.mc.McIds;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.File;
-import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ResourceRegistry {
@@ -20,52 +21,66 @@ public class ResourceRegistry {
     /** Immutable snapshot; a reload publishes a new map, so readers never see a partial one. */
     private static volatile Map<String, ResourceType> RESOURCES = Map.of();
     private static final String CONFIG_FILE_NAME = "items.csv";
+    private static final String HEADER = "item_id,display_name,mc_item_id,equivalents,base_price";
 
     public static void load() {
         Map<String, ResourceType> loaded = new HashMap<>();
-        File configFile = CsvConfig.ensureInstalled(PlatformAccess.platform.getConfigDirectory(), CONFIG_FILE_NAME);
+        ValidationReport report = ValidationReport.current();
 
-        try {
-            // item_id,display_name,mc_item_id[,base_price]
-            for (CsvConfig.Row row : CsvConfig.readRows(configFile)) {
-                String[] parts = row.columns();
-                if (parts.length < 3) {
-                    ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
-                            "expected at least 3 columns, found " + parts.length + "; row skipped");
-                    continue;
-                }
-                String id = parts[0];
-                String mcItemIdStr = parts[2];
-                if (id.isEmpty() || mcItemIdStr.isEmpty()) {
-                    ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(), "empty item_id or mc_item_id; row skipped");
-                    continue;
-                }
-                if (loaded.containsKey(id)) {
-                    ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
-                            "duplicate item_id '" + id + "'; later row replaces the earlier one");
-                }
+        for (CsvConfig.Row row : CsvConfig.readTable(PlatformAccess.platform.getConfigDirectory(), CONFIG_FILE_NAME,
+                HEADER, 3)) {
+            String[] parts = row.columns();
+            String id = parts[0];
+            String mcItemIdStr = parts[2];
+            if (id.isEmpty() || mcItemIdStr.isEmpty()) {
+                report.error(CONFIG_FILE_NAME, row.lineNumber(), "empty item_id or mc_item_id; row skipped");
+                continue;
+            }
+            if (loaded.containsKey(id)) {
+                report.warning(CONFIG_FILE_NAME, row.lineNumber(),
+                        "duplicate item_id '" + id + "'; later row replaces the earlier one");
+            }
+            ResourceId itemId = ResourceId.tryParse(mcItemIdStr);
+            if (itemId == null) {
+                report.error(CONFIG_FILE_NAME, row.lineNumber(), "invalid mc_item_id '" + mcItemIdStr
+                        + "'; it must be one item (tags go in equivalents); row skipped");
+                continue;
+            }
 
-                try {
-                    ResourceId itemId = ResourceId.parse(mcItemIdStr);
-                    float basePrice = 1.0f;
-                    if (parts.length >= 4 && !parts[3].isEmpty()) {
-                        try {
-                            basePrice = Float.parseFloat(parts[3]);
-                        } catch (NumberFormatException e) {
-                            ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
-                                    "invalid base price '" + parts[3] + "' for " + id + "; using 1.0");
-                        }
-                    }
-                    loaded.put(id, new ResourceType(id, itemId, basePrice));
-                } catch (Exception e) {
-                    ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
-                            "invalid mc_item_id '" + mcItemIdStr + "'");
+            List<String> equivalents = new ArrayList<>();
+            for (String entry : DataParser.tokens(parts[3])) {
+                String name = entry.startsWith("#") ? entry.substring(1) : entry;
+                if (!name.isEmpty() && ResourceId.tryParse(name) != null) {
+                    equivalents.add(entry);
+                } else {
+                    report.error(CONFIG_FILE_NAME, row.lineNumber(),
+                            "equivalent '" + entry + "' of " + id + " is not an item id or #tag");
                 }
             }
-        } catch (IOException e) {
-            LOGGER.error("Failed to load {}", CONFIG_FILE_NAME, e);
+
+            float basePrice = 1.0f;
+            if (!parts[4].isEmpty()) {
+                try {
+                    basePrice = DataParser.number(parts[4], "base_price");
+                } catch (IllegalArgumentException e) {
+                    report.warning(CONFIG_FILE_NAME, row.lineNumber(),
+                            "invalid base price '" + parts[4] + "' for " + id + "; using 1.0");
+                }
+            }
+            loaded.put(id, new ResourceType(id, itemId, basePrice, equivalents));
         }
 
+        publish(loaded);
+    }
+
+    /** Re-expands every resource once item tags have been loaded or changed. */
+    public static void refreshTags() {
+        Map<String, ResourceType> refreshed = new HashMap<>();
+        RESOURCES.forEach((id, type) -> refreshed.put(id, type.unexpandedCopy()));
+        publish(refreshed);
+    }
+
+    private static void publish(Map<String, ResourceType> loaded) {
         var catalog = McIds.catalog();
         for (ResourceType type : loaded.values()) {
             type.expand(catalog);

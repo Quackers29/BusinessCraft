@@ -1,22 +1,29 @@
 package com.quackers29.businesscraft.config;
 
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.data.parsers.Condition;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.data.parsers.Effect;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
+import com.quackers29.businesscraft.economy.ResourceType;
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.production.ProductionRecipe;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeNode;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.world.BiomeRegistry;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
- * Cross-checks the four CSV registries after they have loaded and records one warning per bad
- * reference through {@link ConfigWarnings}. Read only: it never changes what the registries hold
- * or how production and upgrades behave.
+ * Cross-checks the four CSV registries after they have loaded and adds one issue per bad
+ * reference to {@link ValidationReport#current()}. Read only: it never changes what the
+ * registries hold or how production and upgrades behave.
  */
 public final class ConfigValidator {
     private static final String ITEMS = "items.csv";
@@ -37,43 +44,59 @@ public final class ConfigValidator {
     private ConfigValidator() {
     }
 
-    /** Runs every check. Returns the number of warnings added by this pass. */
-    public static int validate() {
-        int before = ConfigWarnings.all().size();
+    /** Runs every check and returns the report they were added to. */
+    public static ValidationReport validate() {
+        ValidationReport report = ValidationReport.current();
+        for (ResourceType type : ResourceRegistry.getAll()) {
+            validateResource(report, type);
+        }
         for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
-            validateRecipe(recipe);
+            validateRecipe(report, recipe);
         }
         for (UpgradeNode node : UpgradeRegistry.getAll()) {
-            validateNode(node);
+            validateNode(report, node);
         }
         for (BiomeRegistry.BiomeKit kit : BiomeRegistry.getAllKits()) {
-            validateKit(kit);
+            validateKit(report, kit);
         }
-        return ConfigWarnings.all().size() - before;
+        return report;
+    }
+
+    // --- items.csv ---
+
+    private static void validateResource(ValidationReport report, ResourceType type) {
+        if (!McIds.exists(type.getCanonicalItemId())) {
+            report.error(ITEMS, type.getId(), "mc_item_id '" + type.getCanonicalItemId() + "' is not an item");
+        }
+        for (String entry : type.getListedEquivalents()) {
+            if (!entry.startsWith("#") && !McIds.exists(ResourceId.parse(entry))) {
+                report.error(ITEMS, type.getId(), "equivalent '" + entry + "' is not an item");
+            }
+        }
     }
 
     // --- productions.csv ---
 
-    private static void validateRecipe(ProductionRecipe recipe) {
+    private static void validateRecipe(ValidationReport report, ProductionRecipe recipe) {
         String id = recipe.getId();
         for (ResourceAmount input : recipe.getInputs()) {
             String resId = baseResourceId(input.resourceId);
             if (!isItem(resId) && !resId.equals("pop") && !resId.equals("wu")) {
-                ConfigWarnings.warn(PRODUCTIONS, id, "input '" + resId + "' is not a resource in " + ITEMS
+                report.error(PRODUCTIONS, id, "input '" + resId + "' is not a resource in " + ITEMS
                         + " (nor pop or wu), so the recipe can never run");
             }
-            checkExpression(id, "input " + resId, input);
+            checkExpression(report, id, "input " + resId, input);
         }
         for (ResourceAmount output : recipe.getOutputs()) {
             String resId = baseResourceId(output.resourceId);
             if (!isItem(resId) && !TOWN_STATS.contains(resId) && !isModifier(resId)) {
-                ConfigWarnings.warn(PRODUCTIONS, id,
+                report.error(PRODUCTIONS, id,
                         "output '" + resId + "' is not a resource in " + ITEMS + ", pop, wu, tourist or a known stat");
             }
-            checkExpression(id, "output " + resId, output);
+            checkExpression(report, id, "output " + resId, output);
         }
         for (Condition cond : recipe.getConditions()) {
-            checkCondition(id, cond);
+            checkCondition(report, id, cond);
         }
     }
 
@@ -86,10 +109,11 @@ public final class ConfigValidator {
         return rawId;
     }
 
-    private static void checkExpression(String recipeId, String what, ResourceAmount amount) {
+    private static void checkExpression(ValidationReport report, String recipeId, String what,
+            ResourceAmount amount) {
         String expr = amount.amountExpression;
         if (expr == null || expr.isEmpty()) {
-            ConfigWarnings.warn(PRODUCTIONS, recipeId, what + " has an empty amount");
+            report.error(PRODUCTIONS, recipeId, what + " has an empty amount");
             return;
         }
         for (String token : expr.split("\\*")) {
@@ -97,7 +121,7 @@ public final class ConfigValidator {
             if (token.isEmpty() || isNumber(token) || isExpressionVariable(token)) {
                 continue;
             }
-            ConfigWarnings.warn(PRODUCTIONS, recipeId,
+            report.error(PRODUCTIONS, recipeId,
                     what + " amount '" + expr + "' has unknown token '" + token + "' (evaluates as 0)");
         }
     }
@@ -107,36 +131,30 @@ public final class ConfigValidator {
                 || isModifierTarget(token);
     }
 
-    private static void checkCondition(String recipeId, Condition cond) {
+    private static void checkCondition(ValidationReport report, String recipeId, Condition cond) {
         String target = cond.getTarget();
-        String value = cond.getValue();
         if (target.equals("surplus")) {
+            String value = cond.getValue();
             if (!isItem(value) && !TOWN_STATS.contains(value)) {
-                ConfigWarnings.warn(PRODUCTIONS, recipeId, "surplus condition names unknown resource '" + value + "'");
+                report.error(PRODUCTIONS, recipeId, "surplus condition names unknown resource '" + value + "'");
             }
             return;
         }
         boolean knownTarget = target.equals("happiness") || target.equals("pop") || target.equals("wu")
                 || target.equals("crowding") || isItem(target) || isModifierTarget(target);
         if (!knownTarget) {
-            ConfigWarnings.warn(PRODUCTIONS, recipeId, "condition target '" + target + "' is not a resource, pop, "
+            report.error(PRODUCTIONS, recipeId, "condition target '" + target + "' is not a resource, pop, "
                     + "happiness, wu or a known stat");
-        }
-        boolean validValue = value.equalsIgnoreCase("min") || value.equalsIgnoreCase("excess")
-                || value.contains("pop_cap") || isNumber(value.endsWith("%") ? value.substring(0, value.length() - 1) : value);
-        if (!validValue) {
-            ConfigWarnings.warn(PRODUCTIONS, recipeId,
-                    "condition '" + cond + "' has value '" + value + "' that is not a number, min, excess, % or pop_cap");
         }
     }
 
     // --- upgrades.csv ---
 
-    private static void validateNode(UpgradeNode node) {
+    private static void validateNode(ValidationReport report, UpgradeNode node) {
         String id = node.getId();
         for (String pre : node.getPrereqNodes()) {
             if (UpgradeRegistry.get(pre) == null) {
-                ConfigWarnings.warn(UPGRADES, id, "prerequisite '" + pre + "' is not a node");
+                report.error(UPGRADES, id, "prerequisite '" + pre + "' is not a node");
             }
         }
         List<ResourceAmount> costs = node.getCosts();
@@ -145,47 +163,91 @@ public final class ConfigValidator {
                 String resId = cost.resourceId;
                 boolean requirement = REQUIREMENT_ONLY.contains(resId) || resId.startsWith("tourism_");
                 if (!isItem(resId) && !requirement) {
-                    ConfigWarnings.warn(UPGRADES, id, "cost '" + resId + "' is not a resource in " + ITEMS);
+                    report.error(UPGRADES, id, "cost '" + resId + "' is not a resource in " + ITEMS);
                 }
             }
         }
         for (Effect effect : node.getEffects()) {
-            String target = effect.getTarget();
-            if (ProductionRegistry.get(target) == null && UpgradeRegistry.get(target) == null
-                    && !isModifierTarget(target)) {
-                ConfigWarnings.warn(UPGRADES, id,
-                        "effect target '" + target + "' is not a recipe, node or known stat");
-            }
+            checkEffect(report, node, effect);
         }
         if (node.getResearchMinutes() < 0) {
-            ConfigWarnings.warn(UPGRADES, id, "research_minutes is negative");
+            report.warning(UPGRADES, id, "research_minutes is negative");
         }
+    }
+
+    private static void checkEffect(ValidationReport report, UpgradeNode node, Effect effect) {
+        String target = effect.getTarget();
+        boolean valid = switch (effect.getVerb()) {
+            case STAT -> isModifier(target);
+            case UNLOCK, SPEED -> ProductionRegistry.get(target) != null;
+            case GRANT -> UpgradeRegistry.get(target) != null;
+        };
+        if (!valid) {
+            String kind = switch (effect.getVerb()) {
+                case STAT -> "a known stat";
+                case UNLOCK, SPEED -> "a recipe in " + PRODUCTIONS;
+                case GRANT -> "a node in " + UPGRADES;
+            };
+            report.error(UPGRADES, node.getId(), "effect '" + effect + "': '" + target + "' is not " + kind);
+        } else if (effect.getVerb() == Effect.Verb.SPEED && !unlockedBefore(node, target)) {
+            report.warning(UPGRADES, node.getId(), "effect '" + effect + "' also unlocks '" + target
+                    + "', and no prerequisite of this node has unlock:" + target);
+        }
+    }
+
+    /** True when the node, a prerequisite of it, or a node one of those grants unlocks the recipe. */
+    private static boolean unlockedBefore(UpgradeNode node, String recipeId) {
+        Deque<UpgradeNode> open = new ArrayDeque<>();
+        Set<String> seen = new HashSet<>();
+        open.add(node);
+        while (!open.isEmpty()) {
+            UpgradeNode next = open.pop();
+            if (!seen.add(next.getId())) {
+                continue;
+            }
+            List<String> related = new ArrayList<>(next.getPrereqNodes());
+            for (Effect effect : next.getEffects()) {
+                if (effect.getVerb() == Effect.Verb.UNLOCK && effect.getTarget().equals(recipeId)) {
+                    return true;
+                }
+                if (effect.getVerb() == Effect.Verb.GRANT) {
+                    related.add(effect.getTarget());
+                }
+            }
+            for (String id : related) {
+                UpgradeNode other = UpgradeRegistry.get(id);
+                if (other != null) {
+                    open.add(other);
+                }
+            }
+        }
+        return false;
     }
 
     // --- biomes.csv ---
 
-    private static void validateKit(BiomeRegistry.BiomeKit kit) {
+    private static void validateKit(ValidationReport report, BiomeRegistry.BiomeKit kit) {
         String id = kit.variantId;
         for (String entry : kit.startingNodes) {
             String nodeId = entry.contains(":") ? entry.substring(0, entry.indexOf(':')) : entry;
             if (UpgradeRegistry.get(nodeId) == null) {
-                ConfigWarnings.warn(BIOMES, id, "starting node '" + nodeId + "' is not in " + UPGRADES);
+                report.error(BIOMES, id, "starting node '" + nodeId + "' is not in " + UPGRADES);
             }
         }
         for (String key : kit.startingValues.keySet()) {
             if (key.equals("border")) {
-                ConfigWarnings.warn(BIOMES, id,
+                report.warning(BIOMES, id,
                         "starting value 'border' is not used; set general.defaultBorderRadius in businesscraft.toml");
                 continue;
             }
             boolean known = key.equals("pop") || key.equals("happiness") || key.equals("tourist")
                     || key.endsWith("_cap") || key.endsWith("_modifier") || isItem(key);
             if (!known) {
-                ConfigWarnings.warn(BIOMES, id, "starting value '" + key + "' is not a resource or known stat");
+                report.error(BIOMES, id, "starting value '" + key + "' is not a resource or known stat");
             }
         }
         if (kit.weight <= 0) {
-            ConfigWarnings.warn(BIOMES, id, "weight " + kit.weight + " means this variant is never chosen");
+            report.warning(BIOMES, id, "weight " + kit.weight + " means this variant is never chosen");
         }
     }
 

@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The boundary between {@link ResourceId} and Minecraft's item registry. Domain packages name items
@@ -94,7 +96,12 @@ public final class McIds {
         Iterable<Item> items = PlatformAccess.getRegistry().getItems();
         for (Item item : items) {
             FoodProperties food = item.isEdible() ? item.getFoodProperties() : null;
-            facts.add(new ResourceType.ItemFacts(id(item), food == null ? null : food.getSaturationModifier()));
+            @SuppressWarnings("deprecation") // builtInRegistryHolder is the vanilla way to read item tags
+            Set<ResourceId> tags = item.builtInRegistryHolder().tags()
+                    .map(tag -> id(tag.location()))
+                    .collect(Collectors.toSet());
+            facts.add(new ResourceType.ItemFacts(id(item),
+                    food == null ? null : food.getSaturationModifier(), tags));
         }
         return facts;
     }

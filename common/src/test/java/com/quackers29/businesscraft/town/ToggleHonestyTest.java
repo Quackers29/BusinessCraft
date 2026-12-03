@@ -80,10 +80,10 @@ class ToggleHonestyTest {
         // farming_basic cascades from basic_settlement effect name.
         Files.writeString(bcDir.resolve("upgrades.csv"),
                 "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n" +
-                        "basic_settlement,housing,Basic Settlement,,,Unlocks basic survival,0,,pop_cap:100;tourist_cap:2;storage_cap_all:2000;happiness:50;tourism;farming_basic\n" +
-                        "farming_basic,farming,Farming,,basic_settlement,Starts food production,0.5,food:100,farming\n" +
-                        "tourism_basic,general,Tourism,,basic_settlement,Tourism,0.5,money:100,tourism\n" +
-                        "research_basic,general,Research Basic,,basic_settlement,Research speed boost,0.25,wood:2000,research:0.25\n");
+                        "basic_settlement,housing,Basic Settlement,,,Unlocks basic survival,0,,stat:pop_cap:100;stat:tourist_cap:2;stat:storage_cap_all:2000;stat:happiness:50;unlock:tourism;grant:farming_basic\n" +
+                        "farming_basic,farming,Farming,,basic_settlement,Starts food production,0.5,food:100,unlock:farming\n" +
+                        "tourism_basic,general,Tourism,,basic_settlement,Tourism,0.5,money:100,unlock:tourism\n" +
+                        "research_basic,general,Research Basic,,basic_settlement,Research speed boost,0.25,wood:2000,stat:research:0.25\n");
         UpgradeRegistry.load();
 
         town = new Town(TOWN_ID, TOWN_POS, "ToggleTown");

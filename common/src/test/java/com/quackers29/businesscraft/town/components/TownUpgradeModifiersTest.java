@@ -62,7 +62,7 @@ class TownUpgradeModifiersTest {
     }
 
     private void nodes(String rows) throws Exception {
-        env.writeCsv("items.csv", "item_id,display_name,mc_item_id\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n");
+        env.writeCsv("items.csv", "item_id,display_name,mc_item_id,equivalents,base_price\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n");
         env.writeCsv("upgrades.csv", HEADER + rows);
         env.loadBundledItems();
         UpgradeRegistry.load();
@@ -229,7 +229,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void chainedUnlock_effectNamingAnotherNodeUnlocksIt() throws Exception {
-        nodes("a,cat,A,,,d,0,,b;pop_cap:1\nb,cat,B,,,d,0,,happiness:5\n");
+        nodes("a,cat,A,,,d,0,,grant:b;stat:pop_cap:1\nb,cat,B,,,d,0,,stat:happiness:5\n");
         up.unlockNode("a");
         assertTrue(up.isUnlocked("b"));
         assertEquals(5f, up.getModifier("happiness"));
@@ -237,7 +237,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void unlockNode_unknownIdIsAccepted_currentBehaviour_validatorWarnsInstead() throws Exception {
-        nodes("a,cat,A,,,d,0,,pop_cap:1\n");
+        nodes("a,cat,A,,,d,0,,stat:pop_cap:1\n");
         up.unlockNode("ghost");
         assertEquals(1, up.getUpgradeLevel("ghost"));
         assertEquals(0f, up.getModifier("ghost"));
@@ -247,7 +247,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void startResearch_deductsCost_andCompletesAfterScaledTime() throws Exception {
-        nodes("farm,cat,Farm,,,d," + SIX + ",wood:10,farming\n");
+        nodes("farm,cat,Farm,,,d," + SIX + ",wood:10,unlock:farming\n");
         town.addResource("wood", 25);
 
         up.startResearch("farm");
@@ -267,14 +267,14 @@ class TownUpgradeModifiersTest {
 
     @Test
     void researchSpeedModifier_shortensResearch_andIsFlooredAtTenPercent() throws Exception {
-        nodes("farm,cat,Farm,,,d," + SIX + ",,farming\n");
+        nodes("farm,cat,Farm,,,d," + SIX + ",,unlock:farming\n");
         up.addFlatModifier("research", 1f); // speed x2 -> 3 ticks
         up.startResearch("farm");
         tick(3);
         assertEquals(1, up.getUpgradeLevel("farm"));
 
         // a big negative modifier cannot stall research completely: speed floor 10% -> 56 ticks
-        nodes("slow,cat,Slow,,,d," + SIX + ",,farming\n");
+        nodes("slow,cat,Slow,,,d," + SIX + ",,unlock:farming\n");
         up.addFlatModifier("research", -5f);
         up.startResearch("slow");
         tick(55);
@@ -285,10 +285,10 @@ class TownUpgradeModifiersTest {
 
     @Test
     void startResearch_refusedWhenPrereqMissing_unaffordable_orMaxed() throws Exception {
-        nodes("base,cat,Base,,,d,0,,pop_cap:1\n"
-                + "need,cat,Need,,base,d,1,,farming\n"
-                + "pricey,cat,Pricey,,,d,1,wood:100,farming\n"
-                + "twice,cat,Twice,2:1.0,,d,1,,pop_cap:1\n");
+        nodes("base,cat,Base,,,d,0,,stat:pop_cap:1\n"
+                + "need,cat,Need,,base,d,1,,unlock:farming\n"
+                + "pricey,cat,Pricey,,,d,1,wood:100,unlock:farming\n"
+                + "twice,cat,Twice,max=2;cost=1.0,,d,1,,stat:pop_cap:1\n");
         town.addResource("wood", 10);
 
         up.startResearch("need");
@@ -313,7 +313,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void repeatableResearch_costAndTimeScaleWithLevel() throws Exception {
-        nodes("rep,cat,Rep,3:2.0,,d,0.001,wood:10,pop_cap:5\n");
+        nodes("rep,cat,Rep,max=3;cost=2.0,,d,0.001,wood:10,stat:pop_cap:5\n");
         town.addResource("wood", 1000);
 
         up.startResearch("rep");
@@ -328,7 +328,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void idleTick_startsAffordableResearchOnTheAiCooldown() throws Exception {
-        nodes("farm,cat,Farm,,,d," + SIX + ",,farming\n");
+        nodes("farm,cat,Farm,,,d," + SIX + ",,unlock:farming\n");
 
         up.tick(); // first idle tick runs the AI immediately
 
@@ -338,7 +338,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void idleTick_doesNothingWhenNothingAffordable() throws Exception {
-        nodes("pricey,cat,Pricey,,,d,1,wood:100,farming\n");
+        nodes("pricey,cat,Pricey,,,d,1,wood:100,unlock:farming\n");
         tick(5);
         assertNull(up.getCurrentResearchNode());
     }
@@ -368,7 +368,7 @@ class TownUpgradeModifiersTest {
 
     @Test
     void nbtRoundTrip_savesResearchProgress() throws Exception {
-        nodes("farm,cat,Farm,,,d,1,,farming\n");
+        nodes("farm,cat,Farm,,,d,1,,unlock:farming\n");
         up.startResearch("farm");
         tick(10);
         CompoundTag tag = new CompoundTag();

@@ -2,112 +2,121 @@ package com.quackers29.businesscraft.data.parsers;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+/**
+ * Parsers for the typed CSV cells. Each cell is a {@code ;} separated list with exactly one
+ * grammar. A bad token throws {@link IllegalArgumentException} naming it; nothing is dropped
+ * silently or guessed.
+ */
 public class DataParser {
-    private static final Logger LOGGER = LoggerFactory.getLogger(DataParser.class);
+    private static final String EFFECT_FORMS =
+            "stat:<name>:<number>, unlock:<recipe>, grant:<node> or speed:<recipe>:<number>";
+    private static final String CONDITION_FORMS = "target>value (also <, >=, <=, =) or surplus:<resource>";
+
+    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]+");
+    private static final Pattern COMPARISON = Pattern.compile("([A-Za-z0-9_]+)\\s*(>=|<=|>|<|=)\\s*([^<>=:\\s]+)");
+    private static final Pattern RESOURCE_ID = Pattern.compile("[A-Za-z0-9_.*]+");
+    private static final Pattern AMOUNT = Pattern.compile("[^<>=%]+");
+
+    /** Non-empty trimmed tokens of a {@code ;} separated cell. */
+    public static List<String> tokens(String packed) {
+        List<String> tokens = new ArrayList<>();
+        if (packed == null)
+            return tokens;
+        for (String part : packed.split(";")) {
+            if (!part.trim().isEmpty())
+                tokens.add(part.trim());
+        }
+        return tokens;
+    }
 
     public static List<Effect> parseEffects(String packed) {
         List<Effect> effects = new ArrayList<>();
-        if (packed == null || packed.isEmpty())
-            return effects;
-
-        String[] parts = packed.split(";");
-        for (String part : parts) {
-            part = part.trim();
-            if (part.isEmpty())
-                continue;
-
-            if (!part.contains(":")) {
-                if (part.contains("*")) {
-                    String[] kv = part.split("\\*");
-                    if (kv.length == 2) {
-                        String key = kv[0].trim();
-                        try {
-                            float val = Float.parseFloat(kv[1].trim());
-                            effects.add(new Effect(key, val, false, false));
-                            continue;
-                        } catch (NumberFormatException e) {
-                            LOGGER.warn("Invalid effect modifier value: {}", part);
-                        }
-                    }
-                }
-
-                // Bare name: an unlock flag. Value 1 means "on", and it must not scale with level.
-                effects.add(new Effect(part, 1.0f, false, true));
-                continue;
-            }
-
-            String[] kv = part.split(":");
-            if (kv.length != 2) {
-                LOGGER.warn("Invalid effect format: {}", part);
-                continue;
-            }
-
-            String key = kv[0].trim();
-            String valStr = kv[1].trim();
-            boolean isPct = valStr.endsWith("%");
-
-            try {
-                if (isPct) {
-                    valStr = valStr.substring(0, valStr.length() - 1);
-                }
-                float val = Float.parseFloat(valStr);
-                effects.add(new Effect(key, val, isPct));
-            } catch (NumberFormatException e) {
-                LOGGER.warn("Invalid effect value: {}", part);
-            }
+        for (String token : tokens(packed)) {
+            effects.add(parseEffect(token));
         }
         return effects;
     }
 
+    private static Effect parseEffect(String token) {
+        String[] parts = token.split(":", -1);
+        for (int i = 0; i < parts.length; i++) {
+            parts[i] = parts[i].trim();
+        }
+        if (parts.length >= 2 && NAME.matcher(parts[1]).matches()) {
+            if (parts.length == 2 && parts[0].equals("unlock"))
+                return Effect.unlock(parts[1]);
+            if (parts.length == 2 && parts[0].equals("grant"))
+                return Effect.grant(parts[1]);
+            if (parts.length == 3 && parts[0].equals("stat"))
+                return Effect.stat(parts[1], effectValue(token, parts[2]));
+            if (parts.length == 3 && parts[0].equals("speed"))
+                return Effect.speed(parts[1], effectValue(token, parts[2]));
+        }
+        throw new IllegalArgumentException("effect '" + token + "' is not " + EFFECT_FORMS);
+    }
+
+    private static float effectValue(String token, String value) {
+        if (value.endsWith("%")) {
+            throw new IllegalArgumentException(
+                    "effect '" + token + "' uses a percent value, which is not supported; write 0.25 for 25%");
+        }
+        return number(value, "effect '" + token + "'");
+    }
+
+    /** A finite number, or an exception naming {@code what}. */
+    public static float number(String value, String what) {
+        try {
+            float parsed = Float.parseFloat(value.trim());
+            if (Float.isFinite(parsed))
+                return parsed;
+        } catch (NumberFormatException e) {
+            // reported below
+        }
+        throw new IllegalArgumentException(what + " has '" + value + "' where a number is needed");
+    }
+
     public static List<Condition> parseConditions(String packed) {
         List<Condition> conditions = new ArrayList<>();
-        if (packed == null || packed.isEmpty())
-            return conditions;
-
-        String[] parts = packed.split(";");
-        for (String part : parts) {
-            part = part.trim();
-            if (part.isEmpty())
-                continue;
-
-            String[] kv = part.split(":");
-            if (kv.length != 2) {
-                LOGGER.warn("Invalid condition format: {}", part);
-                continue;
-            }
-
-            String key = kv[0].trim();
-            String expr = kv[1].trim();
-
-            String operator = "";
-            String valueStr = expr;
-
-            if (expr.startsWith(">="))
-                operator = ">=";
-            else if (expr.startsWith("<="))
-                operator = "<=";
-            else if (expr.startsWith(">"))
-                operator = ">";
-            else if (expr.startsWith("<"))
-                operator = "<";
-            else if (expr.startsWith("="))
-                operator = "=";
-            else {
-                operator = "=";
-            }
-
-            if (!operator.isEmpty() && !operator.equals("=")) {
-                valueStr = expr.substring(operator.length()).trim();
-            }
-
-            boolean isPct = valueStr.endsWith("%");
-
-            conditions.add(new Condition(key, operator, valueStr, isPct));
+        for (String token : tokens(packed)) {
+            conditions.add(parseCondition(token));
         }
         return conditions;
+    }
+
+    private static Condition parseCondition(String token) {
+        if (token.startsWith("surplus:")) {
+            String resource = token.substring("surplus:".length()).trim();
+            if (NAME.matcher(resource).matches())
+                return new Condition("surplus", "=", resource, false);
+        }
+        Matcher m = COMPARISON.matcher(token);
+        if (!m.matches() || m.group(1).equals("surplus")) {
+            throw new IllegalArgumentException("condition '" + token + "' is not " + CONDITION_FORMS);
+        }
+        String value = m.group(3);
+        if (!isThreshold(value)) {
+            throw new IllegalArgumentException("condition '" + token + "' has value '" + value
+                    + "' that is not a number, N%, min, excess, pop_cap or N%pop_cap");
+        }
+        return new Condition(m.group(1), m.group(2), value, value.endsWith("%"));
+    }
+
+    private static boolean isThreshold(String value) {
+        if (value.equalsIgnoreCase("min") || value.equalsIgnoreCase("excess") || value.equals("pop_cap"))
+            return true;
+        String digits = value;
+        if (value.endsWith("%pop_cap"))
+            digits = value.substring(0, value.length() - "%pop_cap".length());
+        else if (value.endsWith("%"))
+            digits = value.substring(0, value.length() - 1);
+        try {
+            return Float.isFinite(Float.parseFloat(digits));
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     public static class ResourceAmount {
@@ -140,25 +149,45 @@ public class DataParser {
         }
     }
 
+    /** {@code resource:amount} pairs. The amount may be an expression such as {@code 1*pop}. */
     public static List<ResourceAmount> parseResources(String packed) {
         List<ResourceAmount> list = new ArrayList<>();
-        if (packed == null || packed.isEmpty())
-            return list;
+        for (String token : tokens(packed)) {
+            list.add(parseResource(token));
+        }
+        return list;
+    }
 
-        String[] parts = packed.split(";");
-        for (String part : parts) {
-            String[] kv = part.split(":");
-            if (kv.length == 2) {
-                String key = kv[0].trim();
+    public static ResourceAmount parseResource(String token) {
+        String[] kv = token.split(":", -1);
+        if (kv.length == 2) {
+            String key = kv[0].trim();
+            String amount = kv[1].trim();
+            if (RESOURCE_ID.matcher(key).matches() && AMOUNT.matcher(amount).matches()) {
                 if (key.equals("population"))
                     key = "pop";
                 else if (key.equals("population_cap"))
                     key = "pop_cap";
                 else if (key.equals("tourist_count"))
                     key = "tourist";
-                list.add(new ResourceAmount(key, kv[1].trim()));
+                return new ResourceAmount(key, amount);
             }
         }
+        throw new IllegalArgumentException("'" + token + "' is not in resource:amount form");
+    }
+
+    /** {@code resource:number} pairs, for costs and starting values that are never expressions. */
+    public static List<ResourceAmount> parseFixedResources(String packed) {
+        List<ResourceAmount> list = new ArrayList<>();
+        for (String token : tokens(packed)) {
+            list.add(parseFixedResource(token));
+        }
         return list;
+    }
+
+    public static ResourceAmount parseFixedResource(String token) {
+        ResourceAmount amount = parseResource(token);
+        number(amount.amountExpression, "'" + token + "'");
+        return amount;
     }
 }

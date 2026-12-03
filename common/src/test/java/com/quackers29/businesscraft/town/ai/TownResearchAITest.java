@@ -25,7 +25,7 @@ class TownResearchAITest {
 
     private static final String UP_HEADER =
             "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n";
-    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,outputs\n";
+    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
 
     @TempDir
     Path tempDir;
@@ -51,7 +51,7 @@ class TownResearchAITest {
     }
 
     private void load(String productions, String upgrades) throws Exception {
-        env.writeCsv("items.csv", "item_id,display_name,mc_item_id\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n");
+        env.writeCsv("items.csv", "item_id,display_name,mc_item_id,equivalents,base_price\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n");
         env.writeCsv("productions.csv", PROD_HEADER + productions);
         env.writeCsv("upgrades.csv", UP_HEADER + upgrades);
         env.loadBundledItems();
@@ -67,10 +67,10 @@ class TownResearchAITest {
 
     @Test
     void priorities_includeOnlyNodesWithMetPrereqsThatAreNotMaxed() throws Exception {
-        load("", "open,c,Open,,,d,1,,pop_cap:1\n"
-                + "gated,c,Gated,,open,d,1,,pop_cap:1\n"
-                + "done,c,Done,,,d,1,,pop_cap:1\n"
-                + "twice,c,Twice,2:1.0,,d,1,,pop_cap:1\n");
+        load("", "open,c,Open,,,d,1,,stat:pop_cap:1\n"
+                + "gated,c,Gated,,open,d,1,,stat:pop_cap:1\n"
+                + "done,c,Done,,,d,1,,stat:pop_cap:1\n"
+                + "twice,c,Twice,max=2;cost=1.0,,d,1,,stat:pop_cap:1\n");
         town.getUpgrades().unlockNode("done");
         town.getUpgrades().unlockNode("twice");
 
@@ -89,7 +89,7 @@ class TownResearchAITest {
 
     @Test
     void infiniteNode_isNeverMaxed() throws Exception {
-        load("", "inf,c,Inf,infinite:1.2,,d,1,,pop_cap:1\n");
+        load("", "inf,c,Inf,max=infinite;cost=1.2,,d,1,,stat:pop_cap:1\n");
         for (int i = 0; i < 20; i++) {
             town.getUpgrades().unlockNode("inf");
         }
@@ -100,7 +100,7 @@ class TownResearchAITest {
 
     @Test
     void storageCapScore_isQuadraticInTheFullestResource() throws Exception {
-        load("", "cap,c,Cap,,,d,1,,storage_cap_all:100\n");
+        load("", "cap,c,Cap,,,d,1,,stat:storage_cap_all:100\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         assertEquals(0.0, score("cap"), 1e-6);
 
@@ -113,7 +113,7 @@ class TownResearchAITest {
 
     @Test
     void popCapScore_followsPopulationOverCap() throws Exception {
-        load("", "pc,c,PC,,,d,1,,pop_cap:10\n");
+        load("", "pc,c,PC,,,d,1,,stat:pop_cap:10\n");
         town.getUpgrades().addFlatModifier("pop_cap", 100f);
         town.setPopulation(50);
         assertEquals(25.0, score("pc"), 1e-3);
@@ -123,7 +123,7 @@ class TownResearchAITest {
 
     @Test
     void touristCapScore_followsTouristsOverCap() throws Exception {
-        load("", "tc,c,TC,,,d,1,,tourist_cap:2\n");
+        load("", "tc,c,TC,,,d,1,,stat:tourist_cap:2\n");
         town.getUpgrades().addFlatModifier("tourist_cap", 4f);
         town.addPendingTouristSpawns(2);
         assertEquals(25.0, score("tc"), 1e-3);
@@ -131,7 +131,7 @@ class TownResearchAITest {
 
     @Test
     void perResourceStorageCapScore_usesThatResourceOnly() throws Exception {
-        load("", "wc,c,WC,,,d,1,,storage_cap_wood:100\n");
+        load("", "wc,c,WC,,,d,1,,stat:storage_cap_wood:100\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.addResource("food", 1000); // food full, wood empty
         assertEquals(0.0, score("wc"), 1e-6);
@@ -143,8 +143,8 @@ class TownResearchAITest {
 
     @Test
     void recipeSpeedScore_isHighWhenOutputIsConsumedButNotProduced() throws Exception {
-        load("farm,Farm,1,,food:10\neat,Eat,1,food:10,\n",
-                "farm_up,c,Farm up,,,d,1,,farm\n");
+        load("farm,Farm,1,,,food:10\neat,Eat,1,food:10,,\n",
+                "farm_up,c,Farm up,,,d,1,,unlock:farm\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.getUpgrades().addFlatModifier("eat", 1f); // consumption 10/min, farm still locked: ratio 0
 
@@ -153,8 +153,8 @@ class TownResearchAITest {
 
     @Test
     void recipeSpeedScore_fallsAsProductionCatchesConsumption() throws Exception {
-        load("farm,Farm,1,,food:10\neat,Eat,1,food:10,\n",
-                "farm_up,c,Farm up,,,d,1,,farm\n");
+        load("farm,Farm,1,,,food:10\neat,Eat,1,food:10,,\n",
+                "farm_up,c,Farm up,,,d,1,,unlock:farm\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.getUpgrades().addFlatModifier("eat", 1f);
 
@@ -167,7 +167,7 @@ class TownResearchAITest {
 
     @Test
     void recipeSpeedScore_withoutConsumption_isZeroWhenProducing_andBalancedWhenNot() throws Exception {
-        load("farm,Farm,1,,food:10\n", "farm_up,c,Farm up,,,d,1,,farm\n");
+        load("farm,Farm,1,,,food:10\n", "farm_up,c,Farm up,,,d,1,,unlock:farm\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         assertEquals(50.0, score("farm_up"), 1e-3, "no production, no consumption");
         town.getUpgrades().addFlatModifier("farm", 1f);
@@ -176,7 +176,7 @@ class TownResearchAITest {
 
     @Test
     void recipeSpeedScore_isDeprioritisedWhenStorageIsFull() throws Exception {
-        load("farm,Farm,1,,food:10\neat,Eat,1,food:10,\n", "farm_up,c,Farm up,,,d,1,,farm\n");
+        load("farm,Farm,1,,,food:10\neat,Eat,1,food:10,,\n", "farm_up,c,Farm up,,,d,1,,unlock:farm\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.getUpgrades().addFlatModifier("eat", 1f);
         town.addResource("food", 1000);
@@ -186,7 +186,7 @@ class TownResearchAITest {
 
     @Test
     void accumulatedOutputs_popAndTourist_scoreByEmptiness() throws Exception {
-        load("grow,Grow,1,,pop:1\n", "grow_up,c,Grow up,,,d,1,,grow\n");
+        load("grow,Grow,1,,,pop:1\n", "grow_up,c,Grow up,,,d,1,,unlock:grow\n");
         town.getUpgrades().addFlatModifier("pop_cap", 100f);
         town.setPopulation(25);
         assertEquals(75.0, score("grow_up"), 1e-3);
@@ -198,9 +198,9 @@ class TownResearchAITest {
 
     @Test
     void researchSpeedScore_isAverageTimeOfTheTopHalfOfOtherUpgrades() throws Exception {
-        load("", "speed,c,Speed,,,d,1,,research:0.25\n"
-                + "a,c,A,,,d,4,,pop_cap:1\n"
-                + "b,c,B,,,d,2,,pop_cap:1\n");
+        load("", "speed,c,Speed,,,d,1,,stat:research:0.25\n"
+                + "a,c,A,,,d,4,,stat:pop_cap:1\n"
+                + "b,c,B,,,d,2,,stat:pop_cap:1\n");
         town.getUpgrades().addFlatModifier("pop_cap", 100f);
         town.setPopulation(100); // both a and b score 100; ties keep both in the top half
 
@@ -211,13 +211,13 @@ class TownResearchAITest {
 
     @Test
     void researchSpeedScore_ignoresOtherResearchUpgrades_andIsZeroWithNoCandidates() throws Exception {
-        load("", "speed,c,Speed,,,d,1,,research:0.25\nspeed2,c,Speed2,,,d,9,,research:0.5\n");
+        load("", "speed,c,Speed,,,d,1,,stat:research:0.25\nspeed2,c,Speed2,,,d,9,,stat:research:0.5\n");
         assertEquals(0.0, score("speed"), 1e-6);
     }
 
     @Test
     void researchSpeedScore_usesScaledTimeForRepeatedNodes() throws Exception {
-        load("", "speed,c,Speed,,,d,1,,research:0.25\nrep,c,Rep,5:2.0,,d,3,,pop_cap:1\n");
+        load("", "speed,c,Speed,,,d,1,,stat:research:0.25\nrep,c,Rep,max=5;cost=2.0,,d,3,,stat:pop_cap:1\n");
         town.getUpgrades().unlockNode("rep");
         town.getUpgrades().unlockNode("rep"); // next is level 3: 3 * 2^2 = 12 minutes
         assertEquals(12.0, score("speed"), 1e-3);
@@ -225,7 +225,7 @@ class TownResearchAITest {
 
     @Test
     void scoreNeverNegative() throws Exception {
-        load("farm,Farm,1,,food:10\n", "farm_up,c,Farm up,,,d,1,,farm\n");
+        load("farm,Farm,1,,,food:10\n", "farm_up,c,Farm up,,,d,1,,unlock:farm\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.addResource("food", 1000); // allFull -> -50 -> clamped
         assertEquals(0.0, score("farm_up"), 1e-6);
@@ -235,7 +235,7 @@ class TownResearchAITest {
 
     @Test
     void getBestUpgradeTarget_isTheHighestScoreRegardlessOfAffordability() throws Exception {
-        load("", "low,c,Low,,,d,1,,pop_cap:1\nhigh,c,High,,,d,1,wood:1000,storage_cap_all:1\n");
+        load("", "low,c,Low,,,d,1,,stat:pop_cap:1\nhigh,c,High,,,d,1,wood:1000,stat:storage_cap_all:1\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.addResource("food", 1000);
         // high: storage full -> 100; low: pop_cap 0 -> 0
@@ -250,7 +250,7 @@ class TownResearchAITest {
 
     @Test
     void selectBest_waitsForTheBestNodeUntilPatienceRunsOut() throws Exception {
-        load("", "low,c,Low,,,d,1,,pop_cap:1\nhigh,c,High,,,d,1,wood:1000,storage_cap_all:1\n");
+        load("", "low,c,Low,,,d,1,,stat:pop_cap:1\nhigh,c,High,,,d,1,wood:1000,stat:storage_cap_all:1\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.addResource("food", 1000);
         town.setPopulation(0);
@@ -267,7 +267,7 @@ class TownResearchAITest {
 
     @Test
     void selectBest_takesTheBestAffordableNodeImmediately() throws Exception {
-        load("", "top,c,Top,,,d,1,,storage_cap_all:1\nlow,c,Low,,,d,1,,pop_cap:1\n");
+        load("", "top,c,Top,,,d,1,,stat:storage_cap_all:1\nlow,c,Low,,,d,1,,stat:pop_cap:1\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.addResource("food", 1000);
         Map<String, Float> scores = TownResearchAI.calculatePriorities(town);
@@ -277,7 +277,7 @@ class TownResearchAITest {
 
     @Test
     void selectBest_patienceDependsOnDailyTickInterval() throws Exception {
-        load("", "low,c,Low,,,d,1,,pop_cap:1\nhigh,c,High,,,d,1,wood:1000,storage_cap_all:1\n");
+        load("", "low,c,Low,,,d,1,,stat:pop_cap:1\nhigh,c,High,,,d,1,wood:1000,stat:storage_cap_all:1\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.addResource("food", 1000);
         Map<String, Float> scores = TownResearchAI.calculatePriorities(town);

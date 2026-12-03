@@ -13,11 +13,11 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Review item A2: one WARN per bad reference, nothing else changes. */
+/** Review item A2: one issue per bad reference, nothing else changes. */
 class ConfigValidatorTest {
 
-    private static final String ITEMS = "item_id,display_name,mc_item_id\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n";
-    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,outputs\n";
+    private static final String ITEMS = "item_id,display_name,mc_item_id,equivalents,base_price\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n";
+    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
     private static final String UP_HEADER = "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n";
     private static final String BIOME_HEADER = "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n";
 
@@ -47,8 +47,7 @@ class ConfigValidatorTest {
         env.writeCsv("upgrades.csv", UP_HEADER + upgrades);
         env.writeCsv("biomes.csv", BIOME_HEADER + biomes);
         env.loadBundledRegistries(); // reads the files written above
-        ConfigValidator.validate();
-        return ConfigWarnings.all();
+        return ConfigValidator.validate().lines();
     }
 
     private static void assertOneWarningContaining(List<String> warnings, String... fragments) {
@@ -65,8 +64,11 @@ class ConfigValidatorTest {
     @Test
     void cleanConfig_hasNoWarnings() throws Exception {
         List<String> w = loadAndValidate(
-                "farming,Farming,1,,food:4\ntaxes,Taxes,1,wood:1*pop,food:2\nrun,Run,1,happiness:>60;surplus:food;wood:>min,food:1\n",
-                "base,housing,Base,,,d,0,,pop_cap:10;farming;taxes;run\nnext,housing,Next,5:1.2,base,d,1,wood:5;tourism:2,storage_cap_food:5\n",
+                "farming,Farming,1,,,food:4\ntaxes,Taxes,1,wood:1*pop,,food:2\n"
+                        + "run,Run,1,wood:1,happiness>60;surplus:food;wood>min,food:1\n",
+                "base,housing,Base,,,d,0,,stat:pop_cap:10;unlock:farming;unlock:taxes;unlock:run\n"
+                        + "next,housing,Next,max=5;cost=1.2,base,d,1,wood:5;tourism:2,stat:storage_cap_food:5;speed:farming:0.5\n"
+                        + "top,housing,Top,,next,d,1,,grant:next\n",
                 "minecraft:plains,a,A,\"Desc, with comma\",10,base;next:2,pop:5;food:100;happiness:70\n");
         assertEquals(List.of(), w);
     }
@@ -74,45 +76,67 @@ class ConfigValidatorTest {
     @Test
     void unknownResourceInInputOutputAndCost() throws Exception {
         List<String> w = loadAndValidate(
-                "bad,Bad,1,irn:2,gold:1\n",
-                "n,housing,N,,,d,1,irn:5,pop_cap:1\n",
+                "bad,Bad,1,irn:2,,gold:1\n",
+                "n,housing,N,,,d,1,irn:5,stat:pop_cap:1\n",
                 "");
         assertOneWarningContaining(w, "productions.csv", "[bad]", "input 'irn'");
         assertOneWarningContaining(w, "productions.csv", "[bad]", "output 'gold'");
         assertOneWarningContaining(w, "upgrades.csv", "[n]", "cost 'irn'");
+        assertEquals(3, ValidationReport.current().errors().size());
     }
 
     @Test
     void unknownExpressionToken_typoInAmount() throws Exception {
-        List<String> w = loadAndValidate("typo,Typo,1,,food:1*popp\n", "", "");
+        List<String> w = loadAndValidate("typo,Typo,1,,,food:1*popp\n", "", "");
         assertOneWarningContaining(w, "[typo]", "unknown token 'popp'");
     }
 
     @Test
     void expressionMayUseUpgradeModifiersRecipeIdsAndNodeIds() throws Exception {
         List<String> w = loadAndValidate(
-                "e,E,1,,food:2*pop*happiness*wu*pop_cap*e\n",
-                "base,housing,Base,,,d,0,,e\n", "");
+                "e,E,1,,,food:2*pop*happiness*wu*pop_cap*e\n",
+                "base,housing,Base,,,d,0,,unlock:e\n", "");
         assertEquals(List.of(), w);
     }
 
     @Test
-    void effectTargetNotRecipeNodeOrStat() throws Exception {
-        List<String> w = loadAndValidate("", "n,housing,N,,,d,1,,pop_capp:5;pop_cap:5\n", "");
-        assertOneWarningContaining(w, "[n]", "effect target 'pop_capp'");
-        assertEquals(1, w.size());
+    void verbPointingAtTheWrongKindIsAnError() throws Exception {
+        List<String> w = loadAndValidate("r,R,1,,,food:1\n",
+                "base,housing,Base,,,d,0,,unlock:r\n"
+                        + "n,housing,N,,base,d,1,,stat:pop_capp:5;stat:r:1;unlock:base;grant:r;speed:base:1;speed:ghost:1\n",
+                "");
+        assertOneWarningContaining(w, "[n]", "'pop_capp' is not a known stat");
+        assertOneWarningContaining(w, "[n]", "'r' is not a known stat");
+        assertOneWarningContaining(w, "[n]", "effect 'unlock:base'", "not a recipe");
+        assertOneWarningContaining(w, "[n]", "effect 'grant:r'", "not a node");
+        assertOneWarningContaining(w, "[n]", "'speed:base:1.0'", "not a recipe");
+        assertOneWarningContaining(w, "[n]", "'ghost' is not a recipe");
+        assertEquals(6, w.size());
+        assertEquals(6, ValidationReport.current().errors().size());
+    }
+
+    @Test
+    void speedWithoutAnUnlockOnThePrerequisitePathIsAWarning() throws Exception {
+        List<String> w = loadAndValidate("r,R,1,,,food:1\n",
+                "base,housing,Base,,,d,0,,grant:child\n"
+                        + "child,housing,Child,,,d,0,,unlock:r\n"
+                        + "viaGrant,housing,G,,base,d,1,,speed:r:1\n"
+                        + "loose,housing,L,,,d,1,,speed:r:1\n", "");
+        assertOneWarningContaining(w, "[loose]", "also unlocks 'r'");
+        assertEquals(1, w.size(), w.toString());
+        assertEquals(1, ValidationReport.current().warnings().size());
     }
 
     @Test
     void unknownPrerequisite() throws Exception {
-        List<String> w = loadAndValidate("", "n,housing,N,,ghost,d,1,,pop_cap:5\n", "");
+        List<String> w = loadAndValidate("", "n,housing,N,,ghost,d,1,,stat:pop_cap:5\n", "");
         assertOneWarningContaining(w, "[n]", "prerequisite 'ghost'");
     }
 
     @Test
     void unknownBiomeStartingNode_levelSuffixIgnored_andUnknownValueKey() throws Exception {
         List<String> w = loadAndValidate("",
-                "base,housing,Base,,,d,0,,pop_cap:1\n",
+                "base,housing,Base,,,d,0,,stat:pop_cap:1\n",
                 "minecraft:plains,k,K,d,10,base:2;border_basic,pop:5;gold:3\n");
         assertOneWarningContaining(w, "biomes.csv", "[k]", "starting node 'border_basic'");
         assertOneWarningContaining(w, "[k]", "starting value 'gold'");
@@ -120,34 +144,66 @@ class ConfigValidatorTest {
     }
 
     @Test
+    void malformedBiomeEntriesAreReported_notDroppedSilently() throws Exception {
+        List<String> w = loadAndValidate("",
+                "base,housing,Base,,,d,0,,stat:pop_cap:1\n",
+                "minecraft:plains;Not A Biome,k,K,d,10,base:x,pop:5;food:1OO;wood\n");
+        assertOneWarningContaining(w, "biomes.csv line 2", "'Not A Biome'");
+        assertOneWarningContaining(w, "line 2", "starting node 'base:x'");
+        assertOneWarningContaining(w, "line 2", "'food:1OO'");
+        assertOneWarningContaining(w, "line 2", "'wood' is not in resource:amount form");
+        assertEquals(4, w.size(), w.toString());
+    }
+
+    @Test
+    void unknownItemsInItemsCsv() throws Exception {
+        env.writeCsv("items.csv", "item_id,display_name,mc_item_id,equivalents,base_price\n"
+                + "ghost,Ghost,minecraft:no_such_item\n"
+                + "wood,Wood,minecraft:oak_log,#minecraft:logs;minecraft:nope;not valid\n"
+                + "tagged,Tagged,#minecraft:logs\n");
+        env.writeCsv("productions.csv", PROD_HEADER);
+        env.writeCsv("upgrades.csv", UP_HEADER);
+        env.writeCsv("biomes.csv", BIOME_HEADER);
+        env.loadBundledRegistries();
+
+        List<String> w = ConfigValidator.validate().lines();
+
+        assertOneWarningContaining(w, "[ghost]", "'minecraft:no_such_item' is not an item");
+        assertOneWarningContaining(w, "[wood]", "'minecraft:nope' is not an item");
+        assertOneWarningContaining(w, "line 3", "'not valid'");
+        assertOneWarningContaining(w, "line 4", "tags go in equivalents");
+        assertEquals(4, w.size(), w.toString());
+    }
+
+    @Test
     void biomeBorderValue_isReportedAsUnused() throws Exception {
         List<String> w = loadAndValidate("",
-                "base,housing,Base,,,d,0,,pop_cap:1\n",
+                "base,housing,Base,,,d,0,,stat:pop_cap:1\n",
                 "minecraft:plains,k,K,d,10,base,pop:5;border:10\n");
         assertOneWarningContaining(w, "[k]", "'border' is not used", "general.defaultBorderRadius");
         assertEquals(1, w.size());
     }
 
     @Test
-    void conditionTargetsAndValues() throws Exception {
+    void conditionTargetsAndSurplusResource() throws Exception {
         List<String> w = loadAndValidate(
-                "c,C,1,happiness:>abc;mood:>5;surplus:gold,food:1\n", "", "");
-        assertOneWarningContaining(w, "[c]", "value 'abc'");
+                "c,C,1,,mood>5;surplus:gold,food:1\n", "", "");
         assertOneWarningContaining(w, "[c]", "condition target 'mood'");
         assertOneWarningContaining(w, "[c]", "surplus condition names unknown resource 'gold'");
+        assertEquals(2, w.size());
     }
 
     @Test
     void shortRowsAreReportedWithLineNumbers() throws Exception {
-        List<String> w = loadAndValidate("ok,Ok,1,,food:1\nshort,Short,1\n", "n,housing,N\n", "a,b,c\n");
-        assertOneWarningContaining(w, "productions.csv line 3", "expected 5 columns");
+        List<String> w = loadAndValidate("ok,Ok,1,,,food:1\nshort,Short,1\n", "n,housing,N\n", "a,b,c\n");
+        assertOneWarningContaining(w, "productions.csv line 3", "expected 6 columns");
         assertOneWarningContaining(w, "upgrades.csv line 2", "expected 9 columns");
         assertOneWarningContaining(w, "biomes.csv line 2", "expected 7 columns");
     }
 
     @Test
     void cycleTimeZeroOrNegative_andInvalid() throws Exception {
-        List<String> w = loadAndValidate("zero,Zero,0,,food:1\nneg,Neg,-2,,food:1\nbad,Bad,fast,,food:1\n", "", "");
+        List<String> w = loadAndValidate("zero,Zero,0,,,food:1\nneg,Neg,-2,,,food:1\nbad,Bad,fast,,,food:1\n", "", "");
         assertOneWarningContaining(w, "line 2", "must be above 0");
         assertOneWarningContaining(w, "line 3", "must be above 0");
         assertOneWarningContaining(w, "line 4", "invalid cycle time 'fast'");
@@ -155,28 +211,24 @@ class ConfigValidatorTest {
 
     @Test
     void duplicateIds() throws Exception {
-        List<String> w = loadAndValidate("a,A,1,,food:1\na,A2,1,,food:2\n",
-                "n,housing,N,,,d,1,,pop_cap:1\nn,housing,N2,,,d,1,,pop_cap:2\n", "");
+        List<String> w = loadAndValidate("a,A,1,,,food:1\na,A2,1,,,food:2\n",
+                "n,housing,N,,,d,1,,stat:pop_cap:1\nn,housing,N2,,,d,1,,stat:pop_cap:2\n", "");
         assertOneWarningContaining(w, "productions.csv line 3", "duplicate prod_id 'a'");
         assertOneWarningContaining(w, "upgrades.csv line 3", "duplicate node_id 'n'");
     }
 
     @Test
-    void malformedOutputsAndCosts() throws Exception {
-        List<String> w = loadAndValidate("m,M,1,,food\n", "n,housing,N,,,d,1,wood,pop_cap:1\n", "");
-        assertOneWarningContaining(w, "productions.csv", "outputs 'food'");
-        assertOneWarningContaining(w, "upgrades.csv", "required_items 'wood'");
-    }
-
-    @Test
-    void invalidInputToken() throws Exception {
-        List<String> w = loadAndValidate("t,T,1,wood,food:1\n", "", "");
-        assertOneWarningContaining(w, "invalid input token 'wood'");
+    void malformedCellsNameTheRowAndToken() throws Exception {
+        List<String> w = loadAndValidate("m,M,1,,,food\nt,T,1,wood,,food:1\n", "n,housing,N,,,d,1,wood,stat:pop_cap:1\n",
+                "");
+        assertOneWarningContaining(w, "productions.csv line 2", "m: 'food'", "row skipped");
+        assertOneWarningContaining(w, "productions.csv line 3", "t: 'wood'", "row skipped");
+        assertOneWarningContaining(w, "upgrades.csv line 2", "n: 'wood'", "row skipped");
     }
 
     @Test
     void validationDoesNotChangeWhatTheRegistriesHold() throws Exception {
-        loadAndValidate("bad,Bad,1,irn:2,gold:1\n", "n,housing,N,,ghost,d,1,,nothing:5\n", "");
+        loadAndValidate("bad,Bad,1,irn:2,,gold:1\n", "n,housing,N,,ghost,d,1,,stat:nothing:5\n", "");
         assertNotNull(com.quackers29.businesscraft.production.ProductionRegistry.get("bad"));
         assertNotNull(com.quackers29.businesscraft.production.UpgradeRegistry.get("n"));
     }
