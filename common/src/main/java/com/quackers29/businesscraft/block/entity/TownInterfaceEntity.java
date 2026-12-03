@@ -38,11 +38,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.Container;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.ExperienceOrb;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -55,7 +53,6 @@ import net.minecraft.world.entity.LivingEntity;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Collections;
 import java.util.UUID;
 import java.util.Iterator;
 import org.slf4j.LoggerFactory;
@@ -76,7 +73,6 @@ import com.google.gson.JsonObject;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.ArrayList;
-import net.minecraft.world.phys.Vec3;
 import com.quackers29.businesscraft.api.ITownDataProvider.VisitHistoryRecord;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformTouristCleanup;
@@ -116,13 +112,10 @@ public class TownInterfaceEntity extends BlockEntity
     private Object lazyBufferHandler = PlatformAccess.getItemHandlers().getEmptyLazyOptional();
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TownInterfaceEntity.class);
-    private Map<String, Integer> visitingPopulation = new HashMap<>();
     private boolean touristSpawningEnabled = true;
     private UUID townId;
     private String name;
     private Town town;
-    private Map<UUID, Vec3> lastPositions = new HashMap<>();
-    private final AABB searchBounds = new AABB(worldPosition).inflate(15);
     private List<LivingEntity> tourists = new ArrayList<>();
     private ITownDataProvider townDataProvider;
 
@@ -467,49 +460,6 @@ public ViewModelCache getVmCache() {
         HandlerSlots.clear(PlatformAccess.getItemHandlers(), getBufferHandler());
     }
 
-    /**
-     * Gets the container for hopper interactions
-     * This is needed for Fabric's hopper logic
-     */
-    public Container getContainer() {
-        return new SimpleContainer(getContainerSize()) {
-            @Override
-            public ItemStack getItem(int slot) {
-                return TownInterfaceEntity.this.getItem(slot);
-            }
-
-            @Override
-            public void setItem(int slot, ItemStack stack) {
-                TownInterfaceEntity.this.setItem(slot, stack);
-            }
-
-            @Override
-            public ItemStack removeItem(int slot, int amount) {
-                return TownInterfaceEntity.this.removeItem(slot, amount);
-            }
-
-            @Override
-            public ItemStack removeItemNoUpdate(int slot) {
-                return TownInterfaceEntity.this.removeItemNoUpdate(slot);
-            }
-
-            @Override
-            public boolean canPlaceItem(int slot, ItemStack stack) {
-                return TownInterfaceEntity.this.canPlaceItem(slot, stack);
-            }
-
-            @Override
-            public int getMaxStackSize() {
-                return TownInterfaceEntity.this.getMaxStackSize();
-            }
-
-            @Override
-            public boolean isEmpty() {
-                return TownInterfaceEntity.this.isEmpty();
-            }
-        };
-    }
-
     @Override
     public void setLevel(Level level) {
         super.setLevel(level);
@@ -725,14 +675,6 @@ public ViewModelCache getVmCache() {
         clientSyncHelper.loadEscrowedResourcesFromTag(tag);
     }
 
-    public Map<String, Integer> getVisitingPopulation() {
-        return Collections.unmodifiableMap(visitingPopulation);
-    }
-
-    public int getVisitingPopulationFrom(String townName) {
-        return visitingPopulation.getOrDefault(townName, 0);
-    }
-
     public UUID getTownId() {
         return townId;
     }
@@ -760,10 +702,6 @@ public ViewModelCache getVmCache() {
 
             syncTownData();
         }
-    }
-
-    private String formatVec3(Vec3 vec) {
-        return String.format("[%.6f, %.6f, %.6f]", vec.x, vec.y, vec.z);
     }
 
     public Town getTown() {
