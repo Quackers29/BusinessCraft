@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.town.data;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.menu.PaymentBoardMenu;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
 import com.quackers29.businesscraft.town.Town;
@@ -74,7 +75,7 @@ public class ClientSyncHelper {
 
             for (String key : resourcesTag.getAllKeys()) {
                 try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
+                    ResourceLocation resourceLocation = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
 
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
@@ -126,7 +127,7 @@ public class ClientSyncHelper {
 
             for (String key : escrowTag.getAllKeys()) {
                 try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
+                    ResourceLocation resourceLocation = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
                         long count = escrowTag.getLong(key);
@@ -169,7 +170,7 @@ public class ClientSyncHelper {
 
             for (String key : wantsTag.getAllKeys()) {
                 try {
-                    ResourceLocation resourceLocation = new ResourceLocation(key);
+                    ResourceLocation resourceLocation = BCIds.parse(key);
                     Object itemObj = PlatformAccess.getRegistry().getItem(resourceLocation);
                     if (itemObj instanceof net.minecraft.world.item.Item item) {
                         long count = wantsTag.getLong(key);

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.model;
 
+import com.quackers29.businesscraft.util.BCIds;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.entity.tourist.TouristAppearance;
 import com.quackers29.businesscraft.entity.tourist.TouristParts;
@@ -12,7 +13,6 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.resources.ResourceLocation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -26,7 +26,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
  */
 public class TouristModel extends PlayerModel<TouristEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(
-            new ResourceLocation("businesscraft", "tourist"), "main");
+            BCIds.of("businesscraft", "tourist"), "main");
 
     private static final String[] HAT_NAMES = {
             "", "pith", "cap", "beret", "sunhat", "fez", "headband", "tophat",

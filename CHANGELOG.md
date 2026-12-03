@@ -18,6 +18,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Unused client caches for visit history, communal storage, personal storage and town names in `ClientSyncHelper` and `TownDataCache`.
 - The unused `ContainerDataHelper` menu-sync path.
 
+### Version shims ahead of 1.21.1 (MA.5)
+
+#### Changed
+- Common code now builds resource ids through `util/BCIds` and reads, writes, compares, saves and loads `ItemStack` NBT through `util/ItemStackTags`, so the 1.21.1 port changes two classes instead of every call site. No behaviour or save-format change. A unit test fails if a direct call reappears in `common/src/main/java`.
+
+### Loader-neutral container and render APIs (M1.3, MA.4)
+
+#### Changed
+- The Town Centre is reached by automation through its vanilla `WorldlyContainer` on both loaders. Forge attaches an item-handler capability over it; Fabric registers item storage for it. `ForgeTownInterfaceEntity` and `FabricTownInterfaceEntity` are gone; both loaders register `TownInterfaceEntity` itself (same block entity id).
+- Forge: pipes can no longer pull items back out of the Town Centre input slot from the top or sides, matching vanilla hoppers and Fabric. The claim buffer still empties from below only.
+- World outlines receive a typed `RenderHelper.WorldRenderContextRecord` (pose stack, camera, partial tick) from each loader once translucent blocks are drawn.
+
+#### Fixed
+- Fabric no longer looks up the render event's pose stack and stage by reflection (`WorldRenderContext` has no stage method).
+
+#### Removed
+- Forge `LazyOptional`/`Capability` methods on `ItemHandlerHelper`, and the unused stage-string and world-render-callback methods on `RenderHelper`.
+
 ### Dead code removal and save-dirtying fix (master plan M1.1, M1.2, MA.16)
 
 #### Changed
@@ -29,6 +47,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The unused Fabric access widener file `businesscraft.accesswidener`.
 
 ### Documentation
+- Added `docs/STEERING_QUESTIONS.md`: 52 prioritised questions for Gareth on current (to `0.9.0-beta` and `v1.0`) and future (`v2.0`, `v3.0`) development, grouped by theme, with the ones that block upcoming PRs marked. Nothing here changes game behaviour.
+- Added `docs/CSV_FORMAT_ASSESSMENT.md` (`M2.20`): compares a typed CSV format with the current cell syntax and weighs where tourist trade deals should live. It is a decision gate; no code or behaviour changes yet.
 - Recorded Gareth's verification of master-plan milestones `M1`, `M2` and `MA` in `docs/VERIFIED_MASTER_PLAN.md` (amendments to `M1.4`, `M1.9`, `M2.8`, `M2.16`, `M2.19` and `MA.15`; `M2.18` dropped). Pre-beta `MA` effort is now about 25–40.5 days.
 - Recorded Gareth's verification of master-plan milestones `M3`, `M4` and `M5` in `docs/VERIFIED_MASTER_PLAN.md` (amendments to `M3.1`, `M3.2`, `M3.4`, `M3.8` and `M5.3`; `M3.5` dropped; `M3.8` and `M5.3` need a design pass).
 

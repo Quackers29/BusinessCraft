@@ -34,6 +34,7 @@ class ForgeItemHandlerHelperTest {
         assertFalse(buffer.isItemValid(0, offered));
 
         buffer.setStackInSlot(0, new ItemStack(Items.BREAD, 4));
+        assertEquals(1, changes.get(), "hopper extraction through the container writes slots, which must be reported");
         changes.set(0);
         assertEquals(3, ((ItemStack) helper.extractItem(buffer, 0, 3, true)).getCount());
         assertEquals(0, changes.get(), "simulating changes nothing");
