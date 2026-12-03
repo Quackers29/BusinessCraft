@@ -399,11 +399,11 @@ public final class ShowcasePlayServer {
             Town seller = towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.OAKVALE));
             Town buyer = towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.RIVERTOWN));
             String money = TownStockService.emeraldId();
-            seller.addResource("emerald", 4);
-            SellContract sold = new SellContract(seller.getId(), seller.getName(), 60_000L, "emerald", 2, 1.0f);
+            seller.addResource(money, 4);
+            SellContract sold = new SellContract(seller.getId(), seller.getName(), 60_000L, money, 2, 1.0f);
             board.addContract(sold);
-            seller.addResource("emerald", -2);
-            seller.addEscrowResource("emerald", 2);
+            seller.addResource(money, -2);
+            seller.addEscrowResource(money, 2);
             buyer.addResource(money, 200);
             board.addBid(sold.getId(), buyer.getId(), 12f, level);
             for (int pass = 0; pass < 3; pass++) {
