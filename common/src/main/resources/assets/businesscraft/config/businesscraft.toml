@@ -18,8 +18,6 @@
     townNames = ["Riverside", "Hillcrest", "Meadowbrook", "Oakville", "Stonebridge", "Willowglen", "Sunnyvale", "Cedarwood", "Maplehaven", "Brookside", "Fairview", "Pinehurst", "Elmwood", "Greystone"]
     # Visit history entries each town keeps. Default 50.
     maxVisitHistory = 50
-    # Ticks between server refreshes of an open town overview menu. Default 20.
-    overviewRefreshTicks = 20
 
 [platforms]
     # Blocks added or removed per click on a platform radius or spread control.
