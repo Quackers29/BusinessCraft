@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Arrival reward for destination towns (G3)
+
+#### Added
+- A town gets a small bonus of its own when paying tourists arrive. `tourists.arrivalReward` picks `treasury` (default: emeralds into the town's stock, up to its storage cap), `happiness` (a temporary boost that fades) or `none`; `tourists.arrivalRewardSize` (default 10, 0 = off) is the percent of the fare or the happiness points. The fare on the payment board is unchanged.
+
 ### Slow real-minute retune of the bundled CSVs (master plan M2.7, M2.8, M2.17)
 
 Existing worlds keep their own CSV files; delete `productions.csv` and `upgrades.csv` from `config/businesscraft/` to get the new defaults.
