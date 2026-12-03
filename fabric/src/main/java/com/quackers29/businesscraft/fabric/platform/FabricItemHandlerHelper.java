@@ -10,8 +10,6 @@ import net.minecraft.world.Container;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Optional;
-
 /**
  * Fabric implementation of ItemHandlerHelper
  * Uses vanilla SimpleContainer instead of Forge's ItemStackHandler
@@ -61,34 +59,6 @@ public class FabricItemHandlerHelper implements ItemHandlerHelper {
     }
 
     @Override
-    public Object createLazyOptional(Object itemHandler) {
-        // Fabric doesn't use LazyOptional, so we just wrap it in a Java Optional or
-        // return it directly
-        // For compatibility with common code that expects an object, we'll use Optional
-        return Optional.ofNullable(itemHandler);
-    }
-
-    @Override
-    public boolean isItemHandlerCapability(Object capability) {
-        // Fabric doesn't use Forge capabilities
-        return false;
-    }
-
-    @Override
-    public Object getEmptyLazyOptional() {
-        return Optional.empty();
-    }
-
-    @Override
-    public Object castLazyOptional(Object lazyOptional, Object capability) {
-        // Since we don't use capabilities, just return the value if present
-        if (lazyOptional instanceof Optional<?> optional) {
-            return optional.orElse(null);
-        }
-        return lazyOptional;
-    }
-
-    @Override
     public Object createCustomItemStackHandler(int size, Runnable onContentsChanged) {
         return VanillaContainerHandlers.extractionOnly(size, onContentsChanged);
     }
@@ -97,11 +67,6 @@ public class FabricItemHandlerHelper implements ItemHandlerHelper {
     public Object createFilteredItemStackHandler(int size, java.util.function.Predicate<ItemStack> accepts,
             Runnable onContentsChanged) {
         return VanillaContainerHandlers.filtered(size, accepts, onContentsChanged);
-    }
-
-    @Override
-    public void invalidateLazyOptional(Object lazyOptional) {
-        // No-op for Optional
     }
 
     @Override
