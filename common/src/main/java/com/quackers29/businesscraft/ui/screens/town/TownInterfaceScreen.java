@@ -123,6 +123,20 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu>
     }
 
     @Override
+    public boolean isTradingEnabled() {
+        return this.menu.isTradingEnabled();
+    }
+
+    /** Centre of the first of the three Resources tab bottom buttons, for the showcase hover. */
+    public int showcaseTradeButtonX() {
+        return this.leftPos + 20 + (this.imageWidth - 40) / 6;
+    }
+
+    public int showcaseTradeButtonY() {
+        return this.topPos + this.imageHeight + getBottomButtonGap() + getBottomButtonRowHeight() / 2;
+    }
+
+    @Override
     public void onTradeResources() {
         if (dependencies != null) {
             dependencies.getButtonCoordinator().handleTradeResources();

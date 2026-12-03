@@ -237,6 +237,13 @@ final class GridElements {
 
 
 
+    /** Adds a greyed-out button that cannot be pressed; the tooltip says why. */
+    GridElements addDisabledButtonWithTooltip(int row, int column, String elementId, String text, String tooltip) {
+        addButtonWithTooltip(row, column, elementId, text, tooltip, null, UiTheme.BUTTON_DISABLED);
+        state.elements.get(state.elements.size() - 1).disabled = true;
+        return this;
+    }
+
     /**
      * Invokes a button's {@code onClick} handler by stable id (no mouse coordinates).
      */

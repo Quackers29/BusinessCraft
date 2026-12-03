@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.menu;
 
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.api.ITownDataProvider;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -44,7 +45,8 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
 
     /** Values synced by vanilla container data. Everything else travels in view-models. */
     private static final int DATA_MAX_TOURISTS = 0;
-    private static final int DATA_COUNT = 1;
+    private static final int DATA_TRADING_ENABLED = 1;
+    private static final int DATA_COUNT = 2;
     private final ContainerData data;
 
     // Town properties for UI display (fallbacks)
@@ -257,10 +259,18 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
         return data.get(DATA_MAX_TOURISTS);
     }
 
+    /** The server's {@code trading.enabled}. False until the first container data sync reaches the client. */
+    public boolean isTradingEnabled() {
+        return data.get(DATA_TRADING_ENABLED) != 0;
+    }
+
     private ContainerData serverData() {
         return new ContainerData() {
             @Override
             public int get(int index) {
+                if (index == DATA_TRADING_ENABLED) {
+                    return EconomyConfig.get().tradingEnabled ? 1 : 0;
+                }
                 if (index != DATA_MAX_TOURISTS || town == null) {
                     return 0;
                 }

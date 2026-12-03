@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.client.showcase;
 
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.town.Town;
@@ -102,6 +103,10 @@ public final class ShowcaseSetup {
             return "setup without server";
         }
         prepareOnce(server, townPos);
+        if (step.equals("setup:trading-on") || step.equals("setup:trading-off")) {
+            boolean enabled = step.equals("setup:trading-on");
+            server.execute(() -> EconomyConfig.get().tradingEnabled = enabled);
+        }
         return null;
     }
 }

@@ -131,7 +131,7 @@ class ConfigLoaderTest {
 
         assertFalse(EconomyConfig.get().tradingEnabled);
 
-        assertFalse(ProductionConfig.get().enabled);
+        assertTrue(ProductionConfig.get().enabled);
         assertEquals(24000, ProductionConfig.get().dailyTickInterval);
         assertEquals(60, ProductionConfig.get().minStockPercent);
         assertEquals(80, ProductionConfig.get().excessStockPercent);
@@ -140,10 +140,10 @@ class ConfigLoaderTest {
         assertEquals(2.0, ContractConfig.get().courierAcceptanceMinutes, 1e-9);
         assertEquals(0.05, ContractConfig.get().courierDeliveryMinutesPerMeter, 1e-9);
         assertEquals(0.1, ContractConfig.get().snailMailDeliveryMinutesPerMeter, 1e-9);
-        assertFalse(ContractConfig.get().enabled);
+        assertTrue(ContractConfig.get().enabled);
 
         assertEquals("UTC", GeneralConfig.get().displayTimezone);
-        assertFalse(ResearchConfig.get().enabled);
+        assertTrue(ResearchConfig.get().enabled);
         assertTrue(TouristConfig.get().enabled);
 
         assertEquals(8.0, NetworkConfig.get().maxInteractionReach, 1e-9);

@@ -14,7 +14,7 @@ public final class ContractConfig implements ConfigDomain {
         current = config;
     }
 
-    public boolean enabled = false;
+    public boolean enabled = true;
     public double auctionDurationMinutes = 1.0;
     public double courierAcceptanceMinutes = 2.0;
     public double courierDeliveryMinutesPerMeter = 0.05;

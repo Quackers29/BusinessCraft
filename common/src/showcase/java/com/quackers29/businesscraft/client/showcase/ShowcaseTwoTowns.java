@@ -228,6 +228,7 @@ public final class ShowcaseTwoTowns {
         verifyTicks++;
         BlockPos active = Showcase.getActiveTownBlockPos();
         if (verifyTicks == 1) {
+            ShowcaseNavigator.runStep(minecraft, active, "setup:trading-on");
             ShowcaseNavigator.runStep(minecraft, active, "open-town");
         } else if (verifyTicks == 5) {
             ShowcaseNavigator.runStep(minecraft, active, "set-tab:resources");

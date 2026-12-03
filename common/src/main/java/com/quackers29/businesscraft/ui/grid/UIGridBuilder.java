@@ -639,6 +639,13 @@ public static UIGridBuilder create(int x, int y, int width, int height, int colu
 
 
 
+    /** Adds a greyed-out button that cannot be pressed; the tooltip says why. */
+    public UIGridBuilder addDisabledButtonWithTooltip(int row, int column, String elementId, String text,
+            String tooltip) {
+        elementsApi.addDisabledButtonWithTooltip(row, column, elementId, text, tooltip);
+        return this;
+    }
+
     /**
      * Invokes a button's {@code onClick} handler by stable id (no mouse coordinates).
      */

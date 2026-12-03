@@ -12,7 +12,9 @@ import com.quackers29.businesscraft.api.MenuTypeHelper;
 import com.quackers29.businesscraft.api.NetworkMessages;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.economy.GlobalMarket;
+import com.quackers29.businesscraft.menu.TownInterfaceMenu;
 import com.quackers29.businesscraft.menu.TradeMenu;
+import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.CommonPackets;
 import com.quackers29.businesscraft.network.PacketContext;
@@ -43,6 +45,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -209,6 +212,26 @@ class TownInterfaceSyncTest {
         assertEquals(before + 3, town.getResourceCount("food"));
         assertEquals(1, entity.fullSyncs);
         assertEquals(0, level.blockUpdates.size());
+    }
+
+    @Test
+    void theMenuSyncsTheServersTradingToggle() {
+        TownInterfaceMenu menu = new TownInterfaceMenu(1, player().getInventory(), POS);
+
+        EconomyConfig.get().tradingEnabled = false;
+        assertFalse(menu.isTradingEnabled());
+        EconomyConfig.get().tradingEnabled = true;
+        assertTrue(menu.isTradingEnabled());
+    }
+
+    @Test
+    void theTradeScreenIsNotOpenedWhileTradingIsOff() {
+        EconomyConfig.get().tradingEnabled = false;
+        BareWorld.BarePlayer player = player();
+
+        run(new OpenTradeMenuPacket(POS), player);
+
+        assertEquals(List.of("Trading is disabled in config"), player.messages);
     }
 
     /** The test item registry lists no items, so expansion finds no variants; add them by hand. */
