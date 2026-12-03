@@ -31,6 +31,7 @@ import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponse
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import com.quackers29.businesscraft.network.packets.town.SetTownNamePacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
+import com.quackers29.businesscraft.network.packets.ui.AcceptCourierContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.BidContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncResponsePacket;
@@ -141,7 +142,7 @@ class PacketCodecRoundTripTest {
 
     @Test
     void allPacketIdsAndTypesAreUniqueAndLookupMatches() {
-        assertEquals(46, CommonPackets.ALL.size(), "Expected all 46 concrete packets in CommonPackets.ALL");
+        assertEquals(47, CommonPackets.ALL.size(), "Expected all 47 concrete packets in CommonPackets.ALL");
         Set<ResourceLocation> ids = new HashSet<>();
         Set<Class<?>> types = new HashSet<>();
 
@@ -443,6 +444,10 @@ class PacketCodecRoundTripTest {
                     assertEquals(a.getContractId(), b.getContractId());
                     assertEquals(a.getAmount(), b.getAmount(), 1e-6f);
                 });
+
+        addSample(m, AcceptCourierContractPacket.class,
+                () -> new AcceptCourierContractPacket(UUID_A),
+                (a, b) -> assertEquals(a.getContractId(), b.getContractId()));
 
         addSample(m, RequestContractListPacket.class,
                 () -> new RequestContractListPacket("history", 2, 20, true),

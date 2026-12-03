@@ -102,7 +102,7 @@ class ContractEscrowTest {
     // --- B1: courierCost escrow is released, never leaked ---
 
     @Test
-    void B1_courierCostEscrow_isRefundedWhenSnailMailCompletes() {
+    void B1_courierCostEscrow_isSpentWhenSnailMailCompletes() {
         bidderA.addResource(TownStockService.emeraldId(), 100);
         SellContract sc = listContract();
 
@@ -119,7 +119,7 @@ class ContractEscrowTest {
         expireAndTick(sc); // snail mail arrives, no courier earns the fee
 
         assertEquals(0, escrowed(bidderA), "courier fee escrow must not leak");
-        assertEquals(100 - 10, emeralds(bidderA), "winner gets the unused courier fee back");
+        assertEquals(100 - 10 - COURIER_COST, emeralds(bidderA), "snail mail consumes the courier fee");
     }
 
     @Test
@@ -267,7 +267,7 @@ class ContractEscrowTest {
         assertTrue(sc.isCompleted());
         assertTrue(sc.isDelivered());
         assertEquals(0, escrowed(bidderA), "escrow must be resolved, not left stuck");
-        assertEquals(100 - 10, emeralds(bidderA));
+        assertEquals(100 - 10 - COURIER_COST, emeralds(bidderA));
     }
 
     @Test
@@ -298,6 +298,22 @@ class ContractEscrowTest {
 
         assertEquals(0, escrowed(bidderA), "the courier fee leaves escrow when it is paid to the courier");
         assertEquals(1, bidderA.getPaymentBoard().getUnclaimedRewards().size(), "courier fee is paid out once");
+    }
+
+    // --- bidding and courier acceptance are separate operations ---
+
+    @Test
+    void aBidOnAClosedAuctionNeverTakesTheCourierJob() {
+        bidderA.addResource(TownStockService.emeraldId(), 100);
+        SellContract sc = listContract();
+        board.addBid(sc.getId(), bidderA.getId(), 10f, null);
+        expireAndTick(sc);
+
+        board.addBid(sc.getId(), UUID.randomUUID(), 5f, null);
+        board.acceptCourierJob(sc.getId(), UUID.randomUUID(), null);
+
+        assertFalse(sc.isCourierAssigned());
+        assertEquals(1, sc.getBids().size());
     }
 
     // --- clearAll unwinds escrow ---
