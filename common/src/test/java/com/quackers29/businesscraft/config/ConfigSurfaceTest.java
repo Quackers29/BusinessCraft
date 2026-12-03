@@ -5,6 +5,7 @@ import com.electronwill.nightconfig.toml.TomlParser;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.PlatformHelper;
 import com.quackers29.businesscraft.platform.DestinationMode;
+import com.quackers29.businesscraft.town.data.ArrivalRewardMode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -111,6 +112,9 @@ class ConfigSurfaceTest {
         }
         if (value instanceof DestinationMode) {
             return DestinationMode.ANY;
+        }
+        if (value instanceof ArrivalRewardMode) {
+            return ArrivalRewardMode.NONE;
         }
         if (value instanceof List<?>) {
             return List.of("Alpha", "Beta");
