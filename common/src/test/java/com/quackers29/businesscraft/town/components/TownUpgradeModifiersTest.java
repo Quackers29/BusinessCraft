@@ -285,10 +285,10 @@ class TownUpgradeModifiersTest {
 
     @Test
     void startResearch_refusedWhenPrereqMissing_unaffordable_orMaxed() throws Exception {
-        nodes("base,cat,Base,,,d,0,,pop_cap:1\n"
-                + "need,cat,Need,,base,d,1,,farming\n"
-                + "pricey,cat,Pricey,,,d,1,wood:100,farming\n"
-                + "twice,cat,Twice,2:1.0,,d,1,,pop_cap:1\n");
+        nodes("base,cat,Base,,,d,0,,stat:pop_cap:1\n"
+                + "need,cat,Need,,base,d,1,,unlock:farming\n"
+                + "pricey,cat,Pricey,,,d,1,wood:100,unlock:farming\n"
+                + "twice,cat,Twice,max=2;cost=1.0,,d,1,,stat:pop_cap:1\n");
         town.addResource("wood", 10);
 
         up.startResearch("need");

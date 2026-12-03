@@ -598,7 +598,7 @@ class TownProductionProcessingTest {
     @Test
     void expandBorder_doesNotRunAtOrBelowEightyPercentOfPopCap() throws Exception {
         GeneralConfig.get().defaultBorderRadius = 10;
-        recipes("border_expansion_production,Expand," + SIX + ",pop:>80%pop_cap;crowding:>1,border:1\n");
+        recipes("border_expansion_production,Expand," + SIX + ",,pop>80%pop_cap;crowding>1,border:1\n");
         env.writeCsv("biomes.csv",
                 "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n"
                         + "minecraft:plains,test,Test Town,d,10,,pop:10\n");

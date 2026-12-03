@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class ResourceType {
     private static final Logger LOGGER = LoggerFactory.getLogger(ResourceType.class);
@@ -16,8 +17,9 @@ public class ResourceType {
      * What matching needs to know about a registered item.
      *
      * @param foodSaturation the saturation modifier, or null when the item is not food
+     * @param tags           the item tags it belongs to
      */
-    public record ItemFacts(ResourceId id, Float foodSaturation) {
+    public record ItemFacts(ResourceId id, Float foodSaturation, Set<ResourceId> tags) {
     }
 
     private final String id;
@@ -69,12 +71,6 @@ public class ResourceType {
 
     /** Rebuilds the equivalents from the registered items. */
     public void expand(Collection<ItemFacts> allItems) {
-        expand(allItems, tag -> List.of());
-    }
-
-    /** Rebuilds the equivalents from the registered items and a tag resolver. */
-    public void expand(Collection<ItemFacts> allItems,
-            java.util.function.Function<String, Collection<ResourceId>> tagItems) {
         equivalents.put(canonicalItemId, 1.0f);
 
         ItemFacts canonical = allItems.stream().filter(f -> canonicalItemId.equals(f.id())).findFirst().orElse(null);
@@ -114,23 +110,23 @@ public class ResourceType {
             }
         }
 
-        addListedEquivalents(tagItems);
+        addListedEquivalents(allItems);
 
         LOGGER.info("Expanded resource {}: found {} equivalents", id, equivalents.size());
     }
 
     /** A tag adds nothing until the datapacks have loaded; the registry re-expands then. */
-    private void addListedEquivalents(java.util.function.Function<String, Collection<ResourceId>> tagItems) {
+    private void addListedEquivalents(Collection<ItemFacts> allItems) {
         for (String entry : listedEquivalents) {
             if (!entry.startsWith("#")) {
-                ResourceId rid = ResourceId.tryParse(entry);
-                if (rid != null) {
-                    equivalents.putIfAbsent(rid, 1.0f);
-                }
+                equivalents.putIfAbsent(ResourceId.parse(entry), 1.0f);
                 continue;
             }
-            for (ResourceId rid : tagItems.apply(entry.substring(1))) {
-                equivalents.putIfAbsent(rid, 1.0f);
+            ResourceId tag = ResourceId.parse(entry.substring(1));
+            for (ItemFacts item : allItems) {
+                if (item.tags().contains(tag)) {
+                    equivalents.putIfAbsent(item.id(), 1.0f);
+                }
             }
         }
     }

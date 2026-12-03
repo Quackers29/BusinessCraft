@@ -386,6 +386,12 @@ public class TownUpgradeComponent implements TownComponent {
         town.markDirty();
     }
 
+    /** Applies the upgrade effects now in the registry, after {@code upgrades.csv} was reloaded. */
+    public void refreshModifiers() {
+        recalculateModifiers();
+        town.markDirty();
+    }
+
     // Recalculates all active modifiers based on unlocked nodes and flat modifiers
     private void recalculateModifiers() {
         Map<String, Float> computed = computeModifiers();

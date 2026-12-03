@@ -171,6 +171,22 @@ public class TownManager {
         return Collections.unmodifiableCollection(INSTANCES.values());
     }
 
+    /**
+     * Recalculates the upgrade modifiers of every loaded town, after a config reload.
+     *
+     * @return how many towns were recalculated
+     */
+    public static int refreshAllModifiers() {
+        int count = 0;
+        for (TownManager manager : INSTANCES.values()) {
+            for (Town town : manager.getAllTowns().values()) {
+                town.getUpgrades().refreshModifiers();
+                count++;
+            }
+        }
+        return count;
+    }
+
     public UUID registerTown(BlockPos pos, String name) {
         // Check minimum distance between towns
         if (!canPlaceTownAt(pos)) {

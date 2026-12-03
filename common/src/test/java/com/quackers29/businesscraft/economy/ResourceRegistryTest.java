@@ -157,9 +157,9 @@ class ResourceRegistryTest {
     @Test
     void resourceType_canonicalAlwaysPresentAtOne_afterExpand() throws Exception {
         ResourceType wood = new ResourceType("wood", ResourceId.parse("minecraft:oak_log"), 0.5f,
-                java.util.List.of("#minecraft:logs"));
+                List.of("#minecraft:logs"));
         bindItemTag("logs", Items.OAK_LOG, Items.BIRCH_LOG);
-        wood.expand(McIds.catalog(), McIds::itemsInTag);
+        wood.expand(McIds.catalog());
         assertEquals(1.0f, wood.getUnitValue(McIds.id(Items.OAK_LOG)), 1e-6f);
         assertEquals(1.0f, wood.getUnitValue(McIds.id(Items.BIRCH_LOG)), 1e-6f); // from the tag
     }
@@ -179,7 +179,7 @@ class ResourceRegistryTest {
         bindItemTag("planks", Items.OAK_PLANKS, Items.BIRCH_PLANKS);
         ResourceType planks = new ResourceType("planks", ResourceId.parse("minecraft:oak_planks"), 1f,
                 List.of("#minecraft:planks", "minecraft:stick"));
-        planks.expand(McIds.catalog(), McIds::itemsInTag);
+        planks.expand(McIds.catalog());
 
         assertEquals(1.0f, planks.getUnitValue(McIds.id(Items.BIRCH_PLANKS)));
         assertEquals(1.0f, planks.getUnitValue(McIds.id(Items.STICK)));

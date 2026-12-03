@@ -88,6 +88,7 @@ public class TownBufferManager {
         }
 
 
+
         @Override
         public void setStack(int slot, ItemStack stack) {
             Town town = townSource.get();

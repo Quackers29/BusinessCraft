@@ -6,12 +6,14 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardWatchEventKinds;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -67,6 +69,63 @@ class ConfigurationServiceTest {
             assertEquals(2, reloads.get(), "a later edit reloads again");
         } finally {
             service.shutdown();
+        }
+    }
+
+    @Test
+    void severalFilesShareOneReload_andUnwatchedNeighboursAreIgnored() throws IOException {
+        Path first = dir.resolve("first.csv");
+        Path second = dir.resolve("second.csv");
+        ConfigurationService service = service();
+        try {
+            List<Path> reloads = new ArrayList<>();
+            assertTrue(service.registerFiles("group", List.of(first, second), reloads::add).isEmpty(),
+                    "files may be missing for now");
+
+            service.fileChanged(dir.resolve("other.csv"), StandardWatchEventKinds.ENTRY_MODIFY);
+            assertTrue(scheduled.isEmpty());
+
+            service.fileChanged(first, StandardWatchEventKinds.ENTRY_DELETE);
+            service.fileChanged(second, StandardWatchEventKinds.ENTRY_MODIFY);
+            elapse();
+            assertEquals(List.of(second), reloads);
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    @Test
+    void theTomlAndEveryCsvFileAreWatched() throws IOException {
+        Files.createDirectories(dir.resolve("businesscraft"));
+        ConfigurationService service = service();
+        try {
+            ConfigLoader.registerWithHotReload(service, dir);
+
+            List<Path> watched = new ArrayList<>();
+            watched.add(dir.resolve("businesscraft.toml"));
+            for (String csv : List.of("items.csv", "productions.csv", "upgrades.csv", "biomes.csv",
+                    "tourist_trades.csv")) {
+                watched.add(dir.resolve("businesscraft").resolve(csv));
+            }
+            for (Path file : watched) {
+                service.fileChanged(file, StandardWatchEventKinds.ENTRY_MODIFY);
+                assertEquals(1, scheduled.size(), file.toString());
+                scheduled.clear();
+            }
+            assertEquals(1, service.getRegisteredConfigurationCount());
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    /** A new bundled CSV must be added to the watched list. */
+    @Test
+    void everyBundledCsvIsInTheFileList() throws Exception {
+        Path bundled = Path.of(ConfigLoader.class.getResource(CsvConfig.BUNDLED_CONFIG_DIR + "items.csv").toURI())
+                .getParent();
+        try (Stream<Path> files = Files.list(bundled)) {
+            assertEquals(files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".csv")).sorted().toList(),
+                    CsvConfig.FILE_NAMES.stream().sorted().toList());
         }
     }
 

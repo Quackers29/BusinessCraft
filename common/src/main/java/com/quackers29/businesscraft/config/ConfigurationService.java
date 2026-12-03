@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.*;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -80,11 +81,26 @@ public class ConfigurationService {
      * @return why the file could not be registered, or empty on success
      */
     public Optional<String> registerConfiguration(String configName, Path filePath, Consumer<Path> reloadCallback) {
+        if (configName != null && !configName.trim().isEmpty() && filePath != null && !Files.exists(filePath)) {
+            return Optional.of("Configuration file does not exist: " + filePath);
+        }
+        return registerFiles(configName, filePath == null ? null : List.of(filePath), reloadCallback);
+    }
+
+    /**
+     * Watches several files as one configuration: changes to any of them share one debounce and
+     * one reload. A file may be missing for now, but its folder must exist.
+     *
+     * @param reloadCallback receives the file that changed last
+     * @return why the files could not be registered, or empty on success
+     */
+    public Optional<String> registerFiles(String configName, List<Path> filePaths,
+            Consumer<Path> reloadCallback) {
         if (configName == null || configName.trim().isEmpty()) {
             return Optional.of("Configuration name cannot be null or empty");
         }
         
-        if (filePath == null) {
+        if (filePaths == null || filePaths.isEmpty()) {
             return Optional.of("File path cannot be null");
         }
         
@@ -93,29 +109,28 @@ public class ConfigurationService {
         }
         
         try {
-            if (!Files.exists(filePath)) {
-                return Optional.of("Configuration file does not exist: " + filePath);
+            for (Path filePath : filePaths) {
+                Path parentDir = filePath.getParent();
+                if (parentDir == null) {
+                    return Optional.of("Cannot determine parent directory for: " + filePath);
+                }
+                if (!Files.isDirectory(parentDir)) {
+                    return Optional.of("Configuration folder does not exist: " + parentDir);
+                }
+                String dirKey = parentDir.toString();
+                if (!watchKeys.containsKey(dirKey)) {
+                    WatchKey watchKey = parentDir.register(watchService, 
+                        StandardWatchEventKinds.ENTRY_MODIFY,
+                        StandardWatchEventKinds.ENTRY_CREATE,
+                        StandardWatchEventKinds.ENTRY_DELETE);
+                    watchKeys.put(dirKey, watchKey);
+                    LOGGER.info("Registered file watcher for directory: {}", parentDir);
+                }
             }
             
-            Path parentDir = filePath.getParent();
-            if (parentDir == null) {
-                return Optional.of("Cannot determine parent directory for: " + filePath);
-            }
+            configurations.put(configName, new ConfigEntry(filePaths, reloadCallback));
             
-            String dirKey = parentDir.toString();
-            if (!watchKeys.containsKey(dirKey)) {
-                WatchKey watchKey = parentDir.register(watchService, 
-                    StandardWatchEventKinds.ENTRY_MODIFY,
-                    StandardWatchEventKinds.ENTRY_CREATE,
-                    StandardWatchEventKinds.ENTRY_DELETE);
-                watchKeys.put(dirKey, watchKey);
-                LOGGER.info("Registered file watcher for directory: {}", parentDir);
-            }
-            
-            ConfigEntry entry = new ConfigEntry(filePath, reloadCallback);
-            configurations.put(configName, entry);
-            
-            LOGGER.info("Registered configuration '{}' for hot-reloading: {}", configName, filePath);
+            LOGGER.info("Registered configuration '{}' for hot-reloading: {}", configName, filePaths);
             return Optional.empty();
             
         } catch (IOException e) {
@@ -199,13 +214,17 @@ public class ConfigurationService {
             return;
         }
         
-        Path fullPath = Paths.get(changedDir, filename.toString());
-        
+        fileChanged(Paths.get(changedDir, filename.toString()), kind);
+    }
+
+    /** Schedules the reload of whichever configuration watches {@code fullPath}, if any. */
+    void fileChanged(Path fullPath, WatchEvent.Kind<?> kind) {
         for (Map.Entry<String, ConfigEntry> entry : configurations.entrySet()) {
             ConfigEntry config = entry.getValue();
             
-            if (config.filePath.equals(fullPath)) {
-                LOGGER.debug("Configuration file changed: {} ({})", entry.getKey(), kind);
+            if (config.filePaths.contains(fullPath)) {
+                LOGGER.debug("Configuration file changed: {} ({})", fullPath, kind);
+                config.lastChanged = fullPath;
                 scheduleReload(entry.getKey());
                 break;
             }
@@ -226,7 +245,7 @@ public class ConfigurationService {
         }
         config.pending = scheduler.schedule(() -> {
             try {
-                config.reloadCallback.accept(config.filePath);
+                config.reloadCallback.accept(config.lastChanged);
                 LOGGER.info("Successfully reloaded configuration: {}", configName);
             } catch (Exception e) {
                 LOGGER.error("Failed to reload configuration '{}': {}", configName, e.getMessage(), e);
@@ -272,13 +291,15 @@ public class ConfigurationService {
     }
     
     private static class ConfigEntry {
-        final Path filePath;
+        final List<Path> filePaths;
         final Consumer<Path> reloadCallback;
+        volatile Path lastChanged;
         /** Reload waiting out the debounce period. Guarded by the service monitor. */
         Future<?> pending;
         
-        ConfigEntry(Path filePath, Consumer<Path> reloadCallback) {
-            this.filePath = filePath;
+        ConfigEntry(List<Path> filePaths, Consumer<Path> reloadCallback) {
+            this.filePaths = List.copyOf(filePaths);
+            this.lastChanged = this.filePaths.get(0);
             this.reloadCallback = reloadCallback;
         }
     }

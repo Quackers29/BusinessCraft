@@ -3,10 +3,13 @@ package com.quackers29.businesscraft.command;
 import com.quackers29.businesscraft.debug.production.ProductionDebugCommand;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.quackers29.businesscraft.config.DomainConfigs;
+import com.quackers29.businesscraft.config.ValidationReport;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.debug.production.ProductionEventLog;
 import com.quackers29.businesscraft.testutil.BareWorld;
 import com.quackers29.businesscraft.testutil.McBootstrap;
+import com.quackers29.businesscraft.testutil.ProductionTestEnv;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -22,6 +25,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -75,6 +79,8 @@ class CommandExecutionTest {
         ClearContractsCommand.register(dispatcher);
         DumpTownDataCommand.register(dispatcher);
         ProductionDebugCommand.register(dispatcher);
+        ValidateConfigCommand.register(dispatcher);
+        ReloadConfigCommand.register(dispatcher);
         return dispatcher.execute(command, new CommandSourceStack(console, Vec3.ZERO, Vec2.ZERO, level, 4,
                 "test", Component.literal("test"), server, null));
     }
@@ -106,5 +112,50 @@ class CommandExecutionTest {
         assertEquals(1, run("bc debug clear_contracts", level, null));
 
         assertEquals(List.of("Cleared 0 contracts and refunded their escrow."), output);
+    }
+
+    @Test
+    void validatePrintsTheReportInForceWithErrorsFirst() throws Exception {
+        try {
+            ValidationReport report = ValidationReport.reset();
+            assertEquals(1, run("bc validate", null, null));
+            assertEquals(List.of("BusinessCraft config: no problems found."), output);
+
+            output.clear();
+            report.warning("items.csv", 3, "odd");
+            report.error("upgrades.csv", "farm", "broken");
+            assertEquals(0, run("bc validate", null, null));
+            assertEquals(List.of("BusinessCraft config: 1 error(s), 1 warning(s).",
+                    "[error] upgrades.csv [farm]: broken",
+                    "[warning] items.csv line 3: odd"), output);
+        } finally {
+            ValidationReport.reset();
+        }
+    }
+
+    @Test
+    void reloadReadsTheFilesAgainAndReportsTheirProblems() throws Exception {
+        try (ProductionTestEnv env = ProductionTestEnv.install(dir)) {
+            assertEquals(1, run("bc reload", null, null), String.join("\n", output));
+            assertTrue(output.get(0).startsWith("Reloaded BusinessCraft config"), output.get(0));
+
+            output.clear();
+            env.writeCsv("upgrades.csv", "an old header\n");
+            Files.writeString(dir.resolve("businesscraft.toml"), "[production]\ndailyTickInterval = -1\n");
+            assertEquals(0, run("bc reload", null, null));
+            String printed = String.join("\n", output);
+            assertTrue(printed.contains("[error] upgrades.csv: header does not match"), printed);
+            assertTrue(printed.contains("[warning] businesscraft.toml: production.dailyTickInterval"), printed);
+
+            output.clear();
+            Files.writeString(dir.resolve("businesscraft.toml"), "not toml [[[");
+            assertEquals(0, run("bc reload", null, null));
+            printed = String.join("\n", output);
+            assertTrue(printed.contains("businesscraft.toml was not loaded."), printed);
+            assertTrue(printed.contains("[error] businesscraft.toml: could not be loaded"), printed);
+            assertTrue(printed.contains("[error] upgrades.csv"), "the CSV files are still read: " + printed);
+        } finally {
+            DomainConfigs.reset();
+        }
     }
 }

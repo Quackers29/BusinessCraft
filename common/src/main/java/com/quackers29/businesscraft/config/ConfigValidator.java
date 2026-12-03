@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.config;
 
-import com.quackers29.businesscraft.util.BCIds;
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.data.parsers.Condition;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.data.parsers.Effect;
@@ -72,15 +71,10 @@ public final class ConfigValidator {
             report.error(ITEMS, type.getId(), "mc_item_id '" + type.getCanonicalItemId() + "' is not an item");
         }
         for (String entry : type.getListedEquivalents()) {
-            if (!entry.startsWith("#") && !itemExists(BCIds.parse(entry))) {
+            if (!entry.startsWith("#") && !McIds.exists(ResourceId.parse(entry))) {
                 report.error(ITEMS, type.getId(), "equivalent '" + entry + "' is not an item");
             }
         }
-    }
-
-    private static boolean itemExists(ResourceLocation id) {
-        Object item = PlatformAccess.getRegistry().getItem(id);
-        return item != null && item != Items.AIR;
     }
 
     // --- productions.csv ---

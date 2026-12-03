@@ -84,7 +84,7 @@ public class ResourceRegistry {
     private static void publish(Map<String, ResourceType> loaded) {
         var catalog = McIds.catalog();
         for (ResourceType type : loaded.values()) {
-            type.expand(catalog, McIds::itemsInTag);
+            type.expand(catalog);
         }
         RESOURCES = Collections.unmodifiableMap(loaded);
     }

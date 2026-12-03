@@ -78,6 +78,7 @@ class TownBufferManagerTest {
         hopperView.removeItem(0, 1);
 
         assertEquals(3, stored(Items.EMERALD));
+
         assertEquals(5, stored(Items.DIAMOND));
     }
 

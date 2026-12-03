@@ -12,6 +12,7 @@ public abstract class WorldVisualizationRenderer {
 
     public static class RenderConfig {
         private IntSupplier maxRenderDistance = () -> VisualizationConfig.get().platformRenderDistance;
+
         
         /** Read on every frame, so a config reload applies without a restart. */
         public RenderConfig maxRenderDistance(IntSupplier distance) {

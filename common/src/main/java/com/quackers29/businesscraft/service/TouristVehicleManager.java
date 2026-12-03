@@ -25,6 +25,7 @@ public class TouristVehicleManager {
     private static final int MAX_TRACKED_VEHICLES = 256;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TouristVehicleManager.class);
+
     private final VehicleBoardingRegistry vehicles;
 
     // Maps to track vehicle positions for movement detection
