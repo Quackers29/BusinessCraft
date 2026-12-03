@@ -40,6 +40,7 @@ public final class TouristLooks {
     private static final String INDEX = "/data/businesscraft/tourist_looks/index.txt";
 
     private static volatile List<TouristLook> looks = List.of();
+    private static volatile boolean fromDatapacks;
 
     private TouristLooks() {
     }
@@ -65,6 +66,12 @@ public final class TouristLooks {
         List<TouristLook> sorted = new ArrayList<>(loaded);
         sorted.sort(Comparator.comparingInt(TouristLook::order).thenComparing(TouristLook::id));
         looks = List.copyOf(sorted);
+        fromDatapacks = true;
+    }
+
+    /** True once a datapack reload has supplied the catalog. */
+    public static boolean fromDatapacks() {
+        return fromDatapacks;
     }
 
     /**

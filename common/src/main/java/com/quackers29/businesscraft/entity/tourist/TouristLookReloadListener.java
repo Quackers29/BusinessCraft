@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.entity.tourist;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import com.quackers29.businesscraft.entity.TouristTradeCatalog;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
@@ -52,5 +53,6 @@ public class TouristLookReloadListener extends SimpleJsonResourceReloadListener 
         List<TouristLook> loaded = new ArrayList<>(byId.values());
         TouristLooks.replace(loaded);
         LOGGER.info("Loaded {} tourist looks", loaded.size());
+        TouristTradeCatalog.checkLookIds();
     }
 }
