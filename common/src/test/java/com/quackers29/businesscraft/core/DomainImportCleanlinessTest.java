@@ -65,7 +65,6 @@ class DomainImportCleanlinessTest {
         }
         assertAbsent(Pattern.compile("net\\.minecraft"), files);
     }
-<<<<<<< HEAD
 
     @Test
     void configHoldersAreFreeOfMinecraftAndTheTomlLibrary() throws IOException {

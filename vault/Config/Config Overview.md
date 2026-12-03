@@ -26,7 +26,6 @@ tags:
 - **Bad cells** — A bad token in `inputs`, `conditions`, `outputs`, `repeat`, `required_items` or `effects` skips that whole row, so nothing runs with a condition or cost silently missing.
 
 ## How it connects
-<<<<<<< HEAD
 Settings are read from the domain holders by the systems they tune — tourist lifespans and rank distance thresholds (`tourists.levelDistances`), learned-route and ride-on behaviour (`tourists.auto*`), town naming, starting radius and placement spacing (`general.defaultBorderRadius`), payment rates, market price movement, milestone rewards, contract timings and bidding limits (`[contracts]`), platform limits (`platforms.maxSearchRadius`, `platforms.maxPerTown`, `platforms.minSeparation`), vehicle toggles (`[vehicles]`), production thresholds, research speed floor (`research.minSpeedModifier`), payment board size and expiry (`[payment]`), notification range and boundary messages (`[player]`), outline duration and render distance (`[visualization]`), Jade tooltips (`[jade]`), interaction reach and admin permission level (`[network]`), the production event log (`[debug]`) and the display timezone. Changes apply immediately after a reload.
 
 ## Removed keys

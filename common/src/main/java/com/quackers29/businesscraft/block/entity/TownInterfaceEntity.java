@@ -974,18 +974,6 @@ public ViewModelCache getVmCache() {
      */
     public boolean canAddMorePlatforms() {
         return platforms().canAddMorePlatforms();
-<<<<<<< HEAD
-    }
-
-    /**
-     * Called when items are added to town buffer storage externally (e.g., from
-     * claim system)
-     * Forces a buffer sync to ensure ItemStackHandler reflects the new items
-     */
-    public void onTownBufferChanged() {
-        if (bufferManager != null) {
-            bufferManager.onTownBufferChanged();
-        }
     }
 
     /**

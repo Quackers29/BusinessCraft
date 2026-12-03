@@ -60,8 +60,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The `trading.restockRate` and `trading.defaultMaxStock` settings and the unused virtual trading stock they drove.
 - Internal: `TownTradingComponent`, replaced by `TownStockService`.
 
-<<<<<<< HEAD
-=======
 ### Typed CSV config (master plan M2.1, M2.2)
 
 **Delete `config/businesscraft/items.csv`, `productions.csv` and `upgrades.csv` from older installs** (and `biomes.csv` to get the forest tag) so the new defaults are written. There is no migration.
@@ -81,7 +79,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Fixed
 - Planks other than oak now count as planks.
 - Town creation no longer crashes when every applicable biome kit has weight 0.
->>>>>>> origin/main
 ### Dead wrapper cleanup (master plan MA.19)
 
 #### Removed
@@ -106,8 +103,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - With overlapping platforms, a moving vehicle could be treated as stopped and boarded.
 - Tourist-only vehicle sounds are now muted on clients, which never received the old tags.
 
-<<<<<<< HEAD
-=======
 ### One UI theme and a split town map (master plan MA.14)
 
 #### Changed
@@ -122,7 +117,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Removed
 - The `BCTheme` and `TownInterfaceTheme` wrappers.
 
->>>>>>> origin/main
 ### Tourists run from loaded platforms (master plan MA.2, MA.3)
 
 #### Changed
@@ -148,8 +142,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Removed
 - The pending learned-route queue (`PendingRouteEvents`) and the `tourists.autoMaxPendingRouteEvents` setting.
 
-<<<<<<< HEAD
-=======
 ### Live claim buffer and dev-only production telemetry (MA.20)
 
 #### Changed
@@ -164,7 +156,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `SlotBasedStorage#createItemHandler` and the unused `createStorageWrapper` loader wrappers.
 - Config keys `debug.productionEventLog` and `debug.productionEventLogDir`.
 
->>>>>>> origin/main
 ### Dead sync pipelines and duplicate updates (master plan MA.9)
 
 #### Changed
@@ -177,8 +168,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Unused client caches for visit history, communal storage, personal storage and town names in `ClientSyncHelper` and `TownDataCache`.
 - The unused `ContainerDataHelper` menu-sync path.
 
-<<<<<<< HEAD
-=======
 ### Version shims ahead of 1.21.1 (MA.5)
 
 #### Changed
@@ -197,7 +186,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Removed
 - Forge `LazyOptional`/`Capability` methods on `ItemHandlerHelper`, and the unused stage-string and world-render-callback methods on `RenderHelper`.
 
->>>>>>> origin/main
 ### Dead code removal and save-dirtying fix (master plan M1.1, M1.2, MA.16)
 
 #### Changed
