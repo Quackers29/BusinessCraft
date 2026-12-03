@@ -1,19 +1,10 @@
 package com.quackers29.businesscraft.town.components;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.api.RegistryHelper;
-import com.quackers29.businesscraft.testutil.McBootstrap;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,121 +12,33 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * T-007: Resource Storage Operations (Test + Docs Loop).
  *
- * McBootstrap (re-opened T-007): enables real Item (Items.EMERALD etc.) for
- * exercising the core math in TownResources (add/remove/overflow/clamp/zero-retention)
- * and NBT save/load roundtrips (which require RL <-> Item via PlatformAccess.registry).
- *
- * A TestRegistryHelper (installed per-test) delegates getItem/getItemKey to
- * BuiltInRegistries after bootstrap so both directions work and debug-path
- * getItemKey calls in add/remove do not NPE.
- *
- * The original 4 guard tests remain (they never needed Items). New tests cover
- * every rule and edge documented in the vault note, with hand-computed expectations.
+ * The ledger is keyed by logical resource id, so no Minecraft registry is needed here. Item
+ * conversion is covered by TownStockServiceTest.
  *
  * Documentation: vault/Town/Resources/Resource Storage Operations.md
  */
 class TownResourcesTest {
 
-    @BeforeAll
-    static void boot() {
-        // Initializes vanilla registries so Items.EMERALD, Items.BREAD, etc. can be
-        // constructed/resolved and used in addResource / consumeResource / NBT paths.
-        McBootstrap.init();
-    }
-
     private TownResources resources;
     private TownEconomyComponent economy;
-    private RegistryHelper savedRegistry;
 
     @BeforeEach
     void setUp() {
         resources = new TownResources();
         economy = new TownEconomyComponent();
-        savedRegistry = PlatformAccess.registry;
-        PlatformAccess.registry = new TestRegistryHelper();
     }
 
-    @AfterEach
-    void tearDown() {
-        PlatformAccess.registry = savedRegistry;
-    }
-
-    // --- test double ---
-    // Delegates getItem/getItemKey to BuiltInRegistries (post-McBootstrap) so that
-    // TownResources.add/remove (which call getItemKey for debug logs) and
-    // save (getItemKey) + load (getItem) roundtrips work with real Items.
-    // Other registration methods are no-ops (not exercised by this unit).
-
-    private static class TestRegistryHelper implements RegistryHelper {
-        @Override
-        @SuppressWarnings("unchecked")
-        public <T extends net.minecraft.world.level.block.Block> java.util.function.Supplier<T> registerBlock(String name, java.util.function.Supplier<T> block) {
-            return () -> null;
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public <T extends net.minecraft.world.item.Item> java.util.function.Supplier<T> registerBlockItem(String name, java.util.function.Supplier<? extends net.minecraft.world.level.block.Block> block) {
-            return () -> null;
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public <T extends net.minecraft.world.entity.EntityType<?>> java.util.function.Supplier<T> registerEntityType(String name, java.util.function.Supplier<T> entityType) {
-            return () -> null;
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public <T extends net.minecraft.world.level.block.entity.BlockEntityType<?>> java.util.function.Supplier<T> registerBlockEntityType(String name, java.util.function.Supplier<T> blockEntityType) {
-            return () -> null;
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public <T extends net.minecraft.world.inventory.MenuType<?>> java.util.function.Supplier<T> registerMenuType(String name, java.util.function.Supplier<T> menuType) {
-            return () -> null;
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public <T extends net.minecraft.world.inventory.AbstractContainerMenu> java.util.function.Supplier<net.minecraft.world.inventory.MenuType<T>> registerExtendedMenuType(String name, MenuFactory<T> factory) {
-            return () -> null;
-        }
-
-        @Override
-        public Item getItem(ResourceLocation location) {
-            if (location == null) return null;
-            // Post-bootstrap: resolves "minecraft:emerald" etc. to the real registered Item.
-            return BuiltInRegistries.ITEM.get(location);
-        }
-
-        @Override
-        public ResourceLocation getItemKey(Item item) {
-            if (item == null) return null;
-            // Enables save() to emit proper "minecraft:xxx" keys, and makes debug
-            // log expressions in add/remove produce real RLs instead of null.
-            return BuiltInRegistries.ITEM.getKey(item);
-        }
-
-        @Override
-        public Iterable<Item> getItems() {
-            return List.of();
-        }
-    }
-
-    // --- only Item-free guards (these never construct or pass a non-null Item) ---
+    // --- null guards ---
 
     @Test
-    void addResource_nullItem_ignored() {
+    void addResource_nullId_ignored() {
         resources.addResource(null, 100);
         assertEquals(0, resources.getResourceCount(null));
     }
 
     @Test
-    void consumeResource_nullOrNonPositive_returnsFalse() {
-        // All paths here use null item so no bootstrap
-        assertFalse(resources.consumeResource(null, 1));
+    void consumeResource_nullIdOrNonPositive_returnsFalse() {
+            assertFalse(resources.consumeResource(null, 1));
         assertFalse(resources.consumeResource(null, 0));
         assertFalse(resources.consumeResource(null, -3));
     }
@@ -172,129 +75,129 @@ class TownResourcesTest {
 
     @Test
     void addResource_positive_incrementsCount() {
-        resources.addResource(Items.EMERALD, 5);
-        assertEquals(5, resources.getResourceCount(Items.EMERALD));
+        resources.addResource("money", 5);
+        assertEquals(5, resources.getResourceCount("money"));
     }
 
     @Test
     void addResource_positive_accumulatesAcrossCalls() {
-        resources.addResource(Items.EMERALD, 3);
-        resources.addResource(Items.EMERALD, 4);
+        resources.addResource("money", 3);
+        resources.addResource("money", 4);
         // 3 + 4 = 7
-        assertEquals(7, resources.getResourceCount(Items.EMERALD));
+        assertEquals(7, resources.getResourceCount("money"));
     }
 
     @Test
     void addResource_countZero_isNoop() {
-        resources.addResource(Items.DIAMOND, 2);
-        resources.addResource(Items.DIAMOND, 0);
+        resources.addResource("minecraft:diamond", 2);
+        resources.addResource("minecraft:diamond", 0);
         // still 2; 0 is early return before any map write or logging
-        assertEquals(2, resources.getResourceCount(Items.DIAMOND));
+        assertEquals(2, resources.getResourceCount("minecraft:diamond"));
     }
 
     @Test
     void addResource_overflow_capsAtLongMax() {
         // Hand-computed: start near MAX so second add triggers addExact overflow path
         long nearMax = Long.MAX_VALUE - 5;
-        resources.addResource(Items.BREAD, nearMax);
-        assertEquals(nearMax, resources.getResourceCount(Items.BREAD));
+        resources.addResource("food", nearMax);
+        assertEquals(nearMax, resources.getResourceCount("food"));
 
-        resources.addResource(Items.BREAD, 10);
+        resources.addResource("food", 10);
         // nearMax + 10 would overflow -> catch ArithmeticException, store Long.MAX_VALUE
-        assertEquals(Long.MAX_VALUE, resources.getResourceCount(Items.BREAD));
+        assertEquals(Long.MAX_VALUE, resources.getResourceCount("food"));
     }
 
     // --- addResource negative (remove) paths: clamp, zero retention, no-op when absent ---
 
     @Test
     void addResource_negative_clampsAtZero_andRetainsZeroEntry() {
-        resources.addResource(Items.EMERALD, 7);
-        resources.addResource(Items.EMERALD, -10);
+        resources.addResource("money", 7);
+        resources.addResource("money", -10);
         // 7 + (-10) = -3 -> Math.max(0, -3) = 0; because pre-op >0, put(0) happens
-        assertEquals(0, resources.getResourceCount(Items.EMERALD));
+        assertEquals(0, resources.getResourceCount("money"));
 
-        Map<Item, Long> all = resources.getAllResources();
-        assertTrue(all.containsKey(Items.EMERALD));
-        assertEquals(0L, all.get(Items.EMERALD));
+        Map<String, Long> all = resources.getAllResources();
+        assertTrue(all.containsKey("money"));
+        assertEquals(0L, all.get("money"));
     }
 
     @Test
     void addResource_negative_whenAlreadyZero_doesNotInsert_andNoPut() {
         // currentAmount==0 path: if (currentAmount > 0) false, so no put, no map entry created
-        resources.addResource(Items.EMERALD, -3);
-        assertEquals(0, resources.getResourceCount(Items.EMERALD));
-        assertFalse(resources.getAllResources().containsKey(Items.EMERALD));
+        resources.addResource("money", -3);
+        assertEquals(0, resources.getResourceCount("money"));
+        assertFalse(resources.getAllResources().containsKey("money"));
     }
 
     @Test
     void addResource_negative_partialReduce() {
-        resources.addResource(Items.DIAMOND, 20);
-        resources.addResource(Items.DIAMOND, -7);
+        resources.addResource("minecraft:diamond", 20);
+        resources.addResource("minecraft:diamond", -7);
         // 20 -7 =13 >0 so stored
-        assertEquals(13, resources.getResourceCount(Items.DIAMOND));
+        assertEquals(13, resources.getResourceCount("minecraft:diamond"));
     }
 
     // --- consumeResource happy + failure paths (distinct from negative-add) ---
 
     @Test
     void consumeResource_sufficient_returnsTrue_andSubtractsExact() {
-        resources.addResource(Items.BREAD, 10);
-        boolean ok = resources.consumeResource(Items.BREAD, 4);
+        resources.addResource("food", 10);
+        boolean ok = resources.consumeResource("food", 4);
         assertTrue(ok);
         // 10 - 4 =6
-        assertEquals(6, resources.getResourceCount(Items.BREAD));
+        assertEquals(6, resources.getResourceCount("food"));
     }
 
     @Test
     void consumeResource_exactAmount_returnsTrue_leavesZeroInMap() {
-        resources.addResource(Items.EMERALD, 5);
-        boolean ok = resources.consumeResource(Items.EMERALD, 5);
+        resources.addResource("money", 5);
+        boolean ok = resources.consumeResource("money", 5);
         assertTrue(ok);
-        assertEquals(0, resources.getResourceCount(Items.EMERALD));
+        assertEquals(0, resources.getResourceCount("money"));
         // consume does unconditional put(current - count) even when result==0
-        assertTrue(resources.getAllResources().containsKey(Items.EMERALD));
+        assertTrue(resources.getAllResources().containsKey("money"));
     }
 
     @Test
     void consumeResource_insufficient_returnsFalse_noMutation() {
-        resources.addResource(Items.DIAMOND, 3);
-        boolean ok = resources.consumeResource(Items.DIAMOND, 10);
+        resources.addResource("minecraft:diamond", 3);
+        boolean ok = resources.consumeResource("minecraft:diamond", 10);
         assertFalse(ok);
-        assertEquals(3, resources.getResourceCount(Items.DIAMOND));
+        assertEquals(3, resources.getResourceCount("minecraft:diamond"));
     }
 
     @Test
     void consumeResource_nonPositive_returnsFalse_immediately() {
-        resources.addResource(Items.BREAD, 5);
-        assertFalse(resources.consumeResource(Items.BREAD, 0));
-        assertFalse(resources.consumeResource(Items.BREAD, -2));
-        assertEquals(5, resources.getResourceCount(Items.BREAD));
+        resources.addResource("food", 5);
+        assertFalse(resources.consumeResource("food", 0));
+        assertFalse(resources.consumeResource("food", -2));
+        assertEquals(5, resources.getResourceCount("food"));
     }
 
     // --- getAllResources view behavior ---
 
     @Test
     void getAllResources_returnsUnmodifiable_andReflectsLiveChanges() {
-        resources.addResource(Items.EMERALD, 1);
-        Map<Item, Long> view = resources.getAllResources();
-        assertEquals(1, view.get(Items.EMERALD));
+        resources.addResource("money", 1);
+        Map<String, Long> view = resources.getAllResources();
+        assertEquals(1, view.get("money"));
 
-        resources.addResource(Items.EMERALD, 2);
+        resources.addResource("money", 2);
         // live wrapper: mutation visible through prior reference
-        assertEquals(3, view.get(Items.EMERALD));
+        assertEquals(3, view.get("money"));
 
         // unmodifiable contract
-        assertThrows(UnsupportedOperationException.class, () -> view.put(Items.DIAMOND, 1L));
+        assertThrows(UnsupportedOperationException.class, () -> view.put("minecraft:diamond", 1L));
     }
 
     // --- NBT save/load roundtrips and sanitization ---
 
     @Test
     void saveLoad_roundtrip_preservesPositive_andZeroEntries() {
-        resources.addResource(Items.EMERALD, 42);
-        resources.addResource(Items.DIAMOND, 1);
-        resources.addResource(Items.BREAD, 5);
-        resources.addResource(Items.BREAD, -5); // zero it; entry retained with 0
+        resources.addResource("money", 42);
+        resources.addResource("minecraft:diamond", 1);
+        resources.addResource("food", 5);
+        resources.addResource("food", -5); // zero it; entry retained with 0
 
         CompoundTag tag = new CompoundTag();
         resources.save(tag);
@@ -302,53 +205,52 @@ class TownResourcesTest {
         TownResources loaded = new TownResources();
         loaded.load(tag);
 
-        assertEquals(42, loaded.getResourceCount(Items.EMERALD));
-        assertEquals(1, loaded.getResourceCount(Items.DIAMOND));
-        assertEquals(0, loaded.getResourceCount(Items.BREAD));
-        assertTrue(loaded.getAllResources().containsKey(Items.BREAD));
+        assertEquals(42, loaded.getResourceCount("money"));
+        assertEquals(1, loaded.getResourceCount("minecraft:diamond"));
+        assertEquals(0, loaded.getResourceCount("food"));
+        assertTrue(loaded.getAllResources().containsKey("food"));
     }
 
     @Test
     void load_sanitizesNegativeAmount_toZero() {
         CompoundTag tag = new CompoundTag();
         CompoundTag resTag = new CompoundTag();
-        resTag.putLong("minecraft:emerald", -99L);
+        resTag.putLong("money", -99L);
         tag.put("resources", resTag);
 
         resources.load(tag);
 
-        assertEquals(0, resources.getResourceCount(Items.EMERALD));
+        assertEquals(0, resources.getResourceCount("money"));
     }
 
     @Test
-    void load_skipsAir_andRegistryMissItems() {
+    void deposit_carriesFractionsAcrossSaveAndLoad() {
+        resources.deposit("iron", 0.6);
+        assertEquals(0, resources.getResourceCount("iron"));
+
         CompoundTag tag = new CompoundTag();
-        CompoundTag resTag = new CompoundTag();
-        resTag.putLong("minecraft:air", 64L);
-        resTag.putLong("minecraft:nonexistent_item_xyz", 10L); // resolves to AIR or null -> skipped by load guard
-        tag.put("resources", resTag);
+        resources.save(tag);
+        TownResources loaded = new TownResources();
+        loaded.load(tag);
+        loaded.deposit("iron", 0.6);
 
-        resources.load(tag);
-
-        // nothing should have been inserted
-        assertTrue(resources.getAllResources().isEmpty());
-        assertEquals(0, resources.getResourceCount(Items.AIR));
+        assertEquals(1, loaded.getResourceCount("iron"));
     }
 
     // --- TownEconomyComponent delegation + combined save/load ---
 
     @Test
     void economyComponent_addResource_delegatesToInner_andGetResourcesExposesIt() {
-        economy.addResource(Items.EMERALD, 15);
-        assertEquals(15, economy.getResourceCount(Items.EMERALD));
-        assertEquals(15, economy.getResources().getResourceCount(Items.EMERALD));
+        economy.addResource("money", 15);
+        assertEquals(15, economy.getResourceCount("money"));
+        assertEquals(15, economy.getResources().getResourceCount("money"));
     }
 
     @Test
     void economyComponent_saveLoad_roundtripsPopulation_andResourcesTogether() {
         economy.setPopulation(123);
-        economy.addResource(Items.EMERALD, 7);
-        economy.addResource(Items.BREAD, 2);
+        economy.addResource("money", 7);
+        economy.addResource("food", 2);
 
         CompoundTag tag = new CompoundTag();
         economy.save(tag);
@@ -357,8 +259,8 @@ class TownResourcesTest {
         loaded.load(tag);
 
         assertEquals(123, loaded.getPopulation());
-        assertEquals(7, loaded.getResourceCount(Items.EMERALD));
-        assertEquals(2, loaded.getResourceCount(Items.BREAD));
+        assertEquals(7, loaded.getResourceCount("money"));
+        assertEquals(2, loaded.getResourceCount("food"));
     }
 
     // --- pinning test for documented quirk (harmless, dead code) ---

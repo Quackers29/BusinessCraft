@@ -7,13 +7,13 @@ import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
+import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.ui.screens.town.ContractBoardScreen;
 import com.quackers29.businesscraft.ui.screens.town.ContractDetailScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -159,7 +159,7 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
             error = "town A missing";
             return;
         }
-        seller.addResource(Items.EMERALD, 10);
+        seller.addResource(RESOURCE, 10);
         ContractBoard board = ContractBoard.get(level);
         SellContract contract = new SellContract(
                 seller.getId(),
@@ -169,8 +169,8 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
                 1,
                 1.0f);
         board.addContract(contract);
-        seller.addResource(Items.EMERALD, -1);
-        seller.addEscrowResource(Items.EMERALD, 1);
+        seller.addResource(RESOURCE, -1);
+        seller.addEscrowResource(RESOURCE, 1);
         contractId = contract.getId();
         context.put("tradeContractId", contractId.toString());
         LOGGER.info("Testbed created sell contract {} from town {}", contractId, seller.getName());
@@ -183,8 +183,8 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
             error = "town B or contract missing for bid";
             return;
         }
-        buyer.addResource(Items.EMERALD, 500);
-        buyerEmeraldsBefore = buyer.getResourceCount(Items.EMERALD);
+        buyer.addResource(TownStockService.emeraldId(), 500);
+        buyerEmeraldsBefore = buyer.getResourceCount(TownStockService.emeraldId());
         ContractBoard board = ContractBoard.get(level);
         board.addBid(contractId, buyer.getId(), BID_AMOUNT, level);
         SellContract sc = (SellContract) board.getContract(contractId);
@@ -192,7 +192,7 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
             sc.expireNow();
             board.tick(level);
             auctionClosed = sc.isAuctionClosed() && buyer.getId().equals(sc.getWinningTownId());
-            buyerEmeraldsAfter = buyer.getResourceCount(Items.EMERALD);
+            buyerEmeraldsAfter = buyer.getResourceCount(TownStockService.emeraldId());
         }
         LOGGER.info("Testbed bid placed; auctionClosed={} buyerEmeralds {} -> {}",
                 auctionClosed, buyerEmeraldsBefore, buyerEmeraldsAfter);
@@ -208,7 +208,7 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
         }
         Town buyer = TownManager.get(level).getTown(context.townBId());
         if (buyer != null) {
-            buyerEmeraldsBefore = buyerEmeraldsBefore > 0 ? buyerEmeraldsBefore : buyer.getResourceCount(Items.EMERALD);
+            buyerEmeraldsBefore = buyerEmeraldsBefore > 0 ? buyerEmeraldsBefore : buyer.getResourceCount(TownStockService.emeraldId());
         }
         sc.expireNow();
         board.tick(level);
@@ -218,7 +218,7 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
         board.tick(level);
         contractCompleted = sc.isCompleted();
         if (buyer != null) {
-            buyerEmeraldsAfter = buyer.getResourceCount(Items.EMERALD);
+            buyerEmeraldsAfter = buyer.getResourceCount(TownStockService.emeraldId());
         }
         LOGGER.info("Testbed delivery fast-forward completed={} delivered={}", contractCompleted, sc.isDelivered());
     }

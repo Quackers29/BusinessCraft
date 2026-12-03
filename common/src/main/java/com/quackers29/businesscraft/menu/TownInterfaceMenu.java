@@ -367,7 +367,7 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
      */
     public Map<Item, Long> getAllResources() {
         if (town != null) {
-            return town.getAllResources();
+            return com.quackers29.businesscraft.town.service.TownStockService.itemView(town.getAllResources());
         }
 
         // Try to get resources from town entity
@@ -380,7 +380,8 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
                     if (entityTownId != null && level instanceof ServerLevel serverLevel) {
                         Town townFromEntity = TownManager.get(serverLevel).getTown(entityTownId);
                         if (townFromEntity != null) {
-                            return townFromEntity.getAllResources();
+                            return com.quackers29.businesscraft.town.service.TownStockService.itemView(
+                                    townFromEntity.getAllResources());
                         }
                     }
                 }

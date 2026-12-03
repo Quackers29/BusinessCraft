@@ -294,7 +294,6 @@ public ViewModelCache getVmCache() {
 
         this.bufferManager = new TownBufferManager(this, null);
 
-
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY, "TownInterfaceEntity created at position: {}", pos);
     }
 
@@ -528,7 +527,9 @@ public ViewModelCache getVmCache() {
                 }
             }
 
-
+            if (bufferManager != null) {
+                bufferManager.setLevel(level);
+            }
         }
 
     }
@@ -825,7 +826,7 @@ public ViewModelCache getVmCache() {
                     if (town != null) {
                         Item item = stack.getItem();
                         stack.shrink(1);
-                        town.addResource(item, 1);
+                        town.getStockService().depositItem(item, 1);
                         queueSlotSync();
                     }
                 }

@@ -150,7 +150,7 @@ class TownUpgradeModifiersTest {
         bundled();
         assertEquals(5, UpgradeRegistry.get("border_expansion").getMaxRepeats());
         up.unlockNode("basic_settlement");
-        town.addResource(Items.OAK_LOG, 5000);
+        town.addResource("wood", 5000);
 
         // Costs are 2, 4, 8, 16, 32 wood. Benefit replaces: 2, 4, 8, 16, 32.
         int[] borderAtLevel = { 2, 4, 8, 16, 32 };
@@ -163,7 +163,7 @@ class TownUpgradeModifiersTest {
             up.completeResearch();
             wood -= 2 << (level - 1);
             assertEquals(level, up.getUpgradeLevel("border_expansion"));
-            assertEquals(wood, town.getResourceCount(Items.OAK_LOG));
+            assertEquals(wood, town.getResourceCount("wood"));
             assertEquals(borderAtLevel[level - 1], up.getModifier("border"), 1e-3f);
             assertEquals(1f, up.getModifier("border_expansion_production"), 1e-6f);
         }
@@ -174,7 +174,7 @@ class TownUpgradeModifiersTest {
         up.startResearch("border_expansion");
         assertNull(up.getCurrentResearchNode(), "level 6 is not for sale");
         assertEquals(5, up.getUpgradeLevel("border_expansion"));
-        assertEquals(wood, town.getResourceCount(Items.OAK_LOG), "a refused purchase deducts nothing");
+        assertEquals(wood, town.getResourceCount("wood"), "a refused purchase deducts nothing");
         assertEquals(32f, up.getModifier("border"), 1e-3f);
     }
 
@@ -247,12 +247,12 @@ class TownUpgradeModifiersTest {
     @Test
     void startResearch_deductsCost_andCompletesAfterScaledTime() throws Exception {
         nodes("farm,cat,Farm,,,d," + SIX + ",wood:10,unlock:farming\n");
-        town.addResource(Items.OAK_LOG, 25);
+        town.addResource("wood", 25);
 
         up.startResearch("farm");
 
         assertEquals("farm", up.getCurrentResearchNode());
-        assertEquals(15, town.getResourceCount(Items.OAK_LOG));
+        assertEquals(15, town.getResourceCount("wood"));
 
         tick(5);
         assertEquals("farm", up.getCurrentResearchNode());
@@ -288,14 +288,14 @@ class TownUpgradeModifiersTest {
                 + "need,cat,Need,,base,d,1,,unlock:farming\n"
                 + "pricey,cat,Pricey,,,d,1,wood:100,unlock:farming\n"
                 + "twice,cat,Twice,max=2;cost=1.0,,d,1,,stat:pop_cap:1\n");
-        town.addResource(Items.OAK_LOG, 10);
+        town.addResource("wood", 10);
 
         up.startResearch("need");
         assertNull(up.getCurrentResearchNode(), "prerequisite not unlocked");
 
         up.startResearch("pricey");
         assertNull(up.getCurrentResearchNode(), "cannot afford");
-        assertEquals(10, town.getResourceCount(Items.OAK_LOG), "nothing deducted on refusal");
+        assertEquals(10, town.getResourceCount("wood"), "nothing deducted on refusal");
 
         up.unlockNode("base");
         up.startResearch("base");
@@ -313,13 +313,13 @@ class TownUpgradeModifiersTest {
     @Test
     void repeatableResearch_costAndTimeScaleWithLevel() throws Exception {
         nodes("rep,cat,Rep,max=3;cost=2.0,,d,0.001,wood:10,stat:pop_cap:5\n");
-        town.addResource(Items.OAK_LOG, 1000);
+        town.addResource("wood", 1000);
 
         up.startResearch("rep");
-        assertEquals(990, town.getResourceCount(Items.OAK_LOG));
+        assertEquals(990, town.getResourceCount("wood"));
         up.completeResearch();
         up.startResearch("rep");
-        assertEquals(970, town.getResourceCount(Items.OAK_LOG), "level 2 costs 10 * 2");
+        assertEquals(970, town.getResourceCount("wood"), "level 2 costs 10 * 2");
         assertEquals(0.002f, up.getScaledResearchMinutes("rep"), 1e-6f);
         up.completeResearch();
         assertEquals(2, up.getUpgradeLevel("rep"));
@@ -350,7 +350,7 @@ class TownUpgradeModifiersTest {
         up.unlockNode("basic_settlement");
         up.unlockNode("pop_cap_upgrade");
         up.addFlatModifier("border", 10f);
-        town.addResource(Items.OAK_LOG, 50);
+        town.addResource("wood", 50);
         up.startResearch("pop_cap_upgrade");
         CompoundTag tag = new CompoundTag();
         up.save(tag);

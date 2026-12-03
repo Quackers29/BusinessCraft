@@ -1,11 +1,14 @@
 package com.quackers29.businesscraft.block.entity;
 
+import net.minecraft.resources.ResourceLocation;
+import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.api.BlockEntityHelper;
 import com.quackers29.businesscraft.api.ItemHandlerHelper;
 import com.quackers29.businesscraft.api.MenuTypeHelper;
 import com.quackers29.businesscraft.api.NetworkMessages;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.CommonPackets;
@@ -83,6 +86,7 @@ class TownInterfaceSyncTest {
 
     @BeforeEach
     void setUp(@TempDir Path dir) {
+        GlobalMarket.get().reset();
         env = ProductionTestEnv.install(dir);
         env.loadBundledItems();
         savedHandlers = PlatformAccess.itemHandlers;
@@ -161,7 +165,7 @@ class TownInterfaceSyncTest {
 
     @Test
     void drainingTheInputSlotMarksTheSaveButLeavesTheClientSyncToTheCoalescer() {
-        long before = town.getResourceCount(Items.BREAD);
+        long before = town.getResourceCount("food");
         entity.setItem(0, new ItemStack(Items.BREAD, 5));
         entity.fullSyncs = 0;
         level.savedMarks.clear();
@@ -170,7 +174,7 @@ class TownInterfaceSyncTest {
             entity.processResourcesInSlot();
         }
 
-        assertEquals(before + 5, town.getResourceCount(Items.BREAD));
+        assertEquals(before + 5, town.getResourceCount("food"));
         assertTrue(entity.getItem(0).isEmpty());
         assertEquals(0, entity.fullSyncs, "no immediate sync per drained item");
         assertEquals(5, level.savedMarks.size(), "every drained item still marks the save");
@@ -195,18 +199,57 @@ class TownInterfaceSyncTest {
         TradeMenu menu = new TradeMenu(1, player.getInventory(), POS);
         menu.getInputSlot().set(new ItemStack(Items.BREAD, 3));
         BareWorld.setField(Player.class, player, "containerMenu", menu);
-        long before = town.getResourceCount(Items.BREAD);
+        long before = town.getResourceCount("food");
 
         run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 3), TradeMenu.SLOT_INPUT), player);
 
-        assertEquals(before + 3, town.getResourceCount(Items.BREAD));
+        assertEquals(before + 3, town.getResourceCount("food"));
         assertEquals(1, entity.fullSyncs);
         assertEquals(0, level.blockUpdates.size());
     }
 
+    /** The test item registry lists no items, so expansion finds no variants; add them by hand. */
+    private static void listIronEquivalents() {
+        var equivalents = ResourceRegistry.get("iron").getEquivalents();
+        equivalents.put(new ResourceLocation("iron_block"), 9f);
+        equivalents.put(new ResourceLocation("iron_nugget"), 1f / 9f);
+    }
+
+    @Test
+    void theInputSlotCreditsAnEquivalentItemToItsResource() {
+        listIronEquivalents();
+        long before = town.getResourceCount("wood");
+        entity.setItem(0, new ItemStack(Items.IRON_BLOCK, 1));
+        entity.processResourcesInSlot();
+        entity.setItem(0, new ItemStack(Items.IRON_NUGGET, 9));
+        for (int tick = 0; tick < 9; tick++) {
+            entity.processResourcesInSlot();
+        }
+
+        assertEquals(10, town.getResourceCount("iron"), "a block is nine units, nine nuggets are one");
+        assertEquals(before, town.getResourceCount("wood"));
+    }
+
+    @Test
+    void aSaleIsStockedAndPaidAtTheItemsUnitValue() {
+        listIronEquivalents();
+        ConfigLoader.tradingEnabled = true;
+        town.addResource("money", 100);
+        BareWorld.BarePlayer player = player();
+        TradeMenu menu = new TradeMenu(1, player.getInventory(), POS);
+        menu.getInputSlot().set(new ItemStack(Items.IRON_BLOCK, 2));
+        BareWorld.setField(Player.class, player, "containerMenu", menu);
+        float unitPrice = GlobalMarket.get().getPrice("iron");
+
+        run(new TradeResourcePacket(POS, new ItemStack(Items.IRON_BLOCK, 2), TradeMenu.SLOT_INPUT), player);
+
+        assertEquals(18, town.getResourceCount("iron"));
+        assertEquals(100 - (long) (18 * unitPrice), town.getResourceCount("money"));
+    }
+
     @Test
     void theUpdateTagCarriesOnlyWhatTheClientReads() {
-        town.addResource(Items.BREAD, 7);
+        town.addResource("food", 7);
         town.recordVisit(UUID.randomUUID(), 2, new BlockPos(100, 64, 100));
 
         CompoundTag tag = entity.getUpdateTag();

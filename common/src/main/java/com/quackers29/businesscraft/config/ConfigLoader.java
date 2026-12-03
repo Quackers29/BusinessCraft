@@ -89,8 +89,6 @@ public class ConfigLoader {
     // Trading config
     public static volatile boolean tradingEnabled = false;
     public static volatile int tradingMaxPaymentPerTrade = 2304;
-    public static volatile float tradingRestockRate = 0.5f;
-    public static volatile float tradingDefaultMaxStock = 1000.0f;
     public static volatile String currencyItem = "minecraft:emerald";
 
     // Production config
@@ -440,8 +438,6 @@ public class ConfigLoader {
                 // Trading settings
                 tradingEnabled = config.getOrElse("trading.enabled", false);
                 tradingMaxPaymentPerTrade = readPositiveInt(config, "trading.maxPaymentPerTrade", 2304);
-                tradingRestockRate = config.<Number>getOrElse("trading.restockRate", 0.5).floatValue();
-                tradingDefaultMaxStock = config.<Number>getOrElse("trading.defaultMaxStock", 1000.0).floatValue();
 
                 // Display settings
                 displayTimezone = config.getOrElse("display.timezone", "UTC");
@@ -819,10 +815,6 @@ public class ConfigLoader {
                 config.set("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade);
                 config.setComment("trading.maxPaymentPerTrade",
                         " Most currency items a town pays for a single manual trade. Overflow past the output slot goes to the player's inventory");
-                config.set("trading.restockRate", (double) tradingRestockRate);
-                config.setComment("trading.restockRate", " Restock rate multiplier");
-                config.set("trading.defaultMaxStock", (double) tradingDefaultMaxStock);
-                config.setComment("trading.defaultMaxStock", " Default max stock for items");
 
                 // Display settings
                 config.set("display.timezone", displayTimezone);

@@ -264,7 +264,7 @@ public class UpgradeStatusViewModelBuilder {
         List<ResourceAmount> costs = upgrades.getUpgradeCost(nodeId);
         
         for (ResourceAmount cost : costs) {
-            float stock = town.getTrading().getStock(cost.resourceId);
+            float stock = town.getStock(cost.resourceId);
             if (stock < cost.amount) {
                 return false;
             }

@@ -1,13 +1,10 @@
 package com.quackers29.businesscraft.client.showcase;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
-import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.components.TownUpgradeComponent;
-import net.minecraft.world.item.Item;
 
 /**
  * Applies one {@link ShowcaseProductionLayout.TownSpec} to a town that already has its biome kit.
@@ -39,13 +36,11 @@ public final class ShowcaseProductionSeed {
             town.setPopulation(spec.population());
         }
         for (ShowcaseProductionLayout.Stock stock : spec.stock()) {
-            ResourceType type = ResourceRegistry.get(stock.resource());
-            Item item = type == null ? null : PlatformAccess.getRegistry().getItem(type.getMcItemId());
-            if (item == null) {
+            if (ResourceRegistry.get(stock.resource()) == null) {
                 throw new IllegalStateException(spec.name() + ": unknown resource " + stock.resource());
             }
-            long target = Math.round(town.getTrading().getStorageCap(stock.resource()) * stock.percentOfCap() / 100.0);
-            town.addResource(item, target - town.getResourceCount(item));
+            long target = Math.round(town.getStorageCap(stock.resource()) * stock.percentOfCap() / 100.0);
+            town.addResource(stock.resource(), target - town.getResourceCount(stock.resource()));
         }
         if (spec.workUnitPercent() >= 0) {
             town.setWorkUnits(town.getWorkUnitCap() * spec.workUnitPercent() / 100);

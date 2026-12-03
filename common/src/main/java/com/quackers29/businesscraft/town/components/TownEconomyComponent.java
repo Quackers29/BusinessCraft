@@ -1,8 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,33 +11,12 @@ public class TownEconomyComponent implements TownComponent {
     private final TownResources resources = new TownResources();
     private int population;
 
-    /**
-     * Add a specific resource to the town and update population if applicable
-     *
-     * @param item  The item resource to add
-     * @param count The amount to add
-     */
-    public void addResource(Item item, long count) {
-        if (item == null)
-            return;
-
-        // Special logging for emerald deductions
-        boolean isEmerald = item == net.minecraft.world.item.Items.EMERALD;
-
-
-        // Actually add/remove the resource
-        resources.addResource(item, count);
-
+    public void addResource(String resourceId, long count) {
+        resources.addResource(resourceId, count);
     }
 
-    /**
-     * Get a specific resource count
-     *
-     * @param item The item to get count for
-     * @return The count of that resource
-     */
-    public long getResourceCount(Item item) {
-        return resources.getResourceCount(item);
+    public long getResourceCount(String resourceId) {
+        return resources.getResourceCount(resourceId);
     }
 
     /**

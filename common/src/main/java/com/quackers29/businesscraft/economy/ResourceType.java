@@ -106,7 +106,7 @@ public class ResourceType {
                 if (path.contains("iron_ingot")) {
                     equivalents.put(itemId, 1.0f);
                 } else if (path.contains("iron_nugget")) {
-                    equivalents.put(itemId, 0.11f);
+                    equivalents.put(itemId, 1.0f / 9.0f);
                 } else if (path.contains("iron_block")) {
                     equivalents.put(itemId, 9.0f);
                 }

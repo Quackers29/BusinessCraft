@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.town.service.TownStockService;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
 
@@ -27,14 +28,14 @@ class TradingViewModelBuilderTest extends ViewModelBuilderFixture {
     @Test
     void aTownWithoutMoneyCannotBuyFromThePlayer() {
         town.getUpgrades().unlockNode("basic_settlement");
-        town.addResource(Items.OAK_LOG, 10);
+        town.addResource("wood", 10);
 
         TradingViewModel.TradingResourceInfo broke = TradingViewModelBuilder.build(town).getResourceInfo().get("wood");
         assertTrue(broke.canBuy());
         assertFalse(broke.canSell());
         assertEquals("Town Broke", broke.statusText());
 
-        town.addResource(Items.EMERALD, 100);
+        town.addResource(TownStockService.emeraldId(), 100);
         TradingViewModel.TradingResourceInfo funded = TradingViewModelBuilder.build(town).getResourceInfo().get("wood");
         assertTrue(funded.canSell());
         assertEquals("Available", funded.statusText());
@@ -42,8 +43,8 @@ class TradingViewModelBuilderTest extends ViewModelBuilderFixture {
 
     @Test
     void unregisteredStockIsListedByItemIdAndTheCurrencyIsNot() {
-        town.addResource(Items.NETHER_STAR, 2);
-        town.addResource(Items.EMERALD, 50);
+        town.addResource("minecraft:nether_star", 2);
+        town.addResource(TownStockService.emeraldId(), 50);
 
         var info = TradingViewModelBuilder.build(town).getResourceInfo();
 

@@ -108,11 +108,11 @@ class ClientSyncHelperTest {
      * values; everything else is safe no-op / empty / zero.
      */
     private static class TestProvider implements ITownDataProvider {
-        private final Map<Item, Long> resources;
+        private final Map<String, Long> resources;
         private final Map<Item, Long> communal;
         private final List<VisitHistoryRecord> visits;
 
-        TestProvider(Map<Item, Long> resources, Map<Item, Long> communal, List<VisitHistoryRecord> visits) {
+        TestProvider(Map<String, Long> resources, Map<Item, Long> communal, List<VisitHistoryRecord> visits) {
             this.resources = resources != null ? resources : Collections.emptyMap();
             this.communal = communal != null ? communal : Collections.emptyMap();
             this.visits = visits != null ? visits : Collections.emptyList();
@@ -120,9 +120,9 @@ class ClientSyncHelperTest {
 
         @Override public UUID getTownId() { return null; }
         @Override public String getTownName() { return ""; }
-        @Override public void addResource(Item item, long count) {}
-        @Override public long getResourceCount(Item item) { return 0; }
-        @Override public Map<Item, Long> getAllResources() { return resources; }
+        @Override public void addResource(String resourceId, long count) {}
+        @Override public long getResourceCount(String resourceId) { return 0; }
+        @Override public Map<String, Long> getAllResources() { return resources; }
         @Override public long getCommunalStorageCount(Item item) { return 0; }
         @Override public Map<Item, Long> getAllCommunalStorageItems() { return communal; }
         @Override public long getPopulation() { return 0; }
@@ -146,8 +146,8 @@ class ClientSyncHelperTest {
 
     @Test
     void resourceSyncRoundtrip_singleItem_writesAndReadsViaRegistryKey() {
-        Map<Item, Long> res = new HashMap<>();
-        res.put(Items.IRON_INGOT, 42L);
+        Map<String, Long> res = new HashMap<>();
+        res.put("minecraft:iron_ingot", 42L);
         ITownDataProvider provider = new TestProvider(res, Collections.emptyMap(), Collections.emptyList());
 
         CompoundTag tag = new CompoundTag();
@@ -168,8 +168,8 @@ class ClientSyncHelperTest {
     @Test
     void loadResourcesFromTag_withoutClientResourcesKey_doesNotClear() {
         // Seed state: sync writes the tag, *load* actually populates this helper's cache
-        Map<Item, Long> seed = new HashMap<>();
-        seed.put(Items.COAL, 7L);
+        Map<String, Long> seed = new HashMap<>();
+        seed.put("minecraft:coal", 7L);
         ITownDataProvider p = new TestProvider(seed, Collections.emptyMap(), Collections.emptyList());
         CompoundTag tag1 = new CompoundTag();
         helper.syncResourcesForClient(tag1, p);

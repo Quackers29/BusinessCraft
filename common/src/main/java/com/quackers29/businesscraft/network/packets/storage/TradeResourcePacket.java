@@ -6,8 +6,6 @@ import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.economy.GlobalMarket;
-import com.quackers29.businesscraft.economy.ResourceRegistry;
-import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
 import com.quackers29.businesscraft.network.PacketContext;
@@ -16,6 +14,7 @@ import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.network.packets.misc.BaseBlockEntityPacket;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
+import com.quackers29.businesscraft.town.service.TownStockService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
@@ -109,12 +108,15 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
 
             Item currencyItem = resolveCurrencyItem();
             Item soldItem = itemToTrade.getItem();
-            ResourceType type = ResourceRegistry.getFor(soldItem);
-            String resourceId = type != null ? type.getId() : BuiltInRegistries.ITEM.getKey(soldItem).toString();
+            String resourceId = TownStockService.idFor(soldItem);
+            float unitValue = TownStockService.unitValue(soldItem);
             float unitPrice = GlobalMarket.get().getPrice(resourceId);
+            String currencyId = TownStockService.idFor(currencyItem);
+            float currencyValue = TownStockService.unitValue(currencyItem);
 
-            Settlement settlement = settle(menu.getInputSlot(), itemToTrade, unitPrice,
-                    town.getResourceCount(currencyItem), ConfigLoader.tradingMaxPaymentPerTrade);
+            Settlement settlement = settle(menu.getInputSlot(), itemToTrade, unitPrice * unitValue,
+                    (long) (town.getResourceCount(currencyId) / (double) currencyValue),
+                    ConfigLoader.tradingMaxPaymentPerTrade);
             if (settlement == null) {
                 // Client and server disagree about the input slot, or the stack cannot be sold.
                 menu.broadcastFullState();
@@ -122,14 +124,14 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
             }
 
             int sold = settlement.sold().getCount();
-            town.addResource(soldItem, sold);
+            town.getStockService().depositItem(soldItem, sold);
             String soldName = soldItem.getDescription().getString();
             int payment = settlement.payment();
             if (payment > 0) {
-                town.addResource(currencyItem, -payment);
+                town.getStockService().payCost(currencyId, payment * currencyValue);
                 int overflow = depositPayment(menu.getOutputSlot(), currencyItem, payment);
                 PlayerItemExchange.give(player, currencyItem, overflow);
-                GlobalMarket.get().recordTrade(resourceId, sold, unitPrice);
+                GlobalMarket.get().recordTrade(resourceId, sold * unitValue, unitPrice);
                 player.sendSystemMessage(Component.literal("Traded " + sold + " " + soldName + " to "
                         + town.getName() + " for " + payment + " " + currencyItem.getDescription().getString() + "."));
                 player.sendSystemMessage(Component.literal("§6" + payment + " "

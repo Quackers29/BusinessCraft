@@ -34,7 +34,7 @@ class UpgradeStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         assertFalse(after.getResearchableUpgradeIds().contains("basic_settlement"), "maxed");
         assertEquals("Cannot Afford", after.getUpgradeInfo("woodcutting_basic").getStatusText());
 
-        town.addResource(Items.BREAD, 3000);
+        town.addResource("food", 3000);
         UpgradeStatusViewModel.UpgradeDisplayInfo affordable = build().getUpgradeInfo("woodcutting_basic");
         assertEquals("Available", affordable.getStatusText());
         assertTrue(affordable.canResearch());
@@ -51,7 +51,7 @@ class UpgradeStatusViewModelBuilderTest extends ViewModelBuilderFixture {
     @Test
     void currentResearchIsReportedWithItsProgress() {
         town.getUpgrades().unlockNode("basic_settlement");
-        town.addResource(Items.BREAD, 3000);
+        town.addResource("food", 3000);
         town.getUpgrades().startResearch("woodcutting_basic");
 
         UpgradeStatusViewModel vm = build();

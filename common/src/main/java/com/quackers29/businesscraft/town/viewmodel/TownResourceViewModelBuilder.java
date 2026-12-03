@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
 import com.quackers29.businesscraft.economy.ResourceRegistry;
-import com.quackers29.businesscraft.economy.ResourceType;
+import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.town.Town;
 import net.minecraft.world.item.Item;
@@ -34,7 +34,7 @@ public class TownResourceViewModelBuilder {
         }
 
         Map<Item, TownResourceViewModel.ResourceDisplayInfo> displayData = new HashMap<>();
-        Map<Item, Long> resources = town.getAllResources();
+        Map<String, Long> resources = town.getAllResources();
 
         // Calculate factor to convert daily rates to per-hour rates (SERVER-SIDE ONLY)
         // Rate/Day * (72000 ticks/hour / DailyTickInterval)
@@ -53,23 +53,21 @@ public class TownResourceViewModelBuilder {
         }
 
         // Process each regular resource (ALL CALCULATIONS HAPPEN HERE)
-        for (Map.Entry<Item, Long> entry : resources.entrySet()) {
-            Item item = entry.getKey();
+        for (Map.Entry<String, Long> entry : resources.entrySet()) {
+            String resourceId = entry.getKey();
             long currentAmount = entry.getValue();
 
-            ResourceType resourceType = ResourceRegistry.getFor(item);
-            if (resourceType == null)
+            Item item = TownStockService.itemFor(resourceId);
+            if (ResourceRegistry.get(resourceId) == null || item == null)
                 continue;
-
-            String resourceId = resourceType.getId();
 
             // SERVER-SIDE CALCULATIONS (client never sees these)
             float prodPerDay = town.getProduction().getProductionRate(resourceId);
             float consPerDay = town.getProduction().getConsumptionRate(resourceId);
             float prodPerHour = prodPerDay * hourFactor;
             float consPerHour = consPerDay * hourFactor;
-            float capacity = town.getTrading().getStorageCap(resourceId);
-            long inTransitAmount = town.getInTransitResourceCount(item);
+            float capacity = town.getStorageCap(resourceId);
+            long inTransitAmount = town.getInTransitResourceCount(resourceId);
 
             // FORMAT ALL VALUES AS DISPLAY STRINGS (client receives these ready-to-display)
             String displayName = getItemDisplayName(item);
@@ -92,7 +90,7 @@ public class TownResourceViewModelBuilder {
                 fullCapacityCount++;
 
             // CALCULATE ACTIVE EFFECTS (server-side business logic)
-            java.util.List<String> activeEffects = calculateActiveEffects(town, item, (int) currentAmount, (int) capacity);
+            java.util.List<String> activeEffects = calculateActiveEffects(town, resourceId);
 
             // Create display info (all calculations complete)
             TownResourceViewModel.ResourceDisplayInfo displayInfo = new TownResourceViewModel.ResourceDisplayInfo(
@@ -302,7 +300,7 @@ public class TownResourceViewModelBuilder {
         // This could be enhanced with historical data analysis
         // For now, provide a basic trend based on current production vs consumption
 
-        Map<Item, Long> resources = town.getAllResources();
+        Map<String, Long> resources = town.getAllResources();
         if (resources.isEmpty()) {
             return "Unknown";
         }
@@ -310,12 +308,10 @@ public class TownResourceViewModelBuilder {
         int positiveTrend = 0;
         int negativeTrend = 0;
 
-        for (Item item : resources.keySet()) {
-            ResourceType resourceType = ResourceRegistry.getFor(item);
-            if (resourceType == null)
+        for (String resourceId : resources.keySet()) {
+            if (ResourceRegistry.get(resourceId) == null)
                 continue;
 
-            String resourceId = resourceType.getId();
             float prodPerDay = town.getProduction().getProductionRate(resourceId);
             float consPerDay = town.getProduction().getConsumptionRate(resourceId);
 
@@ -336,18 +332,13 @@ public class TownResourceViewModelBuilder {
         }
     }
 
-    private static java.util.List<String> calculateActiveEffects(Town town, Item item, int currentAmount,
-            float capacity) {
+    private static java.util.List<String> calculateActiveEffects(Town town, String resourceId) {
         java.util.List<String> effects = new java.util.ArrayList<>();
 
         java.util.Set<String> unlockedNodes = town.getUpgrades().getUnlockedNodes();
         if (unlockedNodes == null || unlockedNodes.isEmpty()) {
             return effects;
         }
-
-        net.minecraft.resources.ResourceLocation itemLoc = com.quackers29.businesscraft.api.PlatformAccess.getRegistry()
-                .getItemKey(item);
-        String itemStr = itemLoc.toString();
 
         for (String nodeId : unlockedNodes) {
             com.quackers29.businesscraft.production.UpgradeNode node = com.quackers29.businesscraft.production.UpgradeRegistry
@@ -365,7 +356,7 @@ public class TownResourceViewModelBuilder {
                 if (target.equals("storage_cap_all")) {
                     matches = true;
                     type = "Cap";
-                } else if (target.equals("storage_cap_" + itemStr)) {
+                } else if (target.equals("storage_cap_" + resourceId)) {
                     matches = true;
                     type = "Cap";
                 } else {

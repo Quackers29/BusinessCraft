@@ -1,10 +1,7 @@
 package com.quackers29.businesscraft.debug.production;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
-import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.town.Town;
-import net.minecraft.world.item.Item;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -177,12 +174,9 @@ public final class ProductionEvents {
             amounts.put("border", (long) town.getBoundaryRadius());
             amounts.put("pop", town.getPopulation());
             amounts.put("wu", town.getWorkUnits());
-            if (town.getAllResources() != null) {
-                for (Map.Entry<Item, Long> entry : town.getAllResources().entrySet()) {
-                    ResourceType type = ResourceRegistry.getFor(entry.getKey());
-                    if (type != null) {
-                        amounts.merge(type.getId(), entry.getValue(), Long::sum);
-                    }
+            for (Map.Entry<String, Long> entry : town.getAllResources().entrySet()) {
+                if (ResourceRegistry.get(entry.getKey()) != null) {
+                    amounts.put(entry.getKey(), entry.getValue());
                 }
             }
         } else {
@@ -213,14 +207,6 @@ public final class ProductionEvents {
         if ("tourist".equals(resourceId)) {
             return town.getTouristCount() + town.getPendingTouristSpawns();
         }
-        ResourceType type = ResourceRegistry.get(resourceId);
-        if (type == null || type.getMcItemId() == null || PlatformAccess.registry == null) {
-            return 0L;
-        }
-        Object item = PlatformAccess.registry.getItem(type.getMcItemId());
-        if (item instanceof Item minecraftItem) {
-            return town.getResourceCount(minecraftItem);
-        }
-        return 0L;
+        return ResourceRegistry.get(resourceId) == null ? 0L : town.getResourceCount(resourceId);
     }
 }

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
@@ -53,8 +54,8 @@ class ContractMissingTownTest {
         bidderA = town("BidderA", 100);
         bidderB = town("BidderB", 100);
         board = ContractBoard.headless(towns::get);
-        bidderA.addResource(Items.EMERALD, 100);
-        bidderB.addResource(Items.EMERALD, 100);
+        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderB.addResource(TownStockService.emeraldId(), 100);
     }
 
     @AfterEach
@@ -72,7 +73,7 @@ class ContractMissingTownTest {
     private SellContract list() {
         SellContract sc = new SellContract(seller.getId(), seller.getName(), 60_000L, resourceId, QUANTITY, 1f);
         board.addContract(sc);
-        seller.addEscrowResource(cargo, QUANTITY);
+        seller.addEscrowResource(resourceId, QUANTITY);
         return sc;
     }
 
@@ -82,7 +83,7 @@ class ContractMissingTownTest {
     }
 
     private static long emeralds(Town t) {
-        return t.getResourceCount(Items.EMERALD);
+        return t.getResourceCount(TownStockService.emeraldId());
     }
 
     @Test
@@ -90,7 +91,7 @@ class ContractMissingTownTest {
         SellContract sc = list();
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
         towns.remove(seller.getId());
-        long cargoBefore = bidderA.getResourceCount(cargo);
+        long cargoBefore = bidderA.getResourceCount(resourceId);
 
         expireAndTick(sc);
         for (int i = 0; i < 4; i++) {
@@ -99,13 +100,13 @@ class ContractMissingTownTest {
 
         assertNull(board.getContract(sc.getId()));
         assertEquals(100, emeralds(bidderA));
-        assertEquals(0, bidderA.getEscrowResourceCount(Items.EMERALD));
-        assertEquals(cargoBefore, bidderA.getResourceCount(cargo));
+        assertEquals(0, bidderA.getEscrowResourceCount(TownStockService.emeraldId()));
+        assertEquals(cargoBefore, bidderA.getResourceCount(resourceId));
     }
 
     @Test
     void missingWinnerAtAuctionCloseReturnsSellerCargoAndOtherBids() {
-        long stock = seller.getResourceCount(cargo);
+        long stock = seller.getResourceCount(resourceId);
         SellContract sc = list();
         board.addBid(sc.getId(), bidderB.getId(), 5f, null);
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
@@ -114,36 +115,36 @@ class ContractMissingTownTest {
         expireAndTick(sc);
 
         assertNull(board.getContract(sc.getId()));
-        assertEquals(stock + QUANTITY, seller.getResourceCount(cargo));
-        assertEquals(0, seller.getEscrowResourceCount(cargo));
+        assertEquals(stock + QUANTITY, seller.getResourceCount(resourceId));
+        assertEquals(0, seller.getEscrowResourceCount(resourceId));
         assertEquals(100, emeralds(bidderB));
         assertEquals(0, emeralds(seller));
     }
 
     @Test
     void removingAnOpenContractReturnsCargoExactlyOnce() {
-        long stock = seller.getResourceCount(cargo);
+        long stock = seller.getResourceCount(resourceId);
         SellContract sc = list();
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
 
         board.removeContract(sc.getId());
         board.removeContract(sc.getId());
 
-        assertEquals(stock + QUANTITY, seller.getResourceCount(cargo));
-        assertEquals(0, seller.getEscrowResourceCount(cargo));
+        assertEquals(stock + QUANTITY, seller.getResourceCount(resourceId));
+        assertEquals(0, seller.getEscrowResourceCount(resourceId));
         assertEquals(100, emeralds(bidderA));
     }
 
     @Test
     void unbidExpiryReturnsCargoExactlyOnce() {
-        long stock = seller.getResourceCount(cargo);
+        long stock = seller.getResourceCount(resourceId);
         SellContract sc = list();
 
         expireAndTick(sc);
 
         assertNull(board.getContract(sc.getId()));
-        assertEquals(stock + QUANTITY, seller.getResourceCount(cargo));
-        assertEquals(0, seller.getEscrowResourceCount(cargo));
+        assertEquals(stock + QUANTITY, seller.getResourceCount(resourceId));
+        assertEquals(0, seller.getEscrowResourceCount(resourceId));
     }
 
     @Test

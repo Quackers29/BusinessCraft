@@ -42,7 +42,9 @@ public class TownDataCache {
         return getOrFetchValue("workUnitCap", () -> (int) dataProvider.getWorkUnitCap(), DEFAULT_TTL);
     }
     public Map<Item, Long> getAllResources() {
-        return getOrFetchValue("allResources", dataProvider::getAllResources, DEFAULT_TTL);
+        return getOrFetchValue("allResources",
+                () -> com.quackers29.businesscraft.town.service.TownStockService.itemView(dataProvider.getAllResources()),
+                DEFAULT_TTL);
     }
     public void invalidate(String key) {
         LOGGER.debug("Invalidating cache entry: {}", key);

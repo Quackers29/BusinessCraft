@@ -157,7 +157,7 @@ public class TownUpgradeComponent implements TownComponent {
 
         List<ResourceAmount> costs = getUpgradeCost(nodeId);
         for (ResourceAmount ra : costs) {
-            float stock = town.getTrading().getStock(ra.resourceId);
+            float stock = town.getStock(ra.resourceId);
             if (stock < ra.amount)
                 return false;
         }
@@ -211,7 +211,7 @@ public class TownUpgradeComponent implements TownComponent {
 
         // Check if can afford
         for (ResourceAmount ra : costs) {
-            float stock = town.getTrading().getStock(ra.resourceId);
+            float stock = town.getStock(ra.resourceId);
             if (stock < ra.amount) {
                 LOGGER.debug("StartResearch failed: {} cannot afford {}. Has {}, needs {}",
                         nodeId, ra.resourceId, stock, ra.amount);
@@ -225,8 +225,8 @@ public class TownUpgradeComponent implements TownComponent {
             if (ra.resourceId.startsWith("tourism_"))
                 continue;
 
-            town.getTrading().adjustStock(ra.resourceId, -ra.amount);
-            paid.merge(ra.resourceId, (long) ra.amount, Long::sum);
+            long taken = town.getStockService().payCost(ra.resourceId, ra.amount);
+            paid.merge(ra.resourceId, taken, Long::sum);
         }
 
         this.currentResearchNode = nodeId;

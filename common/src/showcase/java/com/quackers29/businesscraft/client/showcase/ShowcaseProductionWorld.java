@@ -68,8 +68,8 @@ final class ShowcaseProductionWorld {
                 .append(" wu=").append(town.getWorkUnits()).append(" nodes=")
                 .append(town.getUpgrades().getUpgradeLevels());
         for (ResourceType type : ResourceRegistry.getAll()) {
-            out.append(' ').append(type.getId()).append('=').append(Math.round(town.getTrading().getStock(type.getId())))
-                    .append('/').append(Math.round(town.getTrading().getStorageCap(type.getId())));
+            out.append(' ').append(type.getId()).append('=').append(Math.round(town.getStock(type.getId())))
+                    .append('/').append(Math.round(town.getStorageCap(type.getId())));
         }
         return out.toString();
     }

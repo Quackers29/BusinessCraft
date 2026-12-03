@@ -95,12 +95,19 @@ public class ResourceRegistry {
     }
     public static ResourceType getFor(net.minecraft.world.item.Item item) {
         ResourceLocation itemId = PlatformAccess.getRegistry().getItemKey(item);
+        ResourceType match = null;
         for (ResourceType type : RESOURCES.values()) {
             if (type.getEquivalents().containsKey(itemId)) {
-                return type;
+                // A resource's own canonical item always belongs to it
+                if (itemId.equals(type.getCanonicalItemId())) {
+                    return type;
+                }
+                if (match == null) {
+                    match = type;
+                }
             }
         }
-        return null;
+        return match;
     }
 
     public static java.util.List<ResourceType> getAllFor(net.minecraft.world.item.Item item) {
