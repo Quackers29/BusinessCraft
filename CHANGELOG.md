@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Honest Production, Upgrades and Resources screens (master plan M2.11)
+### Honest Production, Upgrades and Resources screens (master plan M2.11 to M2.14)
 
 #### Fixed
 - The Production list shows what each recipe is really doing: active, locked, not needed (food upkeep in a small town), starving, waiting on a named condition, missing a named input, or blocked (full storage, population or tourist cap, full work units, neighbouring town, spawning off). The list column shows that state instead of a frozen 0%.
@@ -15,6 +15,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A resource counts as short when its stock would last less than 20 minutes at the current net loss.
 - Upgrade tooltips show what each level adds (with the node's total from level 2), not the cumulative value. Unlocks, grants and speed bonuses are written out ("Unlocks Woodcutting", "Basic Wheat Farming speed: +50%"), and research times read in minutes and seconds.
 - The upgrade screen and research payment share one list of cost lines that are requirements and never spent (population, happiness, tourists and tourism totals).
+- With `production.enabled` or `research.enabled` off, the screen says so in one row instead of listing recipes or upgrades stuck at 0%. Tourist generation, which keeps running without production, and upgrades a town already holds stay listed.
+- A town with nothing under research reports "Idle - waiting for resources" (research is picked by the town, not the player).
 
 ### Slow real-minute retune of the bundled CSVs (master plan M2.7, M2.8, M2.17)
 

@@ -164,15 +164,24 @@ public class UpgradeStatusViewModelBuilder {
             }
         }
 
+        // With research off nothing advances, so only what the town already has is listed
+        boolean researchEnabled = ResearchConfig.get().enabled;
+        if (!researchEnabled) {
+            researchableIds.clear();
+            lockedIds.clear();
+        }
+
         // SERVER-SIDE: Calculate overall summaries
         String totalUnlockedUpgrades = formatTotalUnlocked(unlockedIds.size());
-        String currentResearchStatus = formatCurrentResearch(currentResearchId, upgradeInfo, globalProgressPercentage);
+        String currentResearchStatus = researchEnabled
+                ? formatCurrentResearch(currentResearchId, upgradeInfo, globalProgressPercentage)
+                : "Research disabled";
         String researchSpeedText = formatResearchSpeedText(researchSpeed);
         String researchSpeedTooltip = formatResearchSpeedTooltip(town, upgrades);
 
         return new UpgradeStatusViewModel(upgradeInfo, unlockedIds, researchableIds, lockedIds,
                                          totalUnlockedUpgrades, currentResearchStatus,
-                                         researchSpeedText, researchSpeedTooltip, researchSpeed);
+                                         researchSpeedText, researchSpeedTooltip, researchSpeed, researchEnabled);
     }
 
     // ===== PRIVATE HELPER METHODS (SERVER-SIDE CALCULATIONS) =====
@@ -187,7 +196,8 @@ public class UpgradeStatusViewModelBuilder {
             "Idle - No Research",
             "Research Speed: 100%",
             "Base Speed: 100%",
-            1.0f
+            1.0f,
+            ResearchConfig.get().enabled
         );
     }
 
@@ -468,7 +478,7 @@ public class UpgradeStatusViewModelBuilder {
                                                Map<String, UpgradeStatusViewModel.UpgradeDisplayInfo> upgradeInfo,
                                                float progressPercentage) {
         if (currentResearchId == null || currentResearchId.isEmpty()) {
-            return "Idle - Select Research";
+            return "Idle - waiting for resources";
         }
 
         UpgradeStatusViewModel.UpgradeDisplayInfo info = upgradeInfo.get(currentResearchId);

@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.data.parsers.Condition;
 import com.quackers29.businesscraft.production.ProductionRecipe;
 import com.quackers29.businesscraft.production.ProductionRegistry;
@@ -42,41 +44,28 @@ public class ProductionStatusViewModelBuilder {
         }
 
         Map<String, ProductionStatusViewModel.ProductionRecipeInfo> productionInfo = new LinkedHashMap<>();
-
-        int activeCount = 0;
-        int stalledCount = 0;
+        boolean enabled = ProductionConfig.get().enabled;
 
         // Process each production recipe from the server's config
         for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
-            if (recipe == null)
+            // With production off only tourism, which the tourist system ticks, still runs
+            if (recipe == null || !enabled && !isTickedWithoutProduction(recipe)) {
                 continue;
-
-            ProductionStatusViewModel.ProductionRecipeInfo info = describe(town.getProduction(), recipe);
-            if (info.isActive()) {
-                activeCount++;
-            } else if (!info.hasRequirements()) {
-                stalledCount++;
             }
-            productionInfo.put(recipe.getId(), info);
+            productionInfo.put(recipe.getId(), describe(town.getProduction(), recipe));
         }
 
-        // Calculate overall production status (SERVER-SIDE BUSINESS LOGIC)
-        String totalActiveProductions = formatTotalProductions(activeCount);
-        String overallStatus = calculateOverallStatus(activeCount, stalledCount);
-        String economicOutput = calculateEconomicOutput(town);
-
-        return new ProductionStatusViewModel(productionInfo, totalActiveProductions,
-                overallStatus, economicOutput);
+        return new ProductionStatusViewModel(productionInfo, enabled);
     }
 
     // ===== PRIVATE HELPER METHODS (SERVER-SIDE CALCULATIONS) =====
 
     private static ProductionStatusViewModel createEmptyViewModel() {
-        return new ProductionStatusViewModel(
-                new LinkedHashMap<>(),
-                "No Productions",
-                "Inactive",
-                "No Output");
+        return new ProductionStatusViewModel(new LinkedHashMap<>(), ProductionConfig.get().enabled);
+    }
+
+    private static boolean isTickedWithoutProduction(ProductionRecipe recipe) {
+        return TownProductionComponent.TOURISM_RECIPE_ID.equals(recipe.getId()) && TouristConfig.get().enabled;
     }
 
     private static ProductionStatusViewModel.ProductionRecipeInfo describe(TownProductionComponent production,
@@ -204,49 +193,5 @@ public class ProductionStatusViewModelBuilder {
                         + ViewModelText.name(amount.parsed.resourceId()) + "/min")
                 .collect(Collectors.joining(", "));
         return status.isAdvancing() ? rate : rate + " when running";
-    }
-
-    private static String formatTotalProductions(int activeCount) {
-        if (activeCount == 0) {
-            return "No Active Productions";
-        } else if (activeCount == 1) {
-            return "1 Active Production";
-        } else {
-            return activeCount + " Active Productions";
-        }
-    }
-
-    private static String calculateOverallStatus(int activeCount, int stalledCount) {
-        if (activeCount == 0 && stalledCount == 0) {
-            return "Inactive";
-        } else if (stalledCount > 0) {
-            return stalledCount + " Stalled";
-        } else {
-            return "All Running";
-        }
-    }
-
-    private static String calculateEconomicOutput(Town town) {
-        // This could be enhanced with actual output rate calculations
-        // For now, provide a basic assessment based on active productions
-
-        int activeCount = 0;
-        Map<String, Float> progress = town.getProduction().getActiveRecipes();
-
-        for (String recipeId : progress.keySet()) {
-            if (progress.get(recipeId) > 0) {
-                activeCount++;
-            }
-        }
-
-        if (activeCount == 0) {
-            return "No Output";
-        } else if (activeCount < 3) {
-            return "Low Output";
-        } else if (activeCount < 6) {
-            return "Medium Output";
-        } else {
-            return "High Output";
-        }
     }
 }

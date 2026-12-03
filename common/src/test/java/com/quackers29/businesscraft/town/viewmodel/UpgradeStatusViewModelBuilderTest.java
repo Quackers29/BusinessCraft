@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.config.ResearchConfig;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,11 @@ class UpgradeStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         UpgradeStatusViewModel.UpgradeDisplayInfo popCap = build().getUpgradeInfo("homes");
         assertEquals("Wood: 200", popCap.getCostsText());
         assertEquals("Tourism: 2", popCap.getRequirementsText());
+    }
+
+    @Test
+    void aTownWithNothingUnderResearchIsWaitingForResources() {
+        assertEquals("Idle - waiting for resources", build().getCurrentResearchStatus());
     }
 
     @Test
@@ -127,5 +133,19 @@ class UpgradeStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         assertEquals("homes", town.getUpgrades().getCurrentResearchNode());
         assertEquals(0, town.getResourceCount("wood"));
         assertEquals(5, town.getPopulation());
+    }
+
+    @Test
+    void withResearchOffOnlyHeldUpgradesAreListed() {
+        town.getUpgrades().unlockNode("basic_settlement");
+        ResearchConfig.get().enabled = false;
+
+        UpgradeStatusViewModel vm = build();
+
+        assertFalse(vm.isResearchEnabled());
+        assertTrue(vm.getUnlockedUpgradeIds().contains("basic_settlement"));
+        assertTrue(vm.getResearchableUpgradeIds().isEmpty());
+        assertTrue(vm.getLockedUpgradeIds().isEmpty());
+        assertEquals("Research disabled", vm.getCurrentResearchStatus());
     }
 }

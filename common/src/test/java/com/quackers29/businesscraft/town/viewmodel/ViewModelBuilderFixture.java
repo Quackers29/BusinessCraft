@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
 import com.quackers29.businesscraft.config.GeneralConfig;
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.ResearchConfig;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
@@ -34,6 +36,8 @@ abstract class ViewModelBuilderFixture {
         GeneralConfig.get().defaultStartingPopulation = 5;
         env = ProductionTestEnv.install(configDir);
         env.loadBundledRegistries();
+        ProductionConfig.get().enabled = true; // both restored by env.close()
+        ResearchConfig.get().enabled = true;
         GlobalMarket.get().reset();
         town = new Town(UUID.fromString("33333333-3333-3333-3333-333333333333"), new BlockPos(0, 64, 0), "Viewton");
     }

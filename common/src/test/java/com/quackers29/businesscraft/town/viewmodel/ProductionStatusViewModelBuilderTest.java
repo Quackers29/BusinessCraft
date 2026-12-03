@@ -1,7 +1,10 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
 import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.production.ProductionRegistry;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,11 +13,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
 
+    private boolean savedTourists;
+
+    @BeforeEach
+    void switchOn() {
+        savedTourists = TouristConfig.get().enabled;
+        TouristConfig.get().enabled = true;
+    }
+
+    @AfterEach
+    void restoreTourists() {
+        TouristConfig.get().enabled = savedTourists;
+    }
+
     @Test
     void aMissingTownGivesAnEmptyModel() {
         ProductionStatusViewModel vm = ProductionStatusViewModelBuilder.buildProductionViewModel(null);
         assertEquals(0, vm.getRecipeCount());
-        assertEquals("Inactive", vm.getOverallStatus());
     }
 
     private ProductionStatusViewModel.ProductionRecipeInfo recipe(String id) {
@@ -32,7 +47,7 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         ProductionStatusViewModel vm = ProductionStatusViewModelBuilder.buildProductionViewModel(town);
 
         assertEquals(ProductionRegistry.getAll().size(), vm.getRecipeCount());
-        assertEquals("No Active Productions", vm.getTotalActiveProductions());
+        assertTrue(vm.isProductionEnabled());
 
         ProductionStatusViewModel.ProductionRecipeInfo farming = vm.getRecipeInfo("farming");
         assertEquals("Basic Wheat Farming", farming.getDisplayName());
@@ -117,5 +132,26 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
 
         assertEquals("50%", recipe("farming").getListText());
         assertEquals("50% Complete", recipe("farming").getProgressText());
+    }
+
+    @Test
+    void withProductionOffOnlyTheStillRunningTourismRecipeIsListed() {
+        ProductionConfig.get().enabled = false;
+
+        ProductionStatusViewModel vm = ProductionStatusViewModelBuilder.buildProductionViewModel(town);
+
+        assertFalse(vm.isProductionEnabled());
+        assertEquals(1, vm.getRecipeCount());
+        assertTrue(vm.hasRecipe("tourism"));
+
+        TouristConfig.get().enabled = false;
+        assertEquals(0, ProductionStatusViewModelBuilder.buildProductionViewModel(town).getRecipeCount());
+    }
+
+    @Test
+    void tourismSaysWhenTheTouristSystemIsOff() {
+        TouristConfig.get().enabled = false;
+
+        assertEquals("Off", recipe("tourism").getListText());
     }
 }

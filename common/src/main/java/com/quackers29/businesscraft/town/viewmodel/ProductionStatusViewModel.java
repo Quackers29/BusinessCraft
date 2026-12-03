@@ -101,20 +101,12 @@ public class ProductionStatusViewModel implements IViewModel {
 
     // Map of recipe IDs to their display information
     private final Map<String, ProductionRecipeInfo> productionInfo;
-
-    // Overall production summary (pre-calculated by server)
-    private final String totalActiveProductions;    // e.g., "5 active productions"
-    private final String overallStatus;             // e.g., "All Running", "2 Stalled"
-    private final String economicOutput;            // e.g., "High Output", "Low Efficiency"
+    private final boolean productionEnabled;        // false when the server has production switched off
 
     public ProductionStatusViewModel(Map<String, ProductionRecipeInfo> productionInfo,
-                                    String totalActiveProductions,
-                                    String overallStatus,
-                                    String economicOutput) {
+                                    boolean productionEnabled) {
         this.productionInfo = new LinkedHashMap<>(productionInfo);
-        this.totalActiveProductions = totalActiveProductions;
-        this.overallStatus = overallStatus;
-        this.economicOutput = economicOutput;
+        this.productionEnabled = productionEnabled;
     }
 
     public ProductionStatusViewModel(FriendlyByteBuf buf) {
@@ -127,10 +119,7 @@ public class ProductionStatusViewModel implements IViewModel {
             this.productionInfo.put(info.getRecipeId(), info);
         }
 
-        // Read summary data
-        this.totalActiveProductions = buf.readUtf();
-        this.overallStatus = buf.readUtf();
-        this.economicOutput = buf.readUtf();
+        this.productionEnabled = buf.readBoolean();
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -139,10 +128,7 @@ public class ProductionStatusViewModel implements IViewModel {
 
         productionInfo.values().forEach(info -> info.toBytes(buf));
 
-        // Write summary data
-        buf.writeUtf(totalActiveProductions);
-        buf.writeUtf(overallStatus);
-        buf.writeUtf(economicOutput);
+        buf.writeBoolean(productionEnabled);
     }
 
     // Client-side getters (NO CALCULATIONS)
@@ -150,20 +136,12 @@ public class ProductionStatusViewModel implements IViewModel {
         return productionInfo;
     }
 
+    public boolean isProductionEnabled() {
+        return productionEnabled;
+    }
+
     public ProductionRecipeInfo getRecipeInfo(String recipeId) {
         return productionInfo.get(recipeId);
-    }
-
-    public String getTotalActiveProductions() {
-        return totalActiveProductions;
-    }
-
-    public String getOverallStatus() {
-        return overallStatus;
-    }
-
-    public String getEconomicOutput() {
-        return economicOutput;
     }
 
     public boolean hasRecipe(String recipeId) {

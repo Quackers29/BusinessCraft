@@ -655,17 +655,14 @@ class PacketCodecRoundTripTest {
                     var recipe = new ProductionStatusViewModel.ProductionRecipeInfo(
                             "farming", "Farming", "Active", "50%", "50% Complete", "2 min",
                             "None", "Food: 5", "+2.5 Food/min", true, true, 0.5f);
-                    var vm = new ProductionStatusViewModel(
-                            Map.of("farming", recipe), "1 active", "All Running", "Normal");
+                    var vm = new ProductionStatusViewModel(Map.of("farming", recipe), false);
                     return new ProductionViewModelSyncPacket(POS_A, vm);
                 },
                 (a, b) -> {
                     assertEquals(a.getPos(), b.getPos());
                     var va = a.getViewModel();
                     var vb = b.getViewModel();
-                    assertEquals(va.getTotalActiveProductions(), vb.getTotalActiveProductions());
-                    assertEquals(va.getOverallStatus(), vb.getOverallStatus());
-                    assertEquals(va.getEconomicOutput(), vb.getEconomicOutput());
+                    assertEquals(va.isProductionEnabled(), vb.isProductionEnabled());
                     var ra = va.getRecipeInfo("farming");
                     var rb = vb.getRecipeInfo("farming");
                     assertNotNull(rb);
@@ -685,7 +682,7 @@ class PacketCodecRoundTripTest {
                     var vm = new UpgradeStatusViewModel(
                             Map.of("basic_settlement", node),
                             List.of("basic_settlement"), List.of("farming"), List.of("advanced"),
-                            "1 unlocked", "Idle", "100%", "Base: 100%", 1.0f);
+                            "1 unlocked", "Idle", "100%", "Base: 100%", 1.0f, false);
                     return new UpgradeViewModelSyncPacket(POS_A, vm);
                 },
                 (a, b) -> {
@@ -696,6 +693,7 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getResearchableUpgradeIds(), vb.getResearchableUpgradeIds());
                     assertEquals(va.getLockedUpgradeIds(), vb.getLockedUpgradeIds());
                     assertEquals(va.getResearchSpeedMultiplier(), vb.getResearchSpeedMultiplier(), 1e-6f);
+                    assertEquals(va.isResearchEnabled(), vb.isResearchEnabled());
                     assertEquals(va.getUpgradeInfo("basic_settlement").getDisplayName(),
                             vb.getUpgradeInfo("basic_settlement").getDisplayName());
                     assertEquals("+5 cap", vb.getUpgradeInfo("basic_settlement").getEffectsText(1));
