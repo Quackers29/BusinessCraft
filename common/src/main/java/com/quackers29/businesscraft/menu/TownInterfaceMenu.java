@@ -41,7 +41,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
     private final Player player;
     private Town town;
     private UUID townId;
-    private final OverviewSyncSchedule overviewSync = new OverviewSyncSchedule();
 
     /** Values synced by vanilla container data. Everything else travels in view-models. */
     private static final int DATA_MAX_TOURISTS = 0;
@@ -123,9 +122,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_INTERFACE_MENU,
                             "No town found at or associated with position {}", pos);
                 } else {
-                    // Initialize data values from town
-                    updateDataSlots();
-
                     // Standard NBT sync handles resource data now
                     // Force a sync to ensure client has latest data when opening menu
                     if (level != null && !level.isClientSide()) {
@@ -172,48 +168,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
         if (level instanceof ServerLevel serverLevel) {
             // Re-resolve every time: the town can be removed while the menu is open
             town = townId == null ? null : TownManager.get(serverLevel).getTown(townId);
-        }
-        if (level != null && !level.isClientSide() && overviewSync.takeDue(town != null, level.getGameTime())) {
-            updateDataSlots();
-
-            // Send Town Overview Sync Packet (moved from constructor to avoid race
-            // condition)
-            float happiness = town.getHappiness();
-            String biome = town.getBiome();
-            boolean biomeUnknown = biome == null || "Unknown".equals(biome);
-
-            // If biome is unknown, calculate it and update the town
-            if (biomeUnknown && level instanceof ServerLevel sLevel && town.getPosition() != null) {
-                net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biomeHolder = sLevel
-                        .getBiome(town.getPosition());
-                biome = biomeHolder.unwrapKey().map(key -> key.location().toString()).orElse("Unknown");
-
-                // Update town if we found a valid biome
-                if (!"Unknown".equals(biome)) {
-                    town.setBiome(biome);
-                }
-            }
-
-            String currentResearch = town.getUpgrades().getCurrentResearchNode();
-            float researchProgress = town.getUpgrades().getResearchProgress();
-            int dailyTickInterval = com.quackers29.businesscraft.config.ConfigLoader.dailyTickInterval;
-
-            // Get active productions
-            Map<String, Float> activeProductions = town.getProduction().getActiveRecipes();
-
-            String biomeVariant = town.getBiomeVariant();
-
-            com.quackers29.businesscraft.network.packets.ui.TownOverviewSyncPacket syncPacket = new com.quackers29.businesscraft.network.packets.ui.TownOverviewSyncPacket(
-                    happiness, biome, biomeVariant, currentResearch, researchProgress, dailyTickInterval,
-                    activeProductions, town.getUpgrades().getUpgradeLevels(),
-                    town.getUpgrades().getModifier("pop_cap"),
-                    town.getTotalTouristsArrived(), town.getTotalTouristDistance(),
-                    town.getBoundaryRadius(),
-                    town.getUpgrades().getAiScores());
-
-            if (this.player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-                PlatformAccess.getNetworkMessages().sendToPlayer(syncPacket, serverPlayer);
-            }
         }
         super.broadcastChanges();
     }
@@ -525,10 +479,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
         return workUnitCap;
     }
 
-    private void updateDataSlots() {
-        // No-op: Data now synced via TownInterfaceViewModelSyncPacket
-    }
-
     /**
      * Refreshes the ContainerData slots with current town data.
      * This method should be called when town data changes to ensure
@@ -540,9 +490,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu {
             TownManager townManager = TownManager.get(serverLevel);
             this.town = townManager.getTown(townId);
         }
-
-        // Update the data slots with current values
-        updateDataSlots();
     }
 
     /**

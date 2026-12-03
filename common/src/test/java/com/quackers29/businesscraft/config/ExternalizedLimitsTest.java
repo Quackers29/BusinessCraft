@@ -55,7 +55,6 @@ class ExternalizedLimitsTest {
             new Limit("platforms.inactiveNoticeRadius", "platformNoticeRadius", 32.0, 12.5),
             new Limit("platforms.linkRefreshTicks", "platformLinkRefreshTicks", 40, 41),
             new Limit("general.maxVisitHistory", "maxVisitHistory", 50, 3),
-            new Limit("general.overviewRefreshTicks", "overviewRefreshTicks", 20, 7),
             new Limit("network.maxTownNameLength", "maxTownNameLength", 30, 12),
             new Limit("network.maxInitialResourceAmount", "maxInitialResourceAmount", 3456, 100),
             new Limit("network.maxInitialResourceTypes", "maxInitialResourceTypes", 100, 2),
