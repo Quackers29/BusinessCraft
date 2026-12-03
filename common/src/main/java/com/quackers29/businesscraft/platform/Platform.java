@@ -66,18 +66,6 @@ public class Platform {
         }
     }
 
-    /** Called after any change, including learned routes, so the owning town can flag itself for saving. */
-    public void setChangeListener(Runnable listener) {
-        this.changeListener = listener;
-        learnedRoutes.setChangeListener(listener);
-    }
-
-    private void changed() {
-        if (changeListener != null) {
-            changeListener.run();
-        }
-    }
-
     /**
      * Get the unique ID of this platform
      */
