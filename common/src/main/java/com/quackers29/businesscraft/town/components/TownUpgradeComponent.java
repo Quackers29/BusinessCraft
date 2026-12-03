@@ -35,7 +35,7 @@ public class TownUpgradeComponent implements TownComponent {
 
     // Research tracking
     private String currentResearchNode = null;
-    private float researchProgress = 0; // days accumulated
+    private float researchProgress = 0; // minutes accumulated
 
     public String getCurrentResearchNode() {
         return currentResearchNode;
@@ -54,9 +54,17 @@ public class TownUpgradeComponent implements TownComponent {
     /** Ticks between persistence marks while research is advancing. */
     private static final int RESEARCH_SAVE_INTERVAL_TICKS = 100;
     private int researchSaveTicks = 0;
+    private final CoarseStep coarseStep = new CoarseStep();
 
+    /** Call once per game tick. Research and the idle AI advance once per {@link CoarseStep#TICKS}. */
     @Override
     public void tick() {
+        if (coarseStep.advance()) {
+            step();
+        }
+    }
+
+    private void step() {
         if (currentResearchNode != null) {
             UpgradeNode node = UpgradeRegistry.get(currentResearchNode);
             if (node == null) {
@@ -72,19 +80,22 @@ public class TownUpgradeComponent implements TownComponent {
             if (speedModifier < minSpeed)
                 speedModifier = minSpeed;
 
-            researchProgress += speedModifier / 1200.0f; // 1200 ticks per minute
+            researchProgress += speedModifier * CoarseStep.MINUTES;
 
-            if (researchProgress >= getScaledResearchMinutes(currentResearchNode)) {
+            if (CoarseStep.reached(researchProgress, getScaledResearchMinutes(currentResearchNode))) {
                 completeResearch();
-            } else if (++researchSaveTicks >= RESEARCH_SAVE_INTERVAL_TICKS) {
-                researchSaveTicks = 0;
-                town.markSaveNeeded();
+            } else {
+                researchSaveTicks += CoarseStep.TICKS;
+                if (researchSaveTicks >= RESEARCH_SAVE_INTERVAL_TICKS) {
+                    researchSaveTicks = 0;
+                    town.markSaveNeeded();
+                }
             }
         } else {
             // Idle - AI check
             // The idle clock rides along with the next real change or the shutdown save
-            idleTicks++;
-            if (aiCheckCooldown-- <= 0) {
+            idleTicks += CoarseStep.TICKS;
+            if (aiCheckCooldown <= 0) {
                 aiCheckCooldown = AI_CHECK_INTERVAL_TICKS;
 
                 // Update scores
@@ -101,6 +112,7 @@ public class TownUpgradeComponent implements TownComponent {
                     startResearch(nextNode);
                 }
             }
+            aiCheckCooldown -= CoarseStep.TICKS;
         }
     }
 

@@ -25,14 +25,13 @@ public class TownProductionComponent implements TownComponent {
     public static final String TOURISM_RECIPE_ID = "tourism";
 
     private final Town town;
-    private final Map<String, Float> recipeProgress = new HashMap<>(); // recipeId -> days accumulated
+    private final Map<String, Float> recipeProgress = new HashMap<>(); // recipeId -> minutes accumulated
     private final FractionalCarry carry = new FractionalCarry();
     /** Last stall reason per recipe. In memory only; a reload logs the stall once. */
     private final Map<String, String> stallState = new HashMap<>();
 
     public TownProductionComponent(Town town) {
         this.town = town;
-        this.inTransit = new PassMemo<>(town::getInTransitResourceCount);
     }
 
     private record ResolvedResource(String id, float amount) {
@@ -61,38 +60,42 @@ public class TownProductionComponent implements TownComponent {
         }
     };
 
-    /** In-transit counts scan every contract, so each resource is counted once per pass. */
-    private final PassMemo<String> inTransit;
-
     private ResolvedResource resolveDynamicAmount(ResourceAmount amount) {
         return new ResolvedResource(amount.parsed.resourceId(), amount.parsed.evaluate(variables));
     }
 
-    private int tickCounter = 0;
+    private final CoarseStep productionStep = new CoarseStep();
+    private final CoarseStep tourismStep = new CoarseStep();
+    private int stepCount = 0;
+    private static final int LOG_INTERVAL_STEPS = 5;
+    private boolean shouldLog = false;
     /** Ticks between persistence marks while any recipe is advancing. */
     private static final int PROGRESS_SAVE_INTERVAL_TICKS = 100;
     private boolean progressAdvanced = false;
     private int progressSaveTicks = 0;
     /** Set while a surplus check is adding up recipes, so a nested surplus condition cannot recurse. */
     private boolean evaluatingSurplus = false;
+    /** Surplus answers by resource id for the step in progress; null between steps. */
+    private Map<String, Boolean> surplusCache;
 
+    /** Call once per game tick. Recipes advance once per {@link CoarseStep#TICKS}. */
     @Override
     public void tick() {
-        // Iterate all registered recipes
-        // ... comments ...
+        if (productionStep.advance()) {
+            step();
+        }
+    }
 
-        inTransit.clear();
-        tickCounter++;
-        boolean shouldLog = (tickCounter % 100 == 0);
+    private void step() {
+        shouldLog = (++stepCount % LOG_INTERVAL_STEPS == 0);
+        surplusCache = new HashMap<>();
 
         if (shouldLog)
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                    "TownProductionComponent.tick() - Town: {}, Upgrades: {}",
+                    "TownProductionComponent step - Town: {}, Upgrades: {}",
                     town.getName(), town.getUpgrades().getUnlockedNodes());
 
-        if (tickCounter % 20 == 0) {
-            updateHappiness();
-        }
+        updateHappiness();
 
         for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
             // Tourism is owned by the tourist system — see tickTourismRecipe()
@@ -117,15 +120,19 @@ public class TownProductionComponent implements TownComponent {
 
             processRecipe(recipe);
         }
+        surplusCache = null;
     }
 
     /**
-     * Advances the tourism production recipe when the tourist system is enabled.
+     * Call once per game tick. Advances the tourism production recipe when the tourist system is enabled.
      * Uses the same processRecipe path as economy recipes (cycle time, inputs,
      * conditions, tourist_cap stall) so server owners tune tourism via productions.csv.
      * Must not be called from {@link #tick()} — that loop skips this recipe id.
      */
     public void tickTourismRecipe() {
+        if (!tourismStep.advance()) {
+            return;
+        }
         ProductionRecipe recipe = ProductionRegistry.get(TOURISM_RECIPE_ID);
         if (recipe == null) {
             return;
@@ -133,12 +140,13 @@ public class TownProductionComponent implements TownComponent {
         if (town.getUpgrades().getModifier(TOURISM_RECIPE_ID) <= 0) {
             return;
         }
-        inTransit.clear();
+        surplusCache = new HashMap<>();
         processRecipe(recipe);
+        surplusCache = null;
     }
 
     /**
-     * Call once per town tick, after the recipes. Progress creeps without marking the town, so
+     * Call once per game tick, after the recipes. Progress creeps without marking the town, so
      * while any recipe advances the save is flagged at a coarse interval.
      */
     public void markProgressForSave() {
@@ -146,7 +154,8 @@ public class TownProductionComponent implements TownComponent {
             return;
         }
         progressAdvanced = false;
-        if (++progressSaveTicks >= PROGRESS_SAVE_INTERVAL_TICKS) {
+        progressSaveTicks += CoarseStep.TICKS;
+        if (progressSaveTicks >= PROGRESS_SAVE_INTERVAL_TICKS) {
             progressSaveTicks = 0;
             town.markSaveNeeded();
         }
@@ -171,8 +180,6 @@ public class TownProductionComponent implements TownComponent {
     }
 
     private void processRecipe(ProductionRecipe recipe) {
-        boolean shouldLog = (tickCounter % 100 == 0);
-
         // Check conditions
         if (!checkConditions(recipe)) {
             recipeProgress.put(recipe.getId(), 0f);
@@ -233,11 +240,10 @@ public class TownProductionComponent implements TownComponent {
                 transitionStall(recipe.getId(), null);
                 // Starvation Logic: Advance progress anyway
                 float currentProgress = recipeProgress.getOrDefault(recipe.getId(), 0f);
-                float tickIncrement = 1.0f / 1200.0f;
-                currentProgress += tickIncrement;
+                currentProgress += CoarseStep.MINUTES;
                 progressAdvanced = true;
 
-                if (currentProgress >= effectiveTime) {
+                if (CoarseStep.reached(currentProgress, effectiveTime)) {
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                             "STARVATION: Town {} missed {} cycle. No food available.", town.getName(),
                             recipe.getId());
@@ -307,16 +313,14 @@ public class TownProductionComponent implements TownComponent {
         // Advance Progress
         transitionStall(recipe.getId(), null);
         float currentProgress = recipeProgress.getOrDefault(recipe.getId(), 0f);
-        float tickIncrement = 1.0f / 1200.0f;
-
-        currentProgress += tickIncrement;
+        currentProgress += CoarseStep.MINUTES;
         progressAdvanced = true;
 
         if (shouldLog)
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Recipe {} progress: {}/{}", recipe.getId(),
                     currentProgress, effectiveTime);
 
-        if (currentProgress >= effectiveTime) {
+        if (CoarseStep.reached(currentProgress, effectiveTime)) {
             // Complete Recipe
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Recipe {} COMPLETED for town {}", recipe.getId(),
                     town.getName());
@@ -419,16 +423,7 @@ public class TownProductionComponent implements TownComponent {
                 if (evaluatingSurplus) {
                     continue;
                 }
-                String resourceId = valStr;
-                boolean pass;
-                evaluatingSurplus = true;
-                try {
-                    float prod = runnableRate(resourceId, true);
-                    float cons = runnableRate(resourceId, false);
-                    pass = prod > cons;
-                } finally {
-                    evaluatingSurplus = false;
-                }
+                boolean pass = hasSurplus(valStr);
                 if (!pass)
                     return false;
                 continue;
@@ -724,7 +719,7 @@ public class TownProductionComponent implements TownComponent {
             } else if (resId.equals("wu")) {
                 fits = town.getWorkUnits() + incoming <= town.getUpgrades().getModifier("wu_cap");
             } else if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resId) != null) {
-                fits = town.getStockService().fits(resId, incoming, inTransit.get(resId));
+                fits = town.getStockService().fits(resId, incoming, town.getInTransitResourceCount(resId));
             } else {
                 // Stat output (border, happiness, etc.) — no inventory stall
                 continue;
@@ -751,6 +746,25 @@ public class TownProductionComponent implements TownComponent {
             return false;
         }
         return outputsHaveRoom(recipe);
+    }
+
+    /** Worked out on the first ask in a step and reused until the step ends. */
+    private boolean hasSurplus(String resourceId) {
+        Boolean known = surplusCache == null ? null : surplusCache.get(resourceId);
+        if (known != null) {
+            return known;
+        }
+        boolean surplus;
+        evaluatingSurplus = true;
+        try {
+            surplus = runnableRate(resourceId, true) > runnableRate(resourceId, false);
+        } finally {
+            evaluatingSurplus = false;
+        }
+        if (surplusCache != null) {
+            surplusCache.put(resourceId, surplus);
+        }
+        return surplus;
     }
 
     private float runnableRate(String resourceId, boolean production) {

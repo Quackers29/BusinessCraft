@@ -617,7 +617,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     /**
      * Flags the saved data for writing without bumping {@link #getRevision()}, for values that
-     * creep every tick (research progress, restocking) and must not trigger a client sync each time.
+     * creep steadily (research and recipe progress) and must not trigger a client sync each time.
      */
     public void markSaveNeeded() {
         if (dirtyCallback != null) {

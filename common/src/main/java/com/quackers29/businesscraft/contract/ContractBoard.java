@@ -28,6 +28,7 @@ public class ContractBoard {
     private final ServerLevel level;
     private final List<Contract> contracts;
     private final TownResolver towns;
+    private final InTransitIndex inTransit = new InTransitIndex();
 
     /** Town lookup that does not need a {@link ServerLevel}. The simulation uses this. */
     @FunctionalInterface
@@ -39,6 +40,7 @@ public class ContractBoard {
         this.level = level;
         this.savedData = ContractSavedData.get(level);
         this.contracts = this.savedData.getContracts();
+        this.contracts.forEach(inTransit::update);
         // The board is anchored to the overworld, but its towns may stand in any dimension.
         this.towns = id -> id == null ? null
                 : com.quackers29.businesscraft.town.TownManager.findTown(
@@ -83,6 +85,7 @@ public class ContractBoard {
 
     public void addContract(Contract contract) {
         contracts.add(contract);
+        inTransit.update(contract);
         markDirty();
         if (contract instanceof SellContract sc) {
             com.quackers29.businesscraft.town.Town issuer = town(sc.getIssuerTownId());
@@ -100,6 +103,7 @@ public class ContractBoard {
         if (!removed) {
             return;
         }
+        inTransit.remove(contractId);
         if (existing instanceof SellContract cancelled) {
             // Cancelling must never strand locked emeralds or goods.
             refundLosingBidders(cancelled);
@@ -204,12 +208,22 @@ public class ContractBoard {
         }
         int removed = contracts.size();
         contracts.clear();
+        inTransit.clear();
         markDirty();
         return removed;
     }
 
+    /** Call after changing a listed contract from outside the board. */
     public void updateContract(Contract contract) {
+        if (getContract(contract.getId()) == contract) {
+            inTransit.update(contract);
+        }
         markDirty();
+    }
+
+    /** Units of a resource a town has won at auction and not yet received. */
+    public long getInTransitResourceCount(UUID townId, String resourceId) {
+        return inTransit.get(townId, resourceId);
     }
 
     public Contract getContract(UUID contractId) {
@@ -288,6 +302,7 @@ public class ContractBoard {
         List<Contract> removed = ContractHistoryPruner.prune(contracts,
                 MAX_STORED_HISTORY);
         if (!removed.isEmpty()) {
+            removed.forEach(c -> inTransit.remove(c.getId()));
             markDirty();
         }
     }
@@ -315,6 +330,7 @@ public class ContractBoard {
 
         {
             sc.addDeliveredAmount(amount);
+            inTransit.update(sc);
             markDirty();
 
             com.quackers29.businesscraft.town.Town destination = town(sc.getWinningTownId());
@@ -478,6 +494,7 @@ public class ContractBoard {
                             }
 
                             sc.setWinningTown(highestBidder, winnerTown.getName());
+                            inTransit.update(sc);
                             sc.setAcceptedBid(highestBid);
 
                             if (sc.getQuantity() > 0 && highestBid > 0) {
@@ -625,6 +642,7 @@ public class ContractBoard {
 
     private void processContractDelivery(SellContract sc, ServerLevel ignoredLevel) {
         sc.setDelivered(true);
+        inTransit.update(sc);
         markDirty();
 
         if (sc.getWinningTownId() == null) {

@@ -36,8 +36,9 @@ class TownTourismRecipeOwnershipTest {
 
     private static final UUID TOWN_ID = UUID.fromString("44444444-4444-4444-4444-444444444444");
     private static final BlockPos TOWN_POS = new BlockPos(10, 64, 20);
-    /** One game tick of progress equals this many "minutes" in recipe math (1/1200). */
-    private static final float ONE_TICK_MINUTES = 1.0f / 1200.0f;
+    /** The tourism recipe advances once per this many game ticks. */
+    private static final int STEP_TICKS = 20;
+    private static final float ONE_STEP_MINUTES = STEP_TICKS / 1200.0f;
 
     private Town town;
     private Map<String, ProductionRecipe> savedRecipes;
@@ -64,7 +65,7 @@ class TownTourismRecipeOwnershipTest {
         town.getUpgrades().addFlatModifier(TownProductionComponent.TOURISM_RECIPE_ID, 1.0f);
         town.getUpgrades().addFlatModifier("tourist_cap", 5.0f);
 
-        putFreeTourismRecipe(ONE_TICK_MINUTES);
+        putFreeTourismRecipe(ONE_STEP_MINUTES);
     }
 
     @AfterEach
@@ -116,11 +117,29 @@ class TownTourismRecipeOwnershipTest {
                 Collections.emptyList()));
     }
 
+    private void townStep() {
+        for (int i = 0; i < STEP_TICKS; i++) {
+            town.tick();
+        }
+    }
+
+    private void productionStep() {
+        for (int i = 0; i < STEP_TICKS; i++) {
+            town.getProduction().tick();
+        }
+    }
+
+    private void tourismStep() {
+        for (int i = 0; i < STEP_TICKS; i++) {
+            town.getProduction().tickTourismRecipe();
+        }
+    }
+
     // --- Option C gating ---
 
     @Test
     void townTick_touristsOnProductionOff_grantsPendingSpawn() {
-        town.tick();
+        townStep();
         assertEquals(1, town.getPendingTouristSpawns());
     }
 
@@ -128,16 +147,16 @@ class TownTourismRecipeOwnershipTest {
     void townTick_touristsOff_grantsNothing() {
         TouristConfig.get().enabled = false;
         ProductionConfig.get().enabled = true; // even with production on
-        town.tick();
+        townStep();
         assertEquals(0, town.getPendingTouristSpawns());
     }
 
     @Test
     void productionTickAlone_doesNotRunTourismRecipe() {
         TouristConfig.get().enabled = false;
-        town.getProduction().tick();
-        town.getProduction().tick();
-        town.getProduction().tick();
+        productionStep();
+        productionStep();
+        productionStep();
         assertEquals(0, town.getPendingTouristSpawns());
     }
 
@@ -146,7 +165,7 @@ class TownTourismRecipeOwnershipTest {
         // Double-run guard: production.tick skips tourism; tourist path runs it once
         TouristConfig.get().enabled = true;
         ProductionConfig.get().enabled = true;
-        town.tick();
+        townStep();
         assertEquals(1, town.getPendingTouristSpawns());
     }
 
@@ -155,7 +174,7 @@ class TownTourismRecipeOwnershipTest {
         // Fresh town: tourist_cap set, tourism recipe NOT unlocked
         town = new Town(TOWN_ID, TOWN_POS, "LockedTourism");
         town.getUpgrades().addFlatModifier("tourist_cap", 5.0f);
-        town.getProduction().tickTourismRecipe();
+        tourismStep();
         assertEquals(0, town.getPendingTouristSpawns());
     }
 
@@ -165,10 +184,10 @@ class TownTourismRecipeOwnershipTest {
         town.getUpgrades().addFlatModifier(TownProductionComponent.TOURISM_RECIPE_ID, 1.0f);
         town.getUpgrades().addFlatModifier("tourist_cap", 2.0f);
 
-        town.tick();
-        town.tick();
-        town.tick();
-        town.tick();
+        townStep();
+        townStep();
+        townStep();
+        townStep();
         assertEquals(2, town.getPendingTouristSpawns());
     }
 
@@ -179,24 +198,24 @@ class TownTourismRecipeOwnershipTest {
         town.getUpgrades().addFlatModifier("tourist_cap", 3.0f);
         town.setTouristCount(2);
 
-        town.tick();
-        town.tick();
-        town.tick();
+        townStep();
+        townStep();
+        townStep();
         assertEquals(1, town.getPendingTouristSpawns());
     }
 
     @Test
     void tourism_accumulatesAcrossCycles() {
-        town.tick();
-        town.tick();
-        town.tick();
+        townStep();
+        townStep();
+        townStep();
         assertEquals(3, town.getPendingTouristSpawns());
     }
 
     @Test
     void tourism_freeRecipeNeedsNoTownResources() {
         assertEquals(0, town.getAllResources().size());
-        town.tick();
+        townStep();
         assertEquals(1, town.getPendingTouristSpawns());
         assertEquals(0, town.getAllResources().size());
     }
