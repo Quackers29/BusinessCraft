@@ -162,7 +162,7 @@ class ResourceRegistryTest {
         iron.expand();
         // Hand-computed from MC block recipe (9 ingots) and nugget (1/9)
         assertEquals(9.0f, iron.getUnitValue(Items.IRON_BLOCK), 1e-6f);
-        assertEquals(0.11f, iron.getUnitValue(Items.IRON_NUGGET), 1e-6f);
+        assertEquals(1.0f / 9.0f, iron.getUnitValue(Items.IRON_NUGGET), 1e-6f);
         assertEquals(1.0f, iron.getUnitValue(Items.IRON_INGOT), 1e-6f);
     }
 
@@ -248,7 +248,7 @@ class ResourceRegistryTest {
         ResourceType viaNugget = ResourceRegistry.getFor(Items.IRON_NUGGET);
         assertNotNull(viaNugget);
         assertEquals("iron", viaNugget.getId());
-        assertEquals(0.11f, viaNugget.getUnitValue(Items.IRON_NUGGET), 1e-6f);
+        assertEquals(1.0f / 9.0f, viaNugget.getUnitValue(Items.IRON_NUGGET), 1e-6f);
     }
 
     @Test
