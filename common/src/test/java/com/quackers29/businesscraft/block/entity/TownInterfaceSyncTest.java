@@ -250,9 +250,6 @@ class TownInterfaceSyncTest {
     @Test
     void theUpdateTagCarriesOnlyWhatTheClientReads() {
         town.addResource("food", 7);
-    @Test
-    void theUpdateTagCarriesOnlyWhatTheClientReads() {
-        town.addResource("food", 7);
         town.recordVisit(UUID.randomUUID(), 2, new BlockPos(100, 64, 100));
 
         CompoundTag tag = entity.getUpdateTag();
