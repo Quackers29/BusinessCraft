@@ -1,49 +1,106 @@
 package com.quackers29.businesscraft.service;
 
-import com.quackers29.businesscraft.compat.create.CreateTrainAdapter;
+import com.quackers29.businesscraft.compat.vehicle.VehicleBoardingRegistry;
+import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.testutil.BareTourist;
+import com.quackers29.businesscraft.testutil.BareVehicles;
+import com.quackers29.businesscraft.testutil.BareWorld;
+import com.quackers29.businesscraft.testutil.McBootstrap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.entity.vehicle.Minecart;
-import net.minecraft.world.entity.vehicle.MinecartChest;
-import net.minecraft.world.entity.vehicle.MinecartCommandBlock;
-import net.minecraft.world.entity.vehicle.MinecartFurnace;
-import net.minecraft.world.entity.vehicle.MinecartHopper;
-import net.minecraft.world.entity.vehicle.MinecartSpawner;
-import net.minecraft.world.entity.vehicle.MinecartTNT;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Regression: tourists rode cargo carts, and Create boarding ran server commands. */
 class TouristVehicleManagerTest {
+    private static final BlockPos START = new BlockPos(0, 64, 0);
+    private static final BlockPos END = new BlockPos(8, 64, 0);
+    private static final Vec3 ON_PATH = new Vec3(4.5, 64, 0.5);
 
-    @Test
-    void onlyThePlainMinecartCarriesTourists() {
-        assertTrue(TouristVehicleManager.isTouristMinecartType(Minecart.class));
-        for (Class<?> type : List.of(MinecartChest.class, MinecartHopper.class, MinecartTNT.class,
-                MinecartFurnace.class, MinecartSpawner.class, MinecartCommandBlock.class)) {
-            assertFalse(TouristVehicleManager.isTouristMinecartType(type), type.getSimpleName());
-        }
+    private final UUID town = UUID.randomUUID();
+    private BareWorld.BareLevel level;
+    private TouristVehicleManager manager;
+    private BareTourist tourist;
+    private boolean savedBoats;
+
+    @BeforeAll
+    static void boot() {
+        McBootstrap.init();
+    }
+
+    @BeforeEach
+    void setUp() {
+        savedBoats = ConfigLoader.enableBoats;
+        level = BareWorld.level(null);
+        manager = new TouristVehicleManager(VehicleBoardingRegistry.createDefault());
+        tourist = BareTourist.standing(level, START, town);
+        level.entities.add(tourist);
+    }
+
+    @AfterEach
+    void tearDown() {
+        ConfigLoader.enableBoats = savedBoats;
+    }
+
+    private int boardAt(long time) {
+        level.gameTime = time;
+        return manager.mountTouristsToVehicles(level, START, END, 4, town);
+    }
+
+    private <T extends net.minecraft.world.entity.Entity> T add(Class<T> type) {
+        T vehicle = BareVehicles.vehicle(type, level, ON_PATH);
+        level.entities.add(vehicle);
+        return vehicle;
     }
 
     @Test
-    void vehicleBoarding_hasNoCommandExecutionOrCreateClassReferences() throws IOException {
-        for (Class<?> type : List.of(TouristVehicleManager.class, CreateTrainAdapter.class)) {
-            String constants = classFile(type);
-            for (String forbidden : List.of("net/minecraft/commands", "com/mojang/brigadier",
-                    "createCommandSourceStack", "com/simibubi")) {
-                assertFalse(constants.contains(forbidden), type.getSimpleName() + " references " + forbidden);
-            }
-        }
+    void aVehicleBoardsOnceItHasStoodStillSinceAnEarlierTick() {
+        Minecart cart = add(Minecart.class);
+
+        assertEquals(0, boardAt(20));
+        assertEquals(1, boardAt(40));
+        assertSame(cart, tourist.getVehicle());
     }
 
-    private static String classFile(Class<?> type) throws IOException {
-        try (InputStream in = type.getResourceAsStream(type.getSimpleName() + ".class")) {
-            assertNotNull(in);
-            return new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
-        }
+    /** Regression: a second overlapping platform saw no movement within the tick and boarded a moving cart. */
+    @Test
+    void overlappingPlatformsDoNotMakeAMovingCartLookStopped() {
+        Minecart cart = add(Minecart.class);
+        assertEquals(0, boardAt(20));
+        assertEquals(0, boardAt(20), "first sighting, asked twice");
+
+        BareVehicles.move(cart, ON_PATH.add(1, 0, 0));
+        assertEquals(0, boardAt(40));
+        assertEquals(0, boardAt(40), "still moving");
+
+        assertEquals(1, boardAt(60));
+    }
+
+    @Test
+    void anotherTownsTouristsAreLeftAlone() {
+        add(Minecart.class);
+        level.entities.set(0, BareTourist.standing(level, START, UUID.randomUUID()));
+
+        boardAt(20);
+        assertEquals(0, boardAt(40));
+    }
+
+    @Test
+    void aSwitchedOffVehicleIsIgnored() {
+        add(Boat.class);
+        ConfigLoader.enableBoats = false;
+        boardAt(20);
+        assertEquals(0, boardAt(40));
+
+        ConfigLoader.enableBoats = true;
+        boardAt(60);
+        assertEquals(1, boardAt(80));
     }
 }

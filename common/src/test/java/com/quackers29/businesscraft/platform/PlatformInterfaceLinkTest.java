@@ -1,6 +1,5 @@
 package com.quackers29.businesscraft.platform;
 
-import com.quackers29.businesscraft.api.ITouristHelper;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.network.packets.platform.SetPlatformAreaPacket;
@@ -215,22 +214,6 @@ class PlatformInterfaceLinkTest {
         }
         assertEquals(PlatformManager.RelinkResult.AT_CAP,
                 manager.relink(UUID.randomUUID(), new BlockPos(500, 64, 0)));
-    }
-
-    @Test
-    void touristTags_matchPlatformAndOrigin() {
-        UUID platformId = UUID.randomUUID();
-        UUID townId = UUID.randomUUID();
-        Set<String> tags = Set.of(
-                ITouristHelper.TAG_PLATFORM_PREFIX + platformId,
-                ITouristHelper.TAG_FROM_TOWN_PREFIX + townId);
-
-        assertTrue(PlatformTouristCleanup.taggedForPlatform(tags, platformId));
-        assertFalse(PlatformTouristCleanup.taggedForPlatform(tags, UUID.randomUUID()));
-        assertFalse(PlatformTouristCleanup.taggedForPlatform(null, platformId));
-        assertEquals(townId, PlatformTouristCleanup.originTownId(tags));
-        assertNull(PlatformTouristCleanup.originTownId(Set.of("from_town_not-a-uuid")));
-        assertEquals(0, PlatformTouristCleanup.dismissLoaded(null, platformId));
     }
 
     @Test

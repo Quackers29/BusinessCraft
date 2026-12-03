@@ -1,12 +1,13 @@
 package com.quackers29.businesscraft.block.entity;
 
 import com.quackers29.businesscraft.api.BlockEntityHelper;
-import com.quackers29.businesscraft.api.ITouristHelper;
 import com.quackers29.businesscraft.api.NetworkMessages;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformPlacement;
+import com.quackers29.businesscraft.platform.PlatformTouristCleanup;
+import com.quackers29.businesscraft.testutil.BareTourist;
 import com.quackers29.businesscraft.testutil.BareWorld;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.Town;
@@ -15,9 +16,7 @@ import com.quackers29.businesscraft.testutil.RegistryFields;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,30 +38,9 @@ class PlatformDrivenTouristsTest {
 
     private BlockEntityHelper savedBlockEntities;
     private NetworkMessages savedMessages;
-    private ITouristHelper savedTouristHelper;
     private boolean savedNotify;
     private BareWorld.BareLevel level;
     private TownManager manager;
-
-    /** A villager that only has a place, an id, and can be removed. */
-    private static final class StillVillager extends Villager {
-        private UUID id;
-
-        private StillVillager() {
-            super(null, null);
-        }
-
-        @Override
-        public UUID getUUID() {
-            return id;
-        }
-
-        @Override
-        public void remove(Entity.RemovalReason reason) {
-            BareWorld.setField(Entity.class, this, "removalReason", reason);
-        }
-    }
-
     @BeforeAll
     static void boot() {
         McBootstrap.init();
@@ -72,7 +50,6 @@ class PlatformDrivenTouristsTest {
     void setUp() {
         savedBlockEntities = PlatformAccess.blockEntities;
         savedMessages = PlatformAccess.networkMessages;
-        savedTouristHelper = PlatformAccess.touristHelper;
         savedNotify = ConfigLoader.notifyOnTouristDeparture;
         PlatformAccess.blockEntities = stub(BlockEntityHelper.class);
         PlatformAccess.networkMessages = stub(NetworkMessages.class);
@@ -87,7 +64,6 @@ class PlatformDrivenTouristsTest {
         TownManager.clearInstances();
         PlatformAccess.blockEntities = savedBlockEntities;
         PlatformAccess.networkMessages = savedMessages;
-        PlatformAccess.touristHelper = savedTouristHelper;
         ConfigLoader.notifyOnTouristDeparture = savedNotify;
     }
 
@@ -98,7 +74,7 @@ class PlatformDrivenTouristsTest {
         run(kiosk, 1);
         completePath(town, kiosk);
         Town origin = town(CENTRE.offset(900, 0, 0));
-        StillVillager visitor = visitorFrom(origin, town, KIOSK.offset(0, 0, 4));
+        BareTourist visitor = visitorFrom(origin, town, KIOSK.offset(0, 0, 4));
 
         for (long time = 40; time <= 40 + ConfigLoader.touristArrivalDwellTicks + 40; time += 40) {
             level.gameTime = time;
@@ -138,7 +114,7 @@ class PlatformDrivenTouristsTest {
         PlatformInterfaceEntity kiosk = interfaceAt(KIOSK);
         run(kiosk, 1);
         completePath(town, kiosk);
-        StillVillager visitor = visitorFrom(town(CENTRE.offset(900, 0, 0)), town, KIOSK.offset(0, 0, 4));
+        BareTourist visitor = visitorFrom(town(CENTRE.offset(900, 0, 0)), town, KIOSK.offset(0, 0, 4));
 
         for (long time = 40; time <= 40 + ConfigLoader.touristArrivalDwellTicks + 80; time += 40) {
             level.gameTime = time;
@@ -203,6 +179,22 @@ class PlatformDrivenTouristsTest {
         assertNotNull(town.getPlatformManager().getPlatform(kiosk.getPlatformId()));
     }
 
+    @Test
+    void removingAPlatformDismissesOnlyItsOwnTourists() {
+        Town origin = town(CENTRE);
+        UUID platformId = UUID.randomUUID();
+        BareTourist own = visitorFrom(origin, origin, KIOSK);
+        own.spawnedOn(platformId);
+        BareTourist other = visitorFrom(origin, origin, KIOSK);
+        other.spawnedOn(UUID.randomUUID());
+        origin.setTouristCount(2);
+
+        assertEquals(1, PlatformTouristCleanup.dismissLoaded(level, platformId));
+
+        assertTrue(own.isRemoved());
+        assertFalse(other.isRemoved());
+        assertEquals(1, origin.getTouristCount());
+    }
     private Town town(BlockPos pos) {
         Town town = new Town(UUID.randomUUID(), pos, "Town " + pos.getX());
         manager.addExistingTown(town);
@@ -229,24 +221,11 @@ class PlatformDrivenTouristsTest {
         platform.setEndPos(KIOSK.offset(0, 0, 6));
     }
 
-    private StillVillager visitorFrom(Town origin, Town destination, BlockPos at) {
-        StillVillager visitor = BareWorld.allocate(StillVillager.class);
-        visitor.id = UUID.randomUUID();
-        BareWorld.setField(Entity.class, visitor, "position", Vec3.atBottomCenterOf(at));
+    private BareTourist visitorFrom(Town origin, Town destination, BlockPos at) {
+        BareTourist visitor = BareTourist.standing(level, at, origin.getId());
+        visitor.journey(destination.getId());
+        visitor.travelled(900);
         level.entities.add(visitor);
-        ITouristHelper.TouristInfo info = new ITouristHelper.TouristInfo();
-        info.originTownId = origin.getId().toString();
-        info.originTownName = origin.getName();
-        info.originX = origin.getPosition().getX();
-        info.originY = origin.getPosition().getY();
-        info.originZ = origin.getPosition().getZ();
-        info.destinationTownId = destination.getId().toString();
-        PlatformAccess.touristHelper = (ITouristHelper) Proxy.newProxyInstance(getClass().getClassLoader(),
-                new Class<?>[] { ITouristHelper.class }, (proxy, method, args) -> switch (method.getName()) {
-                    case "isTourist" -> true;
-                    case "extractTouristInfo" -> info;
-                    default -> null;
-                });
         return visitor;
     }
 

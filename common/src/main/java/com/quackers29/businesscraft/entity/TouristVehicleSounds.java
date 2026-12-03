@@ -1,13 +1,13 @@
 package com.quackers29.businesscraft.entity;
 
-import com.quackers29.businesscraft.api.PlatformAccess;
+import com.quackers29.businesscraft.compat.vehicle.VehicleBoardingRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -34,14 +34,10 @@ public final class TouristVehicleSounds {
             return false;
         }
         AABB box = new AABB(x - 2, y - 2, z - 2, x + 2, y + 2, z + 2);
-        for (AbstractMinecart cart : level.getEntitiesOfClass(AbstractMinecart.class, box)) {
-            if (touristsAloneOnVehicle(cart)) {
-                return true;
-            }
-        }
         for (Entity entity : level.getEntitiesOfClass(Entity.class, box)) {
-            String name = entity.getClass().getName();
-            if (name.contains("create.content.trains") && touristsAloneOnVehicle(entity)) {
+            boolean rumbles = entity instanceof AbstractMinecart
+                    || (!(entity instanceof Boat) && VehicleBoardingRegistry.shared().isTouristVehicle(entity));
+            if (rumbles && touristsAloneOnVehicle(entity)) {
                 return true;
             }
         }
@@ -74,8 +70,7 @@ public final class TouristVehicleSounds {
             if (passenger instanceof Player) {
                 return false;
             }
-            if (passenger instanceof Villager villager
-                    && PlatformAccess.getTouristHelper().isTourist(villager)) {
+            if (passenger instanceof TouristEntity) {
                 hasTourist = true;
             }
         }

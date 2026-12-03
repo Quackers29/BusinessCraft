@@ -21,6 +21,18 @@ class VehiclePositionTrackerTest {
     }
 
     @Test
+    void askingAgainInTheSameTickComparesWithTheEarlierTick() {
+        VehiclePositionTracker tracker = new VehiclePositionTracker();
+        UUID cart = UUID.randomUUID();
+
+        assertNull(tracker.update(cart, Vec3.ZERO, 20, 100, 10));
+        assertNull(tracker.update(cart, Vec3.ZERO, 20, 100, 10));
+        assertEquals(Vec3.ZERO, tracker.update(cart, new Vec3(1, 0, 0), 40, 100, 10));
+        assertEquals(Vec3.ZERO, tracker.update(cart, new Vec3(1, 0, 0), 40, 100, 10));
+        assertEquals(new Vec3(1, 0, 0), tracker.update(cart, new Vec3(1, 0, 0), 60, 100, 10));
+    }
+
+    @Test
     void prunesUnseenVehiclesAndHoldsTheLimit() {
         VehiclePositionTracker tracker = new VehiclePositionTracker();
         UUID kept = UUID.randomUUID();

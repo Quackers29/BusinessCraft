@@ -91,13 +91,4 @@ public class PlatformAccess {
     public static RenderHelper getRender() {
         return render;
     }
-
-    public static ITouristHelper touristHelper;
-
-    public static ITouristHelper getTouristHelper() {
-        if (touristHelper == null) {
-            throw new IllegalStateException("TouristHelper not initialized yet");
-        }
-        return touristHelper;
-    }
 }

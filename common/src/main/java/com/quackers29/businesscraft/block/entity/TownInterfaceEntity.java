@@ -80,8 +80,6 @@ import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformTouristCleanup;
 import com.quackers29.businesscraft.network.packets.platform.RefreshPlatformsPacket;
 import net.minecraft.resources.ResourceLocation;
-import com.quackers29.businesscraft.api.ITouristHelper;
-import com.quackers29.businesscraft.api.ITouristHelper.TouristInfo;
 import com.quackers29.businesscraft.entity.TouristEntity;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
@@ -300,6 +298,7 @@ public ViewModelCache getVmCache() {
                 .getBlockEntities().getTownInterfaceEntityType(), pos, state);
 
         this.bufferManager = new TownBufferManager(this, null);
+
 
 
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY, "TownInterfaceEntity created at position: {}", pos);
@@ -535,6 +534,7 @@ public ViewModelCache getVmCache() {
                 }
             }
 
+
         }
 
     }
@@ -546,6 +546,7 @@ public ViewModelCache getVmCache() {
             TownLifecycleHooks.foundTown(serverLevel, this);
         }
     }
+
     /** Sends clients a block update after the town's platforms changed anywhere, such as route learning. */
     private void syncChangedPlatforms() {
         Town town = getTown();
@@ -983,7 +984,6 @@ public ViewModelCache getVmCache() {
      */
     public boolean canAddMorePlatforms() {
         return platforms().canAddMorePlatforms();
-
     }
 
     /**

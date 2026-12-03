@@ -18,7 +18,7 @@ Captures intentional design choices so overview docs and future work do not drif
 | Boundaries | Radius = `general.defaultBorderRadius` (default **10**, the radius new towns already had from `biomes.csv`) + `border` bonus from upgrades/recipes. The config value is the **only** starting radius (`biomes.csv` does not set one). **Not** tied to population. New towns must be ≥ `defaultBorderRadius + existingRadius` apart (20 for two fresh towns); growth may not break that spacing. |
 | Platforms | **Platform Interface** blocks inside the boundary; max **10**. Town Centre platform UI is **read-only**. |
 | Save compatibility | **No** `createLegacyPlatform` / "Main Platform" one-shot migration. Platforms without `interfacePos` are **dropped on load**. Pre-alpha worlds are not specially back-ported. |
-| Tourist movement | **Never walk** — wait for minecarts / Create trains (`TouristEntity` near-zero speed). |
+| Tourist movement | **Never walk** — wait for minecarts / boats / Create seats (`TouristEntity` near-zero speed). |
 | Subsystems | Originally defaulted off during 0.9 stabilisation; production, upgrades/research, and contracts are targeted to ship enabled for v1.0. |
 | Player trading & takeover | Towns trade and upgrade autonomously by default; future player trading and town influence (0% → 100% company takeover) are planned post-v1.0. |
 | VIP / transport contracts | Planned milestone; **parked**, not implemented. |

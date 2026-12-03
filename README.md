@@ -40,10 +40,10 @@
 - **Intelligent Lifecycle Management**:
   - Configurable expiry system (prevents infinite accumulation)
   - Movement-based expiry (pauses when moving/riding vehicles)
-  - Smart ride extension (resets timer on minecart/Create train boarding)
+  - Smart ride extension (resets timer on minecart/boat/Create boarding)
 
 - **Professional Tourist Behavior**:
-  - **Tourists do not walk** in 0.9 (movement speed is effectively zero); they wait on the platform until a minecart or Create train carries them
+  - **Tourists do not walk** in 0.9 (movement speed is effectively zero); they wait on the platform until a minecart, boat or Create seat carries them
   - **32 layered looks** (`data/businesscraft/tourist_looks`), personal names (name tag shows first name), distance ranks (Wanderer → Renowned; see `tourists.levelDistances` in config)
   - Origin/destination tracking with UUID persistence
   - **Conductor's Clipboard** (`conductor_clipboard`): craftable item; while held, nearby tourist name tags add a second line `Origin -> Destination` (client-only overlay; synced labels on the entity)
@@ -208,7 +208,7 @@ Server-side checks (reach, permissions, string and collection bounds) live in `S
 1. **Craft and place a Town Centre** — recipe: 8 obsidian around 1 diamond (`OOO` / `O#O` / `OOO`). Place it at least **20 blocks** from another Town Centre if both use the default radius (10; `general.defaultBorderRadius`, and a new town must be at least its radius plus the neighbour's away). The town name is chosen from config; there is no town owner. The Town Centre lists platforms; it does not add or remove them.
 2. **Craft Platform Interface blocks** — recipe: rails and iron around redstone (`RIR` / `I#I` / `RIR`). Place them **inside** the town boundary (max 10 per town, at least **5 blocks** from another interface of the same town; both numbers are `platforms.maxPerTown` and `platforms.minSeparation`). Placement outside the boundary fails.
 3. **On each Platform Interface** — set the spawn path (two right-clicks), search radius and spread, enable the platform, and pick destination towns (or leave none for “any town”). The sign lamp is on only when the platform is linked and enabled.
-4. **Move tourists** — they **do not walk**; use minecarts or Create trains. Fare is linear: default **100 blocks per emerald** (`economy.metersPerEmerald`). Claim distance milestones from the Payment Board.
+4. **Move tourists** — they **do not walk**; use minecarts, boats or Create seats. Fare is linear: default **100 blocks per emerald** (`economy.metersPerEmerald`). Claim distance milestones from the Payment Board.
 5. **Breaking blocks** — breaking a Platform Interface removes that platform; breaking the Town Centre deactivates loaded interfaces and dismisses tourists on those platforms.
 
 ### **Quick Start Guide**

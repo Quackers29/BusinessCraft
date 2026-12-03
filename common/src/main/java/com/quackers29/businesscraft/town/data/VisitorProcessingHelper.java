@@ -1,8 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
 import com.quackers29.businesscraft.api.ITownDataProvider;
-import com.quackers29.businesscraft.api.ITouristHelper;
-import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.economy.TouristPaymentCalculator;
@@ -14,7 +12,6 @@ import com.quackers29.businesscraft.town.utils.TownNotificationUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
@@ -54,7 +51,7 @@ public class VisitorProcessingHelper {
         BlockPos townBlockPos = thisTown.getPosition();
 
         // Create a list to collect all nearby villagers across all platforms
-        List<Villager> allNearbyVillagers = new ArrayList<>();
+        List<TouristEntity> allNearbyTourists = new ArrayList<>();
 
         // Check each platform for visitors
         for (Platform platform : platforms) {
@@ -71,19 +68,19 @@ public class VisitorProcessingHelper {
                     Math.max(startPos.getY(), endPos.getY()) + 4,
                     Math.max(startPos.getZ(), endPos.getZ()) + searchRadius);
 
-            List<Villager> platformVillagers = serverLevel.getEntitiesOfClass(Villager.class, platformBounds);
-            allNearbyVillagers.addAll(platformVillagers);
+            List<TouristEntity> platformTourists = serverLevel.getEntitiesOfClass(TouristEntity.class, platformBounds);
+            allNearbyTourists.addAll(platformTourists);
         }
 
         // Overlapping platform areas report the same villager more than once
-        List<Villager> visitors = VisitorDwellTracker.distinctPresent(
-                allNearbyVillagers, Entity::getUUID, Entity::isRemoved);
+        List<TouristEntity> visitors = VisitorDwellTracker.distinctPresent(
+                allNearbyTourists, Entity::getUUID, Entity::isRemoved);
 
         dwellTracker.retainOnly(visitors.stream().map(Entity::getUUID).collect(Collectors.toSet()));
 
         // Process visitors that have been standing still long enough
-        for (Villager villager : visitors) {
-            if (processIndividualVisitor(villager, townBlockPos, townId, visitBuffer, serverLevel)) {
+        for (TouristEntity tourist : visitors) {
+            if (processIndividualVisitor(tourist, townBlockPos, townId, visitBuffer, serverLevel)) {
                 if (changeCallback != null) {
                     changeCallback.run();
                 }
@@ -113,32 +110,31 @@ public class VisitorProcessingHelper {
     }
 
     /**
-     * Processes an individual visitor villager
+     * Processes an individual visiting tourist
      * 
-     * @param villager     The villager to process
+     * @param tourist      The tourist to process
      * @param townBlockPos The position of the town block
      * @param townId       The UUID of the town
      * @param visitBuffer  The visit buffer for grouping arrivals
      * @param serverLevel  The server level
      * @return true if the villager was processed (removed), false otherwise
      */
-    private boolean processIndividualVisitor(Villager villager, BlockPos townBlockPos, UUID townId,
+    private boolean processIndividualVisitor(TouristEntity tourist, BlockPos townBlockPos, UUID townId,
             VisitBuffer visitBuffer, ServerLevel serverLevel) {
 
-        if (villager.isRemoved()) {
+        if (tourist.isRemoved()) {
             return false;
         }
 
         VisitorDwellTracker.Observation observation = dwellTracker.observe(
-                villager.getUUID(),
-                villager.position(),
+                tourist.getUUID(),
+                tourist.position(),
                 serverLevel.getGameTime(),
                 ConfigLoader.touristArrivalDwellTicks,
                 ConfigLoader.touristArrivalStillThreshold);
 
-        if (observation == VisitorDwellTracker.Observation.MOVED
-                && villager instanceof TouristEntity movingTourist) {
-            movingTourist.clearRideThroughTownId();
+        if (observation == VisitorDwellTracker.Observation.MOVED) {
+            tourist.clearRideThroughTownId();
         }
 
         // Moving (likely on transport) or not yet at rest for the dwell time
@@ -146,126 +142,82 @@ public class VisitorProcessingHelper {
             return false;
         }
 
-        if (PlatformAccess.getTouristHelper().isTourist(villager)) {
-            ITouristHelper.TouristInfo touristInfo = PlatformAccess.getTouristHelper().extractTouristInfo(villager);
+        UUID originTownId = tourist.getOriginTownId();
+        UUID destinationTownId = tourist.getDestinationTownId();
+        boolean openTicket = tourist.isAnyTownDestination();
 
-            // Process tourists if:
-            // 1. This is their specific destination town, OR
-            // 2. They have the ANY_TOWN_DESTINATION and this isn't their origin town
-            if (touristInfo != null &&
-                    !touristInfo.originTownId.equals(townId.toString()) &&
-                    (
-                    // Specific destination that matches this town
-                    (touristInfo.destinationTownId != null &&
-                            touristInfo.destinationTownId.equals(townId.toString()))
-                            ||
-                            // "Any town" destination (UUID 0-0)
-                            (touristInfo.destinationTownId != null &&
-                                    touristInfo.destinationTownId.equals(ANY_TOWN_DESTINATION.toString())))) {
-
-                if (villager instanceof TouristEntity touristBeforeAlight) {
-                    UUID pendingRideThrough = touristBeforeAlight.getRideThroughTownId();
-                    if (pendingRideThrough != null && pendingRideThrough.equals(townId)) {
-                        return false;
-                    }
-                    boolean openTicket = touristInfo.destinationTownId != null
-                            && touristInfo.destinationTownId.equals(ANY_TOWN_DESTINATION.toString());
-                    if (openTicket && !TouristAlightDecision.shouldAlightAtOpenStop(
-                            townId,
-                            UUID.fromString(touristInfo.originTownId),
-                            touristBeforeAlight.getTotalDistanceTraveled(),
-                            touristBeforeAlight.getRideOnSkips(),
-                            serverLevel.getRandom())) {
-                        touristBeforeAlight.setRideThroughTownId(townId);
-                        touristBeforeAlight.incrementRideOnSkips();
-                        TouristDestinationLearning.onPassedStop(serverLevel,
-                                TouristDestinationLearning.originPlatform(serverLevel,
-                                        UUID.fromString(touristInfo.originTownId), touristInfo.platformId),
-                                townId);
-                        return false;
-                    }
-                }
-
-                // Look up the origin town to get its actual current position
-                UUID originTownUuid = UUID.fromString(touristInfo.originTownId);
-                Town lookupOriginTown = TownManager.get(serverLevel).getTown(originTownUuid);
-                BlockPos originPos;
-
-                if (lookupOriginTown != null) {
-                    // Use the actual town's position
-                    originPos = lookupOriginTown.getPosition();
-                } else {
-                    // Fallback to stored coordinates if town is not found
-                    originPos = new BlockPos(touristInfo.originX, touristInfo.originY, touristInfo.originZ);
-                    LOGGER.warn("Origin town {} not found, using stored coordinates: {}", originTownUuid, originPos);
-                }
-
-                visitBuffer.addVisitor(originTownUuid, originPos);
-
-                // CORE CHANGE: Use the actual distance the tourist *traveled* (from TouristEntity)
-                // instead of the old town A to B Euclidean distance. This is what the user requested.
-                double straightLineDistance = Math.sqrt(originPos.distSqr(townBlockPos));
-                double distance;
-                if (villager instanceof TouristEntity touristEntity) {
-                    distance = clampTraveledDistance(touristEntity.getTotalDistanceTraveled(), straightLineDistance);
-                    DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING,
-                            "TOURIST DISTANCE - Using REAL traveled distance from entity: {} blocks (raw: {}, straight-line: {})",
-                            String.format("%.1f", distance),
-                            String.format("%.1f", touristEntity.getTotalDistanceTraveled()),
-                            String.format("%.1f", straightLineDistance));
-                } else {
-                    distance = straightLineDistance;
-                    DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING,
-                            "TOURIST DISTANCE - Fallback to town-to-town distance: {} blocks", 
-                            String.format("%.1f", distance));
-                }
-
-                // Add detailed distance logging
-                DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING,
-                        "TOURIST DISTANCE - Town: {}, From: {}, Origin town pos: {}, Destination town pos: {}, Final distance used: {}",
-                        townId, touristInfo.originTownName,
-                        originPos, townBlockPos, String.format("%.1f", distance));
-
-                // Store the distance in the visitor info for later payment calculation
-                visitBuffer.updateVisitorDistance(UUID.fromString(touristInfo.originTownId), distance);
-
-                UUID arrivalTownId = townId;
-                if (villager instanceof TouristEntity touristForLearning) {
-                    long tripDurationTicks = Math.max(0L,
-                            serverLevel.getGameTime() - touristForLearning.getSpawnTime());
-                    TouristDestinationLearning.onArrival(serverLevel,
-                            TouristDestinationLearning.originPlatform(serverLevel,
-                                    UUID.fromString(touristInfo.originTownId), touristInfo.platformId),
-                            arrivalTownId, distance, tripDurationTicks);
-                }
-
-                // Verify the distance was stored
-                double storedDistance = visitBuffer.getAverageDistance(UUID.fromString(touristInfo.originTownId));
-                DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING,
-                        "TOURIST DISTANCE - After storing: townId: {}, storedDistance: {}",
-                        touristInfo.originTownId, storedDistance);
-
-                // Find the origin town and decrement its tourist count
-                Town originTown = TownManager.get(serverLevel).getTown(UUID.fromString(touristInfo.originTownId));
-                if (originTown != null) {
-                    originTown.removeTourist();
-
-                    DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
-                            "Removed tourist from town {}, count now {}/{}",
-                            originTown.getName(), originTown.getTouristCount(), originTown.getMaxTourists());
-                }
-
-                if (villager instanceof TouristEntity touristEntity) {
-                    com.quackers29.businesscraft.entity.TouristEffects.playArrival(
-                            serverLevel, touristEntity.position(), touristEntity.getTotalDistanceTraveled());
-                }
-
-                villager.remove(Entity.RemovalReason.DISCARDED);
-                return true; // Villager was processed and removed
-            }
+        // Process tourists if:
+        // 1. This is their specific destination town, OR
+        // 2. They have the ANY_TOWN_DESTINATION and this isn't their origin town
+        if (originTownId == null || originTownId.equals(townId)
+                || !(openTicket || townId.equals(destinationTownId))) {
+            return false;
         }
 
-        return false; // Villager was not processed
+        if (townId.equals(tourist.getRideThroughTownId())) {
+            return false;
+        }
+        String originPlatformId = tourist.getSpawnPlatformId() == null ? null : tourist.getSpawnPlatformId().toString();
+        if (openTicket && !TouristAlightDecision.shouldAlightAtOpenStop(
+                townId,
+                originTownId,
+                tourist.getTotalDistanceTraveled(),
+                tourist.getRideOnSkips(),
+                serverLevel.getRandom())) {
+            tourist.setRideThroughTownId(townId);
+            tourist.incrementRideOnSkips();
+            TouristDestinationLearning.onPassedStop(serverLevel,
+                    TouristDestinationLearning.originPlatform(serverLevel, originTownId, originPlatformId),
+                    townId);
+            return false;
+        }
+
+        // Look up the origin town to get its actual current position
+        Town originTown = TownManager.get(serverLevel).getTown(originTownId);
+        BlockPos originPos;
+
+        if (originTown != null) {
+            // Use the actual town's position
+            originPos = originTown.getPosition();
+        } else {
+            // Fallback to where the tourist started if the town is not found
+            originPos = tourist.getSpawnPosition();
+            LOGGER.warn("Origin town {} not found, using the tourist's spawn position: {}", originTownId, originPos);
+        }
+
+        visitBuffer.addVisitor(originTownId, originPos);
+
+        // CORE CHANGE: Use the actual distance the tourist *traveled* (from TouristEntity)
+        // instead of the old town A to B Euclidean distance. This is what the user requested.
+        double straightLineDistance = Math.sqrt(originPos.distSqr(townBlockPos));
+        double distance = clampTraveledDistance(tourist.getTotalDistanceTraveled(), straightLineDistance);
+        DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING,
+                "TOURIST DISTANCE - Town: {}, From: {}, Origin town pos: {}, Destination town pos: {}, raw: {}, straight-line: {}, used: {}",
+                townId, tourist.getOriginTownName(), originPos, townBlockPos,
+                tourist.getTotalDistanceTraveled(), straightLineDistance, distance);
+
+        // Store the distance in the visitor info for later payment calculation
+        visitBuffer.updateVisitorDistance(originTownId, distance);
+
+        long tripDurationTicks = Math.max(0L, serverLevel.getGameTime() - tourist.getSpawnTime());
+        TouristDestinationLearning.onArrival(serverLevel,
+                TouristDestinationLearning.originPlatform(serverLevel, originTownId, originPlatformId),
+                townId, distance, tripDurationTicks);
+
+        // Decrement the origin town's tourist count
+        if (originTown != null) {
+            originTown.removeTourist();
+
+            DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
+                    "Removed tourist from town {}, count now {}/{}",
+                    originTown.getName(), originTown.getTouristCount(), originTown.getMaxTourists());
+        }
+
+        com.quackers29.businesscraft.entity.TouristEffects.playArrival(
+                serverLevel, tourist.position(), tourist.getTotalDistanceTraveled());
+
+        tourist.remove(Entity.RemovalReason.DISCARDED);
+        return true; // Tourist was processed and removed
     }
 
     /**

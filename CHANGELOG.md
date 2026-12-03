@@ -6,6 +6,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Vehicle boarding adapters (master plan MA.18, M1.6 preparation)
+
+#### Added
+- Tourists board stopped vanilla boats and rafts (not chest variants), one per boat so a player can still row. New `vehicles.enableBoats` setting.
+
+#### Changed
+- Tourists board free seats on any stopped Create contraption with seats, not only train carriages. Not yet verified in game with Create on either loader.
+- `vehicles.enableCreateTrains` is renamed to `vehicles.enableCreateSeats`.
+- Tourist origin, destination and platform are read from the tourist itself; the duplicate scoreboard tags are no longer written. Only BusinessCraft tourists count as tourists.
+
+#### Fixed
+- With overlapping platforms, a moving vehicle could be treated as stopped and boarded.
+- Tourist-only vehicle sounds are now muted on clients, which never received the old tags.
+
 ### One UI theme and a split town map (master plan MA.14)
 
 #### Changed
@@ -32,6 +46,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Removed
 - The `platforms.linkRefreshTicks` setting.
+
 ### Platforms live on the town (master plan MA.1)
 
 #### Changed

@@ -53,7 +53,6 @@ public class BusinessCraftFabric implements ModInitializer {
     // CLIENT and RENDER are initialized in FabricClientSetup (client-side only) to
     // prevent server crashes
 
-    public static final com.quackers29.businesscraft.api.ITouristHelper TOURIST_HELPER = new FabricTouristHelper();
 
     @Override
     public void onInitialize() {
@@ -70,7 +69,6 @@ public class BusinessCraftFabric implements ModInitializer {
         PlatformAccess.menuTypes = MENU_TYPES;
         PlatformAccess.itemHandlers = ITEM_HANDLERS;
         PlatformAccess.networkMessages = NETWORK_MESSAGES;
-        PlatformAccess.touristHelper = TOURIST_HELPER;
 
         // Loads the config and CSV registries once, and starts watching the config file
         com.quackers29.businesscraft.config.ConfigLoader.initialize();

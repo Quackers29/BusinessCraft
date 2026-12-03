@@ -243,6 +243,7 @@ class TownInterfaceSyncTest {
         assertFalse(saved.contains("platforms"));
         assertEquals(1, entity.getPlatforms().size(), "read straight from the town");
     }
+
     @Test
     void anUnboundTownCentreAdoptsTheTownAtItsPosition() {
         BareWorld.setField(TownInterfaceEntity.class, entity, "townId", null);
