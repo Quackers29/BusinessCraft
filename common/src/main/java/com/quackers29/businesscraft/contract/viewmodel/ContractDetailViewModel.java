@@ -8,6 +8,8 @@ import java.util.UUID;
 
 public class ContractDetailViewModel {
 
+    private final float highestBid;
+    private final long deliveredAmount;
     private final UUID contractId;
     private final String contractType;
     private final String resourceId;
@@ -72,6 +74,8 @@ public class ContractDetailViewModel {
             String destinationTownName,
             String courierRewardDisplay,
             String acceptedBidDisplay,
+            float highestBid,
+            long deliveredAmount,
             boolean canBid,
             boolean canAcceptCourier,
             boolean isExpired,
@@ -97,6 +101,8 @@ public class ContractDetailViewModel {
         this.destinationTownName = destinationTownName;
         this.courierRewardDisplay = courierRewardDisplay;
         this.acceptedBidDisplay = acceptedBidDisplay;
+        this.highestBid = highestBid;
+        this.deliveredAmount = deliveredAmount;
         this.canBid = canBid;
         this.canAcceptCourier = canAcceptCourier;
         this.isExpired = isExpired;
@@ -125,6 +131,8 @@ public class ContractDetailViewModel {
         this.destinationTownName = buf.readBoolean() ? buf.readUtf() : null;
         this.courierRewardDisplay = buf.readBoolean() ? buf.readUtf() : null;
         this.acceptedBidDisplay = buf.readBoolean() ? buf.readUtf() : null;
+        this.highestBid = buf.readFloat();
+        this.deliveredAmount = buf.readLong();
         this.canBid = buf.readBoolean();
         this.canAcceptCourier = buf.readBoolean();
         this.isExpired = buf.readBoolean();
@@ -172,6 +180,8 @@ public class ContractDetailViewModel {
         buf.writeBoolean(acceptedBidDisplay != null);
         if (acceptedBidDisplay != null) buf.writeUtf(acceptedBidDisplay);
 
+        buf.writeFloat(highestBid);
+        buf.writeLong(deliveredAmount);
         buf.writeBoolean(canBid);
         buf.writeBoolean(canAcceptCourier);
         buf.writeBoolean(isExpired);
@@ -203,6 +213,9 @@ public class ContractDetailViewModel {
     public String getDestinationTownName() { return destinationTownName; }
     public String getCourierRewardDisplay() { return courierRewardDisplay; }
     public String getAcceptedBidDisplay() { return acceptedBidDisplay; }
+    /** The leading bid in emeralds; 0 when nobody has bid. */
+    public float getHighestBid() { return highestBid; }
+    public long getDeliveredAmount() { return deliveredAmount; }
     public boolean canBid() { return canBid; }
     public boolean canAcceptCourier() { return canAcceptCourier; }
     public boolean isExpired() { return isExpired; }

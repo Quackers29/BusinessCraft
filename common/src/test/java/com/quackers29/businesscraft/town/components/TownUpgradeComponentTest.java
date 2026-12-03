@@ -162,6 +162,31 @@ class TownUpgradeComponentTest {
         }
     }
 
+    @Test
+    void scoresStayFreshWhileResearchRuns() {
+        TownUpgradeComponent research = town.getUpgrades(); // the one the scoring rules read
+        town.addResource("viron", 100); // setUp raised the storage cap
+        research.startResearch("scale_25pct");
+        assertEquals("scale_25pct", research.getCurrentResearchNode());
+        assertTrue(research.getAiScores().isEmpty());
+
+        tickSteps(research, 1);
+        assertTrue(research.getAiScores().containsKey("scale_10pct"), "scored as soon as research runs");
+
+        setLevel(research, "scale_10pct", 5); // maxed, so no longer scored
+        tickSteps(research, 9);
+        assertTrue(research.getAiScores().containsKey("scale_10pct"), "not recalculated every step");
+        tickSteps(research, 1);
+        assertFalse(research.getAiScores().containsKey("scale_10pct"), "recalculated on the interval");
+        assertEquals("scale_25pct", research.getCurrentResearchNode());
+    }
+
+    private static void tickSteps(TownUpgradeComponent research, int steps) {
+        for (int i = 0; i < steps * CoarseStep.TICKS; i++) {
+            research.tick();
+        }
+    }
+
     // --- formula tests ---
 
     @Test

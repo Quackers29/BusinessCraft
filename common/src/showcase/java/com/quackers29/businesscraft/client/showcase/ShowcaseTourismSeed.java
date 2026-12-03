@@ -43,9 +43,6 @@ final class ShowcaseTourismSeed {
         BlockPos spawn = townBlockPos.east(2);
         spawnWaitingTourist(level, town, spawn, "Hillcrest");
         spawnWaitingTourist(level, town, spawn.south(2), "Rivertown");
-
-        townInterface.updateInterfaceVM();
-        townInterface.syncAllDirtyTownVMsToPlayers();
     }
 
     private static void spawnWaitingTourist(ServerLevel level, Town origin, BlockPos pos, String destName) {

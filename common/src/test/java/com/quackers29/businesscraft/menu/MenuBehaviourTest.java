@@ -1,6 +1,11 @@
 package com.quackers29.businesscraft.menu;
 
 import com.quackers29.businesscraft.api.ItemHandlerHelper;
+import com.quackers29.businesscraft.api.BlockEntityHelper;
+import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import com.quackers29.businesscraft.town.viewmodel.TownInterfaceViewModel;
+import com.quackers29.businesscraft.ui.managers.TownDataCacheManager;
+import net.minecraft.world.level.block.Blocks;
 import com.quackers29.businesscraft.api.MenuTypeHelper;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.init.CommonModMenuTypes;
@@ -77,6 +82,37 @@ class MenuBehaviourTest {
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeBlockPos(pos);
         return buf;
+    }
+
+    /** MA.10: the client menu reads the synced numbers, whatever the display strings say. */
+    @Test
+    void theClientTownMenuReadsNumericViewModelFields() {
+        BareWorld.setClientSide(level);
+        BlockEntityHelper savedBlockEntities = PlatformAccess.blockEntities;
+        PlatformAccess.blockEntities = (BlockEntityHelper) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] { BlockEntityHelper.class }, (proxy, method, args) -> null);
+        try {
+            TownInterfaceEntity entity = new TownInterfaceEntity(TOWN, Blocks.AIR.defaultBlockState());
+            level.loaded.put(TOWN, entity);
+            TownInterfaceMenu menu = new TownInterfaceMenu(1, inventory, TOWN);
+            assertEquals(0, menu.getTownPopulation(), "nothing synced yet");
+
+            entity.getVmCache().update(TownInterfaceViewModel.class, new TownInterfaceViewModel(
+                    "Claims", "Plains", "Standard", "many", "some", "fine", "lots",
+                    new TownInterfaceViewModel.Figures(1200, 1500, 7, 9, 61f, 33, 40),
+                    TownInterfaceViewModel.Status.NORMAL, TownInterfaceViewModel.Status.NORMAL,
+                    TownInterfaceViewModel.Status.NORMAL, true, false, 0, 0.0, 50f, "—", "", "", ""));
+
+            assertEquals(1200, menu.getTownPopulation());
+            assertEquals(7, menu.getCurrentTourists());
+            assertEquals(33, menu.getWorkUnits());
+            assertEquals(40, menu.getWorkUnitCap());
+            TownDataCacheManager cache = new TownDataCacheManager(null, menu);
+            assertEquals(1500f, cache.getCachedPopulationCap());
+            assertEquals(61f, cache.getCachedHappiness());
+        } finally {
+            PlatformAccess.blockEntities = savedBlockEntities;
+        }
     }
 
     @Test

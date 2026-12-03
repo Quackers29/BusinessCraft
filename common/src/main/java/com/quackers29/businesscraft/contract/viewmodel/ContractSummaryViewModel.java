@@ -10,9 +10,11 @@ import java.util.UUID;
  */
 public class ContractSummaryViewModel {
 
+    private final float highestBid;
     private final UUID contractId;
     private final String contractType;
     private final String resourceId;
+    private final String iconItemId;
     private final long quantity;
     private final UUID issuerTownId;
     private final String issuerTownName;
@@ -31,6 +33,7 @@ public class ContractSummaryViewModel {
             UUID contractId,
             String contractType,
             String resourceId,
+            String iconItemId,
             long quantity,
             UUID issuerTownId,
             String issuerTownName,
@@ -38,6 +41,7 @@ public class ContractSummaryViewModel {
             String highestBidDisplay,
             String statusDisplay,
             String priceDisplay,
+            float highestBid,
             boolean canBid,
             boolean canAcceptCourier,
             boolean isExpired,
@@ -45,6 +49,7 @@ public class ContractSummaryViewModel {
         this.contractId = contractId;
         this.contractType = contractType;
         this.resourceId = resourceId;
+        this.iconItemId = iconItemId;
         this.quantity = quantity;
         this.issuerTownId = issuerTownId;
         this.issuerTownName = issuerTownName;
@@ -52,6 +57,7 @@ public class ContractSummaryViewModel {
         this.highestBidDisplay = highestBidDisplay;
         this.statusDisplay = statusDisplay;
         this.priceDisplay = priceDisplay;
+        this.highestBid = highestBid;
         this.canBid = canBid;
         this.canAcceptCourier = canAcceptCourier;
         this.isExpired = isExpired;
@@ -62,6 +68,7 @@ public class ContractSummaryViewModel {
         this.contractId = buf.readUUID();
         this.contractType = buf.readUtf();
         this.resourceId = buf.readUtf();
+        this.iconItemId = buf.readUtf();
         this.quantity = buf.readLong();
         this.issuerTownId = buf.readUUID();
         this.issuerTownName = buf.readUtf();
@@ -69,6 +76,7 @@ public class ContractSummaryViewModel {
         this.highestBidDisplay = buf.readUtf();
         this.statusDisplay = buf.readUtf();
         this.priceDisplay = buf.readUtf();
+        this.highestBid = buf.readFloat();
         this.canBid = buf.readBoolean();
         this.canAcceptCourier = buf.readBoolean();
         this.isExpired = buf.readBoolean();
@@ -79,6 +87,7 @@ public class ContractSummaryViewModel {
         buf.writeUUID(contractId);
         buf.writeUtf(contractType);
         buf.writeUtf(resourceId);
+        buf.writeUtf(iconItemId);
         buf.writeLong(quantity);
         buf.writeUUID(issuerTownId);
         buf.writeUtf(issuerTownName);
@@ -86,6 +95,7 @@ public class ContractSummaryViewModel {
         buf.writeUtf(highestBidDisplay);
         buf.writeUtf(statusDisplay);
         buf.writeUtf(priceDisplay);
+        buf.writeFloat(highestBid);
         buf.writeBoolean(canBid);
         buf.writeBoolean(canAcceptCourier);
         buf.writeBoolean(isExpired);
@@ -95,6 +105,8 @@ public class ContractSummaryViewModel {
     public UUID getContractId() { return contractId; }
     public String getContractType() { return contractType; }
     public String getResourceId() { return resourceId; }
+    /** Item the server picked to picture the resource; empty when there is none. */
+    public String getIconItemId() { return iconItemId; }
     public long getQuantity() { return quantity; }
     public UUID getIssuerTownId() { return issuerTownId; }
     public String getIssuerTownName() { return issuerTownName; }
@@ -102,6 +114,8 @@ public class ContractSummaryViewModel {
     public String getHighestBidDisplay() { return highestBidDisplay; }
     public String getStatusDisplay() { return statusDisplay; }
     public String getPriceDisplay() { return priceDisplay; }
+    /** The leading bid in emeralds; 0 when nobody has bid. */
+    public float getHighestBid() { return highestBid; }
     public boolean canBid() { return canBid; }
     public boolean canAcceptCourier() { return canAcceptCourier; }
     public boolean isExpired() { return isExpired; }

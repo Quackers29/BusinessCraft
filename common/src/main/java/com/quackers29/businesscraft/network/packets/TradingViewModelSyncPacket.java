@@ -50,7 +50,13 @@ public class TradingViewModelSyncPacket implements BCPacket {
                     pricePerUnit, priceDisplay, canBuy, canSell, statusText, tooltipText));
         }
 
-        this.viewModel = new TradingViewModel(map, currencyName, lastUpdated);
+        int quoteCount = ServerPacketGuards.readBoundedSize(buf);
+        Map<String, TradingViewModel.ItemQuote> quotes = new HashMap<>(quoteCount);
+        for (int i = 0; i < quoteCount; i++) {
+            quotes.put(buf.readUtf(), new TradingViewModel.ItemQuote(buf.readUtf(), buf.readFloat()));
+        }
+
+        this.viewModel = new TradingViewModel(map, quotes, currencyName, lastUpdated);
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -73,6 +79,13 @@ public class TradingViewModelSyncPacket implements BCPacket {
             buf.writeUtf(info.statusText());
             buf.writeUtf(info.tooltipText());
         }
+
+        buf.writeInt(viewModel.getItemQuotes().size());
+        viewModel.getItemQuotes().forEach((itemId, quote) -> {
+            buf.writeUtf(itemId);
+            buf.writeUtf(quote.resourceId());
+            buf.writeFloat(quote.pricePerItem());
+        });
     }
 
     public static void encode(TradingViewModelSyncPacket msg, FriendlyByteBuf buf) {

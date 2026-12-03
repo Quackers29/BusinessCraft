@@ -30,7 +30,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.ArrayList;
 
-public class PaymentBoardMenu extends AbstractContainerMenu {
+public class PaymentBoardMenu extends AbstractContainerMenu implements TownViewMenu {
     private static final Logger LOGGER = LoggerFactory.getLogger(PaymentBoardMenu.class);
     
     // Constants for the number of slots
@@ -393,5 +393,10 @@ public class PaymentBoardMenu extends AbstractContainerMenu {
         for (int i = copySlots; i < PlatformAccess.getItemHandlers().getSlots(bufferInventory); i++) {
             PlatformAccess.getItemHandlers().setStackInSlot(bufferInventory, i, ItemStack.EMPTY);
         }
+    }
+
+    @Override
+    public BlockPos getViewedTownPos() {
+        return getTownBlockPos();
     }
 }

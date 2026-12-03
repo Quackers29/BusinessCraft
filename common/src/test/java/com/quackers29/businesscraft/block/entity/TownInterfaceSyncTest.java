@@ -19,6 +19,8 @@ import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.CommonPackets;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PacketDescriptor;
+import com.quackers29.businesscraft.network.packets.ProductionViewModelSyncPacket;
+import com.quackers29.businesscraft.network.packets.UpgradeViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferStoragePacket;
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import com.quackers29.businesscraft.testutil.BareWorld;
@@ -78,10 +80,6 @@ class TownInterfaceSyncTest {
         @Override
         public void setChanged() {
             fullSyncs++;
-        }
-
-        @Override
-        public void syncTradingViewModelToNearbyPlayers() {
         }
     }
 
@@ -311,6 +309,43 @@ class TownInterfaceSyncTest {
         entity.saveAdditional(saved);
         assertFalse(saved.contains("platforms"));
         assertEquals(1, entity.getPlatforms().size(), "read straight from the town");
+    }
+
+    @Test
+    void viewModelsGoOnlyToPlayersViewingTheTown() {
+        java.util.List<Object> recipients = new java.util.ArrayList<>();
+        java.util.List<Class<?>> sent = new java.util.ArrayList<>();
+        PlatformAccess.networkMessages = (NetworkMessages) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] { NetworkMessages.class }, (proxy, method, args) -> {
+                    if (method.getName().equals("sendToPlayer")) {
+                        sent.add(args[0].getClass());
+                        recipients.add(args[1]);
+                    }
+                    return null;
+                });
+        BareWorld.BarePlayer viewer = player();
+        BareWorld.BarePlayer bystander = player(); // stands at the Town Centre with no town screen open
+        BareWorld.setField(net.minecraft.world.entity.Entity.class, bystander, "uuid", UUID.randomUUID());
+        BareWorld.setField(Player.class, viewer, "containerMenu", new TradeMenu(1, viewer.getInventory(), POS));
+        level.players.add(viewer);
+        level.players.add(bystander);
+
+        level.gameTime = 1;
+        entity.tick(level, POS, entity.getBlockState(), entity);
+
+        assertEquals(5, sent.size(), "a newcomer gets every view-model, trading included");
+        assertTrue(recipients.stream().allMatch(to -> to == viewer));
+
+        sent.clear();
+        level.gameTime = 2;
+        entity.tick(level, POS, entity.getBlockState(), entity);
+        assertTrue(sent.isEmpty(), "nothing new, nothing sent");
+
+        level.gameTime = 1 + com.quackers29.businesscraft.town.viewmodel.TownViewers.PROGRESS_REFRESH_TICKS;
+        entity.tick(level, POS, entity.getBlockState(), entity);
+        assertTrue(sent.contains(ProductionViewModelSyncPacket.class));
+        assertTrue(sent.contains(UpgradeViewModelSyncPacket.class));
+        assertTrue(recipients.stream().allMatch(to -> to == viewer));
     }
 
     @Test

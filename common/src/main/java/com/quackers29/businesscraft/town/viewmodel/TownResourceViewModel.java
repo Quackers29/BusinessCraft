@@ -30,6 +30,7 @@ public class TownResourceViewModel implements IViewModel {
     public static class ResourceDisplayInfo {
         private final String displayName; // "Coal"
         private final String currentAmount; // "250"
+        private final long amount; // exact stock behind currentAmount
         private final String productionRate; // "+15/hr" or "No Production"
         private final String consumptionRate; // "-8/hr" or "No Consumption"
         private final String capacity; // "500" or "Unlimited"
@@ -40,7 +41,7 @@ public class TownResourceViewModel implements IViewModel {
         private final boolean isCapacityFull; // true if at/near capacity limit
         private final java.util.List<String> activeEffects; // List of active upgrade effects strings
 
-        public ResourceDisplayInfo(String displayName, String currentAmount,
+        public ResourceDisplayInfo(String displayName, String currentAmount, long amount,
                 String productionRate, String consumptionRate,
                 String capacity, String capacityPercentage,
                 String inTransit, String statusIndicator,
@@ -48,6 +49,7 @@ public class TownResourceViewModel implements IViewModel {
                 java.util.List<String> activeEffects) {
             this.displayName = displayName;
             this.currentAmount = currentAmount;
+            this.amount = amount;
             this.productionRate = productionRate;
             this.consumptionRate = consumptionRate;
             this.capacity = capacity;
@@ -62,6 +64,7 @@ public class TownResourceViewModel implements IViewModel {
         public ResourceDisplayInfo(FriendlyByteBuf buf) {
             this.displayName = buf.readUtf();
             this.currentAmount = buf.readUtf();
+            this.amount = buf.readLong();
             this.productionRate = buf.readUtf();
             this.consumptionRate = buf.readUtf();
             this.capacity = buf.readUtf();
@@ -82,6 +85,7 @@ public class TownResourceViewModel implements IViewModel {
         public void toBytes(FriendlyByteBuf buf) {
             buf.writeUtf(displayName);
             buf.writeUtf(currentAmount);
+            buf.writeLong(amount);
             buf.writeUtf(productionRate);
             buf.writeUtf(consumptionRate);
             buf.writeUtf(capacity);
@@ -105,6 +109,10 @@ public class TownResourceViewModel implements IViewModel {
 
         public String getCurrentAmount() {
             return currentAmount;
+        }
+
+        public long getAmount() {
+            return amount;
         }
 
         public String getProductionRate() {

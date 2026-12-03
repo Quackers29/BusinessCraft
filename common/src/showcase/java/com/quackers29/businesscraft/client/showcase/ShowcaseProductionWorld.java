@@ -56,8 +56,6 @@ final class ShowcaseProductionWorld {
         for (BlockPos pos : positions) {
             TownInterfaceEntity entity = MultiplayerSmokeServer.townEntity(level, pos);
             entity.setChanged();
-            entity.updateInterfaceVM();
-            entity.syncAllDirtyTownVMsToPlayers();
         }
         return detail + " layout=" + ShowcaseProductionLayout.summary();
     }

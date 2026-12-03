@@ -24,7 +24,7 @@ public class TradingViewModelBuilder {
 
     public static TradingViewModel build(Town town) {
         if (town == null) {
-            return new TradingViewModel(Map.of(), "Unknown", "No Town Data");
+            return new TradingViewModel(Map.of(), Map.of(), "Unknown", "No Town Data");
         }
 
         Map<String, TradingViewModel.TradingResourceInfo> infoMap = new HashMap<>();
@@ -79,7 +79,35 @@ public class TradingViewModelBuilder {
             addResourceInfo(infoMap, id, displayName, stock, cap, price, currencyName, town, currencyItem);
         }
 
-        return new TradingViewModel(infoMap, currencyName, "Updated: " + java.time.LocalTime.now().toString());
+        return new TradingViewModel(infoMap, quoteItems(infoMap), currencyName,
+                "Updated: " + java.time.LocalTime.now().toString());
+    }
+
+    /** Every item that stocks a listed resource, priced as a sale of it is settled. */
+    private static Map<String, TradingViewModel.ItemQuote> quoteItems(
+            Map<String, TradingViewModel.TradingResourceInfo> listed) {
+        java.util.Set<ResourceId> items = new java.util.HashSet<>();
+        for (ResourceType type : ResourceRegistry.getAll()) {
+            items.add(type.getCanonicalItemId());
+            items.addAll(type.getEquivalents().keySet());
+        }
+        for (String id : listed.keySet()) {
+            ResourceId item = TownStockService.itemIdFor(id);
+            if (item != null) {
+                items.add(item);
+            }
+        }
+
+        Map<String, TradingViewModel.ItemQuote> quotes = new HashMap<>();
+        for (ResourceId item : items) {
+            String id = TownStockService.idFor(item);
+            TradingViewModel.TradingResourceInfo info = id == null ? null : listed.get(id);
+            if (info != null) {
+                quotes.put(item.toString(),
+                        new TradingViewModel.ItemQuote(id, info.pricePerUnit() * TownStockService.unitValue(item)));
+            }
+        }
+        return quotes;
     }
 
     private static void addResourceInfo(Map<String, TradingViewModel.TradingResourceInfo> infoMap,

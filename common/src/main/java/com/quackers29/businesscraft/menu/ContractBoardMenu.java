@@ -7,7 +7,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.core.BlockPos;
 
-public class ContractBoardMenu extends AbstractContainerMenu {
+public class ContractBoardMenu extends AbstractContainerMenu implements TownViewMenu {
     private BlockPos townBlockPos;
     /** Level the owning player was in when the menu opened. */
     private final net.minecraft.world.level.Level level;
@@ -63,4 +63,8 @@ public class ContractBoardMenu extends AbstractContainerMenu {
         return townBlockPos;
     }
 
+    @Override
+    public BlockPos getViewedTownPos() {
+        return getTownBlockPos();
+    }
 }

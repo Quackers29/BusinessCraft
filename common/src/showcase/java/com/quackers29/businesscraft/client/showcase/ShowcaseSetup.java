@@ -6,6 +6,7 @@ import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
+import com.quackers29.businesscraft.town.service.TownStockService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -84,7 +85,7 @@ public final class ShowcaseSetup {
                 town.getId(),
                 town.getName(),
                 3_600_000L,
-                "emerald",
+                TownStockService.emeraldId(),
                 1,
                 1.0f);
         board.addContract(contract);

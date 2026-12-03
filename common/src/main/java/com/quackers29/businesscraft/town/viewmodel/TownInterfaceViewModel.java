@@ -22,6 +22,27 @@ public class TownInterfaceViewModel implements IViewModel {
         NORMAL, WARNING, CRITICAL, INFO
     }
 
+    /** The numbers behind the display strings, so the client never parses text. */
+    public record Figures(long population, long populationCap, long tourists, long maxTourists,
+            float happiness, long workUnits, long workUnitCap) {
+        private Figures(FriendlyByteBuf buf) {
+            this(buf.readLong(), buf.readLong(), buf.readLong(), buf.readLong(), buf.readFloat(),
+                    buf.readLong(), buf.readLong());
+        }
+
+        private void toBytes(FriendlyByteBuf buf) {
+            buf.writeLong(population);
+            buf.writeLong(populationCap);
+            buf.writeLong(tourists);
+            buf.writeLong(maxTourists);
+            buf.writeFloat(happiness);
+            buf.writeLong(workUnits);
+            buf.writeLong(workUnitCap);
+        }
+    }
+
+    private final Figures figures;
+
     // Basic Info
     private final String townName;
     private final String biomeFormatted;
@@ -46,6 +67,7 @@ public class TownInterfaceViewModel implements IViewModel {
     private final int totalTouristsArrived;
     private final double totalTouristDistance;
     private final float borderRadius;
+    private final String notorietyDisplay; // tier and travelled distance
 
     // Warnings (Server-side validation)
     private final String primaryWarning; // e.g. "Town Hall Missing!" or empty
@@ -62,6 +84,7 @@ public class TownInterfaceViewModel implements IViewModel {
             String touristsDisplay,
             String happinessDisplay,
             String workUnitsDisplay,
+            Figures figures,
             Status populationStatus,
             Status happinessStatus,
             Status workUnitsStatus,
@@ -70,6 +93,7 @@ public class TownInterfaceViewModel implements IViewModel {
             int totalTouristsArrived,
             double totalTouristDistance,
             float borderRadius,
+            String notorietyDisplay,
             String primaryWarning,
             String waitingTouristsSummary,
             String recentArrivalsSummary) {
@@ -80,6 +104,7 @@ public class TownInterfaceViewModel implements IViewModel {
         this.touristsDisplay = touristsDisplay;
         this.happinessDisplay = happinessDisplay;
         this.workUnitsDisplay = workUnitsDisplay;
+        this.figures = figures;
         this.populationStatus = populationStatus;
         this.happinessStatus = happinessStatus;
         this.workUnitsStatus = workUnitsStatus;
@@ -88,6 +113,7 @@ public class TownInterfaceViewModel implements IViewModel {
         this.totalTouristsArrived = totalTouristsArrived;
         this.totalTouristDistance = totalTouristDistance;
         this.borderRadius = borderRadius;
+        this.notorietyDisplay = notorietyDisplay;
         this.primaryWarning = primaryWarning;
         this.waitingTouristsSummary = waitingTouristsSummary;
         this.recentArrivalsSummary = recentArrivalsSummary;
@@ -101,6 +127,7 @@ public class TownInterfaceViewModel implements IViewModel {
         this.touristsDisplay = buf.readUtf();
         this.happinessDisplay = buf.readUtf();
         this.workUnitsDisplay = buf.readUtf();
+        this.figures = new Figures(buf);
         this.populationStatus = buf.readEnum(Status.class);
         this.happinessStatus = buf.readEnum(Status.class);
         this.workUnitsStatus = buf.readEnum(Status.class);
@@ -109,6 +136,7 @@ public class TownInterfaceViewModel implements IViewModel {
         this.totalTouristsArrived = buf.readInt();
         this.totalTouristDistance = buf.readDouble();
         this.borderRadius = buf.readFloat();
+        this.notorietyDisplay = buf.readUtf();
         this.primaryWarning = buf.readUtf();
         this.waitingTouristsSummary = buf.readUtf();
         this.recentArrivalsSummary = buf.readUtf();
@@ -122,6 +150,7 @@ public class TownInterfaceViewModel implements IViewModel {
         buf.writeUtf(touristsDisplay);
         buf.writeUtf(happinessDisplay);
         buf.writeUtf(workUnitsDisplay);
+        figures.toBytes(buf);
         buf.writeEnum(populationStatus);
         buf.writeEnum(happinessStatus);
         buf.writeEnum(workUnitsStatus);
@@ -130,6 +159,7 @@ public class TownInterfaceViewModel implements IViewModel {
         buf.writeInt(totalTouristsArrived);
         buf.writeDouble(totalTouristDistance);
         buf.writeFloat(borderRadius);
+        buf.writeUtf(notorietyDisplay);
         buf.writeUtf(primaryWarning);
         buf.writeUtf(waitingTouristsSummary);
         buf.writeUtf(recentArrivalsSummary);
@@ -162,6 +192,10 @@ public class TownInterfaceViewModel implements IViewModel {
 
     public String getWorkUnitsDisplay() {
         return workUnitsDisplay;
+    }
+
+    public Figures getFigures() {
+        return figures;
     }
 
     public Status getPopulationStatus() {
@@ -202,6 +236,10 @@ public class TownInterfaceViewModel implements IViewModel {
 
     public float getBorderRadius() {
         return borderRadius;
+    }
+
+    public String getNotorietyDisplay() {
+        return notorietyDisplay;
     }
 
     public String getWaitingTouristsSummary() {

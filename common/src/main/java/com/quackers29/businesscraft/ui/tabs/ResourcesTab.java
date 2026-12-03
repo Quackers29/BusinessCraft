@@ -66,9 +66,7 @@ public class ResourcesTab extends BaseTownTab {
                 // Work units should be first if present (Items.AIR key)
                 if (displayData.containsKey(net.minecraft.world.item.Items.AIR)) {
                     TownResourceViewModel.ResourceDisplayInfo wuInfo = displayData.get(net.minecraft.world.item.Items.AIR);
-                    // Parse the current amount from the display string
-                    long amount = parseAmount(wuInfo.getCurrentAmount());
-                    resources.put(net.minecraft.world.item.Items.AIR, amount);
+                    resources.put(net.minecraft.world.item.Items.AIR, wuInfo.getAmount());
                 }
             }
 
@@ -316,30 +314,5 @@ public class ResourcesTab extends BaseTownTab {
         // Update tracking
         lastKnownResources = parentScreen.getCachedResources();
         refreshCounter = 0; // Reset counter
-    }
-
-    /**
-     * Parse integer amount from display string (e.g., "250", "1.5K" -> 1500)
-     */
-    private long parseAmount(String amountStr) {
-        if (amountStr == null || amountStr.isEmpty()) {
-            return 0;
-        }
-        
-        try {
-            // Handle "K" suffix (thousands)
-            if (amountStr.endsWith("K")) {
-                String numPart = amountStr.substring(0, amountStr.length() - 1);
-                float value = Float.parseFloat(numPart);
-                return (long) (value * 1000);
-            }
-            
-            // Handle plain integer
-            return Long.parseLong(amountStr);
-        } catch (NumberFormatException e) {
-            DebugConfig.debug(LOGGER, DebugConfig.UI_RESOURCES_TAB,
-                    "Failed to parse amount string: {}", amountStr);
-            return 0;
-        }
     }
 }
