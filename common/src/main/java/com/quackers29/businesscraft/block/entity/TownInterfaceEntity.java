@@ -37,8 +37,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.Container;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.npc.Villager;
@@ -112,10 +110,8 @@ public class TownInterfaceEntity extends BlockEntity
         implements MenuProvider, BlockEntityTicker<TownInterfaceEntity>, WorldlyContainer {
     private final Object itemHandler = PlatformAccess.getItemHandlers()
             .createFilteredItemStackHandler(1, TownInputSlot::accepts, this::setChanged);
-    private Object lazyItemHandler = PlatformAccess.getItemHandlers().getEmptyLazyOptional();
 
     private TownBufferManager bufferManager;
-    private Object lazyBufferHandler = PlatformAccess.getItemHandlers().getEmptyLazyOptional();
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TownInterfaceEntity.class);
     private Map<String, Integer> visitingPopulation = new HashMap<>();
@@ -304,9 +300,6 @@ public ViewModelCache getVmCache() {
 
         this.bufferManager = new TownBufferManager(this, null);
 
-        this.lazyItemHandler = PlatformAccess.getItemHandlers().createLazyOptional(itemHandler);
-        this.lazyBufferHandler = PlatformAccess.getItemHandlers().createLazyOptional(bufferManager.getBufferHandler());
-
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_BLOCK_ENTITY, "TownInterfaceEntity created at position: {}", pos);
     }
 
@@ -319,16 +312,6 @@ public ViewModelCache getVmCache() {
     @Override
     public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new TownInterfaceMenu(id, inventory, this.getBlockPos());
-    }
-
-    public @NotNull <T> Object getCapabilityCommon(@NotNull Object cap, @Nullable Direction side) {
-        if (PlatformAccess.getItemHandlers().isItemHandlerCapability(cap)) {
-            if (side == Direction.DOWN && bufferManager != null) {
-                return PlatformAccess.getItemHandlers().castLazyOptional(lazyBufferHandler, cap);
-            }
-            return PlatformAccess.getItemHandlers().castLazyOptional(lazyItemHandler, cap);
-        }
-        return PlatformAccess.getItemHandlers().getEmptyLazyOptional();
     }
 
     /**
@@ -469,49 +452,6 @@ public ViewModelCache getVmCache() {
         HandlerSlots.clear(PlatformAccess.getItemHandlers(), getBufferHandler());
     }
 
-    /**
-     * Gets the container for hopper interactions
-     * This is needed for Fabric's hopper logic
-     */
-    public Container getContainer() {
-        return new SimpleContainer(getContainerSize()) {
-            @Override
-            public ItemStack getItem(int slot) {
-                return TownInterfaceEntity.this.getItem(slot);
-            }
-
-            @Override
-            public void setItem(int slot, ItemStack stack) {
-                TownInterfaceEntity.this.setItem(slot, stack);
-            }
-
-            @Override
-            public ItemStack removeItem(int slot, int amount) {
-                return TownInterfaceEntity.this.removeItem(slot, amount);
-            }
-
-            @Override
-            public ItemStack removeItemNoUpdate(int slot) {
-                return TownInterfaceEntity.this.removeItemNoUpdate(slot);
-            }
-
-            @Override
-            public boolean canPlaceItem(int slot, ItemStack stack) {
-                return TownInterfaceEntity.this.canPlaceItem(slot, stack);
-            }
-
-            @Override
-            public int getMaxStackSize() {
-                return TownInterfaceEntity.this.getMaxStackSize();
-            }
-
-            @Override
-            public boolean isEmpty() {
-                return TownInterfaceEntity.this.isEmpty();
-            }
-        };
-    }
-
     @Override
     public void setLevel(Level level) {
         super.setLevel(level);
@@ -592,11 +532,6 @@ public ViewModelCache getVmCache() {
                     syncTradingViewModelToNearbyPlayers();
                 }
             }
-
-            if (bufferManager != null) {
-                bufferManager.setLevel(level);
-                bufferManager.tick();
-            }
         }
 
     }
@@ -608,7 +543,6 @@ public ViewModelCache getVmCache() {
             TownLifecycleHooks.foundTown(serverLevel, this);
         }
     }
-
     /** Sends clients a block update after the town's platforms changed anywhere, such as route learning. */
     private void syncChangedPlatforms() {
         Town town = getTown();
@@ -1046,17 +980,6 @@ public ViewModelCache getVmCache() {
      */
     public boolean canAddMorePlatforms() {
         return platforms().canAddMorePlatforms();
-    }
-
-    /**
-     * Called when items are added to town buffer storage externally (e.g., from
-     * claim system)
-     * Forces a buffer sync to ensure ItemStackHandler reflects the new items
-     */
-    public void onTownBufferChanged() {
-        if (bufferManager != null) {
-            bufferManager.onTownBufferChanged();
-        }
     }
 
     /**

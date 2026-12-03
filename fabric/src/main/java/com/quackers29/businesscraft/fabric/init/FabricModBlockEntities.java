@@ -2,7 +2,7 @@ package com.quackers29.businesscraft.fabric.init;
 
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.block.entity.PlatformInterfaceEntity;
-import com.quackers29.businesscraft.fabric.block.entity.FabricTownInterfaceEntity;
+import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
@@ -21,7 +21,7 @@ public class FabricModBlockEntities {
     private static final String MOD_ID = "businesscraft";
 
     // Store the registered block entity type for later retrieval
-    public static BlockEntityType<FabricTownInterfaceEntity> TOWN_INTERFACE_ENTITY_TYPE;
+    public static BlockEntityType<TownInterfaceEntity> TOWN_INTERFACE_ENTITY_TYPE;
     public static BlockEntityType<PlatformInterfaceEntity> PLATFORM_INTERFACE_ENTITY_TYPE;
     private static boolean registrationAttempted = false;
     private static boolean registrationSuccessful = false;
@@ -65,7 +65,7 @@ public class FabricModBlockEntities {
      */
     private static void registerBlockEntities() {
         try {
-            DebugConfig.debug(LOGGER, DebugConfig.MOD_INITIALIZATION, "Registering FabricTownInterfaceEntity");
+            DebugConfig.debug(LOGGER, DebugConfig.MOD_INITIALIZATION, "Registering TownInterfaceEntity");
 
             net.minecraft.world.level.block.Block townInterfaceBlock = BuiltInRegistries.BLOCK
                     .get(new ResourceLocation("businesscraft", "town_interface"));
@@ -75,18 +75,18 @@ public class FabricModBlockEntities {
                         "Creating block entity type for town interface block");
 
                 TOWN_INTERFACE_ENTITY_TYPE = FabricBlockEntityTypeBuilder.create(
-                        FabricTownInterfaceEntity::new,
+                        TownInterfaceEntity::new,
                         townInterfaceBlock).build();
 
                 Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
                         new ResourceLocation(MOD_ID, "town_interface"), TOWN_INTERFACE_ENTITY_TYPE);
 
                 DebugConfig.debug(LOGGER, DebugConfig.MOD_INITIALIZATION,
-                        "Successfully registered FabricTownInterfaceEntity: {}", TOWN_INTERFACE_ENTITY_TYPE);
+                        "Successfully registered TownInterfaceEntity: {}", TOWN_INTERFACE_ENTITY_TYPE);
             } else {
                 LOGGER.warn("Skipping block association - town interface block not found; registering type without block");
                 TOWN_INTERFACE_ENTITY_TYPE = FabricBlockEntityTypeBuilder.create(
-                        FabricTownInterfaceEntity::new).build();
+                        TownInterfaceEntity::new).build();
 
                 Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
                         new ResourceLocation(MOD_ID, "town_interface"), TOWN_INTERFACE_ENTITY_TYPE);
