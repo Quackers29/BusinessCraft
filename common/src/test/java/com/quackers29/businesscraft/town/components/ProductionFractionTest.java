@@ -45,16 +45,16 @@ class ProductionFractionTest {
     void fractionalOutputsAndInputsAddUpAcrossCyclesAndReload() throws Exception {
         try (ProductionTestEnv env = ProductionTestEnv.install(tempDir)) {
             env.loadBundledItems();
-            // 6 ticks per cycle
+            // 6 steps per cycle
             env.writeCsv("productions.csv", "prod_id,display_name,base_cycle_time_minutes,inputs,outputs\n"
-                    + "mill,Mill,0.0046,wood:0.5,planks:1.5\n");
+                    + "mill,Mill,0.0917,wood:0.5,planks:1.5\n");
             ProductionRegistry.load();
             Town town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Mill");
             town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
             town.getUpgrades().addFlatModifier("mill", 1f);
             town.addResource("wood", 10);
 
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 6 * CoarseStep.TICKS; i++) {
                 town.getProduction().tick();
             }
             assertEquals(1, town.getResourceCount("planks"));
@@ -63,7 +63,7 @@ class ProductionFractionTest {
             CompoundTag saved = new CompoundTag();
             town.getProduction().save(saved);
             town.getProduction().load(saved);
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 6 * CoarseStep.TICKS; i++) {
                 town.getProduction().tick();
             }
             assertEquals(3, town.getResourceCount("planks"));

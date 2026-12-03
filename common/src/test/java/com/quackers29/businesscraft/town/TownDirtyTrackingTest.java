@@ -93,6 +93,26 @@ class TownDirtyTrackingTest {
     }
 
     @Test
+    void idleTown_ticksWithoutDirtyingTheSaveOnceSettled(@TempDir Path dir) {
+        try (ProductionTestEnv env = ProductionTestEnv.install(dir)) {
+            RegistryFields.set(UpgradeRegistry.class, "NODES", Map.of());
+            RegistryFields.set(ProductionRegistry.class, "RECIPES", Map.of());
+            for (int i = 0; i < 40; i++) {
+                town.tick();
+            }
+            int revision = town.getRevision();
+            data.setDirty(false);
+
+            for (int i = 0; i < 500; i++) {
+                town.tick();
+            }
+
+            assertFalse(data.isDirty());
+            assertEquals(revision, town.getRevision());
+        }
+    }
+
+    @Test
     void workUnitCosts_areReadAndPaidFromWorkUnits() {
         town.getUpgrades().addFlatModifier("wu_cap", 100f);
         town.addWorkUnits(40);

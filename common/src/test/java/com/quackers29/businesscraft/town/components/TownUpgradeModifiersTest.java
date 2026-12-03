@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.town.ai.TownResearchAI;
@@ -29,8 +30,8 @@ class TownUpgradeModifiersTest {
 
     private static final String HEADER =
             "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n";
-    /** 6 ticks at 1 tick = 1/1200 minute (half a tick of slack against float rounding). */
-    private static final String SIX = "0.0046";
+    /** 6 steps of {@link CoarseStep#TICKS} ticks (half a step short of the sixth). */
+    private static final String SIX = "0.0917";
 
     @TempDir
     Path tempDir;
@@ -68,8 +69,8 @@ class TownUpgradeModifiersTest {
         up.addFlatModifier("storage_cap_all", 100000f);
     }
 
-    private void tick(int n) {
-        for (int i = 0; i < n; i++) {
+    private void tick(int steps) {
+        for (int i = 0; i < steps * CoarseStep.TICKS; i++) {
             up.tick();
         }
     }
@@ -267,13 +268,13 @@ class TownUpgradeModifiersTest {
     @Test
     void researchSpeedModifier_shortensResearch_andIsFlooredAtTenPercent() throws Exception {
         nodes("farm,cat,Farm,,,d," + SIX + ",,farming\n");
-        up.addFlatModifier("research", 1f); // speed x2 -> 3 ticks
+        up.addFlatModifier("research", 1f); // speed x2 -> 3 steps
         up.startResearch("farm");
         tick(3);
         assertEquals(1, up.getUpgradeLevel("farm"));
 
-        // a big negative modifier cannot stall research completely: speed floor 10% -> 56 ticks
-        nodes("slow,cat,Slow,,,d," + SIX + ",,farming\n");
+        // a big negative modifier cannot stall research completely: speed floor 10% -> 56 steps
+        nodes("slow,cat,Slow,,,d,0.0925,,farming\n");
         up.addFlatModifier("research", -5f);
         up.startResearch("slow");
         tick(55);
@@ -329,7 +330,7 @@ class TownUpgradeModifiersTest {
     void idleTick_startsAffordableResearchOnTheAiCooldown() throws Exception {
         nodes("farm,cat,Farm,,,d," + SIX + ",,farming\n");
 
-        up.tick(); // first idle tick runs the AI immediately
+        tick(1); // the first idle step runs the AI immediately
 
         assertEquals("farm", up.getCurrentResearchNode());
         assertTrue(up.getAiScores().containsKey("farm"));
@@ -340,6 +341,44 @@ class TownUpgradeModifiersTest {
         nodes("pricey,cat,Pricey,,,d,1,wood:100,farming\n");
         tick(5);
         assertNull(up.getCurrentResearchNode());
+    }
+
+    // --- coarse cadence ---
+
+    @Test
+    void researchAdvancesOnlyOnTheStep() throws Exception {
+        nodes("farm,cat,Farm,,,d,1,,farming\n");
+        up.startResearch("farm");
+
+        for (int i = 0; i < CoarseStep.TICKS - 1; i++) {
+            up.tick();
+        }
+        assertEquals(0f, up.getResearchProgress());
+        up.tick();
+        assertEquals(CoarseStep.MINUTES, up.getResearchProgress(), 1e-6f);
+
+        tick(58);
+        assertEquals("farm", up.getCurrentResearchNode());
+        tick(1);
+        assertNull(up.getCurrentResearchNode(), "one minute is exactly 1200 ticks");
+    }
+
+    @Test
+    void idleAiRunsAgainAfterTheConfiguredTicks() throws Exception {
+        int saved = ConfigLoader.researchAiCheckIntervalTicks;
+        ConfigLoader.researchAiCheckIntervalTicks = 100;
+        try {
+            nodes("farm,cat,Farm,,,d,1,wood:10,farming\n");
+            tick(1); // nothing affordable on the first check
+            town.addResource("wood", 10);
+
+            tick(4);
+            assertNull(up.getCurrentResearchNode());
+            tick(1);
+            assertEquals("farm", up.getCurrentResearchNode(), "next check is 100 ticks after the first");
+        } finally {
+            ConfigLoader.researchAiCheckIntervalTicks = saved;
+        }
     }
 
     // --- persistence ---
@@ -377,7 +416,7 @@ class TownUpgradeModifiersTest {
         restored.load(tag);
 
         assertEquals("farm", restored.getCurrentResearchNode());
-        assertEquals(10f / 1200f, restored.getResearchProgress(), 1e-6f);
+        assertEquals(10 * CoarseStep.MINUTES, restored.getResearchProgress(), 1e-6f);
     }
 
     @Test

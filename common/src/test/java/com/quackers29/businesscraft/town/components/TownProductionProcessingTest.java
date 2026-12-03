@@ -26,14 +26,14 @@ import static org.junit.jupiter.api.Assertions.*;
  * CSV: cycle timing, consume and produce, upgrade speed, conditions, expression amounts, output
  * stalls, starvation, special outputs (pop, tourist, wu, stat) and NBT.
  *
- * Cycle times in the test CSVs are chosen half a tick below a whole number of ticks
- * (1 tick = 1/1200 minute) so float rounding cannot move the completion tick.
+ * Recipes advance in steps of {@link CoarseStep#TICKS} game ticks, so the helpers count steps. Cycle
+ * times in the test CSVs are chosen half a step below a whole number of steps.
  */
 class TownProductionProcessingTest {
 
     private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,outputs\n";
-    /** 6 ticks. */
-    private static final String SIX = "0.0046";
+    /** 6 steps. */
+    private static final String SIX = "0.0917";
 
     @TempDir
     Path tempDir;
@@ -74,15 +74,15 @@ class TownProductionProcessingTest {
         }
     }
 
-    private void tick(int n) {
-        for (int i = 0; i < n; i++) {
+    private void tick(int steps) {
+        for (int i = 0; i < steps * CoarseStep.TICKS; i++) {
             comp.tick();
         }
     }
 
     /** Tourism is ticked by the tourist system, not by tick() (Option C). */
-    private void tourismTicks(int n) {
-        for (int i = 0; i < n; i++) {
+    private void tourismTicks(int steps) {
+        for (int i = 0; i < steps * CoarseStep.TICKS; i++) {
             comp.tickTourismRecipe();
         }
     }
@@ -107,7 +107,7 @@ class TownProductionProcessingTest {
 
         tick(5);
         assertEquals(0, count("food"));
-        assertEquals(5f / 1200f / Float.parseFloat(SIX), comp.getActiveRecipes().get("farm"), 1e-3f);
+        assertEquals(5 * CoarseStep.MINUTES / Float.parseFloat(SIX), comp.getActiveRecipes().get("farm"), 1e-3f);
 
         tick(1);
         assertEquals(4, count("food"));
@@ -181,6 +181,53 @@ class TownProductionProcessingTest {
         assertEquals(0, count("food"));
         assertEquals(3, count("planks"));
         assertEquals(5, count(TownStockService.emeraldId()));
+    }
+
+    // --- coarse cadence ---
+
+    @Test
+    void recipesAdvanceOnlyOnTheStep_withTheWholeElapsedTime() throws Exception {
+        recipes("farm,Farm,1,,food:4\n");
+        unlock("farm");
+
+        for (int i = 0; i < CoarseStep.TICKS - 1; i++) {
+            comp.tick();
+        }
+        assertTrue(comp.getActiveRecipes().isEmpty());
+
+        comp.tick();
+        assertEquals(CoarseStep.MINUTES, comp.getActiveRecipes().get("farm"), 1e-6f);
+    }
+
+    @Test
+    void oneMinuteCycle_completesOnExactly1200Ticks() throws Exception {
+        recipes("farm,Farm,1,,food:4\n");
+        unlock("farm");
+
+        for (int i = 0; i < 1199; i++) {
+            comp.tick();
+        }
+        assertEquals(0, count("food"));
+
+        comp.tick();
+        assertEquals(4, count("food"), "float drift must not cost an extra step");
+    }
+
+    @Test
+    void surplusAnswerIsWorkedOutOncePerStep() throws Exception {
+        // Either dependent unlocks the consumer that ends the surplus. Both see the same answer in
+        // the step they complete in, and the next step sees the new one.
+        recipes("farm,Farm,10,,food:100\n"
+                + "mouths,Mouths,10,food:200,money:1\n"
+                + "first,First," + SIX + ",surplus:food,mouths:1\n"
+                + "second,Second," + SIX + ",surplus:food,mouths:1\n");
+        unlock("farm", "first", "second");
+
+        tick(6);
+        assertEquals(2f, town.getUpgrades().getModifier("mouths"), 1e-6f);
+
+        tick(6);
+        assertEquals(2f, town.getUpgrades().getModifier("mouths"), 1e-6f, "no surplus any more");
     }
 
     // --- expression amounts ---
@@ -334,15 +381,11 @@ class TownProductionProcessingTest {
         unlock("tourism");
         town.getUpgrades().addFlatModifier("tourist_cap", 5f);
         town.setTouristSpawningEnabled(true);
-        for (int i = 0; i < 6; i++) {
-            comp.tickTourismRecipe();
-        }
+        tourismTicks(6);
         assertEquals(1, town.getPendingTouristSpawns());
 
         town.setTouristSpawningEnabled(false);
-        for (int i = 0; i < 12; i++) {
-            comp.tickTourismRecipe();
-        }
+        tourismTicks(12);
         assertEquals(1, town.getPendingTouristSpawns());
     }
 
@@ -549,8 +592,8 @@ class TownProductionProcessingTest {
         recipes("population_growth,Growth," + SIX + ",happiness:>60;pop:<pop_cap,pop:1\n");
         unlock("population_growth");
         town.getUpgrades().addFlatModifier("pop_cap", 12f);
+        town.getUpgrades().addFlatModifier("happiness", 80f); // each step recomputes the food part
         town.setPopulation(11);
-        town.setHappiness(80f);
 
         tick(6);
         assertEquals(12, town.getPopulation());

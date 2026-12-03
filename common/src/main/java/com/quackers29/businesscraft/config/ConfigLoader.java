@@ -964,7 +964,7 @@ public class ConfigLoader {
                         " Slowest research speed multiplier a town can be pushed down to. Default 0.1.");
                 config.set("research.aiCheckIntervalTicks", researchAiCheckIntervalTicks);
                 config.setComment("research.aiCheckIntervalTicks",
-                        " Ticks between an idle town picking its next research. Default 200.");
+                        " Ticks between an idle town picking its next research, in steps of 20. Default 200.");
                 config.set("production.baseHappinessAtMinStock", baseHappinessAtMinStock);
                 config.setComment("production.baseHappinessAtMinStock",
                         " Base happiness a town gets from food once stock reaches minStockPercent. Default 50.0.");
