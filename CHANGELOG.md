@@ -6,6 +6,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### One UI theme and a split town map (master plan MA.14)
+
+#### Changed
+- Town screens read colours straight from `UiTheme`.
+- The town map is now `TownMapModal` (the screen and server messages) with `TownMapState` (layout, camera, selection, projection and hit tests), `TownMapRenderer` and `TownMapInputHandler`.
+- Town map labels are hidden by the selection box using its actual bounds.
+
+#### Fixed
+- Recenter on the town map also clears the selected platform, so the next click on empty map starts a drag.
+- Platform paths and the town boundary no longer risk integer overflow when clipped at very high map zoom.
+
+#### Removed
+- The `BCTheme` and `TownInterfaceTheme` wrappers.
+
 ### Platforms live on the town (master plan MA.1)
 
 #### Changed
