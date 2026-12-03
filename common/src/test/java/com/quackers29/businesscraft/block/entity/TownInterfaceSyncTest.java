@@ -89,12 +89,7 @@ class TownInterfaceSyncTest {
         savedMenuTypes = PlatformAccess.menuTypes;
         savedMessages = PlatformAccess.networkMessages;
         savedTrading = ConfigLoader.tradingEnabled;
-        PlatformAccess.itemHandlers = new SimpleItemHandlers() {
-            @Override
-            public Object createLazyOptional(Object itemHandler) {
-                return itemHandler;
-            }
-        };
+        PlatformAccess.itemHandlers = new SimpleItemHandlers();
         PlatformAccess.blockEntities = stub(BlockEntityHelper.class);
         PlatformAccess.menuTypes = stub(MenuTypeHelper.class);
         PlatformAccess.networkMessages = stub(NetworkMessages.class);
