@@ -46,8 +46,8 @@ class TownBufferManagerTest {
         PlatformAccess.itemHandlers = new SimpleItemHandlers();
         town = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Buffer");
         town.getPaymentBoard().addToBuffer(McIds.id(Items.EMERALD), 10);
-        manager = new TownBufferManager(() -> town, () -> { });
-        manager.onTownBufferChanged();
+        notified = new ArrayList<>();
+        manager = new TownBufferManager(() -> town, () -> { }, notified::add);
         hopperView = (SimpleContainer) manager.getBufferHandler();
     }
 
@@ -62,33 +62,22 @@ class TownBufferManagerTest {
     }
 
     @Test
-    void withdrawalIsNotDuplicatedByTheNextHopperPull() {
+    void townChangesAreVisibleToTheHandlerImmediately() {
         assertTrue(town.getPaymentBoard().removeFromBuffer(McIds.id(Items.EMERALD), 6));
-        manager.onTownBufferChanged();
+        assertEquals(4, hopperView.getItem(0).getCount());
+
+        town.getPaymentBoard().addToBuffer(McIds.id(Items.DIAMOND), 5);
+        assertEquals(5, hopperView.getItem(1).getCount());
+    }
+
+    @Test
+    void aPullAfterTownChangesNeitherDuplicatesNorWipesItems() {
+        assertTrue(town.getPaymentBoard().removeFromBuffer(McIds.id(Items.EMERALD), 6));
+        town.getPaymentBoard().addToBuffer(McIds.id(Items.DIAMOND), 5);
 
         hopperView.removeItem(0, 1);
 
         assertEquals(3, stored(Items.EMERALD));
-    }
-
-    @Test
-    void depositIsNotWipedByTheNextHopperPull() {
-        town.getPaymentBoard().addToBuffer(McIds.id(Items.DIAMOND), 5);
-        manager.onTownBufferChanged();
-
-        hopperView.removeItem(0, 1);
-
-        assertEquals(9, stored(Items.EMERALD));
-        assertEquals(5, stored(Items.DIAMOND));
-    }
-
-    @Test
-    void tickMirrorsTownChangesEvenWhenTheHandlerIsNotNearlyEmpty() {
-        town.getPaymentBoard().addToBuffer(McIds.id(Items.DIAMOND), 5);
-
-        manager.tick();
-        hopperView.removeItem(0, 1);
-
         assertEquals(5, stored(Items.DIAMOND));
     }
 
