@@ -1,10 +1,10 @@
 package com.quackers29.businesscraft.block;
 
-import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.config.ConfigLoader;
+import com.quackers29.businesscraft.town.TownLifecycleHooks;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
 import net.minecraft.core.BlockPos;
@@ -42,7 +42,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
-import java.util.Random;
 import java.util.UUID;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -123,14 +122,6 @@ public class TownInterfaceBlock extends BaseEntityBlock {
                         (TownInterfaceEntity) blockEntity));
     }
 
-    private String getRandomTownName() {
-        if (ConfigLoader.townNames == null || ConfigLoader.townNames.isEmpty()) {
-            return "DefaultTown";
-        }
-        int index = new Random().nextInt(ConfigLoader.townNames.size());
-        return ConfigLoader.townNames.get(index);
-    }
-
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
             ItemStack stack) {
@@ -158,14 +149,7 @@ public class TownInterfaceBlock extends BaseEntityBlock {
                         return;
                     }
 
-                    String pinnedTownName = DevShowcaseHooks.get().nextTownNameOrNull();
-                    String newTownName = pinnedTownName != null
-                            ? pinnedTownName
-                            : getRandomTownName();
-                    DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Generated town name: {}", newTownName);
-                    UUID townId = townManager.registerTown(pos, newTownName);
-                    DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Registered new town with ID: {}", townId);
-                    townInterface.setTownId(townId);
+                    TownLifecycleHooks.foundTown(serverLevel, townInterface);
 
                     townInterface.setChanged();
                     serverLevel.sendBlockUpdated(pos, state, state, 3);

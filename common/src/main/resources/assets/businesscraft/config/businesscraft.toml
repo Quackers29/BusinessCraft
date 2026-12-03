@@ -34,8 +34,6 @@
     minSeparation = 5
     # Players within this many blocks are told when a Platform Interface goes inactive. Default 32.0.
     inactiveNoticeRadius = 32.0
-    # Ticks between Platform Interface re-checks of its town link. Default 40.
-    linkRefreshTicks = 40
     # Client ticks between data requests while the Platform Interface screen is open
     screenRefreshTicks = 40
 

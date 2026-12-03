@@ -209,9 +209,13 @@ public class TouristSpawningHelper {
     }
 
     /**
-     * Feet position on solid ground near the path height, with room to stand.
+     * Feet position on solid ground near the path height, with room to stand. Null in an unloaded
+     * chunk: a path can reach past the chunks its Platform Interface keeps loaded.
      */
     private static BlockPos findStandingPos(Level level, int x, int z, int pathY, int verticalRange) {
+        if (!level.isLoaded(new BlockPos(x, pathY, z))) {
+            return null;
+        }
         int top = pathY + 2;
         int bottom = pathY - Math.max(2, verticalRange);
         for (int y = top; y >= bottom; y--) {

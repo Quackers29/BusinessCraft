@@ -17,7 +17,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,43 +42,22 @@ public class VisitorProcessingHelper {
     private final VisitorDwellTracker dwellTracker = new VisitorDwellTracker();
 
     /**
-     * Processes visitors for a town across all enabled platforms
-     * 
-     * @param level           The server level
-     * @param townBlockPos    The position of the town block
-     * @param townId          The UUID of the town
-     * @param visitBuffer     The visit buffer for grouping arrivals
-     * @param searchRadius    The search radius for visitor detection
-     * @param townName        The name of the town for logging
-     * @param changeCallback  Callback to invoke when changes occur
+     * Processes the visitors standing on {@code platforms} and pays out a buffer that is due.
+     *
+     * @param platforms      the town's enabled platforms that are currently loaded
+     * @param visitBuffer    the visit buffer for grouping arrivals
+     * @param changeCallback invoked when changes occur
      */
-    public void processVisitors(Level level, BlockPos townBlockPos, UUID townId,
-            VisitBuffer visitBuffer,
-            String townName, Runnable changeCallback) {
-
-        if (townId == null || !(level instanceof ServerLevel serverLevel))
-            return;
-
-        Town thisTown = TownManager.get(serverLevel).getTown(townId);
-        if (thisTown == null)
-            return;
-
-        // Get the town data provider
-        ITownDataProvider provider = thisTown;
-        if (provider == null)
-            return;
-
-        PlatformManager platformManager = thisTown.getPlatformManager();
-
-        // If no platforms, can't check for visitors
-        if (platformManager.getPlatformCount() == 0)
-            return;
+    public void processVisitors(ServerLevel serverLevel, Town thisTown, List<Platform> platforms,
+            VisitBuffer visitBuffer, Runnable changeCallback) {
+        UUID townId = thisTown.getId();
+        BlockPos townBlockPos = thisTown.getPosition();
 
         // Create a list to collect all nearby villagers across all platforms
         List<Villager> allNearbyVillagers = new ArrayList<>();
 
         // Check each platform for visitors
-        for (Platform platform : platformManager.getEnabledPlatforms()) {
+        for (Platform platform : platforms) {
             BlockPos startPos = platform.getStartPos();
             BlockPos endPos = platform.getEndPos();
 
@@ -93,7 +71,7 @@ public class VisitorProcessingHelper {
                     Math.max(startPos.getY(), endPos.getY()) + 4,
                     Math.max(startPos.getZ(), endPos.getZ()) + searchRadius);
 
-            List<Villager> platformVillagers = level.getEntitiesOfClass(Villager.class, platformBounds);
+            List<Villager> platformVillagers = serverLevel.getEntitiesOfClass(Villager.class, platformBounds);
             allNearbyVillagers.addAll(platformVillagers);
         }
 
@@ -114,7 +92,8 @@ public class VisitorProcessingHelper {
 
         // Process the visit buffer if it's ready
         if (visitBuffer.shouldProcess()) {
-            processVisitBuffer(visitBuffer, provider, thisTown, serverLevel, townBlockPos, townName, changeCallback);
+            processVisitBuffer(visitBuffer, thisTown, thisTown, serverLevel, townBlockPos, thisTown.getName(),
+                    changeCallback);
         }
     }
 

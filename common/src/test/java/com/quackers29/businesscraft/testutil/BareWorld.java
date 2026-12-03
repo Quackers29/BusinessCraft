@@ -10,9 +10,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import sun.misc.Unsafe;
 
@@ -21,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Server, level and player doubles that are allocated without running any vanilla constructor.
@@ -91,6 +94,7 @@ public final class BareWorld {
         level.loaded = new LinkedHashMap<>();
         level.savedMarks = new ArrayList<>();
         level.blockUpdates = new ArrayList<>();
+        level.entities = new ArrayList<>();
         return level;
     }
 
@@ -116,6 +120,8 @@ public final class BareWorld {
         public List<BlockPos> savedMarks;
         /** Positions a client block update was sent for. */
         public List<BlockPos> blockUpdates;
+        /** Entities that area searches may find. */
+        public List<Entity> entities;
 
         private BareLevel() {
             super(null, null, null, null, null, null, null, false, 0L, null, false, null);
@@ -148,6 +154,24 @@ public final class BareWorld {
         @Override
         public void sendBlockUpdated(BlockPos pos, BlockState oldState, BlockState newState, int flags) {
             blockUpdates.add(pos);
+        }
+
+        @Override
+        public <T extends Entity> List<T> getEntities(EntityTypeTest<Entity, T> type, AABB area,
+                Predicate<? super T> filter) {
+            List<T> found = new ArrayList<>();
+            for (Entity entity : entities) {
+                T cast = type.tryCast(entity);
+                if (cast != null && !cast.isRemoved() && area.contains(cast.position()) && filter.test(cast)) {
+                    found.add(cast);
+                }
+            }
+            return found;
+        }
+
+        @Override
+        public List<ServerPlayer> players() {
+            return List.of();
         }
 
         @Override

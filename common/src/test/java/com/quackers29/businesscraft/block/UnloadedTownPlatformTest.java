@@ -12,6 +12,7 @@ import com.quackers29.businesscraft.testutil.BareWorld;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.TownLifecycleHooks;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -100,7 +101,7 @@ class UnloadedTownPlatformTest {
     @Test
     void placementSeesAnUnloadedTownsPlatforms() {
         List<PlatformPlacement.TownCandidate> candidates =
-                PlatformInterfaceBlock.candidates(level, KIOSK.offset(1, 0, 0));
+                TownLifecycleHooks.platformCandidates(level, KIOSK.offset(1, 0, 0));
 
         assertEquals(1, candidates.size());
         assertEquals(1, candidates.get(0).platformCount());

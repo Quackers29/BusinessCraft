@@ -200,8 +200,6 @@ public class ConfigLoader {
     public static volatile int platformMinSeparation = 5;
     /** Players within this many blocks are told when a Platform Interface goes inactive. Default 32.0. */
     public static volatile double platformNoticeRadius = 32.0;
-    /** Ticks between Platform Interface re-checks of its town link. Default 40. */
-    public static volatile int platformLinkRefreshTicks = 40;
     /** Visit history entries each town keeps. Default 50. */
     public static volatile int maxVisitHistory = 50;
     /** Ticks between a town recalculating the resources it wants. Default 20. */
@@ -485,7 +483,6 @@ public class ConfigLoader {
                 maxPlatformsPerTown = readPositiveInt(config, "platforms.maxPerTown", 10);
                 platformMinSeparation = readPositiveInt(config, "platforms.minSeparation", 5);
                 platformNoticeRadius = readPositiveDouble(config, "platforms.inactiveNoticeRadius", 32.0);
-                platformLinkRefreshTicks = readPositiveInt(config, "platforms.linkRefreshTicks", 40);
                 maxVisitHistory = readPositiveInt(config, "general.maxVisitHistory", 50);
                 maxInitialResourceAmount = readPositiveInt(config, "network.maxInitialResourceAmount", 3456);
                 maxInitialResourceTypes = readPositiveInt(config, "network.maxInitialResourceTypes", 100);
@@ -907,9 +904,6 @@ public class ConfigLoader {
                 config.set("platforms.inactiveNoticeRadius", platformNoticeRadius);
                 config.setComment("platforms.inactiveNoticeRadius",
                         " Players within this many blocks are told when a Platform Interface goes inactive. Default 32.0.");
-                config.set("platforms.linkRefreshTicks", platformLinkRefreshTicks);
-                config.setComment("platforms.linkRefreshTicks",
-                        " Ticks between Platform Interface re-checks of its town link. Default 40.");
                 config.set("general.maxVisitHistory", maxVisitHistory);
                 config.setComment("general.maxVisitHistory",
                         " Visit history entries each town keeps. Default 50.");

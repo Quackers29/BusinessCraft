@@ -2,10 +2,13 @@ package com.quackers29.businesscraft.block.entity;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.PlatformInterfaceBlock;
+import com.quackers29.businesscraft.config.ConfigLoader;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformLamp;
+import com.quackers29.businesscraft.platform.PlatformPlacement;
 import com.quackers29.businesscraft.platform.PlatformTouristCleanup;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.TownLifecycleHooks;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.data.PlatformManager;
 import com.quackers29.businesscraft.util.LoadedBlockEntities;
@@ -42,6 +45,12 @@ public class PlatformInterfaceEntity extends BlockEntity {
     private String inactiveReason = REASON_NOT_LINKED;
     /** Chunk load has no shared hook on both loaders, so the first server tick refreshes the link. */
     private boolean refreshedAfterLoad;
+    /** The town data the link was last checked against; it is re-checked only when this changes. */
+    private PlatformManager checkedPlatforms;
+    private int checkedRevision;
+    private int checkedCap;
+    /** {@link TownManager#getTownAdditions()} at the last attempt to link an unlinked block. */
+    private int linkAttemptedAt = -1;
 
     public PlatformInterfaceEntity(BlockPos pos, BlockState state) {
         super(platformInterfaceType(), pos, state);
@@ -211,15 +220,45 @@ public class PlatformInterfaceEntity extends BlockEntity {
         syncTownCentre(level, town);
     }
 
+    /**
+     * Keeps the link in step with the town and reports the platform as live, which is what drives its
+     * tourists. Ticks only while this chunk does; the Town Centre chunk is not involved.
+     */
     public void tickServer() {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
-        if (!refreshedAfterLoad || serverLevel.getGameTime()
-                % com.quackers29.businesscraft.config.ConfigLoader.platformLinkRefreshTicks == 0L) {
+        TownManager manager = TownManager.get(serverLevel);
+        if ((townId == null || platformId == null) && linkAttemptedAt != manager.getTownAdditions()) {
+            linkAttemptedAt = manager.getTownAdditions();
+            PlatformPlacement.Reject reject = TownLifecycleHooks.linkPlatform(serverLevel, this);
+            if (reject != null) {
+                markInactive(reject.translationKey());
+            }
+        }
+        Town town = townId == null ? null : manager.getTown(townId);
+        if (!refreshedAfterLoad || linkInputsChanged(town)) {
             refreshedAfterLoad = true;
             refreshLink(serverLevel);
+            rememberLinkInputs(town);
         }
+        Platform platform = active ? ownPlatform(town) : null;
+        if (platform != null && getBlockPos().equals(platform.getInterfacePos())) {
+            manager.getPlatformTourists().platformTicked(townId, platformId);
+        }
+    }
+
+    private boolean linkInputsChanged(Town town) {
+        PlatformManager platforms = town == null ? null : town.getPlatformManager();
+        return platforms != checkedPlatforms
+                || (platforms != null && platforms.getRevision() != checkedRevision)
+                || checkedCap != ConfigLoader.maxPlatformsPerTown;
+    }
+
+    private void rememberLinkInputs(Town town) {
+        checkedPlatforms = town == null ? null : town.getPlatformManager();
+        checkedRevision = checkedPlatforms == null ? 0 : checkedPlatforms.getRevision();
+        checkedCap = ConfigLoader.maxPlatformsPerTown;
     }
 
     @Override
