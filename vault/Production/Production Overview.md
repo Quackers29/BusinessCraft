@@ -8,14 +8,14 @@ tags:
 **TL;DR**: Towns produce and consume resources via configurable recipes (farming, crafting, population maintenance); upgrade nodes apply tiered effects (scaled by level) to town stats such as population caps, tourist capacity, storage, happiness, and tax rates.
 
 ## Systems in this area
-- **CSV Config Data** — Production recipes (`productions.csv`), upgrades (`upgrades.csv`), items (`items.csv`), and biome kits (`biomes.csv`) are installed from the mod jar on first run and validated for bad references on load.
+- **CSV Config Data** — Production recipes (`productions.csv`), upgrades (`upgrades.csv`), items (`items.csv`), and biome kits (`biomes.csv`) are installed from the mod jar on first run and validated on load. Recipes keep consumed inputs and conditions in separate columns; upgrade effects start with `stat:`, `unlock:`, `grant:` or `speed:`, and repeats are named (`max=5;cost=1.2`). Format details are in [[Config/Config Overview|Config]].
 - **Fractional Amounts** — Recipes with fractional inputs or outputs carry the remainder between cycles (saved with the town), so 0.4 per cycle yields two units every five cycles. A fractional upgrade cost is rounded up to a whole unit; costs in `wu` are paid from work units.
 - **Stock and Caps** — Recipes and research read and spend the town's stock by resource id, and a recipe stalls while an output would not fit its storage cap ([[Economy/Economy Overview|Economy]]).
 - **Upgrade Registry & Scaling** — Upgrade nodes define research time, resource costs, prerequisites, repeatability, and effects. Repeatable upgrades multiply resource costs and research minutes by their cost multiplier per unlock; effect values scale linearly or compound by level and drive both gameplay and UI display.
 - **Estimated Effort & Baseline Pricing** — Production recipes are walked recursively to estimate effort in minutes per unit output (cycle time plus input efforts divided by yield, cheapest path wins). Baseline emerald prices come from effort and are overridden by live Global Market trading activity.
-- **Production Event Log** — Optional CSV log of completed production, research, and contract events, enabled via `[debug] productionEventLog`.
+- **Production Event Log** — Development-only CSV log of completed production, research, and contract events, enabled with the `-Dbusinesscraft.debug.productionEventLog=true` JVM property or `tools/showcase-play.sh start --production`. It is not part of release JARs.
 
-- **Chained upgrades** — An upgrade whose effect names another upgrade raises that one too; a cycle in `upgrades.csv` stops when it returns to a node already being raised.
+- **Chained upgrades** — An upgrade with a `grant:` effect raises the named upgrade too; a cycle in `upgrades.csv` stops when it returns to a node already being raised.
 
 ## How it connects
 Production recipes run on a town's progress clock, scaling outputs with population, happiness, and upgrades ([[Town/Town Overview|Town]]). Upgrade nodes unlock permanent or repeatable stat improvements. Feature toggles in [[Config/Config Overview|Config]] gate research shopping lists and biome-kit starting production stock when disabled.

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.data.parsers;
 
+/** One typed token of the {@code conditions} column in {@code productions.csv}. */
 public class Condition {
     private final String target;
     private final String operator;
@@ -31,6 +32,6 @@ public class Condition {
 
     @Override
     public String toString() {
-        return target + ":" + operator + value + (isPercentage ? "%" : "");
+        return target.equals("surplus") ? "surplus:" + value : target + operator + value;
     }
 }

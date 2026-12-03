@@ -3,8 +3,6 @@ package com.quackers29.businesscraft.ui.screens;
 import com.quackers29.businesscraft.ui.util.ScreenLifecycleGuard;
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
-import com.quackers29.businesscraft.ui.templates.BCTheme;
 import com.quackers29.businesscraft.ui.interfaces.ScreenRenderingCapabilities;
 import com.quackers29.businesscraft.ui.interfaces.ScreenEventCapabilities;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
@@ -46,12 +44,8 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         return this.minecraft;
     }
 
-    // Theme access - use static constants directly from TownInterfaceTheme
-    // No need for instance since it's a utility class
-
     // Common screen components
     protected BCTabPanel tabPanel;
-    protected BCTheme customTheme;
 
     // Popup management
     protected BCPopupScreen activePopup = null;
@@ -97,9 +91,6 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
 
         // Initialize cache management
         initializeCacheManager();
-
-        // Create custom theme
-        customTheme = TownInterfaceTheme.createBCTheme();
 
         // Initialize common managers
         initializeManagers();
@@ -149,9 +140,6 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         });
         super.init();
         applyTownLayout();
-
-        // Apply our custom theme for this screen
-        BCTheme.setActiveTheme(customTheme);
 
         // Initialize tabs using the tab controller
         this.tabPanel = tabController.initializeTabs();

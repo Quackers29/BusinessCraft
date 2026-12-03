@@ -7,6 +7,8 @@ import com.quackers29.businesscraft.init.CommonModMenuTypes;
 import com.quackers29.businesscraft.testutil.BareWorld;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.SimpleItemHandlers;
+import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.data.TownBufferManager;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -97,6 +100,26 @@ class MenuBehaviourTest {
 
         assertEquals(12, inventory.getItem(9).getCount());
         assertTrue(menu.slots.subList(0, 18).stream().noneMatch(slot -> slot.hasItem()));
+    }
+
+    /** MA.20: a partial shift-click out of the live buffer view lands in, and dirties, the town. */
+    @Test
+    void aPartialShiftClickFromTheBufferIsRecordedOnTheTown() {
+        Town town = new Town(UUID.randomUUID(), TOWN, "Claims");
+        town.getPaymentBoard().getBufferStorageSlots().setSlot(0, new ItemStack(Items.BREAD, 10));
+        for (int i = 0; i < inventory.items.size(); i++) {
+            inventory.setItem(i, new ItemStack(Items.DIRT, 64));
+        }
+        inventory.setItem(9, new ItemStack(Items.BREAD, 60));
+        TownBufferManager buffer = new TownBufferManager(() -> town, () -> { }, t -> { });
+        PaymentBoardMenu menu = new PaymentBoardMenu(1, inventory, buffer.getBufferHandler());
+        int before = town.getRevision();
+
+        menu.quickMoveStack(player, 0);
+
+        assertEquals(6, town.getPaymentBoard().getBufferStorageSlots().getSlot(0).getCount());
+        assertEquals(64, inventory.getItem(9).getCount());
+        assertTrue(town.getRevision() > before);
     }
 
     @Test

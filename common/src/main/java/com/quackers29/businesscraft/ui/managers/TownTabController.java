@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.ui.managers;
 
+import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
-import com.quackers29.businesscraft.ui.templates.TownInterfaceTheme;
 import com.quackers29.businesscraft.ui.components.containers.BCTabPanel;
 import com.quackers29.businesscraft.ui.tabs.BaseTownTab;
 import com.quackers29.businesscraft.ui.tabs.OverviewTab;
@@ -36,13 +36,6 @@ public class TownTabController {
         // Tab content provider (for tab implementations)
         Object getTabContentProvider();
     }
-
-    // Tab styling constants
-    private static final int ACTIVE_TAB_COLOR = TownInterfaceTheme.ACTIVE_TAB_COLOR;
-    private static final int INACTIVE_TAB_COLOR = TownInterfaceTheme.INACTIVE_TAB_COLOR;
-    private static final int TEXT_COLOR = TownInterfaceTheme.TEXT_COLOR;
-    private static final int BORDER_COLOR = TownInterfaceTheme.BORDER_COLOR;
-    private static final int BACKGROUND_COLOR = TownInterfaceTheme.BACKGROUND_COLOR;
 
     private final TabDataProvider dataProvider;
     private BCTabPanel tabPanel;
@@ -99,9 +92,9 @@ public class TownTabController {
                 dataProvider.getTopPos() + screenPadding);
 
         // Set tab styling with theme colors
-        this.tabPanel.withTabStyle(ACTIVE_TAB_COLOR, INACTIVE_TAB_COLOR, TEXT_COLOR)
-                .withTabBorder(true, BORDER_COLOR)
-                .withContentStyle(BACKGROUND_COLOR, BORDER_COLOR);
+        this.tabPanel.withTabStyle(UiTheme.BUTTON, UiTheme.SECTION, UiTheme.TEXT)
+                .withTabBorder(true, UiTheme.BORDER)
+                .withContentStyle(UiTheme.PANEL, UiTheme.BORDER);
     }
 
     /**

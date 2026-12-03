@@ -1,16 +1,14 @@
 package com.quackers29.businesscraft.production;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.config.ConfigWarnings;
 import com.quackers29.businesscraft.config.CsvConfig;
+import com.quackers29.businesscraft.config.ValidationReport;
 import com.quackers29.businesscraft.data.parsers.Condition;
 import com.quackers29.businesscraft.data.parsers.DataParser;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -25,105 +23,47 @@ public class ProductionRegistry {
     private static volatile Map<String, Float> ESTIMATED_VALUES = Map.of(); // Base price estimation
     private static volatile Map<String, Float> EFFORT_VALUES = Map.of(); // Raw effort (min/unit)
     private static final String CONFIG_FILE_NAME = "productions.csv";
+    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs";
 
     public static void load() {
         Map<String, ProductionRecipe> loaded = new HashMap<>();
-        File configFile = CsvConfig.ensureInstalled(PlatformAccess.platform.getConfigDirectory(), CONFIG_FILE_NAME);
+        ValidationReport report = ValidationReport.current();
 
-        try {
-            // prod_id,display_name,base_cycle_time_minutes,inputs,outputs
-            // The inputs column mixes resources (wood:25), conditions (happiness:>60) and global
-            // modifiers (min, excess, 10%) that apply to every resource input of the row.
-            for (CsvConfig.Row row : CsvConfig.readRows(configFile)) {
-                String[] parts = row.columns();
-                if (parts.length < 5) {
-                    ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
-                            "expected 5 columns, found " + parts.length + "; row skipped");
-                    continue;
-                }
+        for (CsvConfig.Row row : CsvConfig.readTable(PlatformAccess.platform.getConfigDirectory(), CONFIG_FILE_NAME,
+                HEADER, 6)) {
+            String[] parts = row.columns();
+            String id = parts[0];
+            String displayName = parts[1];
+            if (id.isEmpty()) {
+                report.error(CONFIG_FILE_NAME, row.lineNumber(), "empty prod_id; row skipped");
+                continue;
+            }
+            if (loaded.containsKey(id)) {
+                report.warning(CONFIG_FILE_NAME, row.lineNumber(),
+                        "duplicate prod_id '" + id + "'; later row replaces the earlier one");
+            }
 
-                String id = parts[0];
-                String displayName = parts[1];
-                if (id.isEmpty()) {
-                    ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(), "empty prod_id; row skipped");
-                    continue;
-                }
-                if (loaded.containsKey(id)) {
-                    ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
-                            "duplicate prod_id '" + id + "'; later row replaces the earlier one");
-                }
+            float cycleTime = 1.0f;
+            try {
+                cycleTime = DataParser.number(parts[2], "base_cycle_time_minutes");
+            } catch (IllegalArgumentException e) {
+                report.warning(CONFIG_FILE_NAME, row.lineNumber(),
+                        "invalid cycle time '" + parts[2] + "' for " + id + "; using " + cycleTime);
+            }
+            if (cycleTime <= 0) {
+                report.warning(CONFIG_FILE_NAME, row.lineNumber(),
+                        "cycle time of " + cycleTime + " for " + id + " must be above 0");
+            }
 
-                float cycleTime = 1.0f;
-                try {
-                    cycleTime = Float.parseFloat(parts[2]);
-                } catch (NumberFormatException e) {
-                    ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
-                            "invalid cycle time '" + parts[2] + "' for " + id + "; using " + cycleTime);
-                }
-                if (cycleTime <= 0) {
-                    ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
-                            "cycle time of " + cycleTime + " for " + id + " must be above 0");
-                }
-
-                String inputsRaw = parts[3];
-                String outputsRaw = parts[4];
-
-                List<ResourceAmount> inputs = new ArrayList<>();
-                List<Condition> conditions = new ArrayList<>();
-                List<String> globalModifiers = new ArrayList<>(); // e.g. "min", "excess", "10%"
-
-                for (String part : inputsRaw.split(";")) {
-                    part = part.trim();
-                    if (part.isEmpty())
-                        continue;
-
-                    // Explicit operators are conditions
-                    if (part.contains(">") || part.contains("<") || part.contains("=")) {
-                        conditions.addAll(DataParser.parseConditions(part));
-                        continue;
-                    }
-
-                    if (part.contains(":")) {
-                        String[] kv = part.split(":");
-                        if (kv.length == 2) {
-                            String key = kv[0].trim();
-                            String val = kv[1].trim();
-                            if (key.equals("happiness") || key.equals("pop") || key.equals("surplus")) {
-                                conditions.addAll(DataParser.parseConditions(part));
-                            } else {
-                                inputs.add(new ResourceAmount(key, val));
-                            }
-                        } else {
-                            conditions.addAll(DataParser.parseConditions(part));
-                        }
-                    } else if (part.equalsIgnoreCase("min") || part.equalsIgnoreCase("excess")
-                            || part.endsWith("%")) {
-                        globalModifiers.add(part);
-                    } else {
-                        ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
-                                "invalid input token '" + part + "' in " + id);
-                    }
-                }
-
-                // A global modifier ("wood:25;min") means every resource input must be above it.
-                for (String mod : globalModifiers) {
-                    for (ResourceAmount input : inputs) {
-                        conditions.add(new Condition(input.resourceId, ">", mod, false));
-                    }
-                }
-
-                List<ResourceAmount> outputs = DataParser.parseResources(outputsRaw);
-                long wanted = java.util.Arrays.stream(outputsRaw.split(";")).filter(t -> !t.trim().isEmpty()).count();
-                if (outputs.size() != wanted) {
-                    ConfigWarnings.warn(CONFIG_FILE_NAME, row.lineNumber(),
-                            "outputs '" + outputsRaw + "' of " + id + " are not all in resource:amount form");
-                }
-
+            try {
+                List<ResourceAmount> inputs = DataParser.parseResources(parts[3]);
+                List<Condition> conditions = DataParser.parseConditions(parts[4]);
+                List<ResourceAmount> outputs = DataParser.parseResources(parts[5]);
                 loaded.put(id, new ProductionRecipe(id, displayName, cycleTime, inputs, outputs, conditions));
                 LOGGER.info("Registered production: {} (Time: {})", id, cycleTime);
+            } catch (IllegalArgumentException e) {
+                report.error(CONFIG_FILE_NAME, row.lineNumber(), id + ": " + e.getMessage() + "; row skipped");
             }
-        } catch (IOException e) {
-            LOGGER.error("Failed to load {}", CONFIG_FILE_NAME, e);
         }
 
         RECIPES = Collections.unmodifiableMap(loaded);
