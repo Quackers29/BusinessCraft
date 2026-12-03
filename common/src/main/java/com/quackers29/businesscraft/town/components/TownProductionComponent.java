@@ -162,21 +162,6 @@ public class TownProductionComponent implements TownComponent {
         }
     }
 
-    /**
-     * Call once per town tick, after the recipes. Progress creeps without marking the town, so
-     * while any recipe advances the save is flagged at a coarse interval.
-     */
-    public void markProgressForSave() {
-        if (!progressAdvanced) {
-            return;
-        }
-        progressAdvanced = false;
-        if (++progressSaveTicks >= PROGRESS_SAVE_INTERVAL_TICKS) {
-            progressSaveTicks = 0;
-            town.markSaveNeeded();
-        }
-    }
-
     private void transitionStall(String recipeId, String reason) {
         String previous = stallState.get(recipeId);
         if (reason == null) {

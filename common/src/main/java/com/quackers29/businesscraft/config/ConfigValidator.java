@@ -7,6 +7,7 @@ import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.data.parsers.Effect;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
+import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.production.ProductionRecipe;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeNode;
@@ -67,7 +68,7 @@ public final class ConfigValidator {
     // --- items.csv ---
 
     private static void validateResource(ValidationReport report, ResourceType type) {
-        if (!itemExists(type.getCanonicalItemId())) {
+        if (!McIds.exists(type.getCanonicalItemId())) {
             report.error(ITEMS, type.getId(), "mc_item_id '" + type.getCanonicalItemId() + "' is not an item");
         }
         for (String entry : type.getListedEquivalents()) {
