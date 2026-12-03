@@ -51,7 +51,7 @@ class ConfigurationServiceTest {
         try {
             ConfigLoader.configReloadDebounceMillis = 1000;
             AtomicInteger reloads = new AtomicInteger();
-            assertTrue(service.registerConfiguration("burst", file, path -> reloads.incrementAndGet()).isSuccess());
+            assertTrue(service.registerConfiguration("burst", file, path -> reloads.incrementAndGet()).isEmpty());
 
             for (int i = 0; i < 4; i++) {
                 service.scheduleReload("burst");
@@ -93,7 +93,7 @@ class ConfigurationServiceTest {
         try {
             ConfigLoader.configReloadDebounceMillis = 20;
             CompletableFuture<Path> reloaded = new CompletableFuture<>();
-            assertTrue(service.registerConfiguration("watched", file, reloaded::complete).isSuccess());
+            assertTrue(service.registerConfiguration("watched", file, reloaded::complete).isEmpty());
 
             Files.writeString(file, "a = 2\n");
             assertEquals(file, reloaded.get(20, TimeUnit.SECONDS));

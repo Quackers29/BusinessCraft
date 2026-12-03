@@ -1,13 +1,12 @@
 package com.quackers29.businesscraft.config;
 
-import com.quackers29.businesscraft.util.Result;
-import com.quackers29.businesscraft.util.BCError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -72,29 +71,32 @@ public class ConfigurationService {
         return instance;
     }
     
-    public Result<Void, BCError.ConfigError> registerConfiguration(String configName, Path filePath, Consumer<Path> reloadCallback) {
+    /**
+     * Watches {@code filePath} and runs {@code reloadCallback} after it changes.
+     *
+     * @return why the file could not be registered, or empty on success
+     */
+    public Optional<String> registerConfiguration(String configName, Path filePath, Consumer<Path> reloadCallback) {
         if (configName == null || configName.trim().isEmpty()) {
-            return Result.failure(new BCError.ConfigError("INVALID_CONFIG_NAME", "Configuration name cannot be null or empty"));
+            return Optional.of("Configuration name cannot be null or empty");
         }
         
         if (filePath == null) {
-            return Result.failure(new BCError.ConfigError("INVALID_FILE_PATH", "File path cannot be null"));
+            return Optional.of("File path cannot be null");
         }
         
         if (reloadCallback == null) {
-            return Result.failure(new BCError.ConfigError("INVALID_CALLBACK", "Reload callback cannot be null"));
+            return Optional.of("Reload callback cannot be null");
         }
         
         try {
             if (!Files.exists(filePath)) {
-                return Result.failure(new BCError.ConfigError("FILE_NOT_FOUND", 
-                    "Configuration file does not exist: " + filePath));
+                return Optional.of("Configuration file does not exist: " + filePath);
             }
             
             Path parentDir = filePath.getParent();
             if (parentDir == null) {
-                return Result.failure(new BCError.ConfigError("INVALID_DIRECTORY", 
-                    "Cannot determine parent directory for: " + filePath));
+                return Optional.of("Cannot determine parent directory for: " + filePath);
             }
             
             String dirKey = parentDir.toString();
@@ -111,70 +113,23 @@ public class ConfigurationService {
             configurations.put(configName, entry);
             
             LOGGER.info("Registered configuration '{}' for hot-reloading: {}", configName, filePath);
-            return Result.success(null);
+            return Optional.empty();
             
         } catch (IOException e) {
-            return Result.failure(new BCError.ConfigError("WATCH_REGISTRATION_FAILED", 
-                "Failed to register file watcher: " + e.getMessage()));
+            return Optional.of("Failed to register file watcher: " + e.getMessage());
         } catch (Exception e) {
-            return Result.failure(new BCError.ConfigError("REGISTRATION_FAILED", 
-                "Failed to register configuration: " + e.getMessage()));
+            return Optional.of("Failed to register configuration: " + e.getMessage());
         }
     }
     
-    public Result<Void, BCError.ConfigError> unregisterConfiguration(String configName) {
-        if (configName == null || !configurations.containsKey(configName)) {
-            return Result.failure(new BCError.ConfigError("CONFIG_NOT_FOUND", 
-                "Configuration not found: " + configName));
+    /** @return false if no configuration is registered under {@code configName} */
+    public boolean unregisterConfiguration(String configName) {
+        if (configName == null || configurations.remove(configName) == null) {
+            return false;
         }
         
-        configurations.remove(configName);
         LOGGER.info("Unregistered configuration: {}", configName);
-        return Result.success(null);
-    }
-    
-    public Result<Void, BCError.ConfigError> reloadConfiguration(String configName) {
-        ConfigEntry entry = configurations.get(configName);
-        if (entry == null) {
-            return Result.failure(new BCError.ConfigError("CONFIG_NOT_FOUND", 
-                "Configuration not found: " + configName));
-        }
-        
-        try {
-            LOGGER.info("Manually reloading configuration: {}", configName);
-            entry.reloadCallback.accept(entry.filePath);
-            return Result.success(null);
-            
-        } catch (Exception e) {
-            return Result.failure(new BCError.ConfigError("RELOAD_FAILED", 
-                "Failed to reload configuration '" + configName + "': " + e.getMessage()));
-        }
-    }
-    
-    public Result<Void, BCError.ConfigError> reloadAllConfigurations() {
-        LOGGER.info("Reloading all configurations...");
-        
-        int successCount = 0;
-        int totalCount = configurations.size();
-        StringBuilder errors = new StringBuilder();
-        
-        for (String configName : configurations.keySet()) {
-            Result<Void, BCError.ConfigError> result = reloadConfiguration(configName);
-            if (result.isSuccess()) {
-                successCount++;
-            } else {
-                errors.append(configName).append(": ").append(result.getError().getMessage()).append("; ");
-            }
-        }
-        
-        if (successCount == totalCount) {
-            LOGGER.info("Successfully reloaded all {} configurations", totalCount);
-            return Result.success(null);
-        } else {
-            String errorMessage = String.format("Reloaded %d/%d configurations. Failures: %s", 
-                successCount, totalCount, errors.toString());
-            return Result.failure(new BCError.ConfigError("PARTIAL_RELOAD_FAILURE", errorMessage));
-        }
+        return true;
     }
     
     private void startWatching() {

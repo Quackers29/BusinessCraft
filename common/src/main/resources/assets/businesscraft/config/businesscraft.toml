@@ -309,10 +309,6 @@
     slotSyncIntervalTicks = 10
     # Maximum bid amount accepted in C2S contract bid packets
     maxBidAmount = 1000000.0
-    # Largest amount of one item accepted as a new town's initial resources. Default 3456.
-    maxInitialResourceAmount = 3456
-    # Most different item types accepted as a new town's initial resources. Default 100.
-    maxInitialResourceTypes = 100
     # Players within this many blocks of a Town Centre receive its menu data pushes. Default 64.0.
     townInterfaceSyncRadius = 64.0
 

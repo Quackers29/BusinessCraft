@@ -306,12 +306,10 @@ public class TownManager {
      * @return true if the town can be placed, false otherwise
      */
     public boolean canPlaceTownAt(BlockPos pos) {
-        com.quackers29.businesscraft.util.Result<Void, com.quackers29.businesscraft.util.BCError.TownError> result = boundaryService
-                .checkTownPlacement(pos, savedData.getTowns().values());
+        String error = getTownPlacementError(pos);
 
-        if (result.isFailure()) {
-            DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Town placement failed: {}",
-                    result.getError().getMessage());
+        if (error != null) {
+            DebugConfig.debug(LOGGER, DebugConfig.TOWN_MANAGER, "Town placement failed: {}", error);
             return false;
         }
 
@@ -326,10 +324,7 @@ public class TownManager {
      * @return Error message or null if placement is valid
      */
     public String getTownPlacementError(BlockPos pos) {
-        com.quackers29.businesscraft.util.Result<Void, com.quackers29.businesscraft.util.BCError.TownError> result = boundaryService
-                .checkTownPlacement(pos, savedData.getTowns().values());
-
-        return result.isFailure() ? result.getError().getMessage() : null;
+        return boundaryService.checkTownPlacement(pos, savedData.getTowns().values()).orElse(null);
     }
 
     public Town getTown(UUID id) {

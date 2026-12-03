@@ -21,8 +21,6 @@ public class StorageModalManager extends BaseModalManager {
             TownInterfaceMenu townMenu,
             String targetTab) {
 
-        validateParentScreen(parentScreen, "parentScreen");
-
         com.quackers29.businesscraft.api.ClientHelper clientHelper = PlatformAccess.getClient();
         if (clientHelper == null) {
             throw new IllegalStateException("ClientHelper not available when creating payment board screen");

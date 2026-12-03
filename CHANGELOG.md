@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Dead wrapper cleanup (master plan MA.19)
+
+#### Removed
+- The `network.maxInitialResourceAmount` and `network.maxInitialResourceTypes` settings. Only unused town-creation validation read them.
+- The unused per-player storage on towns; `personalStorage` is no longer written to the town save.
+- Internal: `TownService`, `TownValidationService`, `Result`, `BCError` and unused `Town` / Town Centre block entity members. Tourist eligibility, cap and count rules now live on `Town`, with unchanged behaviour.
+
+#### Changed
+- A config file that cannot be registered for hot reload now logs a warning with the reason.
 ### Vehicle boarding adapters (master plan MA.18, M1.6 preparation)
 
 #### Added
@@ -33,7 +42,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Removed
 - The `BCTheme` and `TownInterfaceTheme` wrappers.
-
 ### Tourists run from loaded platforms (master plan MA.2, MA.3)
 
 #### Changed

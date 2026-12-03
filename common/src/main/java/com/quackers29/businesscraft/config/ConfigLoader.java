@@ -201,10 +201,6 @@ public class ConfigLoader {
     public static volatile int maxVisitHistory = 50;
     /** Ticks between a town recalculating the resources it wants. Default 20. */
     /** Ticks between server refreshes of an open town overview menu. Default 20. */
-    /** Largest amount of one item accepted as a new town's initial resources. Default 3456. */
-    public static volatile int maxInitialResourceAmount = 3456;
-    /** Most different item types accepted as a new town's initial resources. Default 100. */
-    public static volatile int maxInitialResourceTypes = 100;
     /** Players within this many blocks of a Town Centre receive its menu data pushes. Default 64.0. */
     public static volatile double townInterfaceSyncRadius = 64.0;
     /** Rewards a town payment board keeps; the oldest are dropped beyond this. Default 100. */
@@ -321,7 +317,8 @@ public class ConfigLoader {
             ConfigurationService.getInstance().registerConfiguration(
                     "businesscraft-main",
                     configPath,
-                    filePath -> reloadExecutor.execute(ConfigLoader::loadConfig));
+                    filePath -> reloadExecutor.execute(ConfigLoader::loadConfig))
+                    .ifPresent(error -> LOGGER.warn("Failed to register configuration for hot-reloading: {}", error));
         } catch (Exception e) {
             LOGGER.warn("Failed to register configuration for hot-reloading: {}", e.getMessage());
         }
@@ -480,8 +477,6 @@ public class ConfigLoader {
                 platformMinSeparation = readPositiveInt(config, "platforms.minSeparation", 5);
                 platformNoticeRadius = readPositiveDouble(config, "platforms.inactiveNoticeRadius", 32.0);
                 maxVisitHistory = readPositiveInt(config, "general.maxVisitHistory", 50);
-                maxInitialResourceAmount = readPositiveInt(config, "network.maxInitialResourceAmount", 3456);
-                maxInitialResourceTypes = readPositiveInt(config, "network.maxInitialResourceTypes", 100);
                 townInterfaceSyncRadius = readPositiveDouble(config, "network.townInterfaceSyncRadius", 64.0);
                 paymentBoardMaxRewards = readPositiveInt(config, "payment.maxRewards", 100);
                 paymentRewardExpiryDays = readPositiveInt(config, "payment.rewardExpiryDays", 7);
@@ -895,12 +890,6 @@ public class ConfigLoader {
                 config.set("general.maxVisitHistory", maxVisitHistory);
                 config.setComment("general.maxVisitHistory",
                         " Visit history entries each town keeps. Default 50.");
-                config.set("network.maxInitialResourceAmount", maxInitialResourceAmount);
-                config.setComment("network.maxInitialResourceAmount",
-                        " Largest amount of one item accepted as a new town's initial resources. Default 3456.");
-                config.set("network.maxInitialResourceTypes", maxInitialResourceTypes);
-                config.setComment("network.maxInitialResourceTypes",
-                        " Most different item types accepted as a new town's initial resources. Default 100.");
                 config.set("network.townInterfaceSyncRadius", townInterfaceSyncRadius);
                 config.setComment("network.townInterfaceSyncRadius",
                         " Players within this many blocks of a Town Centre receive its menu data pushes. Default 64.0.");

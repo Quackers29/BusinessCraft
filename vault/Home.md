@@ -12,4 +12,4 @@ High-level documentation of BusinessCraft's systems, design decisions, and futur
 - **[[Tourists/Tourists Overview|Tourists]]** — spawning, allocation, capacity, ride mechanics, expiry (ideas: [[Tourists/Future Tourism Ideas]])
 - **[[Production/Production Overview|Production]]** — production recipes, upgrades, research
 - **[[Config/Config Overview|Config]]** — settings file, CSV data files, feature toggles
-- **[[Core/Core Overview|Core]]** — cross-cutting utilities (time formatting, result/error types)
+- **[[Core/Core Overview|Core]]** — cross-cutting utilities (time formatting, networking, server state)

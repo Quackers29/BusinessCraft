@@ -17,8 +17,6 @@ public class TradeModalManager extends BaseModalManager {
      * @param blockPos The position of the town block
      */
     public static void showTradeResourcesModal(Screen parentScreen, BlockPos blockPos) {
-        validateParentScreen(parentScreen, "parentScreen");
-
         // Save the active tab so Back returns to it
         prepareParentScreen(parentScreen);
 

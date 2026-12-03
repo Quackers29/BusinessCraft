@@ -193,6 +193,7 @@ public final class BareWorld {
         public void playSound(Player player, double x, double y, double z, SoundEvent sound, SoundSource source,
                 float volume, float pitch) {
         }
+
         @Override
         public List<ServerPlayer> players() {
             return List.of();

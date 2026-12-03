@@ -51,7 +51,6 @@ public class VisitorHistoryManager extends BaseModalManager {
             String targetTab,
             Consumer<BCModalGridScreen<VisitHistoryRecord>> onScreenClosed) {
 
-        validateParentScreen(parentScreen, "parentScreen");
         prepareParentScreen(parentScreen);
 
         rememberPendingOpen(parentScreen, blockPos, targetTab, onScreenClosed);

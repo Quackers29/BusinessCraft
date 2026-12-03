@@ -15,7 +15,7 @@ import com.quackers29.businesscraft.town.data.RewardSource;
 import com.quackers29.businesscraft.town.data.TownPaymentBoard;
 import com.quackers29.businesscraft.town.data.VisitBuffer;
 import com.quackers29.businesscraft.town.data.VisitorProcessingHelper;
-import com.quackers29.businesscraft.town.service.TownValidationService;
+import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
@@ -55,8 +55,6 @@ class ExternalizedLimitsTest {
             new Limit("platforms.inactiveNoticeRadius", "platformNoticeRadius", 32.0, 12.5),
             new Limit("general.maxVisitHistory", "maxVisitHistory", 50, 3),
             new Limit("network.maxTownNameLength", "maxTownNameLength", 30, 12),
-            new Limit("network.maxInitialResourceAmount", "maxInitialResourceAmount", 3456, 100),
-            new Limit("network.maxInitialResourceTypes", "maxInitialResourceTypes", 100, 2),
             new Limit("network.townInterfaceSyncRadius", "townInterfaceSyncRadius", 64.0, 20.0),
             new Limit("payment.maxRewards", "paymentBoardMaxRewards", 100, 6),
             new Limit("payment.rewardExpiryDays", "paymentRewardExpiryDays", 7, 2),
@@ -198,13 +196,10 @@ class ExternalizedLimitsTest {
     @Test
     void townNameLengthHasOneSource() {
         ConfigLoader.maxTownNameLength = 12;
-        TownValidationService validator = new TownValidationService();
-
-        assertTrue(validator.validateTownName("a".repeat(12)).isSuccess());
-        assertFalse(validator.validateTownName("a".repeat(13)).isSuccess());
+        assertEquals(12, ServerPacketGuards.maxTownNameLength());
 
         ConfigLoader.maxTownNameLength = 40;
-        assertTrue(validator.validateTownName("a".repeat(40)).isSuccess());
+        assertEquals(40, ServerPacketGuards.maxTownNameLength());
     }
 
     @Test

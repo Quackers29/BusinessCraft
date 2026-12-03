@@ -314,7 +314,7 @@ public class TownUpgradeComponent implements TownComponent {
     /** True when adding {@code growth} to the border bonus keeps clear of every other town. */
     public boolean canGrowBorderBy(float growth) {
         int proposed = ConfigLoader.defaultBorderRadius + Math.max(0, (int) (getModifier(BORDER) + growth));
-        return boundaryService.checkBorderExpansion(town, proposed, neighbourTowns.get()).isSuccess();
+        return boundaryService.checkBorderExpansion(town, proposed, neighbourTowns.get()).isEmpty();
     }
 
     /** Replaces where neighbouring towns come from, for towns that are not in a live world. */

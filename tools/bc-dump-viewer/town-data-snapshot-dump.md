@@ -128,14 +128,13 @@ Source of truth is the Java listed below. Dump implementation should **call thes
     rewards : [ RewardEntry NBT ]
     bufferStorage : { SlotCount : int, Slots : [ { Slot, + ItemStack NBT? } ] }  # 18 slots
   }
-  personalStorage? : { "<playerUUID>" : { "<itemId>" : long } }
   wantedResources? : { "<itemId>" : long }
   escrowedResources? : { "<itemId>" : long }
   happiness : float
 }
 ```
 
-**Empty-omit (as coded today):** `PathStart`/`PathEnd` if null; `visitHistory` / `personalStorage` / `wantedResources` / `escrowedResources` if empty. Components + `paymentBoard` always written.
+**Empty-omit (as coded today):** `PathStart`/`PathEnd` if null; `visitHistory` / `wantedResources` / `escrowedResources` if empty. Components + `paymentBoard` always written.
 
 **Not in Town.save (known gaps):**
 - Active sell/courier contracts — in `ContractSavedData`

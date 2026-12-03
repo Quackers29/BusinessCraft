@@ -2,14 +2,13 @@ package com.quackers29.businesscraft.town.service;
 
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.config.ConfigLoader;
-import com.quackers29.businesscraft.util.Result;
-import com.quackers29.businesscraft.util.BCError;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
+import java.util.Optional;
 
 /**
  * Town boundary calculations and validation.
@@ -41,16 +40,18 @@ public class TownBoundaryService {
 
     /**
      * Validates new town placement: distance must be &gt;= defaultBorder + existing border.
+     *
+     * @return why the position is refused, or empty if a town can be placed there
      */
-    public Result<Void, BCError.TownError> checkTownPlacement(BlockPos newTownPos, Collection<Town> existingTowns) {
+    public Optional<String> checkTownPlacement(BlockPos newTownPos, Collection<Town> existingTowns) {
         if (newTownPos == null) {
-            return Result.failure(new BCError.TownError("INVALID_POSITION", "Town position cannot be null"));
+            return Optional.of("Town position cannot be null");
         }
 
         if (existingTowns == null || existingTowns.isEmpty()) {
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                     "No existing towns to check placement against at {}", newTownPos);
-            return Result.success(null);
+            return Optional.empty();
         }
 
         int newTownBoundary = ConfigLoader.defaultBorderRadius;
@@ -68,7 +69,7 @@ public class TownBoundaryService {
                 DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                         "Town placement blocked: {}", errorMessage);
 
-                return Result.failure(new BCError.TownError("BOUNDARY_CONFLICT", errorMessage));
+                return Optional.of(errorMessage);
             }
         }
 
@@ -76,7 +77,7 @@ public class TownBoundaryService {
                 "Town placement validated successfully at {} with {} existing towns checked",
                 newTownPos, existingTowns.size());
 
-        return Result.success(null);
+        return Optional.empty();
     }
 
     /**
@@ -109,16 +110,18 @@ public class TownBoundaryService {
      * Checks whether growing a town's border to {@code proposedBorderRadius} would
      * overlap another town. {@code TownUpgradeComponent} calls it before any upgrade
      * or recipe adds to the border bonus.
+     *
+     * @return why the expansion is refused, or empty if it is allowed
      */
-    public Result<Void, BCError.TownError> checkBorderExpansion(Town expandingTown, int proposedBorderRadius,
+    public Optional<String> checkBorderExpansion(Town expandingTown, int proposedBorderRadius,
             Collection<Town> existingTowns) {
         if (expandingTown == null) {
-            return Result.failure(new BCError.TownError("INVALID_TOWN", "Expanding town cannot be null"));
+            return Optional.of("Expanding town cannot be null");
         }
 
         int currentBoundaryRadius = expandingTown.getBoundaryRadius();
         if (proposedBorderRadius <= currentBoundaryRadius) {
-            return Result.success(null); // Not actually expanding
+            return Optional.empty(); // Not actually expanding
         }
 
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
@@ -142,7 +145,7 @@ public class TownBoundaryService {
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                             "Border expansion blocked: {}", errorMessage);
 
-                    return Result.failure(new BCError.TownError("EXPANSION_CONFLICT", errorMessage));
+                    return Optional.of(errorMessage);
                 }
             }
         }
@@ -150,6 +153,6 @@ public class TownBoundaryService {
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                 "Border expansion validated for '{}' - no conflicts detected", expandingTown.getName());
 
-        return Result.success(null);
+        return Optional.empty();
     }
 }

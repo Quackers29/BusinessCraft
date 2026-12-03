@@ -545,4 +545,113 @@ class TownTest {
         assertThrows(UnsupportedOperationException.class, () -> hist.remove(0));
         assertThrows(UnsupportedOperationException.class, hist::clear);
     }
+
+    // --- tourist eligibility, cap and count (T-027) ---
+
+    /** Spawning rules read the config, so each tourist test pins it and puts it back. */
+    private void withTouristLimits(int minPop, int globalCap, Runnable body) {
+        int savedMinPop = ConfigLoader.minPopForTourists;
+        int savedGlobalCap = ConfigLoader.maxTouristsPerTown;
+        try {
+            ConfigLoader.minPopForTourists = minPop;
+            ConfigLoader.maxTouristsPerTown = globalCap;
+            body.run();
+        } finally {
+            ConfigLoader.minPopForTourists = savedMinPop;
+            ConfigLoader.maxTouristsPerTown = savedGlobalCap;
+        }
+    }
+
+    private void setTouristCap(float value) {
+        town.getUpgrades().addFlatModifier("tourist_cap", value);
+    }
+
+    @Test
+    void canSpawnTourists_needsSpawningEnabledAndMinimumPopulation() {
+        withTouristLimits(5, 30, () -> {
+            town.setPopulation(4);
+            assertFalse(town.canSpawnTourists());
+            town.setPopulation(5);
+            assertTrue(town.canSpawnTourists());
+            town.setPopulation(100);
+            town.setTouristSpawningEnabled(false);
+            assertFalse(town.canSpawnTourists());
+        });
+        withTouristLimits(0, 30, () -> {
+            town.setTouristSpawningEnabled(true);
+            town.setPopulation(0);
+            assertTrue(town.canSpawnTourists());
+        });
+    }
+
+    @Test
+    void getMaxTourists_isZeroWithoutATouristCapModifier() {
+        assertEquals(0, town.getMaxTourists());
+    }
+
+    @Test
+    void getMaxTourists_truncatesTheTouristCapModifier() {
+        setTouristCap(0.7f);
+        assertEquals(0, town.getMaxTourists());
+        setTouristCap(12.2f); // 12.9 in total
+        assertEquals(12, town.getMaxTourists());
+    }
+
+    @Test
+    void addTourist_countsUpToTheTownCap() {
+        withTouristLimits(5, 30, () -> {
+            town.setPopulation(6);
+            setTouristCap(2.0f);
+            for (int i = 0; i < 4; i++) {
+                town.addTourist();
+            }
+            assertEquals(2, town.getTouristCount());
+            assertFalse(town.canAddMoreTourists());
+        });
+    }
+
+    @Test
+    void addTourist_ignoredWhenSpawningDisabledOrUnderpopulated() {
+        withTouristLimits(5, 30, () -> {
+            setTouristCap(50.0f);
+            town.setPopulation(4);
+            town.addTourist();
+            town.setPopulation(100);
+            town.setTouristSpawningEnabled(false);
+            town.addTourist();
+            assertEquals(0, town.getTouristCount());
+        });
+    }
+
+    @Test
+    void removeTourist_decrementsAndStopsAtZero() {
+        town.setTouristCount(1);
+        town.removeTourist();
+        assertEquals(0, town.getTouristCount());
+        int revision = town.getRevision();
+        town.removeTourist();
+        assertEquals(0, town.getTouristCount());
+        assertEquals(revision, town.getRevision(), "removing nothing is not a change");
+    }
+
+    @Test
+    void canAddMoreTourists_respectsGlobalCapEvenWhenTownCapIsHigher() {
+        withTouristLimits(5, 30, () -> {
+            town.setPopulation(50);
+            setTouristCap(100.0f);
+            town.setTouristCount(29);
+            assertTrue(town.canAddMoreTourists());
+            town.setTouristCount(30);
+            assertFalse(town.canAddMoreTourists());
+        });
+    }
+
+    // --- save format ---
+
+    @Test
+    void save_writesNoPersonalStorage() {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        town.save(tag);
+        assertFalse(tag.contains("personalStorage"));
+    }
 }

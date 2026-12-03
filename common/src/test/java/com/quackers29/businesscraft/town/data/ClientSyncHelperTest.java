@@ -123,12 +123,8 @@ class ClientSyncHelperTest {
         @Override public void addResource(Item item, long count) {}
         @Override public long getResourceCount(Item item) { return 0; }
         @Override public Map<Item, Long> getAllResources() { return resources; }
-        @Override public boolean addToCommunalStorage(Item item, long count) { return false; }
         @Override public long getCommunalStorageCount(Item item) { return 0; }
         @Override public Map<Item, Long> getAllCommunalStorageItems() { return communal; }
-        @Override public boolean addToPersonalStorage(UUID playerId, Item item, long count) { return false; }
-        @Override public long getPersonalStorageCount(UUID playerId, Item item) { return 0; }
-        @Override public Map<Item, Long> getPersonalStorageItems(UUID playerId) { return Collections.emptyMap(); }
         @Override public long getPopulation() { return 0; }
         @Override public long getTouristCount() { return 0; }
         @Override public long getMaxTourists() { return 0; }

@@ -41,6 +41,7 @@ class PlatformDrivenTouristsTest {
     private boolean savedNotify;
     private BareWorld.BareLevel level;
     private TownManager manager;
+
     @BeforeAll
     static void boot() {
         McBootstrap.init();
@@ -195,6 +196,7 @@ class PlatformDrivenTouristsTest {
         assertFalse(other.isRemoved());
         assertEquals(1, origin.getTouristCount());
     }
+
     private Town town(BlockPos pos) {
         Town town = new Town(UUID.randomUUID(), pos, "Town " + pos.getX());
         manager.addExistingTown(town);

@@ -17,17 +17,9 @@ public interface ITownDataProvider {
 
     Map<Item, Long> getAllResources();
 
-    boolean addToCommunalStorage(Item item, long count);
-
     long getCommunalStorageCount(Item item);
 
     Map<Item, Long> getAllCommunalStorageItems();
-
-    boolean addToPersonalStorage(UUID playerId, Item item, long count);
-
-    long getPersonalStorageCount(UUID playerId, Item item);
-
-    Map<Item, Long> getPersonalStorageItems(UUID playerId);
 
     long getPopulation();
 

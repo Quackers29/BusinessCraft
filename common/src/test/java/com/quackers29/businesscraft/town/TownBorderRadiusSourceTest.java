@@ -56,8 +56,8 @@ class TownBorderRadiusSourceTest {
         TownBoundaryService service = new TownBoundaryService();
 
         assertEquals(35, existing.getBoundaryRadius());
-        assertTrue(service.checkTownPlacement(new BlockPos(69, 64, 0), List.of(existing)).isFailure());
-        assertTrue(service.checkTownPlacement(new BlockPos(70, 64, 0), List.of(existing)).isSuccess());
+        assertTrue(service.checkTownPlacement(new BlockPos(69, 64, 0), List.of(existing)).isPresent());
+        assertTrue(service.checkTownPlacement(new BlockPos(70, 64, 0), List.of(existing)).isEmpty());
         Town placed = new Town(UUID.randomUUID(), new BlockPos(70, 64, 0), "Placed");
         assertFalse(placed.wouldOverlapWith(existing));
     }
