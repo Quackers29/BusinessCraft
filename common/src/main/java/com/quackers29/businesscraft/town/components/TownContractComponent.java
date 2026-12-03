@@ -498,26 +498,6 @@ public class TownContractComponent implements TownComponent {
 
     public long getInTransitResourceCount(String resourceId) {
         ContractBoard board = board();
-        if (board == null) {
-            return 0;
-        }
-        // Sum up quantities of SellContracts where:
-        // 1. We are the winner (active or delivered-but-not-fully)
-        // 2. !isDelivered (completely) OR deliveredAmount < quantity
-        // Actually simplest is: SellContract where winningTownId == town.id AND
-        // !isDelivered
-        // Logic:
-        // - Auction Closed (We won)
-        // - Courier Assigned (or not yet)
-        // - Delivered = false (Not fully delivered)
-
-        return board.getContracts().stream()
-                .filter(c -> c instanceof SellContract sc &&
-                        town.getId().equals(sc.getWinningTownId()) &&
-                        resourceId.equals(sc.getResourceId()) &&
-                        !sc.isExpired() &&
-                        !sc.isDelivered()) // isDelivered check covers "fully delivered"
-                .mapToLong(c -> ((SellContract) c).getQuantity() - ((SellContract) c).getDeliveredAmount())
-                .sum();
+        return board == null ? 0 : board.getInTransitResourceCount(town.getId(), resourceId);
     }
 }
