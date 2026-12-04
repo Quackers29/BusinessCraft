@@ -80,7 +80,8 @@ test {
 }
 
 processResources {
-    def tokens = [mcVersion: mc_version, forgeVersion: forge_version]
+    // modVersion: a dev run has no jar manifest, so ${file.jarVersion} would read 0.0NONE
+    def tokens = [mcVersion: mc_version, forgeVersion: forge_version, modVersion: project.version.toString()]
     inputs.properties(tokens)
     filesMatching('META-INF/mods.toml') {
         filter(org.apache.tools.ant.filters.ReplaceTokens, tokens: tokens)

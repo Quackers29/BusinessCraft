@@ -5,7 +5,7 @@ issueTrackerURL="https://github.com/Quackers29/BusinessCraft/issues"
 
 [[mods]]
 modId="businesscraft"
-version="${file.jarVersion}"
+version="@modVersion@"
 displayName="BusinessCraft"
 displayURL="https://github.com/Quackers29/BusinessCraft"
 logoFile="assets/businesscraft/icon.png"

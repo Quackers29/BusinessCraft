@@ -34,6 +34,11 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### 0.9.0-alpha32
+
+#### Fixed
+- Forge: a development server (`runServer`, the play showcase) reported BusinessCraft's version as `0.0NONE`, because `mods.toml` read it from the jar manifest. Since the network version check (#112), a client on the real jar was refused with "mismatched mod channel list". The version is now written into `mods.toml` at build time, so dev runs and jars both report `mod_version`.
+
 ### Cleanup
 
 #### Removed
