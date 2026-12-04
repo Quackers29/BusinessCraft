@@ -354,9 +354,10 @@ public class MarketGraphScreen extends Screen {
 
         // --- Item Header (Line 2: Legend + live Global & Town prices) ---
         int legendY = headerY + 18;
-        String currencyShort = shortCurrency(cache.getCurrencyName());
-        String globalLabel = "Global: " + MarketGraphMath.formatPrice(currentGlobal) + currencyShort;
-        String townLabel = "Town: " + MarketGraphMath.formatPrice(currentTown) + currencyShort;
+        String globalLabel = "Global: " + MarketGraphMath.formatPrice(currentGlobal)
+                + currencyUnit(currentGlobal, cache.getCurrencyName());
+        String townLabel = "Town: " + MarketGraphMath.formatPrice(currentTown)
+                + currencyUnit(currentTown, cache.getCurrencyName());
 
         int neededLegendW = 9 + font.width(globalLabel) + 12 + 9 + font.width(townLabel);
         if (neededLegendW > chartAreaW) {
@@ -401,7 +402,7 @@ public class MarketGraphScreen extends Screen {
             maxYLabelW = Math.max(maxYLabelW, font.width(lbl));
         }
 
-        int plotY = legendY + 14;
+        int plotY = legendY + 17;
         int xAxisH = 14;
         int plotH = Math.max(54, chartAreaY + chartAreaH - plotY - xAxisH);
         int yAxisW = maxYLabelW + 6;
@@ -517,11 +518,11 @@ public class MarketGraphScreen extends Screen {
                 tip.add(Component.literal("Time: " + MarketGraphMath.formatRelativeTime(hover.tick(), xMax)));
                 if (hover.hasGlobal()) {
                     tip.add(Component.literal("Global: " + MarketGraphMath.formatPrice(hover.globalPrice())
-                            + " " + cache.getCurrencyName()));
+                            + currencyUnit(hover.globalPrice(), cache.getCurrencyName())));
                 }
                 if (hover.hasTown()) {
                     tip.add(Component.literal("Town: " + MarketGraphMath.formatPrice(hover.townPrice())
-                            + " " + cache.getCurrencyName()));
+                            + currencyUnit(hover.townPrice(), cache.getCurrencyName())));
                 }
                 return tip;
             }
@@ -584,10 +585,11 @@ public class MarketGraphScreen extends Screen {
         float nx = (-dy / len) * halfWidth;
         float ny = (dx / len) * halfWidth;
 
-        consumer.vertex(matrix, x1 + nx, y1 + ny, 0.0f).color(r, g, b, a).endVertex();
+        // Counter-clockwise winding in screen space (Y-down), matching GuiGraphics.fill
         consumer.vertex(matrix, x1 - nx, y1 - ny, 0.0f).color(r, g, b, a).endVertex();
-        consumer.vertex(matrix, x2 - nx, y2 - ny, 0.0f).color(r, g, b, a).endVertex();
+        consumer.vertex(matrix, x1 + nx, y1 + ny, 0.0f).color(r, g, b, a).endVertex();
         consumer.vertex(matrix, x2 + nx, y2 + ny, 0.0f).color(r, g, b, a).endVertex();
+        consumer.vertex(matrix, x2 - nx, y2 - ny, 0.0f).color(r, g, b, a).endVertex();
     }
 
     private static void drawMarker(GuiGraphics graphics, int cx, int cy, int color) {
@@ -595,9 +597,12 @@ public class MarketGraphScreen extends Screen {
         graphics.fill(cx - 2, cy - 2, cx + 3, cy + 3, color);
     }
 
-    private static String shortCurrency(String currencyName) {
+    private static String currencyUnit(float price, String currencyName) {
         if (currencyName == null || currencyName.isBlank()) {
             return "";
+        }
+        if (Math.abs(price - 1.0f) > 1e-4f && !currencyName.endsWith("s") && !currencyName.endsWith("S")) {
+            return " " + currencyName + "s";
         }
         return " " + currencyName;
     }
