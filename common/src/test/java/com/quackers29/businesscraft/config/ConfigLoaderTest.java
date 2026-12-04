@@ -116,7 +116,6 @@ class ConfigLoaderTest {
         assertTrue(TouristConfig.get().notifyOnDeparture);
 
         assertEquals(100, EconomyConfig.get().metersPerEmerald);
-        assertEquals("minecraft:emerald", EconomyConfig.get().currencyItem);
 
         assertTrue(EconomyConfig.get().milestonesEnabled);
         // NOTE: when the very first class load hits the null-platform NPE path (caught),
@@ -187,7 +186,6 @@ class ConfigLoaderTest {
 
             [economy]
             metersPerEmerald = 125
-            currencyItem = "minecraft:diamond"
 
             [milestones]
             enabled = false
@@ -219,7 +217,6 @@ class ConfigLoaderTest {
         assertFalse(TouristConfig.get().expiryEnabled);
 
         assertEquals(125, EconomyConfig.get().metersPerEmerald);
-        assertEquals("minecraft:diamond", EconomyConfig.get().currencyItem);
 
         assertFalse(EconomyConfig.get().milestonesEnabled);
 

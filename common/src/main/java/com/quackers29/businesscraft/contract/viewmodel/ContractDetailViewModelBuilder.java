@@ -1,12 +1,16 @@
 package com.quackers29.businesscraft.contract.viewmodel;
 
+import com.quackers29.businesscraft.mc.Currency;
+import com.mojang.authlib.GameProfile;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.util.BCTimeUtils;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.text.DecimalFormat;
 import java.util.*;
+import java.util.function.Function;
 
 public class ContractDetailViewModelBuilder {
 
@@ -19,13 +23,13 @@ public class ContractDetailViewModelBuilder {
         }
 
         if (contract instanceof SellContract sc) {
-            return buildSellContractDetail(sc, serverTime);
+            return buildSellContractDetail(sc, player, serverTime);
         }
 
         return buildGenericDetail(contract, serverTime);
     }
 
-    private static ContractDetailViewModel buildSellContractDetail(SellContract sc, long serverTime) {
+    private static ContractDetailViewModel buildSellContractDetail(SellContract sc, ServerPlayer viewer, long serverTime) {
 
         UUID contractId = sc.getId();
         String resourceId = sc.getResourceId();
@@ -39,12 +43,12 @@ public class ContractDetailViewModelBuilder {
 
         float highestBid = sc.getHighestBid();
         String highestBidDisplay = highestBid > 0
-                ? PRICE_FORMAT.get().format(highestBid) + " emeralds"
+                ? Currency.amount(PRICE_FORMAT.get().format(highestBid), highestBid)
                 : "No bids";
 
         String statusDisplay = calculateStatus(sc);
 
-        String priceDisplay = PRICE_FORMAT.get().format(sc.getPricePerUnit()) + " emeralds/unit";
+        String priceDisplay = Currency.perUnit(PRICE_FORMAT.get().format(sc.getPricePerUnit()));
 
         String deliveryProgressDisplay = null;
         if (sc.isAuctionClosed() && !sc.isDelivered()) {
@@ -58,8 +62,7 @@ public class ContractDetailViewModelBuilder {
             if (sc.isSnailMail()) {
                 courierName = "Snail Mail";
             } else {
-                // TODO: Look up player name from UUID
-                courierName = "Courier (ID: " + sc.getCourierId().toString().substring(0, 8) + ")";
+                courierName = resolveCourierName(sc.getCourierId(), playerNameLookup(viewer));
             }
         }
 
@@ -69,10 +72,10 @@ public class ContractDetailViewModelBuilder {
         
         String destinationTownName = sc.isAuctionClosed() ? winningBidderName : null;
         
-        String courierRewardDisplay = PRICE_FORMAT.get().format(sc.getCourierReward()) + " ◎";
+        String courierRewardDisplay = Currency.amount(PRICE_FORMAT.get().format(sc.getCourierReward()), sc.getCourierReward());
         
         String acceptedBidDisplay = sc.getAcceptedBid() > 0 
-                ? PRICE_FORMAT.get().format(sc.getAcceptedBid()) + " ◎" 
+                ? Currency.amount(PRICE_FORMAT.get().format(sc.getAcceptedBid()), sc.getAcceptedBid())
                 : null;
 
         boolean canBid = calculateCanBid(sc, serverTime);
@@ -125,7 +128,7 @@ public class ContractDetailViewModelBuilder {
             UUID bidderId = entry.getKey();
             float amount = entry.getValue();
             String bidderName = sc.getBidderName(bidderId);
-            String amountDisplay = PRICE_FORMAT.get().format(amount) + " emeralds";
+            String amountDisplay = Currency.amount(PRICE_FORMAT.get().format(amount), amount);
             boolean isHighest = Math.abs(amount - highestBid) < 0.001f;
 
             result.add(new ContractDetailViewModel.BidDisplayInfo(bidderName, amountDisplay, isHighest));
@@ -192,10 +195,11 @@ public class ContractDetailViewModelBuilder {
         StringBuilder sb = new StringBuilder();
         sb.append(sc.getIssuerTownName()).append(" selling ");
         sb.append(sc.getQuantity()).append(" ").append(sc.getResourceId());
-        sb.append("\nPrice per unit: ").append(PRICE_FORMAT.get().format(sc.getPricePerUnit())).append(" emeralds");
-        sb.append("\nTotal value: ").append(PRICE_FORMAT.get().format(sc.getPricePerUnit() * sc.getQuantity())).append(" emeralds");
+        sb.append("\nPrice per unit: ").append(Currency.perUnit(PRICE_FORMAT.get().format(sc.getPricePerUnit())));
+        double total = sc.getPricePerUnit() * sc.getQuantity();
+        sb.append("\nTotal value: ").append(Currency.amount(PRICE_FORMAT.get().format(total), total));
         if (sc.getHighestBid() > 0) {
-            sb.append("\nHighest bid: ").append(PRICE_FORMAT.get().format(sc.getHighestBid())).append(" emeralds");
+            sb.append("\nHighest bid: ").append(Currency.amount(PRICE_FORMAT.get().format(sc.getHighestBid()), sc.getHighestBid()));
         }
         return sb.toString();
     }
@@ -211,5 +215,39 @@ public class ContractDetailViewModelBuilder {
         if (sc.isCourierAssigned()) return false;
         if (sc.isDelivered()) return false;
         return true;
+    }
+
+    private static Function<UUID, String> playerNameLookup(ServerPlayer viewer) {
+        if (viewer == null || viewer.getServer() == null) {
+            return null;
+        }
+        MinecraftServer server = viewer.getServer();
+        return id -> {
+            if (id == null) {
+                return null;
+            }
+            ServerPlayer online = server.getPlayerList() == null ? null : server.getPlayerList().getPlayer(id);
+            if (online != null) {
+                return online.getGameProfile().getName();
+            }
+            if (server.getProfileCache() != null) {
+                return server.getProfileCache().get(id).map(GameProfile::getName).orElse(null);
+            }
+            return null;
+        };
+    }
+
+    /** Resolves a courier UUID to a player username, falling back to a short UUID prefix if unavailable. */
+    static String resolveCourierName(UUID courierId, Function<UUID, String> nameLookup) {
+        if (courierId == null) {
+            return "Unknown Courier";
+        }
+        if (nameLookup != null) {
+            String resolved = nameLookup.apply(courierId);
+            if (resolved != null && !resolved.isBlank()) {
+                return resolved;
+            }
+        }
+        return "Courier (ID: " + courierId.toString().substring(0, 8) + ")";
     }
 }

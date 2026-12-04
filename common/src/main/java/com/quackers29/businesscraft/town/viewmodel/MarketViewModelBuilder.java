@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.debug.DebugConfig;
@@ -136,21 +137,13 @@ public class MarketViewModelBuilder {
 
     /**
      * Formats a price value as a display string.
-     * Examples: "12.5 emeralds", "1.0 emerald", "0.5 emeralds"
-     *
-     * Note: Currently hardcoded to "emeralds" - could be made configurable
-     * to support different currencies in the future.
+     * Examples: "12.5 Emeralds", "1.0 Emerald", "0.5 Emeralds" (named after {@link Currency}).
      */
     private static String formatPriceDisplay(float price) {
         // Format to 1 decimal place
         String formattedPrice = String.format("%.1f", price);
 
-        // Singular vs plural
-        if (price == 1.0f) {
-            return formattedPrice + " emerald";
-        } else {
-            return formattedPrice + " emeralds";
-        }
+        return Currency.amount(formattedPrice, price);
     }
 
     /**

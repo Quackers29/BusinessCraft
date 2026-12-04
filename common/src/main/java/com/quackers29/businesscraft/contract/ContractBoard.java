@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.data.ContractSavedData;
@@ -361,10 +362,9 @@ public class ContractBoard {
                     } else {
                         int rewardAmount = (int) sc.getCourierReward();
                         if (rewardAmount > 0) {
-                            net.minecraft.world.item.ItemStack emeralds = com.quackers29.businesscraft.mc.McIds
-                                    .emeralds(rewardAmount);
+                            net.minecraft.world.item.ItemStack payment = Currency.stack(rewardAmount);
                             List<net.minecraft.world.item.ItemStack> rewards = new ArrayList<>();
-                            rewards.add(emeralds);
+                            rewards.add(payment);
 
                             com.quackers29.businesscraft.town.data.RewardSource source = com.quackers29.businesscraft.town.data.RewardSource.COURIER_DELIVERY;
                             UUID rewardId = destTown.getPaymentBoard().addReward(source, rewards,
@@ -377,7 +377,7 @@ public class ContractBoard {
                                 // The courier fee leaves the winner's escrow exactly as it was locked.
                                 int escrowed = Math.min(rewardAmount, sc.getEscrowedCourierCost());
                                 if (escrowed > 0) {
-                                    destTown.removeEscrowResource(TownStockService.emeraldId(), escrowed);
+                                    destTown.removeEscrowResource(Currency.ledgerId(), escrowed);
                                     sc.setEscrowedCourierCost(sc.getEscrowedCourierCost() - escrowed);
                                 }
                                 destTown.markDirty();
@@ -538,8 +538,8 @@ public class ContractBoard {
                             int courierCost = winnerEscrow == null ? 0 : winnerEscrow.courierCost();
 
                             if (bidEscrowed > 0) {
-                                sellerTown.addResource(TownStockService.emeraldId(), bidEscrowed);
-                                winnerTown.removeEscrowResource(TownStockService.emeraldId(), bidEscrowed);
+                                sellerTown.addResource(Currency.ledgerId(), bidEscrowed);
+                                winnerTown.removeEscrowResource(Currency.ledgerId(), bidEscrowed);
                             }
 
                             sellerTown.removeEscrowResource(sc.getResourceId(), sc.getQuantity());
@@ -624,8 +624,8 @@ public class ContractBoard {
         if (town == null || amount <= 0) {
             return;
         }
-        town.removeEscrowResource(TownStockService.emeraldId(), amount);
-        town.addResource(TownStockService.emeraldId(), amount);
+        town.removeEscrowResource(Currency.ledgerId(), amount);
+        town.addResource(Currency.ledgerId(), amount);
     }
 
     /** Takes the courier fee out of the winner's escrow for good. */
@@ -633,7 +633,7 @@ public class ContractBoard {
         int escrowed = sc.getEscrowedCourierCost();
         com.quackers29.businesscraft.town.Town winner = town(sc.getWinningTownId());
         if (escrowed > 0 && winner != null) {
-            winner.removeEscrowResource(TownStockService.emeraldId(), escrowed);
+            winner.removeEscrowResource(Currency.ledgerId(), escrowed);
             sc.setEscrowedCourierCost(0);
             sc.setCourierReward(0);
         }
@@ -756,7 +756,7 @@ public class ContractBoard {
                 SellContract.BidEscrow newEscrow = new SellContract.BidEscrow((int) roundedAmount, courierCost);
                 long deltaRequired = newEscrow.total() - (existingEscrow == null ? 0L : existingEscrow.total());
 
-                long availableEmeralds = bidderTown.getResourceCount(TownStockService.emeraldId());
+                long availableEmeralds = bidderTown.getResourceCount(Currency.ledgerId());
                 if (availableEmeralds < deltaRequired) {
                     LOGGER.warn("Town {} cannot afford a bid of {} on contract {} ({} emeralds available, {} needed)",
                             bidderTown.getName(), roundedAmount, contractId, availableEmeralds, deltaRequired);
@@ -766,8 +766,8 @@ public class ContractBoard {
                 contract.addBid(bidder, bidderTown.getName(), roundedAmount);
                 sc.setBidEscrow(bidder, newEscrow);
 
-                bidderTown.addResource(TownStockService.emeraldId(), -deltaRequired);
-                bidderTown.addEscrowResource(TownStockService.emeraldId(), deltaRequired);
+                bidderTown.addResource(Currency.ledgerId(), -deltaRequired);
+                bidderTown.addEscrowResource(Currency.ledgerId(), deltaRequired);
 
                 // The previous leader is refunded exactly what it escrowed, but only if it was actually outbid.
                 if (previousHighestBidder != null && !previousHighestBidder.equals(contract.getHighestBidder())) {

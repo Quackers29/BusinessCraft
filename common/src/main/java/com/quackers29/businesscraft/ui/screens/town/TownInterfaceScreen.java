@@ -86,6 +86,18 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu> {
     }
 
     @Override
+    public void onClose() {
+        // Only show town boundary and platform indicators when actually exiting the town UI,
+        // not when switching to a child screen such as Trade, Storage, Map, or Leaderboard.
+        BlockPos blockPos = this.menu.getBlockPos();
+        if (blockPos != null && this.minecraft != null && this.minecraft.getConnection() != null) {
+            PlatformAccess.getNetworkMessages().sendToServer(new PlayerExitUIPacket(blockPos));
+            DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Player exit UI packet sent");
+        }
+        super.onClose();
+    }
+
+    @Override
     protected void performAdditionalCleanup() {
         try {
             if (tabController != null) {
@@ -93,15 +105,6 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu> {
             }
             if (actions != null) {
                 actions.close();
-            }
-
-            // Send a packet to register the player exit UI to show platform indicators
-            BlockPos blockPos = this.menu.getBlockPos();
-            // The screen is also removed while disconnecting, when nothing can be sent.
-            if (blockPos != null && this.minecraft != null && this.minecraft.getConnection() != null) {
-                // Send a packet to the server to register player exit UI
-                PlatformAccess.getNetworkMessages().sendToServer(new PlayerExitUIPacket(blockPos));
-                DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Player exit UI packet sent");
             }
         } catch (Exception e) {
             LOGGER.warn("Error during additional cleanup", e);

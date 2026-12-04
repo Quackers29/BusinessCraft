@@ -9,12 +9,14 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 
+/** {@code /bc cleartowns}: removes every town in every dimension. Admin only. */
 public class ClearTownsCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("cleartowns")
-            .requires(source -> source.hasPermission(ServerPacketGuards.adminPermissionLevel()))
-            .executes(ClearTownsCommand::execute));
+        dispatcher.register(Commands.literal("bc")
+            .then(Commands.literal("cleartowns")
+                .requires(source -> source.hasPermission(ServerPacketGuards.adminPermissionLevel()))
+                .executes(ClearTownsCommand::execute)));
     }
 
     private static int execute(CommandContext<CommandSourceStack> context) {

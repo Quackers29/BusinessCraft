@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.menu.PaymentBoardMenu;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;
@@ -73,6 +74,8 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
 
     // Client-side cached rewards data (synced from server)
     private List<RewardEntry> cachedRewards = new ArrayList<>();
+    /** The server's currency item, once the server has sent it; null means use this side's {@link Currency}. */
+    private net.minecraft.world.item.Item serverCurrency;
 
     // Enhanced color scheme for better visual hierarchy
     private static final int SUCCESS_COLOR = com.quackers29.businesscraft.ui.theme.UiTheme.BUTTON;
@@ -469,7 +472,7 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
                 // Fallback to calculating from emeralds if metadata is corrupted
                 int totalEmeralds = 0;
                 for (ItemStack stack : reward.getRewards()) {
-                    if (stack.getItem() == net.minecraft.world.item.Items.EMERALD) {
+                    if (isCurrency(stack)) {
                         totalEmeralds += stack.getCount();
                     }
                 }
@@ -511,7 +514,7 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
 
         // First, add emeralds if present
         for (ItemStack stack : items) {
-            if (stack.getItem() == net.minecraft.world.item.Items.EMERALD &&
+            if (isCurrency(stack) &&
                     !seenItems.contains(stack.getItem()) && unique.size() < maxItems) {
                 unique.add(stack);
                 seenItems.add(stack.getItem());
@@ -521,7 +524,7 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
 
         // Then add other unique items
         for (ItemStack stack : items) {
-            if (stack.getItem() != net.minecraft.world.item.Items.EMERALD &&
+            if (!isCurrency(stack) &&
                     !seenItems.contains(stack.getItem()) && unique.size() < maxItems) {
                 unique.add(stack);
                 seenItems.add(stack.getItem());
@@ -570,14 +573,14 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
 
         // Line 2: "Fare: [Emeralds paid for travel]"
         if (fareAmount != null && !fareAmount.isEmpty()) {
-            tooltipLines.add(net.minecraft.network.chat.Component.literal("Fare: " + fareAmount + " emeralds")
+            tooltipLines.add(net.minecraft.network.chat.Component.literal("Fare: " + Currency.amount(fareAmount, currencyItem()))
                     .withStyle(ChatFormatting.GREEN));
         }
 
         // Line 3: "Milestone: [Rewards]" (milestone rewards only, no distance)
         List<String> milestoneRewards = new ArrayList<>();
         for (ItemStack stack : reward.getRewards()) {
-            if (stack.getItem() != net.minecraft.world.item.Items.EMERALD) {
+            if (!isCurrency(stack)) {
                 String itemName = stack.getHoverName().getString();
                 if (stack.getCount() > 1) {
                     milestoneRewards.add(stack.getCount() + "x" + itemName);
@@ -803,6 +806,19 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
         this.onClose();
         ScreenNavigationHelper.returnToTownInterface(this.minecraft, this.minecraft.player,
                 this.menu.getTownBlockPos());
+    }
+
+    /** Sets the currency the server pays in, from its Payment Board response. */
+    public void setServerCurrency(String itemId) {
+        this.serverCurrency = Currency.itemOrDefault(itemId);
+    }
+
+    private net.minecraft.world.item.Item currencyItem() {
+        return serverCurrency != null ? serverCurrency : Currency.item();
+    }
+
+    private boolean isCurrency(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.is(currencyItem());
     }
 
     /**

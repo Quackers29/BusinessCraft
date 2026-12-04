@@ -87,8 +87,6 @@
     # Cumulative visitor-blocks to reach town notoriety tiers 2–5
     # (Wayside, then Halt, Station, Destination, Landmark).
     notorietyDistances = [2000, 10000, 40000, 120000]
-    # Currency item for trading (format: modid:item)
-    currencyItem = "minecraft:emerald"
     # Fraction the market price drops when an auction ends without bids (0-1)
     marketFailedAuctionDropRate = 0.05
     # Weight of a trade's price when the market price moves toward it (0-1)

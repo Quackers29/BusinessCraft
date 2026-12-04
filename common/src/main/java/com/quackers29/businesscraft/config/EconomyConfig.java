@@ -30,7 +30,6 @@ public final class EconomyConfig implements ConfigDomain {
     public int payoutReferenceBlocks = 1000;
     public double payoutEmeraldsPerTouristAtReference = 10.0;
     public int[] notorietyDistances = JourneyProgress.DEFAULT_TOWN_TIERS.clone();
-    public String currencyItem = "minecraft:emerald";
     public double marketFailedAuctionDropRate = 0.05;
     public double marketPriceLearningRate = 0.1;
     public boolean milestonesEnabled = true;
@@ -50,7 +49,6 @@ public final class EconomyConfig implements ConfigDomain {
         payoutReferenceBlocks = in.integer("economy.payoutReferenceBlocks", payoutReferenceBlocks);
         payoutEmeraldsPerTouristAtReference = in.decimal("economy.payoutEmeraldsPerTouristAtReference", payoutEmeraldsPerTouristAtReference);
         notorietyDistances = in.risingInts("economy.notorietyDistances", notorietyDistances);
-        currencyItem = in.string("economy.currencyItem", currencyItem);
         marketFailedAuctionDropRate = in.share("economy.marketFailedAuctionDropRate", marketFailedAuctionDropRate);
         marketPriceLearningRate = in.share("economy.marketPriceLearningRate", marketPriceLearningRate);
         milestonesEnabled = in.bool("milestones.enabled", milestonesEnabled);
@@ -76,8 +74,6 @@ public final class EconomyConfig implements ConfigDomain {
                 " Emeralds per tourist at payoutReferenceBlocks for non-linear curves (ignored when exponent = 1.0)");
         out.set("economy.notorietyDistances", Arrays.stream(notorietyDistances).boxed().toList(),
                 " Cumulative visitor-blocks to reach town notoriety tiers 2, 3, ... (Wayside below the first number, then Halt, Station, Destination, Landmark). Default 2000/10000/40000/120000.");
-        out.set("economy.currencyItem", currencyItem,
-                " Currency item for trading (format: modid:item)");
         out.set("economy.marketFailedAuctionDropRate", marketFailedAuctionDropRate,
                 " Fraction the market price drops when an auction ends without bids (0-1).");
         out.set("economy.marketPriceLearningRate", marketPriceLearningRate,

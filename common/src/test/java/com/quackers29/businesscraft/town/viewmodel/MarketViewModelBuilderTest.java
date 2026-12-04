@@ -71,7 +71,7 @@ class MarketViewModelBuilderTest {
 
         MarketViewModel.MarketPriceInfo oak = vm.getPriceInfo(McIds.id(Items.OAK_LOG));
         assertEquals(1.0f, oak.getPriceValue());
-        assertEquals("1.0 emerald", oak.getPriceDisplay());
+        assertEquals("1.0 Emerald", oak.getPriceDisplay());
         assertFalse(oak.hasKnownPrice());
         assertEquals("Inactive", vm.getMarketStatus());
         assertEquals(0, vm.getTotalPricedItems());

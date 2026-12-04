@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.showcase;
 
+import com.quackers29.businesscraft.mc.Currency;
 import com.google.gson.GsonBuilder;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.PlatformInterfaceBlock;
@@ -398,7 +399,7 @@ public final class ShowcasePlayServer {
             // One finished trade, so the list shows history: Rivertown wins Oakvale's emeralds.
             Town seller = towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.OAKVALE));
             Town buyer = towns.getTown(TOWN_IDS.get(ShowcasePlayLayout.RIVERTOWN));
-            String money = TownStockService.emeraldId();
+            String money = Currency.ledgerId();
             seller.addResource(money, 4);
             SellContract sold = new SellContract(seller.getId(), seller.getName(), 60_000L, money, 2, 1.0f);
             board.addContract(sold);
