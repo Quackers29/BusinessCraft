@@ -4,7 +4,6 @@ import com.quackers29.businesscraft.mc.McIds;
 import java.util.ArrayList;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.api.RegistryHelper;
-import com.quackers29.businesscraft.client.TownDebugOverlay;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModel;
 import com.quackers29.businesscraft.network.packets.MarketViewModelSyncPacket;
@@ -13,8 +12,6 @@ import com.quackers29.businesscraft.network.packets.ResourceViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.TownInterfaceViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.TradingViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.UpgradeViewModelSyncPacket;
-import com.quackers29.businesscraft.network.packets.debug.RequestTownDataPacket;
-import com.quackers29.businesscraft.network.packets.debug.TownDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.platform.ClearPlatformLearnedRoutesPacket;
 import com.quackers29.businesscraft.network.packets.platform.RefreshPlatformsPacket;
 import com.quackers29.businesscraft.network.packets.platform.ResetPlatformPathPacket;
@@ -145,7 +142,7 @@ class PacketCodecRoundTripTest {
 
     @Test
     void allPacketIdsAndTypesAreUniqueAndLookupMatches() {
-        assertEquals(50, CommonPackets.ALL.size(), "Expected all 50 concrete packets in CommonPackets.ALL");
+        assertEquals(48, CommonPackets.ALL.size(), "Expected all 48 concrete packets in CommonPackets.ALL");
         Set<ResourceLocation> ids = new HashSet<>();
         Set<Class<?>> types = new HashSet<>();
 
@@ -269,11 +266,6 @@ class PacketCodecRoundTripTest {
         hugeBuf.writeZero(8);
         assertThrows(IllegalArgumentException.class, () -> BufferSlotStorageResponsePacket.decode(hugeBuf));
         hugeBuf.release();
-
-        FriendlyByteBuf hugeDebugBuf = new FriendlyByteBuf(Unpooled.buffer());
-        hugeDebugBuf.writeInt(Integer.MAX_VALUE);
-        assertThrows(IllegalArgumentException.class, () -> TownDataResponsePacket.decode(hugeDebugBuf));
-        hugeDebugBuf.release();
     }
 
     @Test
@@ -420,10 +412,6 @@ class PacketCodecRoundTripTest {
                     assertTrue(ItemStack.isSameItemSameTags(a.getItemStack(), b.getItemStack()));
                     assertEquals(a.getItemStack().getCount(), b.getItemStack().getCount());
                 });
-
-        addSample(m, RequestTownDataPacket.class,
-                RequestTownDataPacket::new,
-                (a, b) -> assertNotNull(b));
 
         addSample(m, OpenPaymentBoardPacket.class,
                 () -> new OpenPaymentBoardPacket(POS_A),
@@ -621,24 +609,6 @@ class PacketCodecRoundTripTest {
                             assertEquals(sa.getCount(), sb.getCount());
                         }
                     }
-                });
-
-        addSample(m, TownDataResponsePacket.class,
-                () -> new TownDataResponsePacket(List.of(
-                        new TownDebugOverlay.TownDebugData(
-                                UUID_A.toString(), "Oakville", "12, 65, -44", 10,
-                                true, true, 33))),
-                (a, b) -> {
-                    assertEquals(1, b.getTownData().size());
-                    var da = a.getTownData().get(0);
-                    var db = b.getTownData().get(0);
-                    assertEquals(da.id, db.id);
-                    assertEquals(da.name, db.name);
-                    assertEquals(da.position, db.position);
-                    assertEquals(da.population, db.population);
-                    assertEquals(da.touristSpawningEnabled, db.touristSpawningEnabled);
-                    assertEquals(da.canSpawnTourists, db.canSpawnTourists);
-                    assertEquals(da.totalVisitors, db.totalVisitors);
                 });
 
         addSample(m, ResourceViewModelSyncPacket.class,
