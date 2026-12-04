@@ -157,7 +157,7 @@ public final class MarketGraphSessionManager {
                     player);
 
             if (initialResource != null) {
-                sendFullSeries(player, townPos, town, initialResource, currentTick);
+                sendFullSeries(player, townPos, town, townManager, initialResource, currentTick);
             }
             return;
         }
@@ -172,7 +172,7 @@ public final class MarketGraphSessionManager {
                 return;
             }
             SESSIONS.put(playerId, new ViewerSession(townPos, town.getId(), resourceId));
-            sendFullSeries(player, townPos, town, resourceId, currentTick);
+            sendFullSeries(player, townPos, town, townManager, resourceId, currentTick);
         }
     }
 
@@ -225,16 +225,18 @@ public final class MarketGraphSessionManager {
 
             float currentGlobal = safePrice(MarketHistoryService.globalPrice(resourceId));
             float currentTown = safePrice(MarketHistoryService.townPrice(town, resourceId));
+            List<MarketGraphSeriesPacket.OtherTownSeries> otherTowns = collectOtherTowns(
+                    townManager, town.getId(), resourceId, true);
 
             PlatformAccess.getNetworkMessages().sendToPlayer(
                     new MarketGraphSeriesPacket(session.townPos(), resourceId, sampleTick, true,
-                            currentGlobal, currentTown, gTicks, gPrices, tTicks, tPrices),
+                            currentGlobal, currentTown, gTicks, gPrices, tTicks, tPrices, otherTowns),
                     player);
         }
     }
 
     private static void sendFullSeries(ServerPlayer player, BlockPos townPos, Town town,
-            String resourceId, long currentTick) {
+            TownManager townManager, String resourceId, long currentTick) {
         GlobalMarket.SeriesSnapshot globalSeries = GlobalMarket.get().historyOf(resourceId);
         PriceHistoryBuffer townBuf = MarketPriceHistory.get().getTownSeries(town.getId(), resourceId);
 
@@ -245,11 +247,57 @@ public final class MarketGraphSessionManager {
 
         float currentGlobal = safePrice(MarketHistoryService.globalPrice(resourceId));
         float currentTown = safePrice(MarketHistoryService.townPrice(town, resourceId));
+        List<MarketGraphSeriesPacket.OtherTownSeries> otherTowns = collectOtherTowns(
+                townManager, town.getId(), resourceId, false);
 
         PlatformAccess.getNetworkMessages().sendToPlayer(
                 new MarketGraphSeriesPacket(townPos, resourceId, currentTick, false,
-                        currentGlobal, currentTown, gTicks, gPrices, tTicks, tPrices),
+                        currentGlobal, currentTown, gTicks, gPrices, tTicks, tPrices, otherTowns),
                 player);
+    }
+
+    private static List<MarketGraphSeriesPacket.OtherTownSeries> collectOtherTowns(
+            TownManager townManager, UUID currentTownId, String resourceId, boolean latestOnly) {
+        if (townManager == null) {
+            return List.of();
+        }
+        List<Town> others = new ArrayList<>();
+        for (Town candidate : townManager.getAllTowns().values()) {
+            if (candidate != null && candidate.getId() != null && !candidate.getId().equals(currentTownId)) {
+                others.add(candidate);
+            }
+        }
+        if (others.isEmpty()) {
+            return List.of();
+        }
+        others.sort(Comparator
+                .comparing((Town t) -> t.getName() != null ? t.getName() : "", String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(Town::getId));
+
+        MarketPriceHistory history = MarketPriceHistory.get();
+        int limit = Math.min(others.size(), MarketGraphSeriesPacket.MAX_OTHER_TOWNS);
+        List<MarketGraphSeriesPacket.OtherTownSeries> result = new ArrayList<>(limit);
+        for (int i = 0; i < limit; i++) {
+            Town other = others.get(i);
+            PriceHistoryBuffer buf = history.getTownSeries(other.getId(), resourceId);
+            long[] ticks;
+            float[] prices;
+            if (buf == null) {
+                ticks = new long[0];
+                prices = new float[0];
+            } else if (latestOnly) {
+                PriceHistoryBuffer.Sample latest = buf.latest();
+                ticks = latest != null ? new long[] { latest.tick() } : new long[0];
+                prices = latest != null ? new float[] { latest.price() } : new float[0];
+            } else {
+                ticks = buf.copyTicks();
+                prices = buf.copyPrices();
+            }
+            float curPrice = safePrice(MarketHistoryService.townPrice(other, resourceId));
+            String name = other.getName() != null ? other.getName() : "";
+            result.add(new MarketGraphSeriesPacket.OtherTownSeries(other.getId(), name, curPrice, ticks, prices));
+        }
+        return result;
     }
 
     private static List<MarketGraphCatalogPacket.ItemSummary> buildCatalogItems(Town town) {

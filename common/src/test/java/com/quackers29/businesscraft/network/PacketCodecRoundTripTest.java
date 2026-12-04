@@ -877,7 +877,11 @@ class PacketCodecRoundTripTest {
                         new long[] { 46000L, 47000L, 48000L },
                         new float[] { 0.25f, 0.26f, 0.27f },
                         new long[] { 47000L, 48000L },
-                        new float[] { 0.29f, 0.30f }),
+                        new float[] { 0.29f, 0.30f },
+                        List.of(new MarketGraphSeriesPacket.OtherTownSeries(
+                                UUID_B, "Pinehaven", 0.24f,
+                                new long[] { 47000L, 48000L },
+                                new float[] { 0.23f, 0.24f }))),
                 (a, b) -> {
                     assertEquals(a.getTownPos(), b.getTownPos());
                     assertEquals(a.getResourceId(), b.getResourceId());
@@ -889,6 +893,16 @@ class PacketCodecRoundTripTest {
                     assertArrayEquals(a.getGlobalPrices(), b.getGlobalPrices(), 0.0f);
                     assertArrayEquals(a.getTownTicks(), b.getTownTicks());
                     assertArrayEquals(a.getTownPrices(), b.getTownPrices(), 0.0f);
+                    assertEquals(a.getOtherTowns().size(), b.getOtherTowns().size());
+                    for (int i = 0; i < a.getOtherTowns().size(); i++) {
+                        MarketGraphSeriesPacket.OtherTownSeries oa = a.getOtherTowns().get(i);
+                        MarketGraphSeriesPacket.OtherTownSeries ob = b.getOtherTowns().get(i);
+                        assertEquals(oa.townId(), ob.townId());
+                        assertEquals(oa.townName(), ob.townName());
+                        assertEquals(oa.currentPrice(), ob.currentPrice(), 0.0f);
+                        assertArrayEquals(oa.ticks(), ob.ticks());
+                        assertArrayEquals(oa.prices(), ob.prices(), 0.0f);
+                    }
                 });
 
         return m;

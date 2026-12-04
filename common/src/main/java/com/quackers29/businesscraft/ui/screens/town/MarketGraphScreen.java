@@ -44,6 +44,9 @@ public class MarketGraphScreen extends Screen {
     private static final int RANGE_BUTTON_HEIGHT = UiTheme.BUTTON_HEIGHT_COMPACT;
     private static final int RANGE_BUTTON_GAP = 3;
     private static final float LINE_THICKNESS = 1.6f;
+    private static final float OTHER_TOWN_LINE_THICKNESS = 1.2f;
+    private static final int MAX_TOOLTIP_OTHER_TOWNS = 10;
+    private static final String OTHER_TOWNS_LABEL = "Other Towns";
 
     private record RectButton(int x, int y, int width, int height) {
         boolean contains(double mouseX, double mouseY) {
@@ -51,10 +54,14 @@ public class MarketGraphScreen extends Screen {
         }
     }
 
+    private record RenderedOtherTown(String townName, int color, ClippedSeries series) {
+    }
+
     private final Screen parentScreen;
     private final BlockPos townPos;
 
     private TimeRange selectedRange = TimeRange.DAY_7;
+    private boolean showOtherTowns;
     private String selectedResourceId;
     private boolean sessionOpened;
     private boolean sessionClosed;
@@ -80,6 +87,7 @@ public class MarketGraphScreen extends Screen {
     private int chartAreaH;
 
     private RectButton backButton;
+    private RectButton otherTownsButton;
     private final RectButton[] rangeButtons = new RectButton[TimeRange.values().length];
     private final Map<String, ItemStack> iconCache = new HashMap<>();
 
@@ -122,6 +130,10 @@ public class MarketGraphScreen extends Screen {
             rangeButtons[i] = new RectButton(btnX, rangeY, btnW, RANGE_BUTTON_HEIGHT);
             rightEdge = btnX - RANGE_BUTTON_GAP;
         }
+
+        int otherW = Math.max(54, font.width(OTHER_TOWNS_LABEL) + 10);
+        int otherX = rangeButtons[0].x() - UiTheme.SPACE_2 - otherW;
+        otherTownsButton = new RectButton(otherX, rangeY, otherW, RANGE_BUTTON_HEIGHT);
 
         int bodyTop = panelTop + HEADER_HEIGHT + 1;
         int bodyH = panelHeight - HEADER_HEIGHT - 2;
@@ -169,6 +181,11 @@ public class MarketGraphScreen extends Screen {
 
         if (hoverTooltip != null && !hoverTooltip.isEmpty()) {
             graphics.renderComponentTooltip(font, hoverTooltip, mouseX, mouseY);
+        } else if (otherTownsButton.contains(mouseX, mouseY)) {
+            boolean hasOthers = hasOtherTowns(cache);
+            String tip = !hasOthers ? "No other towns"
+                    : (showOtherTowns ? "Hide other towns" : "Show other towns");
+            graphics.renderTooltip(font, Component.literal(tip), mouseX, mouseY);
         } else if (backButton.contains(mouseX, mouseY)) {
             graphics.renderTooltip(font, Component.literal("Back to Trade"), mouseX, mouseY);
         }
@@ -177,10 +194,37 @@ public class MarketGraphScreen extends Screen {
     private void renderHeader(GuiGraphics graphics, ClientMarketGraphCache cache, int mouseX, int mouseY) {
         String townName = cache.hasCatalogFor(townPos) ? cache.getTownName() : "";
         String heading = townName.isEmpty() ? "Market" : "Market - " + townName;
-        int leftLimit = rangeButtons[0].x() - UiTheme.SPACE_2;
+        int leftLimit = otherTownsButton.x() - UiTheme.SPACE_2;
         int maxTitleW = Math.max(40, leftLimit - (panelLeft + UiTheme.SPACE_2));
         graphics.drawString(font, UiTextWrap.ellipsize(heading, maxTitleW, font::width),
                 panelLeft + UiTheme.SPACE_2, panelTop + 8, UiTheme.GOLD, false);
+
+        boolean hasOthers = hasOtherTowns(cache);
+        boolean otherHovered = otherTownsButton.contains(mouseX, mouseY);
+        int otherFill;
+        int otherFrame;
+        int otherFg;
+        if (!hasOthers) {
+            otherFill = UiTheme.BUTTON_DISABLED;
+            otherFrame = UiTheme.LINE;
+            otherFg = UiTheme.BUTTON_DISABLED_TEXT;
+        } else if (showOtherTowns) {
+            otherFill = otherHovered ? UiTheme.ON_BG_HOVER : UiTheme.ON_BG;
+            otherFrame = UiTheme.BORDER;
+            otherFg = UiTheme.ON_FG;
+        } else {
+            otherFill = otherHovered ? UiTheme.BUTTON_HOVER : UiTheme.BUTTON;
+            otherFrame = UiTheme.LINE;
+            otherFg = UiTheme.TEXT;
+        }
+        graphics.fill(otherTownsButton.x(), otherTownsButton.y(),
+                otherTownsButton.x() + otherTownsButton.width(),
+                otherTownsButton.y() + otherTownsButton.height(), otherFill);
+        graphics.renderOutline(otherTownsButton.x(), otherTownsButton.y(),
+                otherTownsButton.width(), otherTownsButton.height(), otherFrame);
+        graphics.drawString(font, OTHER_TOWNS_LABEL,
+                otherTownsButton.x() + (otherTownsButton.width() - font.width(OTHER_TOWNS_LABEL)) / 2,
+                otherTownsButton.y() + (otherTownsButton.height() - 8) / 2, otherFg, false);
 
         TimeRange[] ranges = TimeRange.values();
         for (int i = 0; i < ranges.length; i++) {
@@ -311,6 +355,7 @@ public class MarketGraphScreen extends Screen {
         float[] rawGlobalPrices = series != null ? series.globalPrices() : new float[0];
         long[] rawTownTicks = series != null ? series.townTicks() : new long[0];
         float[] rawTownPrices = series != null ? series.townPrices() : new float[0];
+        List<ClientMarketGraphCache.OtherTownSnapshot> rawOthers = series != null ? series.otherTowns() : List.of();
 
         // Anchor latest tick at the newest sample or current server tick
         long latestSampleTick = nowTick;
@@ -320,9 +365,28 @@ public class MarketGraphScreen extends Screen {
         if (rawTownTicks.length > 0) {
             latestSampleTick = Math.max(latestSampleTick, rawTownTicks[rawTownTicks.length - 1]);
         }
+        if (showOtherTowns) {
+            for (ClientMarketGraphCache.OtherTownSnapshot other : rawOthers) {
+                long[] ot = other.ticks();
+                if (ot.length > 0) {
+                    latestSampleTick = Math.max(latestSampleTick, ot[ot.length - 1]);
+                }
+            }
+        }
 
         ClippedSeries global = MarketGraphMath.clipWindow(rawGlobalTicks, rawGlobalPrices, latestSampleTick, selectedRange);
         ClippedSeries town = MarketGraphMath.clipWindow(rawTownTicks, rawTownPrices, latestSampleTick, selectedRange);
+        List<RenderedOtherTown> visibleOthers = new ArrayList<>();
+        if (showOtherTowns && !rawOthers.isEmpty()) {
+            for (int i = 0; i < rawOthers.size(); i++) {
+                ClientMarketGraphCache.OtherTownSnapshot other = rawOthers.get(i);
+                ClippedSeries clipped = MarketGraphMath.clipWindow(
+                        other.ticks(), other.prices(), latestSampleTick, selectedRange);
+                int color = UiTheme.graphOtherTownColor(i);
+                String name = other.townName().isEmpty() ? "Town" : other.townName();
+                visibleOthers.add(new RenderedOtherTown(name, color, clipped));
+            }
+        }
 
         float currentGlobal = series != null && series.currentGlobalPrice() > 0.0f
                 ? series.currentGlobalPrice() : selectedItem.currentGlobalPrice();
@@ -377,6 +441,13 @@ public class MarketGraphScreen extends Screen {
         graphics.drawString(font, UiTextWrap.ellipsize(townLabel, remainW, font::width),
                 curX, legendY, UiTheme.GRAPH_TOWN, false);
 
+        int plotY = legendY + 17;
+        if (!visibleOthers.isEmpty()) {
+            int otherLegendY = legendY + 12;
+            renderOtherTownLegend(graphics, visibleOthers, chartAreaX, otherLegendY, chartAreaW);
+            plotY = otherLegendY + 13;
+        }
+
         // --- Compute Y-axis & Plot Box ---
         float dataMin = Float.POSITIVE_INFINITY;
         float dataMax = Float.NEGATIVE_INFINITY;
@@ -388,7 +459,17 @@ public class MarketGraphScreen extends Screen {
             if (p < dataMin) dataMin = p;
             if (p > dataMax) dataMax = p;
         }
-        boolean hasData = !global.isEmpty() || !town.isEmpty();
+        boolean hasOtherData = false;
+        for (RenderedOtherTown other : visibleOthers) {
+            if (!other.series().isEmpty()) {
+                hasOtherData = true;
+                for (float p : other.series().prices()) {
+                    if (p < dataMin) dataMin = p;
+                    if (p > dataMax) dataMax = p;
+                }
+            }
+        }
+        boolean hasData = !global.isEmpty() || !town.isEmpty() || hasOtherData;
         if (!hasData) {
             // Sensible placeholder axis around live prices so the empty frame looks balanced
             float fallback = currentGlobal > 0.0f ? currentGlobal : (currentTown > 0.0f ? currentTown : 1.0f);
@@ -402,7 +483,6 @@ public class MarketGraphScreen extends Screen {
             maxYLabelW = Math.max(maxYLabelW, font.width(lbl));
         }
 
-        int plotY = legendY + 17;
         int xAxisH = 14;
         int plotH = Math.max(54, chartAreaY + chartAreaH - plotY - xAxisH);
         int yAxisW = maxYLabelW + 6;
@@ -443,6 +523,12 @@ public class MarketGraphScreen extends Screen {
             minDataTick = Math.min(minDataTick, town.ticks()[0]);
             maxDataTick = Math.max(maxDataTick, town.ticks()[town.size() - 1]);
         }
+        for (RenderedOtherTown other : visibleOthers) {
+            if (!other.series().isEmpty()) {
+                minDataTick = Math.min(minDataTick, other.series().ticks()[0]);
+                maxDataTick = Math.max(maxDataTick, other.series().ticks()[other.series().size() - 1]);
+            }
+        }
         long xMax = Math.max(maxDataTick, latestSampleTick);
         long xMin = selectedRange == TimeRange.ALL
                 ? minDataTick
@@ -477,32 +563,51 @@ public class MarketGraphScreen extends Screen {
             }
         }
 
-        // Draw series polylines inside scissored plot interior
+        // Draw series polylines inside scissored plot interior (other towns behind Global & current Town)
         int innerPlotX = plotX + 2;
         int innerPlotY = plotY + 2;
         int innerPlotW = Math.max(1, plotW - 4);
         int innerPlotH = Math.max(1, plotH - 4);
 
         graphics.enableScissor(plotX + 1, plotY + 1, plotX + plotW - 1, plotY + plotH - 1);
+        for (RenderedOtherTown other : visibleOthers) {
+            drawSeries(graphics, other.series(), xAxis.minTick(), xAxis.maxTick(), yAxis.min(), yAxis.max(),
+                    innerPlotX, innerPlotY, innerPlotW, innerPlotH, other.color(), OTHER_TOWN_LINE_THICKNESS);
+        }
         drawSeries(graphics, global, xAxis.minTick(), xAxis.maxTick(), yAxis.min(), yAxis.max(),
-                innerPlotX, innerPlotY, innerPlotW, innerPlotH, UiTheme.GRAPH_GLOBAL);
+                innerPlotX, innerPlotY, innerPlotW, innerPlotH, UiTheme.GRAPH_GLOBAL, LINE_THICKNESS);
         drawSeries(graphics, town, xAxis.minTick(), xAxis.maxTick(), yAxis.min(), yAxis.max(),
-                innerPlotX, innerPlotY, innerPlotW, innerPlotH, UiTheme.GRAPH_TOWN);
+                innerPlotX, innerPlotY, innerPlotW, innerPlotH, UiTheme.GRAPH_TOWN, LINE_THICKNESS);
         graphics.disableScissor();
 
-        if (global.size() <= 1 && town.size() <= 1) {
+        int maxSeriesSize = Math.max(global.size(), town.size());
+        for (RenderedOtherTown other : visibleOthers) {
+            maxSeriesSize = Math.max(maxSeriesSize, other.series().size());
+        }
+        if (maxSeriesSize <= 1) {
             String hint = "1 sample recorded";
             graphics.drawString(font, hint, plotX + 5, plotY + plotH - 12, UiTheme.MUTED, false);
         }
 
         // Hover vertical guide + markers + tooltip
         if (mouseX >= plotX && mouseX <= plotX + plotW && mouseY >= plotY && mouseY <= plotY + plotH) {
+            List<ClippedSeries> extraSeries = visibleOthers.isEmpty()
+                    ? List.of()
+                    : visibleOthers.stream().map(RenderedOtherTown::series).toList();
             HoverPoint hover = MarketGraphMath.hoverAt(mouseX, innerPlotX, innerPlotW,
-                    xAxis.minTick(), xAxis.maxTick(), global, town);
+                    xAxis.minTick(), xAxis.maxTick(), global, town, extraSeries);
             if (hover != null) {
                 int gx = Math.max(plotX + 1, Math.min(plotX + plotW - 2, hover.guideX()));
                 graphics.fill(gx, plotY + 1, gx + 1, plotY + plotH - 1, UiTheme.GRAPH_GUIDE);
 
+                for (RenderedOtherTown other : visibleOthers) {
+                    float otherPrice = MarketGraphMath.priceNearTick(other.series(), hover.tick());
+                    if (Float.isFinite(otherPrice)) {
+                        int oy = Math.round(MarketGraphMath.yForPrice(
+                                otherPrice, yAxis.min(), yAxis.max(), innerPlotY, innerPlotH));
+                        drawMarker(graphics, gx, oy, other.color());
+                    }
+                }
                 if (hover.hasGlobal()) {
                     int gy = Math.round(MarketGraphMath.yForPrice(
                             hover.globalPrice(), yAxis.min(), yAxis.max(), innerPlotY, innerPlotH));
@@ -514,15 +619,38 @@ public class MarketGraphScreen extends Screen {
                     drawMarker(graphics, gx, ty, UiTheme.GRAPH_TOWN);
                 }
 
-                List<Component> tip = new ArrayList<>(3);
+                List<Component> tip = new ArrayList<>(3 + Math.min(visibleOthers.size(), MAX_TOOLTIP_OTHER_TOWNS));
                 tip.add(Component.literal("Time: " + MarketGraphMath.formatRelativeTime(hover.tick(), xMax)));
                 if (hover.hasGlobal()) {
                     tip.add(Component.literal("Global: " + MarketGraphMath.formatPrice(hover.globalPrice())
-                            + currencyUnit(hover.globalPrice(), cache.getCurrencyName())));
+                                    + currencyUnit(hover.globalPrice(), cache.getCurrencyName()))
+                            .withStyle(s -> s.withColor(UiTheme.GRAPH_GLOBAL & 0xFFFFFF)));
                 }
                 if (hover.hasTown()) {
                     tip.add(Component.literal("Town: " + MarketGraphMath.formatPrice(hover.townPrice())
-                            + currencyUnit(hover.townPrice(), cache.getCurrencyName())));
+                                    + currencyUnit(hover.townPrice(), cache.getCurrencyName()))
+                            .withStyle(s -> s.withColor(UiTheme.GRAPH_TOWN & 0xFFFFFF)));
+                }
+                int shownOthers = 0;
+                int hiddenOthers = 0;
+                for (RenderedOtherTown other : visibleOthers) {
+                    float otherPrice = MarketGraphMath.priceNearTick(other.series(), hover.tick());
+                    if (!Float.isFinite(otherPrice)) {
+                        continue;
+                    }
+                    if (shownOthers < MAX_TOOLTIP_OTHER_TOWNS) {
+                        int rgb = other.color() & 0xFFFFFF;
+                        tip.add(Component.literal(other.townName() + ": " + MarketGraphMath.formatPrice(otherPrice)
+                                        + currencyUnit(otherPrice, cache.getCurrencyName()))
+                                .withStyle(s -> s.withColor(rgb)));
+                        shownOthers++;
+                    } else {
+                        hiddenOthers++;
+                    }
+                }
+                if (hiddenOthers > 0) {
+                    tip.add(Component.literal("+" + hiddenOthers + " more town" + (hiddenOthers == 1 ? "" : "s"))
+                            .withStyle(s -> s.withColor(UiTheme.MUTED & 0xFFFFFF)));
                 }
                 return tip;
             }
@@ -530,9 +658,43 @@ public class MarketGraphScreen extends Screen {
         return null;
     }
 
+    private void renderOtherTownLegend(GuiGraphics graphics, List<RenderedOtherTown> others,
+            int x, int y, int maxWidth) {
+        int curX = x;
+        int limitX = x + maxWidth;
+        int total = others.size();
+        for (int i = 0; i < total; i++) {
+            RenderedOtherTown other = others.get(i);
+            int remaining = total - i - 1;
+            String overflowLabel = remaining > 0 ? "+" + remaining + " more" : "";
+            int overflowReserve = remaining > 0 ? font.width(overflowLabel) + 8 : 0;
+
+            String name = UiTextWrap.ellipsize(other.townName(), 96, font::width);
+            int itemW = 8 + font.width(name);
+            if (i > 0 && curX + itemW + overflowReserve > limitX) {
+                String more = "+" + (total - i) + " more";
+                graphics.drawString(font, more, curX, y, UiTheme.MUTED, false);
+                return;
+            }
+            int drawMaxW = Math.max(16, limitX - curX - 8 - overflowReserve);
+            String fitted = UiTextWrap.ellipsize(name, drawMaxW, font::width);
+            graphics.fill(curX, y + 1, curX + 5, y + 6, other.color());
+            graphics.drawString(font, fitted, curX + 7, y, other.color(), false);
+            curX += 7 + font.width(fitted) + 8;
+        }
+    }
+
+    private boolean hasOtherTowns(ClientMarketGraphCache cache) {
+        if (selectedResourceId == null || !cache.hasCatalogFor(townPos)) {
+            return false;
+        }
+        ClientMarketGraphCache.SeriesData data = cache.getSeries(selectedResourceId);
+        return data != null && !data.otherTowns().isEmpty();
+    }
+
     private static void drawSeries(GuiGraphics graphics, ClippedSeries series,
             long xMin, long xMax, float yMin, float yMax,
-            int plotX, int plotY, int plotW, int plotH, int color) {
+            int plotX, int plotY, int plotW, int plotH, int color, float thickness) {
         int n = series.size();
         if (n == 0) {
             return;
@@ -550,7 +712,7 @@ public class MarketGraphScreen extends Screen {
         int r = (color >>> 16) & 0xFF;
         int g = (color >>> 8) & 0xFF;
         int b = color & 0xFF;
-        float half = LINE_THICKNESS * 0.5f;
+        float half = thickness * 0.5f;
 
         float prevX = MarketGraphMath.xForTick(series.ticks()[0], xMin, xMax, plotX, plotW);
         float prevY = MarketGraphMath.yForPrice(series.prices()[0], yMin, yMax, plotY, plotH);
@@ -666,6 +828,13 @@ public class MarketGraphScreen extends Screen {
         if (backButton.contains(mouseX, mouseY)) {
             playClickSound();
             onClose();
+            return true;
+        }
+        if (otherTownsButton.contains(mouseX, mouseY)) {
+            if (hasOtherTowns(ClientMarketGraphCache.getInstance())) {
+                showOtherTowns = !showOtherTowns;
+                playClickSound();
+            }
             return true;
         }
         TimeRange[] ranges = TimeRange.values();
@@ -806,5 +975,10 @@ public class MarketGraphScreen extends Screen {
         if (range != null) {
             this.selectedRange = range;
         }
+    }
+
+    /** Toggles display of other towns' series (showcase harness). */
+    public void showcaseSetShowOtherTowns(boolean show) {
+        this.showOtherTowns = show;
     }
 }
