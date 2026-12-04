@@ -6,9 +6,13 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.platform.Platform;
 
+import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownLifecycleHooks;
 import com.quackers29.businesscraft.town.TownManager;
+import com.quackers29.businesscraft.town.data.SlotBasedStorage;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -171,14 +175,37 @@ public class TownInterfaceBlock extends BaseEntityBlock {
                         townInterface.removeItemNoUpdate(0));
                 UUID townId = townInterface.getTownId();
                 if (townId != null) {
+                    TownManager townManager = TownManager.get(serverLevel);
+                    Town town = townManager.getTown(townId);
+                    if (town != null) {
+                        for (ItemStack stack : drainBufferStacks(town.getPaymentBoard().getBufferStorageSlots())) {
+                            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+                        }
+                    }
                     townInterface.releasePlatformsForRemovedTown(serverLevel);
                     // While the town still exists, so its escrow can be settled
                     ContractBoard.get(serverLevel).cancelContractsForTown(townId);
-                    TownManager.get(serverLevel).removeTown(serverLevel, townId);
+                    townManager.removeTown(serverLevel, townId);
                 }
             }
             super.onRemove(state, level, pos, newState, isMoving);
         }
+    }
+
+    /** Drains every non-empty stack from a town's Payment Board buffer so it can be dropped on block removal. */
+    static List<ItemStack> drainBufferStacks(SlotBasedStorage buffer) {
+        List<ItemStack> drained = new ArrayList<>();
+        if (buffer == null) {
+            return drained;
+        }
+        for (int i = 0; i < buffer.getSlotCount(); i++) {
+            ItemStack stack = buffer.getSlot(i);
+            if (!stack.isEmpty()) {
+                drained.add(stack.copy());
+                buffer.clearSlot(i);
+            }
+        }
+        return drained;
     }
 
     /** One burst of the path particles used when a player has just selected a platform or the town. */
