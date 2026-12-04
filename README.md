@@ -56,9 +56,9 @@ The default pace is **very slow** and assumes towns are mostly left alone: a tow
 | Faster or slower towns | `production.speedMultiplier`, `research.speedMultiplier` |
 | Subsystem switches | `production.enabled`, `research.enabled`, `contracts.enabled`, `trading.enabled` |
 | Fares | `economy.metersPerEmerald` (default 100 blocks per emerald per tourist) |
-| Commands (permission level 2) | `/bc validate`, `/bc reload`, `/bc debug dump`, `/cleartowns` |
+| Commands (permission level 2) | `/bc validate`, `/bc reload`, `/bc debug dump`, `/bc cleartowns` |
 
-Config and CSV files reload while the game runs. `/cleartowns` removes town data; use it with care.
+Config and CSV files reload while the game runs. `/bc cleartowns` removes town data; use it with care.
 
 ### Upgrading between beta versions
 

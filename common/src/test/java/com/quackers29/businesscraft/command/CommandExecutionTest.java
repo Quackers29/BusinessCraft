@@ -101,7 +101,7 @@ class CommandExecutionTest {
 
     @Test
     void clearTownsReportsTheTotalAcrossDimensions() throws Exception {
-        assertEquals(1, run("cleartowns", null, BareWorld.server()));
+        assertEquals(1, run("bc cleartowns", null, BareWorld.server()));
         assertEquals(List.of("Cleared 0 towns from all dimensions."), output);
     }
 
