@@ -22,8 +22,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Creates a sell contract from town A, bids from town B via {@link ContractBoard#addBid} (same server logic as
- * {@code BidContractPacket}), walks the contract UI, then time-skips auction and snail-mail delivery.
+ * Creates a sell contract from town A, bids from town B via {@link ContractBoard#addBid},
+ * walks the contract UI, then time-skips auction and snail-mail delivery.
  */
 public final class TradeContractCheck implements ShowcaseTestbedCheck {
     private static final Logger LOGGER = LoggerFactory.getLogger("BusinessCraft/Showcase");
