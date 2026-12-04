@@ -34,6 +34,15 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### 0.9.0-alpha31
+
+#### Fixed
+- Opening the Trade screen no longer shows the town boundary. `PlayerExitUIPacket` is only sent when the Town Centre itself closes, not when a nested screen such as Trade opens.
+
+#### Added
+- The Market Graph can toggle other towns' price series onto the chart, alongside the global index and this town's price.
+
+
 ### Market graph view: global and town price history
 
 #### Added
