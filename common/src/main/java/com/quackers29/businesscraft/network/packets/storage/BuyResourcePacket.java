@@ -99,6 +99,9 @@ public class BuyResourcePacket extends BaseBlockEntityPacket {
             }
             int cost = TradePricing.purchaseCost(TownMarket.quote(town, resourceId, unitValue).purchaseValue(count)
                     * TradeSpread.forPlayer(player.getUUID(), town).playerPays());
+            if (cost >= 0 && !desk.withinBudget(player, cost)) {
+                return;
+            }
             if (cost < 0 || !PlayerItemExchange.tryTake(player, desk.currency(), cost)) {
                 player.sendSystemMessage(Component.literal("You need " + Math.max(cost, 0) + " " + desk.currencyName()
                         + " to buy " + count + " " + itemName + "."));
@@ -115,7 +118,7 @@ public class BuyResourcePacket extends BaseBlockEntityPacket {
             DebugConfig.debug(LOGGER, DebugConfig.TRADE_OPERATIONS, "Player {} bought {} x{} from town {} for {}",
                     player.getName().getString(), itemName, count, town.getName(), cost);
 
-            desk.complete(player);
+            desk.complete(player, cost);
         });
     }
 

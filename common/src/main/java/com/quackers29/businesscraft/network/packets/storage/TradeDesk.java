@@ -2,7 +2,7 @@ package com.quackers29.businesscraft.network.packets.storage;
 
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.EconomyConfig;
-import com.quackers29.businesscraft.data.TradeLimitSavedData;
+import com.quackers29.businesscraft.data.TradeBudgetSavedData;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
@@ -36,8 +36,8 @@ record TradeDesk(TradeMenu menu, TownInterfaceEntity townInterface, TownManager 
     }
 
     /**
-     * The desk for a player trading at {@code pos}: their trade menu is open there, the town is in
-     * reach and they have trades left today. Null otherwise.
+     * The desk for a player trading at {@code pos}: their trade menu is open there and the town is in
+     * reach. Null otherwise.
      */
     static TradeDesk open(ServerPlayer player, BlockPos pos) {
         if (!(player.containerMenu instanceof TradeMenu menu) || !pos.equals(menu.getTownBlockPos())
@@ -54,10 +54,6 @@ record TradeDesk(TradeMenu menu, TownInterfaceEntity townInterface, TownManager 
         if (town == null) {
             LOGGER.warn("No town found for town block at position {} for player {}", pos,
                     player.getName().getString());
-            return null;
-        }
-        if (!TradeLimitSavedData.canTrade(player.serverLevel(), player.getUUID())) {
-            player.sendSystemMessage(Component.literal("You have reached today's trade limit."));
             return null;
         }
         return new TradeDesk(menu, townInterface, townManager, town, resolveCurrencyItem());
@@ -82,9 +78,24 @@ record TradeDesk(TradeMenu menu, TownInterfaceEntity townInterface, TownManager 
         return currency.getDescription().getString();
     }
 
-    /** Counts the trade against the player's day, then saves and syncs the result. */
-    void complete(ServerPlayer player) {
-        TradeLimitSavedData.record(player.serverLevel(), player.getUUID());
+    /**
+     * Whether a trade worth {@code value} currency items fits what is left of the player's budget at
+     * this town today. Tells the player when it does not.
+     */
+    boolean withinBudget(ServerPlayer player, int value) {
+        int left = TradeBudgetSavedData.remaining(player.serverLevel(), player.getUUID(), town, currencyId());
+        if (value <= left) {
+            return true;
+        }
+        player.sendSystemMessage(Component.literal("That trade is worth " + value + " " + currencyName()
+                + ", but your budget with " + town.getName() + " has " + left + " left today."));
+        townInterface.syncTownData();
+        return false;
+    }
+
+    /** Counts the trade's value against the player's day, then saves and syncs the result. */
+    void complete(ServerPlayer player, int value) {
+        TradeBudgetSavedData.record(player.serverLevel(), player.getUUID(), town.getId(), value);
         menu.broadcastChanges();
         townManager.markDirty();
         townInterface.syncTownData();

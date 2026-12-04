@@ -34,7 +34,7 @@ public class TradingViewModelBuilder {
     public static TradingViewModel build(Town town) {
         if (town == null) {
             return new TradingViewModel(Map.of(), Map.of(), "Unknown", "No Town Data",
-                    TradingViewModel.Desk.EMPTY, TradingViewModel.Allowance.UNLIMITED, TradeSpread.STANDARD);
+                    TradingViewModel.Desk.EMPTY, TradingViewModel.Budget.NONE, TradeSpread.STANDARD);
         }
 
         Map<String, TradingViewModel.TradingResourceInfo> infoMap = new HashMap<>();
@@ -77,7 +77,7 @@ public class TradingViewModelBuilder {
                 buyOffers(town, quotes));
 
         return new TradingViewModel(infoMap, quotes, currencyName,
-                "Updated: " + java.time.LocalTime.now().toString(), desk, TradingViewModel.Allowance.UNLIMITED,
+                "Updated: " + java.time.LocalTime.now().toString(), desk, TradingViewModel.Budget.NONE,
                 TradeSpread.STANDARD);
     }
 

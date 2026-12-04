@@ -71,7 +71,7 @@ class ClientStateResetTest {
     @Test
     void clearAllEmptiesTownDataCacheManagerSharedCaches() {
         TownDataCacheManager.updateTradingViewModel(new TradingViewModel(Map.of(), Map.of(), "Emerald", "now",
-                TradingViewModel.Desk.EMPTY, TradingViewModel.Allowance.UNLIMITED,
+                TradingViewModel.Desk.EMPTY, TradingViewModel.Budget.NONE,
                 com.quackers29.businesscraft.economy.TradeSpread.STANDARD));
         TownDataCacheManager.updateContractList("auction", List.of(), 0, 10, 0, false, 1L);
         TownDataCacheManager.updateContractDetail(null, 1L);
@@ -167,7 +167,7 @@ class ClientStateResetTest {
         townMap.updateTownPlatformData(town, Map.of());
 
         TownDataCacheManager.updateTradingViewModel(new TradingViewModel(Map.of(), Map.of(), "Emerald", "now",
-                TradingViewModel.Desk.EMPTY, TradingViewModel.Allowance.UNLIMITED,
+                TradingViewModel.Desk.EMPTY, TradingViewModel.Budget.NONE,
                 com.quackers29.businesscraft.economy.TradeSpread.STANDARD));
         TownDataCacheManager.updateContractList("auction", List.of(), 0, 10, 0, false, 1L);
 

@@ -11,7 +11,7 @@ import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
  */
 final class TradeOffers {
     static final String LOADING = "Loading prices...";
-    static final String LIMIT_REACHED = "Daily limit reached";
+    static final String NO_BUDGET = "No budget left today";
     static final String NOT_TRADED = "Not traded on the market";
 
     private TradeOffers() {
@@ -23,6 +23,10 @@ final class TradeOffers {
      * @param allowed  whether the button is enabled
      */
     record Preview(String headline, String detail, boolean allowed) {
+    }
+
+    private static String overBudget(TradingViewModel vm) {
+        return vm.getBudget().exhausted() ? NO_BUDGET : "Over budget: " + vm.getBudget().remaining() + " left";
     }
 
     /** The two prices of one item, for the line under a sale. */
@@ -61,8 +65,8 @@ final class TradeOffers {
                     vm.getDesk().salePayoutCap() <= 0 ? "Town cannot pay" : "Sell more at once", false);
         }
         String headline = "Earn: " + payment + " " + vm.getCurrencyName();
-        if (vm.getAllowance().exhausted()) {
-            return new Preview(headline, LIMIT_REACHED, false);
+        if (payment > vm.getBudget().remaining()) {
+            return new Preview(headline, overBudget(vm), false);
         }
         return new Preview(headline, stock, true);
     }
@@ -83,11 +87,11 @@ final class TradeOffers {
             return new Preview("Not for sale", "", false);
         }
         String headline = "Cost: " + cost + " " + vm.getCurrencyName();
-        if (vm.getAllowance().exhausted()) {
-            return new Preview(headline, LIMIT_REACHED, false);
-        }
         if (offer.available() < count) {
             return new Preview(headline, "Only " + offer.available() + " in stock", false);
+        }
+        if (cost > vm.getBudget().remaining()) {
+            return new Preview(headline, overBudget(vm), false);
         }
         if (funds < cost) {
             return new Preview(headline, "You have " + funds, false);

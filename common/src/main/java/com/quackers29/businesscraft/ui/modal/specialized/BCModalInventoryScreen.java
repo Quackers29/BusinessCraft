@@ -74,13 +74,13 @@ public class BCModalInventoryScreen extends AbstractContainerScreen<TradeMenu> {
 
     private void renderHeader(GuiGraphics graphics, TradingViewModel vm, int mouseX, int mouseY) {
         back.draw(graphics, font, "<", true, false, mouseX, mouseY);
-        String allowance = vm == null ? "" : vm.getAllowance().text();
-        int allowanceX = leftPos + imageWidth - UiTheme.BACK_SIZE - UiTheme.SPACE_2 - font.width(allowance);
-        graphics.drawString(font, allowance, allowanceX, topPos + 7,
-                vm != null && vm.getAllowance().exhausted() ? UiTheme.OFF_BG : UiTheme.MUTED, false);
+        String budget = vm == null ? "" : vm.getBudget().text();
+        int budgetX = leftPos + imageWidth - UiTheme.BACK_SIZE - UiTheme.SPACE_2 - font.width(budget);
+        graphics.drawString(font, budget, budgetX, topPos + 7,
+                vm != null && vm.getBudget().exhausted() ? UiTheme.OFF_BG : UiTheme.MUTED, false);
         String name = vm == null ? title.getString() : vm.getDesk().townName();
         graphics.drawString(font,
-                UiTextWrap.ellipsize(name, allowanceX - leftPos - UiTheme.SPACE_2 * 2, font::width),
+                UiTextWrap.ellipsize(name, budgetX - leftPos - UiTheme.SPACE_2 * 2, font::width),
                 leftPos + UiTheme.SPACE_2, topPos + 7, UiTheme.GOLD, false);
     }
 

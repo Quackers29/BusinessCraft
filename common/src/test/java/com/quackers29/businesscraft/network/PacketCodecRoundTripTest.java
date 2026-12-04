@@ -770,7 +770,7 @@ class PacketCodecRoundTripTest {
                             "Emeralds", "Just now",
                             new TradingViewModel.Desk("Oakville", "minecraft:emerald", 40,
                                     List.of(new TradingViewModel.BuyOffer("minecraft:bread", "Bread", quote, 100))),
-                            TradingViewModel.Allowance.of(20, 3),
+                            TradingViewModel.Budget.of(48, 11, "Emerald"),
                             new com.quackers29.businesscraft.economy.TradeSpread(1.3, 0.7));
                     return new TradingViewModelSyncPacket(vm);
                 },
@@ -782,7 +782,7 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getResourceInfo(), vb.getResourceInfo());
                     assertEquals(va.getItemQuotes(), vb.getItemQuotes());
                     assertEquals(va.getDesk(), vb.getDesk());
-                    assertEquals(va.getAllowance(), vb.getAllowance());
+                    assertEquals(va.getBudget(), vb.getBudget());
                     assertEquals(va.getSpread(), vb.getSpread());
                 });
 

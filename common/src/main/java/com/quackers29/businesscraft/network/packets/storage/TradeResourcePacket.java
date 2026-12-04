@@ -103,10 +103,14 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
             long townFunds = desk.townFunds();
             int offer = TradePricing.saleValue(value, townFunds, EconomyConfig.get().tradingMaxPaymentPerTrade);
             if (offer <= 0) {
-                // Nothing is taken, and no trade is used up, for a sale that would pay nothing
+                // Nothing is taken, and no budget is used, for a sale that would pay nothing
                 player.sendSystemMessage(Component.literal(townFunds <= 0
                         ? town.getName() + " cannot afford to buy anything right now."
                         : "That is worth less than one " + desk.currencyName() + "; sell more at once."));
+                return;
+            }
+
+            if (!desk.withinBudget(player, offer)) {
                 return;
             }
 
@@ -131,7 +135,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
             DebugConfig.debug(LOGGER, DebugConfig.TRADE_OPERATIONS, "Player {} sold {} x{} to town {} for {}",
                     player.getName().getString(), soldName, sold, town.getName(), payment);
 
-            desk.complete(player);
+            desk.complete(player, payment);
         });
     }
 

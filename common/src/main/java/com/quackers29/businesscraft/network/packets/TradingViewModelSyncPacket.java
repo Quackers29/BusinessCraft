@@ -69,12 +69,12 @@ public class TradingViewModelSyncPacket implements BCPacket {
             offers.add(new TradingViewModel.BuyOffer(buf.readUtf(), buf.readUtf(), readQuote(buf),
                     buf.readInt()));
         }
-        TradingViewModel.Allowance allowance =
-                new TradingViewModel.Allowance(buf.readInt(), buf.readInt(), buf.readUtf());
+        TradingViewModel.Budget budget =
+                new TradingViewModel.Budget(buf.readInt(), buf.readInt(), buf.readUtf());
 
         this.viewModel = new TradingViewModel(map, quotes, currencyName, lastUpdated,
                 new TradingViewModel.Desk(townName, currencyItemId, salePayoutCap, offers),
-                allowance, new TradeSpread(buf.readDouble(), buf.readDouble()));
+                budget, new TradeSpread(buf.readDouble(), buf.readDouble()));
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -116,9 +116,9 @@ public class TradingViewModelSyncPacket implements BCPacket {
             buf.writeInt(offer.available());
         }
 
-        buf.writeInt(viewModel.getAllowance().limit());
-        buf.writeInt(viewModel.getAllowance().used());
-        buf.writeUtf(viewModel.getAllowance().text());
+        buf.writeInt(viewModel.getBudget().remaining());
+        buf.writeInt(viewModel.getBudget().total());
+        buf.writeUtf(viewModel.getBudget().text());
         buf.writeDouble(viewModel.getSpread().playerPays());
         buf.writeDouble(viewModel.getSpread().playerReceives());
     }

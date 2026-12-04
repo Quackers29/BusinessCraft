@@ -26,15 +26,15 @@ public class TradingViewModel {
 
     private final Desk desk;
 
-    // The receiving player's daily trade limit and spread
-    private final Allowance allowance;
+    // The receiving player's budget and spread
+    private final Budget budget;
     private final TradeSpread spread;
 
     public TradingViewModel(Map<String, TradingResourceInfo> resourceInfo, Map<String, ItemQuote> itemQuotes,
-            String currencyName, String lastUpdatedText, Desk desk, Allowance allowance, TradeSpread spread) {
+            String currencyName, String lastUpdatedText, Desk desk, Budget budget, TradeSpread spread) {
         this.spread = spread;
         this.desk = desk;
-        this.allowance = allowance;
+        this.budget = budget;
         this.resourceInfo = resourceInfo;
         this.itemQuotes = itemQuotes;
         this.currencyName = currencyName;
@@ -45,12 +45,12 @@ public class TradingViewModel {
         return desk;
     }
 
-    public Allowance getAllowance() {
-        return allowance;
+    public Budget getBudget() {
+        return budget;
     }
 
-    /** This model with one player's daily limit filled in. */
-    public TradingViewModel withAllowance(Allowance value) {
+    /** This model with one player's daily budget filled in. */
+    public TradingViewModel withBudget(Budget value) {
         return new TradingViewModel(resourceInfo, itemQuotes, currencyName, lastUpdatedText, desk, value, spread);
     }
 
@@ -60,7 +60,7 @@ public class TradingViewModel {
 
     /** This model with one player's buy and sell multipliers filled in. */
     public TradingViewModel withSpread(TradeSpread value) {
-        return new TradingViewModel(resourceInfo, itemQuotes, currencyName, lastUpdatedText, desk, allowance, value);
+        return new TradingViewModel(resourceInfo, itemQuotes, currencyName, lastUpdatedText, desk, budget, value);
     }
 
     public Map<String, TradingResourceInfo> getResourceInfo() {
@@ -99,19 +99,19 @@ public class TradingViewModel {
     public record BuyOffer(String itemId, String displayName, ItemQuote quote, int available) {
     }
 
-    /** A player's manual trades today. A {@code limit} of 0 means no limit. */
-    public record Allowance(int limit, int used, String text) {
-        public static final Allowance UNLIMITED = of(0, 0);
+    /** The receiving player's budget at this town today, in currency items. */
+    public record Budget(int remaining, int total, String text) {
+        public static final Budget NONE = new Budget(0, 0, "");
 
-        public static Allowance of(int limit, int used) {
-            if (limit <= 0) {
-                return new Allowance(0, used, "No daily limit");
-            }
-            return new Allowance(limit, used, "Trades left today: " + Math.max(0, limit - used) + "/" + limit);
+        public static Budget of(int total, int spent, String currencyName) {
+            int left = Math.max(0, total - spent);
+            String unit = currencyName.toLowerCase(java.util.Locale.ROOT);
+            return new Budget(left, total,
+                    "Budget today: " + left + " / " + total + " " + (unit.endsWith("s") ? unit : unit + "s"));
         }
 
         public boolean exhausted() {
-            return limit > 0 && used >= limit;
+            return remaining <= 0;
         }
     }
 

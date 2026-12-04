@@ -1,6 +1,8 @@
 package com.quackers29.businesscraft.block.entity;
 
-import com.quackers29.businesscraft.data.TradeLimitSavedData;
+import com.quackers29.businesscraft.data.TradeBudgetSavedData;
+import com.quackers29.businesscraft.town.service.TownStockService;
+import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.economy.TradeSpread;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.data.codec.PlatformCodec;
@@ -269,17 +271,21 @@ public class TownInterfaceEntity extends BlockEntity
         }
     }
 
-    /** Each player gets the town's model with their own daily trade limit filled in. */
+    /** Each player gets the town's model with their own daily trade budget and spread filled in. */
     private void sendTradingViewModel(ServerLevel serverLevel, ServerPlayer player, Town town,
             TradingViewModel viewModel) {
-        TradingViewModel own = viewModel.withAllowance(TradeLimitSavedData.allowance(serverLevel, player.getUUID()))
+        String currencyId = TownStockService.idFor(ResourceId.tryParse(viewModel.getDesk().currencyItemId()));
+        TradingViewModel own = viewModel
+                .withBudget(TradingViewModel.Budget.of(TradeBudgetSavedData.dailyBudget(town, currencyId),
+                        TradeBudgetSavedData.spent(serverLevel, player.getUUID(), town.getId()),
+                        viewModel.getCurrencyName()))
                 .withSpread(TradeSpread.forPlayer(player.getUUID(), town));
         PlatformAccess.getNetworkMessages().sendToPlayer(new TradingViewModelSyncPacket(own), player);
     }
 
-    /** Daily trade limits reset without any town change, so viewers need telling. */
+    /** Daily trade budgets reset without any town change, so viewers need telling. */
     private void syncTradingViewModelOnNewDay(ServerLevel serverLevel) {
-        long today = TradeLimitSavedData.today(serverLevel);
+        long today = TradeBudgetSavedData.today(serverLevel);
         if (today != tradingDay) {
             tradingDay = today;
             syncTradingViewModelToViewers();
