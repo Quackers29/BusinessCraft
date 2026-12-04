@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.economy.Currency;
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.EconomyConfig;

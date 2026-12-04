@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.network.packets.storage;
 
-import com.quackers29.businesscraft.economy.Currency;
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.data.TradeBudgetSavedData;

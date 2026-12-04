@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
-import com.quackers29.businesscraft.economy.Currency;
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.menu.PaymentBoardMenu;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;

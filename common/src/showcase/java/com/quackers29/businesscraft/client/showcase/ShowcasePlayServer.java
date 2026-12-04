@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.client.showcase;
 
-import com.quackers29.businesscraft.economy.Currency;
+import com.quackers29.businesscraft.mc.Currency;
 import com.google.gson.GsonBuilder;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.PlatformInterfaceBlock;

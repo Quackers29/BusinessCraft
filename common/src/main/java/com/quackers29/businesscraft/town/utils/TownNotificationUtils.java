@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town.utils;
 
-import com.quackers29.businesscraft.economy.Currency;
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.entity.TouristDisplayFormat;
 import com.quackers29.businesscraft.entity.TouristEntity;

@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
-import com.quackers29.businesscraft.economy.Currency;
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.contract.Contract;

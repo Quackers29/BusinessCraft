@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
-import com.quackers29.businesscraft.economy.Currency;
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.testutil.McBootstrap;

@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
-import com.quackers29.businesscraft.economy.Currency;
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.mc.McCoords;

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.economy;
 
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.town.Town;

@@ -1,8 +1,9 @@
-package com.quackers29.businesscraft.economy;
+package com.quackers29.businesscraft.mc;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.core.ResourceId;
-import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.economy.ResourceRegistry;
+import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;

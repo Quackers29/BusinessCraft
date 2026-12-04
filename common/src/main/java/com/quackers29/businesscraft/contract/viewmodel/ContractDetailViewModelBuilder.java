@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.contract.viewmodel;
 
-import com.quackers29.businesscraft.economy.Currency;
+import com.quackers29.businesscraft.mc.Currency;
 import com.mojang.authlib.GameProfile;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.SellContract;

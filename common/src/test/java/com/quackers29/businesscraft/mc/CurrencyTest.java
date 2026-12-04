@@ -1,6 +1,8 @@
-package com.quackers29.businesscraft.economy;
+package com.quackers29.businesscraft.mc;
 
 import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.economy.ResourceRegistry;
+import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.testutil.VanillaRegistryExtension;
 import net.minecraft.world.item.ItemStack;

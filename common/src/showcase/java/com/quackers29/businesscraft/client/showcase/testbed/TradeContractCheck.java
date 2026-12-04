@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.client.showcase.testbed;
 
-import com.quackers29.businesscraft.economy.Currency;
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.client.showcase.Showcase;
 import com.quackers29.businesscraft.client.showcase.ShowcaseNavigator;
 import com.quackers29.businesscraft.ui.util.UiButtonIds;
