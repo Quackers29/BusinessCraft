@@ -33,7 +33,6 @@ import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import com.quackers29.businesscraft.network.packets.town.SetTownNamePacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
 import com.quackers29.businesscraft.network.packets.ui.AcceptCourierContractPacket;
-import com.quackers29.businesscraft.network.packets.ui.BidContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractDetailSyncPacket;
@@ -449,13 +448,6 @@ class PacketCodecRoundTripTest {
         addSample(m, OpenTownInterfacePacket.class,
                 () -> new OpenTownInterfacePacket(POS_A),
                 (a, b) -> assertEquals(a.getBlockPos(), b.getBlockPos()));
-
-        addSample(m, BidContractPacket.class,
-                () -> new BidContractPacket(UUID_A, 125.5f),
-                (a, b) -> {
-                    assertEquals(a.getContractId(), b.getContractId());
-                    assertEquals(a.getAmount(), b.getAmount(), 1e-6f);
-                });
 
         addSample(m, AcceptCourierContractPacket.class,
                 () -> new AcceptCourierContractPacket(UUID_A),
