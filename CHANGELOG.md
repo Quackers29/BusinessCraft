@@ -34,6 +34,11 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Town Centre break drops
+
+#### Fixed
+- Breaking a Town Centre drops every item in its 18-slot Payment Board buffer, not just the input slot. Claimed fares, overflow rewards and contract cargo in the buffer used to be deleted with the town. Unclaimed Payment Board rewards are still lost.
+
 ### Network version check
 
 #### Changed

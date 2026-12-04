@@ -1,8 +1,7 @@
 package com.quackers29.businesscraft.block;
 
+import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.data.SlotBasedStorage;
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -12,12 +11,12 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/** Breaking a Town Centre drops its Payment Board buffer instead of deleting it with the town. */
 class TownInterfaceBlockDropTest {
 
     @BeforeAll
     static void boot() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
+        McBootstrap.init();
     }
 
     @Test
