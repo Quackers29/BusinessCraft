@@ -102,7 +102,7 @@ public class BuyResourcePacket extends BaseBlockEntityPacket {
             town.getStockService().payCost(resourceId, units);
             town.getStockService().depositItem(McIds.id(desk.currency()), cost);
             PlayerItemExchange.give(player, item, count);
-            GlobalMarket.get().recordTrade(resourceId, units, unitPrice);
+            GlobalMarket.get().recordPlayerPurchase(resourceId, units);
 
             player.sendSystemMessage(Component.literal("Bought " + count + " " + itemName + " from "
                     + town.getName() + " for " + cost + " " + desk.currencyName() + "."));

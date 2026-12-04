@@ -116,7 +116,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
             town.getStockService().payCost(desk.currencyId(), payment * desk.currencyValue());
             int overflow = depositPayment(menu.getOutputSlot(), desk.currency(), payment);
             PlayerItemExchange.give(player, desk.currency(), overflow);
-            GlobalMarket.get().recordTrade(resourceId, sold * unitValue, unitPrice);
+            GlobalMarket.get().recordPlayerSale(resourceId, sold * unitValue);
 
             String soldName = soldItem.getDescription().getString();
             player.sendSystemMessage(Component.literal("Sold " + sold + " " + soldName + " to "
