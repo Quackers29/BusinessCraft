@@ -139,6 +139,22 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:BCModalInventoryScreen:120",
                 "setup:trade-input",
                 "wait-for-trade-offer:0:120")));
+        routes.add(new ShowcaseRoute("town/market-graph", List.of(
+                "setup:world",
+                "setup:trading-on",
+                "setup:trade-stock",
+                "setup:market-history",
+                "open-town",
+                "wait-for-screen:TownInterfaceScreen:120",
+                "set-tab:resources",
+                "wait-tab:resources",
+                "press-button:id:" + UiButtonIds.TRADE,
+                "wait-for-screen:BCModalInventoryScreen:120",
+                "open-market-graph",
+                "wait-for-screen:MarketGraphScreen:120",
+                "wait-for-market-graph:120",
+                "select-market-item:iron",
+                "wait-for-market-graph:120")));
         routes.add(new ShowcaseRoute("town/trade-disabled", List.of(
                 "setup:world",
                 "setup:trading-off",

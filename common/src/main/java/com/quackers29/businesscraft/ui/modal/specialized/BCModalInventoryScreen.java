@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.ui.modal.specialized;
 import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
 import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
+import com.quackers29.businesscraft.ui.screens.town.MarketGraphScreen;
 import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.ui.util.ScreenNavigationHelper;
 import com.quackers29.businesscraft.ui.util.UiTextWrap;
@@ -29,6 +30,7 @@ public class BCModalInventoryScreen extends AbstractContainerScreen<TradeMenu> {
     private final Inventory inventory;
     private TradeSellPanel sellPanel;
     private TradeBuyPanel buyPanel;
+    private TradeButton market;
     private TradeButton back;
 
     public BCModalInventoryScreen(TradeMenu menu, Inventory playerInventory, Component title) {
@@ -55,6 +57,9 @@ public class BCModalInventoryScreen extends AbstractContainerScreen<TradeMenu> {
         buyPanel.restore(previous);
         back = new TradeButton(leftPos + imageWidth - UiTheme.BACK_SIZE - 2, topPos + 1,
                 UiTheme.BACK_SIZE, UiTheme.BACK_SIZE);
+        int marketWidth = Math.max(44, font.width("Market") + UiTheme.SPACE_3);
+        market = new TradeButton(back.x() - marketWidth - UiTheme.SPACE_1, topPos + 1,
+                marketWidth, UiTheme.BACK_SIZE);
     }
 
     @Override
@@ -67,20 +72,25 @@ public class BCModalInventoryScreen extends AbstractContainerScreen<TradeMenu> {
         buyPanel.render(graphics, vm, mouseX, mouseY);
         renderTooltip(graphics, mouseX, mouseY);
         if (menu.getCarried().isEmpty()) {
-            sellPanel.renderTooltip(graphics, vm, mouseX, mouseY);
-            buyPanel.renderTooltip(graphics, vm, mouseX, mouseY);
+            if (market.contains(mouseX, mouseY)) {
+                graphics.renderTooltip(font, Component.literal("View global & town price history"), mouseX, mouseY);
+            } else {
+                sellPanel.renderTooltip(graphics, vm, mouseX, mouseY);
+                buyPanel.renderTooltip(graphics, vm, mouseX, mouseY);
+            }
         }
     }
 
     private void renderHeader(GuiGraphics graphics, TradingViewModel vm, int mouseX, int mouseY) {
         back.draw(graphics, font, "<", true, false, mouseX, mouseY);
+        market.draw(graphics, font, "Market", menu.getTownBlockPos() != null, false, mouseX, mouseY);
         String budget = vm == null ? "" : vm.getBudget().text();
-        int budgetX = leftPos + imageWidth - UiTheme.BACK_SIZE - UiTheme.SPACE_2 - font.width(budget);
+        int budgetX = market.x() - UiTheme.SPACE_2 - font.width(budget);
         graphics.drawString(font, budget, budgetX, topPos + 7,
                 vm != null && vm.getBudget().exhausted() ? UiTheme.OFF_BG : UiTheme.MUTED, false);
         String name = vm == null ? title.getString() : vm.getDesk().townName();
         graphics.drawString(font,
-                UiTextWrap.ellipsize(name, budgetX - leftPos - UiTheme.SPACE_2 * 2, font::width),
+                UiTextWrap.ellipsize(name, Math.max(0, budgetX - leftPos - UiTheme.SPACE_2 * 2), font::width),
                 leftPos + UiTheme.SPACE_2, topPos + 7, UiTheme.GOLD, false);
     }
 
@@ -112,6 +122,11 @@ public class BCModalInventoryScreen extends AbstractContainerScreen<TradeMenu> {
             if (back.contains(mouseX, mouseY)) {
                 playClickSound();
                 onClose();
+                return true;
+            }
+            if (market.contains(mouseX, mouseY) && menu.getTownBlockPos() != null && menu.getCarried().isEmpty()) {
+                playClickSound();
+                minecraft.setScreen(new MarketGraphScreen(this, menu.getTownBlockPos()));
                 return true;
             }
             TradingViewModel vm = TownDataCacheManager.getTradingViewModel();
@@ -147,6 +162,16 @@ public class BCModalInventoryScreen extends AbstractContainerScreen<TradeMenu> {
     /** Selects the Nth offer (showcase harness). */
     public boolean showcaseSelectOffer(int row) {
         return buyPanel != null && buyPanel.selectRow(row);
+    }
+
+    /** Opens the Market Graph screen for this town (showcase harness). */
+    public boolean showcaseOpenMarketGraph() {
+        BlockPos townPos = menu.getTownBlockPos();
+        if (townPos == null || minecraft == null) {
+            return false;
+        }
+        minecraft.setScreen(new MarketGraphScreen(this, townPos));
+        return true;
     }
 
     @Override

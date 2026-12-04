@@ -14,6 +14,7 @@ import com.quackers29.businesscraft.ui.screens.town.TownBottomBar;
 import com.quackers29.businesscraft.ui.screens.BaseTownScreen;
 import com.quackers29.businesscraft.ui.screens.platform.PlatformManagementScreenV2;
 import com.quackers29.businesscraft.ui.screens.town.ContractBoardScreen;
+import com.quackers29.businesscraft.ui.screens.town.MarketGraphScreen;
 import com.quackers29.businesscraft.ui.screens.town.TownInterfaceScreen;
 import com.quackers29.businesscraft.ui.screens.town.TownLeaderboardScreen;
 import com.quackers29.businesscraft.ui.tabs.SettingsTab;
@@ -97,8 +98,21 @@ public final class ShowcaseNavigator {
             }
             return null;
         }
+        if ("open-market-graph".equals(step)) {
+            if (!(minecraft.screen instanceof BCModalInventoryScreen trade) || !trade.showcaseOpenMarketGraph()) {
+                return "could not open market graph from trade screen";
+            }
+            return null;
+        }
+        if (step.startsWith("select-market-item:")) {
+            String resourceId = step.substring("select-market-item:".length());
+            if (!(minecraft.screen instanceof MarketGraphScreen graph) || !graph.showcaseSelectResource(resourceId)) {
+                return "could not select market item: " + resourceId;
+            }
+            return null;
+        }
         if (step.startsWith("wait-for-screen:") || step.startsWith("wait-for-popup:")
-                || step.startsWith("wait-for-trade-offer:")) {
+                || step.startsWith("wait-for-trade-offer:") || step.startsWith("wait-for-market-graph:")) {
             return null;
         }
         if (step.startsWith("open-tourist:")) {
@@ -169,6 +183,9 @@ public final class ShowcaseNavigator {
             return minecraft.screen instanceof BCModalInventoryScreen trade
                     && trade.showcaseSelectOffer(Integer.parseInt(step.split(":")[1]));
         }
+        if (step.startsWith("wait-for-market-graph:")) {
+            return minecraft.screen instanceof MarketGraphScreen graph && graph.showcaseHasLoadedSeries();
+        }
         if (step.startsWith("wait-for-contracts:")) {
             return minecraft.screen instanceof ContractBoardScreen board && board.showcaseHasAuctionContracts();
         }
@@ -196,7 +213,8 @@ public final class ShowcaseNavigator {
         if (step.startsWith("wait-for-screen:") || step.startsWith("wait-tab:")
                 || step.startsWith("wait-for-popup:") || step.startsWith("wait-for-contracts:")
                 || step.startsWith("wait-for-platforms:") || step.startsWith("wait-for-platform-block:")
-                || step.startsWith("wait-for-production-tooltip:") || step.startsWith("wait-for-trade-offer:")) {
+                || step.startsWith("wait-for-production-tooltip:") || step.startsWith("wait-for-trade-offer:")
+                || step.startsWith("wait-for-market-graph:")) {
             String[] parts = step.split(":");
             String timeout = parts.length >= 3 ? parts[2] : parts.length == 2 ? parts[1] : "";
             if (!timeout.isEmpty()) {
@@ -215,7 +233,8 @@ public final class ShowcaseNavigator {
         return step.startsWith("wait-for-screen:") || step.startsWith("wait-tab:")
                 || step.startsWith("wait-for-popup:") || step.startsWith("wait-for-contracts:")
                 || step.startsWith("wait-for-platforms:") || step.startsWith("wait-for-platform-block:")
-                || step.startsWith("wait-for-production-tooltip:") || step.startsWith("wait-for-trade-offer:");
+                || step.startsWith("wait-for-production-tooltip:") || step.startsWith("wait-for-trade-offer:")
+                || step.startsWith("wait-for-market-graph:");
     }
 
     private static boolean pressButton(Minecraft minecraft, String id, String label) {
