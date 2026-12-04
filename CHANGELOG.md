@@ -34,6 +34,11 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### F4 town debug overlay removed
+
+#### Removed
+- The F4 town debug overlay, which was compiled out (`DebugConfig.DEBUG_OVERLAY = false`), and everything behind it: `TownDebugOverlay`, `TownDebugKeyHandler`, `TownDebugNetwork`, and the `request_town_data` / `town_data_response` packets. `/bc debug dump` covers the same ground for admins. There are now 48 packets.
+
 ### One currency: the `money` row of `items.csv`
 
 #### Changed

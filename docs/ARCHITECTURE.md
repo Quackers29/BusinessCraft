@@ -76,7 +76,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - Common-first (all logic in `common/`)
 - Component and Provider patterns for clean separation
 - Living documentation (this file is the single source of truth for architecture intent)
-- Observability-first (town debug overlay on F4, `DebugConfig` flags)
+- Observability-first (`DebugConfig` flags, `/bc debug dump`)
 
 ## Roadmap pointers
 - **0.9**: `tasks/ROADMAP_v0.9.md`, checklist `tasks/todo.md`
