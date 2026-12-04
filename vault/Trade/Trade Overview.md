@@ -27,7 +27,9 @@ Sell contracts are created only by towns, autonomously, from surplus stock ([[To
 ## Manual player trading (`trading.enabled`, on by default)
 If a server turns trading off, the Trade button on the Resources tab is greyed out with the tooltip "Trading is disabled in config", and the server refuses to open the trade screen or to trade. The toggle reaches the client through the town menu's synced container data.
 
-The trade screen shows the town's name, what is left of the player's budget with that town, a **Sell to town** side (input slot, Sell button, payment slot) and a **Buy from town** side (the town's stock, a quantity of 1, 16 or 64, and Buy). Both sides show the global price and the town's price. The server builds the view-model for each viewer and checks and prices every trade again.
+The trade screen shows the town's name, what is left of the player's budget with that town, a **Market** button, a **Sell to town** side (input slot, Sell button, payment slot) and a **Buy from town** side (the town's stock, a quantity of 1, 16 or 64, and Buy). Both sides show the global price and the town's price. The server builds the view-model for each viewer and checks and prices every trade again.
+
+**Market graph view.** Clicking **Market** in the trade window header opens the Market screen for that town (Back `<` and Esc return to the trade screen). The left column lists every listed market item with its icon and live global price; the right panel plots both the **global price index** and **this town's mid price** over **1d**, **3d**, **7d**, or **All** (up to 7 in-game days of hourly samples), with percentage change in the header and a hover guide showing exact prices and time. See [[Economy/Market Price History|Market Price History]] for sampling, persistence, and network details.
 
 **Market items only.** Only resources listed in `items.csv` (with their equivalents) that have a price can be traded. Anything else is refused with nothing taken; the sell side says "Not traded on the market". There is no fallback or crafting-recipe price for other items.
 

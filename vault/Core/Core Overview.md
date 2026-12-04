@@ -43,7 +43,7 @@ Platforms and learned routes live on the `Town` (single source of truth), so tou
 ### Viewer-scoped view-model sync
 Resource, Town Interface, Trading, Production and Upgrade view-models go only to **viewers**: players whose open menu implements `TownViewMenu` (Town Interface, Trade, Payment Board, Contract Board) for that Town Centre. Standing nearby is not enough. `TownViewers` gives each newly opened menu a full set on the next tick, `ViewModelPushGate` rebuilds after a town change only while somebody is viewing, and Production and Upgrade progress is resent every 20 ticks (`TownViewers.PROGRESS_REFRESH_TICKS`) while viewed. Research AI scores are recalculated every 200 ticks both idle and during active research. Block updates (name, stock, platforms) are separate and still reach every tracking client; the market view-model is global. View-models carry numeric fields (`TownInterfaceViewModel.Figures`, resource `amount`, contract `highestBid` and `deliveredAmount`) beside their display strings; the client never parses a display string. Anything derived from server config or CSV data is resolved by the server too: notoriety text (`TownInterfaceViewModel`, leaderboard entries), contract icons (`ContractSummaryViewModel.iconItemId`) and per-item sale quotes (`TradingViewModel.ItemQuote`); screens do not read `ResourceRegistry` or `EconomyConfig`.
 
-### C2S Security Audit Table (28 packets)
+### C2S Security Audit Table (29 packets)
 
 | Packet | Wire ID (`businesscraft:*`) | Reach / Loaded Check | Input Validation / Auth Guards |
 |---|---|---|---|
@@ -75,3 +75,4 @@ Resource, Town Interface, Trading, Production and Upgrade view-models go only to
 | `RequestContractDetailPacket` | `request_contract_detail` | None (read-only `ContractBoard`) | Sender non-null; contract existence check |
 | `LeaderboardDataRequestPacket` | `leaderboard_data_request` | None (read-only dimension leaderboard) | Bounded `readUtf(MAX_TOWN_NAME_LENGTH)`; `sanitizeBoundedText` |
 | `VisitHistoryRequestPacket` | `visit_history_request` | `LoadedTownAccess.getIfLoadedInReach` | Sender non-null; chunk loaded |
+| `MarketGraphRequestPacket` | `market_graph_request` | `OPEN`/`SELECT`: `LoadedTownAccess.getIfLoadedInReach`; `CLOSE`: clears own session only | `trading.enabled` gate; per-player sliding rate limit (12 req/s); `SELECT` item id bounded and checked against listed market resources |
