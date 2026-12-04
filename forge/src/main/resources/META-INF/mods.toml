@@ -25,7 +25,7 @@ credits="Quackers29"
 [[dependencies.businesscraft]]
     modId="minecraft"
     mandatory=true
-    versionRange="[@mcVersion@,1.21)"
+    versionRange="[@mcVersion@,1.20.2)"
     ordering="NONE"
     side="BOTH"
 
