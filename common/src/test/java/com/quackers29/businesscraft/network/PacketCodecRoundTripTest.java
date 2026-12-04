@@ -145,7 +145,7 @@ class PacketCodecRoundTripTest {
 
     @Test
     void allPacketIdsAndTypesAreUniqueAndLookupMatches() {
-        assertEquals(51, CommonPackets.ALL.size(), "Expected all 51 concrete packets in CommonPackets.ALL");
+        assertEquals(50, CommonPackets.ALL.size(), "Expected all 50 concrete packets in CommonPackets.ALL");
         Set<ResourceLocation> ids = new HashSet<>();
         Set<Class<?>> types = new HashSet<>();
 
