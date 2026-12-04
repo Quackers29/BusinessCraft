@@ -10,6 +10,9 @@ import com.quackers29.businesscraft.network.packets.BaseViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataResponsePacket;
+import com.quackers29.businesscraft.network.packets.ui.ClientMarketGraphCache;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphCatalogPacket;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphSeriesPacket;
 import com.quackers29.businesscraft.network.packets.ui.VisitHistoryResponsePacket;
 import com.quackers29.businesscraft.ui.screens.town.VisitHistoryOpener;
 import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket;
@@ -64,7 +67,19 @@ public final class ClientPacketHandler {
             applyPlatforms(platforms);
         } else if (packet instanceof RefreshDestinationsPacket destinations) {
             applyDestinations(destinations);
+        } else if (packet instanceof MarketGraphCatalogPacket catalog) {
+            applyMarketGraphCatalog(catalog);
+        } else if (packet instanceof MarketGraphSeriesPacket series) {
+            applyMarketGraphSeries(series);
         }
+    }
+
+    private static void applyMarketGraphCatalog(MarketGraphCatalogPacket packet) {
+        ClientMarketGraphCache.getInstance().applyCatalog(packet);
+    }
+
+    private static void applyMarketGraphSeries(MarketGraphSeriesPacket packet) {
+        ClientMarketGraphCache.getInstance().applySeries(packet);
     }
 
     private static void applyDestinations(RefreshDestinationsPacket packet) {

@@ -35,6 +35,9 @@ import com.quackers29.businesscraft.network.packets.ui.ContractDetailSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractListSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataResponsePacket;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphCatalogPacket;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphRequestPacket;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphSeriesPacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenContractBoardPacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenDestinationsUIPacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenPaymentBoardPacket;
@@ -160,6 +163,9 @@ public final class CommonPackets {
             c2s("visit_history_request", VisitHistoryRequestPacket.class,
                     VisitHistoryRequestPacket::encode, VisitHistoryRequestPacket::decode,
                     VisitHistoryRequestPacket::handle),
+            c2s("market_graph_request", MarketGraphRequestPacket.class,
+                    MarketGraphRequestPacket::encode, MarketGraphRequestPacket::decode,
+                    MarketGraphRequestPacket::handle),
 
             // --- Server -> Client (S2C) ---
             s2c("refresh_platforms", RefreshPlatformsPacket.class,
@@ -221,7 +227,13 @@ public final class CommonPackets {
                     LeaderboardDataResponsePacket::handle),
             s2c("visit_history_response", VisitHistoryResponsePacket.class,
                     VisitHistoryResponsePacket::encode, VisitHistoryResponsePacket::decode,
-                    VisitHistoryResponsePacket::handle)
+                    VisitHistoryResponsePacket::handle),
+            s2c("market_graph_catalog", MarketGraphCatalogPacket.class,
+                    MarketGraphCatalogPacket::encode, MarketGraphCatalogPacket::decode,
+                    MarketGraphCatalogPacket::handle),
+            s2c("market_graph_series", MarketGraphSeriesPacket.class,
+                    MarketGraphSeriesPacket::encode, MarketGraphSeriesPacket::decode,
+                    MarketGraphSeriesPacket::handle)
     );
 
     private static final Map<Class<?>, PacketDescriptor<?>> BY_TYPE;

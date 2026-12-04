@@ -34,6 +34,13 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Market graph view: global and town price history
+
+#### Added
+- **Market graph screen** (`MarketGraphScreen`), opened via a new **Market** button in the trade window header (Back `<` and Esc return to the trade screen). Shows a scrollable list of all listed market items with icons and live global prices alongside a dual-series line chart comparing the **global price index** and the **current town's mid price** over selectable **1d / 3d / 7d / All** windows, with nice-number Y ticks, relative X time labels, percentage change over the selected range, and interactive hover guide + tooltip.
+- **Per-town hourly price history** (`PriceHistoryBuffer`, `MarketPriceHistory`, `MarketHistorySampler`, `MarketHistoryService`): bounded primitive ring buffers (168 hourly samples = 7 in-game days) recording each town's mid price (`TownMarket.unitPrice`) for listed market items on the same `GlobalMarket.advanceTo` tick hook so town and global timestamps align. Persisted in `MarketSavedData`/`MarketCodec` (`"townHistory"`), pruned on town deletion, and cleared on server stop.
+- **Viewer-scoped graph sync** (`MarketGraphRequestPacket`, `MarketGraphCatalogPacket`, `MarketGraphSeriesPacket`, `MarketGraphSessionManager`, `ClientMarketGraphCache`): sends the item catalog on open and fetches each item's delta-varlong series on demand, pushing incremental hourly points only while the screen is open and the viewer remains in reach with trading enabled.
+
 ### Trade economy: market-only trading, town prices and daily budgets
 
 #### Added

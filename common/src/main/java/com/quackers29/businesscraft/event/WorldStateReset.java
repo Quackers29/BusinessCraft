@@ -2,6 +2,8 @@ package com.quackers29.businesscraft.event;
 
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.economy.GlobalMarket;
+import com.quackers29.businesscraft.economy.MarketPriceHistory;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphSessionManager;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.utils.TouristAllocationTracker;
 import com.quackers29.businesscraft.world.BiomeRegistry;
@@ -27,6 +29,8 @@ public final class WorldStateReset {
         PlayerBoundaryTracker.clearAllTrackingData();
         TouristAllocationTracker.clear();
         GlobalMarket.get().unload();
+        MarketPriceHistory.get().unload();
+        MarketGraphSessionManager.clearAll();
         TownManager.clearInstances();
         ContractBoard.clearInstances();
         BiomeRegistry.bindRegistries(null);

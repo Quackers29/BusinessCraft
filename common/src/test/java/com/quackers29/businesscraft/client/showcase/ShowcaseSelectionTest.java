@@ -36,7 +36,7 @@ class ShowcaseSelectionTest {
         assertTrue(ShowcaseSelection.jadeMode("jade"));
         assertEquals(List.of(), ShowcaseSelection.shotsFor("jade"));
         assertEquals(4, ShowcaseJade.EXPECTED_SHOTS.size());
-        assertEquals(20, ShowcaseRouteRegistry.allRoutes().size());
+        assertEquals(21, ShowcaseRouteRegistry.allRoutes().size());
         assertEquals(5, ShowcaseRouteRegistry.touristScreenRoutes().size());
         assertTrue(ShowcaseRouteRegistry.touristScreenRoutes().stream()
                 .anyMatch(route -> "tourist/scrolled".equals(route.name())));
@@ -71,6 +71,7 @@ class ShowcaseSelectionTest {
         assertEquals("TownInterfaceScreen", route("town/edit-name").expectedScreen());
         assertEquals("TownMapModal", route("town/map").expectedScreen());
         assertEquals("ContractDetailScreen", route("town/contract-detail").expectedScreen());
+        assertEquals("MarketGraphScreen", route("town/market-graph").expectedScreen());
         assertEquals("MerchantScreen", route("tourist/before").expectedScreen());
         assertEquals("TouristScreen", route("tourist/voyager").expectedScreen());
         assertEquals("TouristScreen", touristRoute("tourist/scrolled").expectedScreen());

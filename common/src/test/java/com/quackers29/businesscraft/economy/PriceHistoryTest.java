@@ -57,6 +57,16 @@ class PriceHistoryTest {
         market.reset();
         MarketCodec.read(market, tag);
         assertEquals(history, market.getHistory());
+
+        GlobalMarket.SeriesSnapshot woodSeries = market.historyOf("wood");
+        assertEquals(GlobalMarket.MAX_SAMPLES, woodSeries.ticks().length);
+        assertEquals(GlobalMarket.SAMPLE_INTERVAL_TICKS * 200, woodSeries.ticks()[woodSeries.ticks().length - 1]);
+        assertEquals(market.getPrice("wood"), woodSeries.prices()[0], 1e-6f);
+
+        GlobalMarket.SeriesSnapshot latest = market.latestHistoryOf("wood");
+        assertEquals(1, latest.ticks().length);
+        assertEquals(GlobalMarket.SAMPLE_INTERVAL_TICKS * 200, latest.ticks()[0]);
+        assertEquals(0, market.historyOf("not_a_resource").ticks().length);
     }
 
     @Test

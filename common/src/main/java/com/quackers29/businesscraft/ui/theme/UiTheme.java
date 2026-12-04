@@ -29,7 +29,15 @@ public final class UiTheme {
     public static final int OVERLAY = 0xB0000000;
     public static final int ROW = 0xFF181C24;
     public static final int ROW_ALT = 0xFF1E2430;
+    public static final int ROW_HOVER = 0xFF252D3D;
+    public static final int ROW_SELECTED = 0xFF2D3A52;
     public static final int TRACK = 0xFF2A3140;
+
+    public static final int GRAPH_BG = 0xFF10131A;
+    public static final int GRAPH_GRID = 0xFF252C3A;
+    public static final int GRAPH_GLOBAL = AQUA;
+    public static final int GRAPH_TOWN = GOLD;
+    public static final int GRAPH_GUIDE = 0xFF7B8599;
 
     public static final int SPACE_1 = 4;
     public static final int SPACE_2 = 8;
