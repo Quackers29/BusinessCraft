@@ -56,11 +56,6 @@ public class TownStockService {
         return McIds.exists(itemId) ? itemId : null;
     }
 
-    /** The ledger id of the emeralds contracts are paid in. */
-    public static String emeraldId() {
-        return idFor(ResourceId.EMERALD);
-    }
-
     /** Ledger amounts keyed by display item, for clients that draw icons. */
     public static Map<ResourceId, Long> itemView(Map<String, Long> amounts) {
         Map<ResourceId, Long> view = new LinkedHashMap<>();

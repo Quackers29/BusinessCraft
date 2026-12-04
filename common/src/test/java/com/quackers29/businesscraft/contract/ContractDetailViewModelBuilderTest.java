@@ -3,7 +3,9 @@ package com.quackers29.businesscraft.contract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModel;
 import com.quackers29.businesscraft.contract.viewmodel.ContractDetailViewModelBuilder;
 import com.quackers29.businesscraft.util.BCTimeUtils;
+import com.quackers29.businesscraft.testutil.McBootstrap;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +29,11 @@ import static org.junit.jupiter.api.Assertions.*;
  * Documentation: vault/Trade/Contracts/Contract List and Detail ViewModels.md
  */
 class ContractDetailViewModelBuilderTest {
+
+    @BeforeAll
+    static void boot() {
+        McBootstrap.init(); // labels name the currency item
+    }
 
     private static final UUID ISSUER = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static final UUID BIDDER1 = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
@@ -108,11 +115,11 @@ class ContractDetailViewModelBuilderTest {
         assertEquals("sell", vm.getContractType());
         assertEquals("copper", vm.getResourceId());
         assertEquals(256, vm.getQuantity());
-        assertEquals("1.25 emeralds/unit", vm.getPriceDisplay());
-        assertEquals("340.75 emeralds", vm.getHighestBidDisplay());
+        assertEquals("1.25 Emeralds/unit", vm.getPriceDisplay());
+        assertEquals("340.75 Emeralds", vm.getHighestBidDisplay());
         assertEquals("TownC", vm.getWinningBidderName());
-        assertEquals("12 ◎", vm.getCourierRewardDisplay());
-        assertEquals("340.75 ◎", vm.getAcceptedBidDisplay());
+        assertEquals("12 Emeralds", vm.getCourierRewardDisplay());
+        assertEquals("340.75 Emeralds", vm.getAcceptedBidDisplay());
         assertEquals("128/256 delivered", vm.getDeliveryProgressDisplay());
         assertEquals("TownC", vm.getDestinationTownName());
         assertTrue(vm.isAuctionClosed());
@@ -121,9 +128,9 @@ class ContractDetailViewModelBuilderTest {
         // tooltip contains issuer, qty, price, total (1.25*256=320), highest
         String tip = vm.getTooltipText();
         assertTrue(tip.contains("IssuerTown selling 256 copper"));
-        assertTrue(tip.contains("Price per unit: 1.25 emeralds"));
-        assertTrue(tip.contains("Total value: 320 emeralds"));
-        assertTrue(tip.contains("Highest bid: 340.75 emeralds"));
+        assertTrue(tip.contains("Price per unit: 1.25 Emeralds/unit"));
+        assertTrue(tip.contains("Total value: 320 Emeralds"));
+        assertTrue(tip.contains("Highest bid: 340.75 Emeralds"));
     }
 
     @Test
@@ -141,11 +148,11 @@ class ContractDetailViewModelBuilderTest {
         // sorted desc by amount: 55.1, 55, 40
         assertEquals("Winner", bids.get(0).bidderName());
         assertTrue(bids.get(0).isHighest());
-        assertEquals("55.1 emeralds", bids.get(0).amountDisplay());
+        assertEquals("55.1 Emeralds", bids.get(0).amountDisplay());
 
         assertEquals("High", bids.get(1).bidderName());
         assertFalse(bids.get(1).isHighest()); // 0.1 > 0.001 tolerance, not marked
-        assertEquals("55 emeralds", bids.get(1).amountDisplay());
+        assertEquals("55 Emeralds", bids.get(1).amountDisplay());
 
         assertEquals("Low", bids.get(2).bidderName());
         assertFalse(bids.get(2).isHighest());
