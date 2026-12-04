@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import com.quackers29.businesscraft.debug.DebugConfig;
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.town.data.RewardEntry;
 import com.quackers29.businesscraft.town.data.RewardSource;
 import com.quackers29.businesscraft.town.data.ClaimStatus;
@@ -22,12 +23,21 @@ import com.quackers29.businesscraft.town.data.ClaimStatus;
 public class PaymentBoardResponsePacket implements BCPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(PaymentBoardResponsePacket.class);
     private final List<RewardEntry> rewards;
+    /** The server's currency item id, so the client labels fares as the server pays them. */
+    private final String currencyItemId;
 
+    /** Server side: carries this server's {@link Currency}. */
     public PaymentBoardResponsePacket(List<RewardEntry> rewards) {
+        this(rewards, Currency.itemId().toString());
+    }
+
+    public PaymentBoardResponsePacket(List<RewardEntry> rewards, String currencyItemId) {
         this.rewards = new ArrayList<>(rewards);
+        this.currencyItemId = currencyItemId != null ? currencyItemId : "";
     }
 
     public PaymentBoardResponsePacket(FriendlyByteBuf buf) {
+        this.currencyItemId = buf.readUtf(ServerPacketGuards.maxPacketStringLength());
         int size = ServerPacketGuards.readBoundedSize(buf);
         this.rewards = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
@@ -68,6 +78,7 @@ public class PaymentBoardResponsePacket implements BCPacket {
         }
     }
     public void toBytes(FriendlyByteBuf buf) {
+        buf.writeUtf(currencyItemId, ServerPacketGuards.maxPacketStringLength());
         buf.writeInt(rewards.size());
         for (RewardEntry entry : rewards) {
             // Write RewardEntry data
@@ -118,5 +129,10 @@ public class PaymentBoardResponsePacket implements BCPacket {
      */
     public List<RewardEntry> getRewards() {
         return rewards;
+    }
+
+    /** The server's currency item id ("minecraft:emerald" by default). */
+    public String getCurrencyItemId() {
+        return currencyItemId;
     }
 }

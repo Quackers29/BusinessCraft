@@ -74,18 +74,46 @@ public final class Currency {
 
     /** The currency's name for {@code amount} of it: "1 Emerald", "12 Emeralds", "0.5 Emeralds". */
     public static String amount(String formattedAmount, double amount) {
-        return formattedAmount + " " + (amount == 1.0 ? name() : plural(name()));
+        return label(formattedAmount, amount, name());
+    }
+
+    /**
+     * The item a currency id received from the server names, for client screens: the server's
+     * currency wins over this side's own {@code items.csv}. Falls back to {@link #item()} when the
+     * id is missing or not a registered item.
+     */
+    public static Item itemOrDefault(String itemId) {
+        ResourceId id = itemId == null ? null : ResourceId.tryParse(itemId);
+        if (id == null || ResourceId.AIR.equals(id)) {
+            return item();
+        }
+        if (ResourceId.EMERALD.equals(id)) {
+            return Items.EMERALD;
+        }
+        Item item = PlatformAccess.registry == null ? null : McIds.item(id);
+        return item != null && item != Items.AIR ? item : item();
+    }
+
+    /** As {@link #amount(String)}, naming {@code currency} instead of this side's currency. */
+    public static String amount(String formattedAmount, Item currency) {
+        return label(formattedAmount, parse(formattedAmount), currency.getDescription().getString());
+    }
+
+    private static String label(String formattedAmount, double amount, String name) {
+        return formattedAmount + " " + (amount == 1.0 ? name : plural(name));
+    }
+
+    private static double parse(String formattedAmount) {
+        try {
+            return Double.parseDouble(formattedAmount.trim());
+        } catch (RuntimeException e) {
+            return Double.NaN;
+        }
     }
 
     /** As {@link #amount(String, double)}, reading the amount back from its text; plural if it does not parse. */
     public static String amount(String formattedAmount) {
-        double value;
-        try {
-            value = Double.parseDouble(formattedAmount.trim());
-        } catch (RuntimeException e) {
-            value = Double.NaN;
-        }
-        return amount(formattedAmount, value);
+        return amount(formattedAmount, parse(formattedAmount));
     }
 
     /** A per-unit price label, for example "0.5 Emeralds/unit". */

@@ -99,6 +99,25 @@ class CurrencyTest {
     }
 
     @Test
+    void aServerCurrencyIdWinsOverThisSidesItemsCsv() {
+        moneyIs("minecraft:emerald"); // this side's own items.csv
+
+        assertSame(Items.GOLD_INGOT, Currency.itemOrDefault("minecraft:gold_ingot"));
+        assertEquals("12 Gold Ingots", Currency.amount("12", Items.GOLD_INGOT));
+        assertEquals("1 Gold Ingot", Currency.amount("1", Items.GOLD_INGOT));
+    }
+
+    @Test
+    void aMissingOrUnknownServerCurrencyIdFallsBackToThisSide() {
+        moneyIs("minecraft:emerald");
+
+        assertSame(Items.EMERALD, Currency.itemOrDefault(null));
+        assertSame(Items.EMERALD, Currency.itemOrDefault(""));
+        assertSame(Items.EMERALD, Currency.itemOrDefault("not an id!"));
+        assertSame(Items.EMERALD, Currency.itemOrDefault("minecraft:no_such_item"));
+    }
+
+    @Test
     void emptyOrNullStacksAreNotCurrency() {
         moneyIs("minecraft:emerald");
         assertFalse(Currency.is(ItemStack.EMPTY));

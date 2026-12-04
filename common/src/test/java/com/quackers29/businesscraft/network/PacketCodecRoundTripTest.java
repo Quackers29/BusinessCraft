@@ -584,9 +584,10 @@ class PacketCodecRoundTripTest {
                             ClaimStatus.UNCLAIMED,
                             "ALL",
                             Map.of("origin", "Riverside"));
-                    return new PaymentBoardResponsePacket(List.of(entry));
+                    return new PaymentBoardResponsePacket(List.of(entry), "minecraft:gold_ingot");
                 },
                 (a, b) -> {
+                    assertEquals("minecraft:gold_ingot", b.getCurrencyItemId());
                     assertEquals(1, b.getRewards().size());
                     RewardEntry ra = a.getRewards().get(0);
                     RewardEntry rb = b.getRewards().get(0);
