@@ -49,7 +49,7 @@ class CommandPermissionTest {
         ReloadConfigCommand.register(dispatcher);
 
         List<List<String>> commands = List.of(
-                List.of("cleartowns"),
+                List.of("bc", "cleartowns"),
                 List.of("bc", "debug", "clear_contracts"),
                 List.of("bc", "debug", "dump"),
                 List.of("bc", "debug", "production"),

@@ -51,6 +51,8 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 import java.util.UUID;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import com.quackers29.businesscraft.item.ItemHints;
 import net.minecraft.core.particles.ParticleTypes;
 
 public class TownInterfaceBlock extends BaseEntityBlock {
@@ -63,6 +65,12 @@ public class TownInterfaceBlock extends BaseEntityBlock {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, level, tooltip, flag);
+        ItemHints.append(tooltip, "town_interface", ItemHints.TOWN_INTERFACE_LINES);
     }
 
     @Override

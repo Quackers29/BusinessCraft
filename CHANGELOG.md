@@ -34,6 +34,14 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Item tooltips and `/bc cleartowns`
+
+#### Added
+- Hover tooltips saying what each item is for: Town Centre, Platform Interface and Conductor's Clipboard (`tooltip.businesscraft.*` lang keys).
+
+#### Changed
+- `/cleartowns` is now `/bc cleartowns`, like the other admin commands. Same permission level and behaviour.
+
 ### Town Centre break drops
 
 #### Fixed
