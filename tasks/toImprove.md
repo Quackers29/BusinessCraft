@@ -78,7 +78,6 @@
 ### 8. Minor Technical / Quality Items
 - Some debug logs still use `TOURIST_ENTITY` even in production paths.
 - Consider adding a simple `/businesscraft help` or version command.
-- Add mod version to debug overlay.
 
 ---
 

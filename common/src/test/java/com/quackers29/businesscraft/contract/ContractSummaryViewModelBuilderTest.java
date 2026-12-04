@@ -6,7 +6,9 @@ import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelB
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder.Tab;
 import com.quackers29.businesscraft.util.BCTimeUtils;
 import net.minecraft.nbt.CompoundTag;
+import com.quackers29.businesscraft.testutil.McBootstrap;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,6 +35,11 @@ import static org.junit.jupiter.api.Assertions.*;
  * Documentation: vault/Trade/Contracts/Contract List and Detail ViewModels.md
  */
 class ContractSummaryViewModelBuilderTest {
+
+    @BeforeAll
+    static void boot() {
+        McBootstrap.init(); // labels name the currency item
+    }
 
     private static final UUID ISSUER = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static final UUID BIDDER1 = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
@@ -246,7 +253,7 @@ class ContractSummaryViewModelBuilderTest {
         assertEquals("No bids", vm.getHighestBidDisplay());
         assertTrue(vm.canBid());
         assertFalse(vm.canAcceptCourier());
-        assertEquals("0.75 emeralds/unit", vm.getPriceDisplay());
+        assertEquals("0.75 Emeralds/unit", vm.getPriceDisplay());
         assertEquals("coal", vm.getResourceId());
         assertEquals(128, vm.getQuantity());
     }
@@ -261,10 +268,10 @@ class ContractSummaryViewModelBuilderTest {
         long serverTime = sc.getCreationTime() + 70_000L; // after close
         ContractListResult result = ContractSummaryViewModelBuilder.build(List.of(sc), Tab.ACTIVE, 0, 20, null, serverTime);
         ContractSummaryViewModel vm = result.contracts().get(0);
-        assertEquals("190.5 emeralds", vm.getHighestBidDisplay());
+        assertEquals("190.5 Emeralds", vm.getHighestBidDisplay());
         assertFalse(vm.canBid()); // closed
         assertTrue(vm.canAcceptCourier()); // closed + no courier yet + !delivered
-        assertEquals("3 emeralds/unit", vm.getPriceDisplay()); // #,##0.## drops .0
+        assertEquals("3 Emeralds/unit", vm.getPriceDisplay()); // #,##0.## drops .0
     }
 
     @Test

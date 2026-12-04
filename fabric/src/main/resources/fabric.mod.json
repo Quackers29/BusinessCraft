@@ -3,7 +3,7 @@
   "id": "businesscraft",
   "version": "${version}",
   "name": "BusinessCraft",
-  "description": "Found towns, link them by rail or boat, and get paid by distance for carrying their tourists. Beta (0.9.x) for Minecraft 1.20.1: saves and config may break between versions. Feedback: GitHub Issues.",
+  "description": "Found towns, link them by rail or boat, and get paid by distance for carrying their tourists. Alpha (0.9.x) for Minecraft 1.20.1: saves and config may break between versions. Feedback: GitHub Issues.",
   "authors": [
     "Quackers29"
   ],

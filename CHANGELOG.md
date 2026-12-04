@@ -34,6 +34,51 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### F4 town debug overlay removed
+
+#### Removed
+- The F4 town debug overlay, which was compiled out (`DebugConfig.DEBUG_OVERLAY = false`), and everything behind it: `TownDebugOverlay`, `TownDebugKeyHandler`, `TownDebugNetwork`, and the `request_town_data` / `town_data_response` packets. `/bc debug dump` covers the same ground for admins. There are now 48 packets.
+
+### One currency: the `money` row of `items.csv`
+
+#### Changed
+- The currency is now the item that the `money` row of `items.csv` maps to (emerald by default), everywhere: tourist fares, courier rewards, trading, the Payment Board, contract and market labels, leaderboards and the Market Graph. A modpack swaps currency by editing that one line. Town treasuries and escrow stay in the `money` ledger, so saves are unaffected.
+- The Payment Board screen uses the server's currency (sent with the board), so a client whose own `items.csv` differs still groups and labels fares correctly.
+- Contract screens name the currency ("12 Emeralds", "0.5 Emeralds/unit") instead of "emeralds" or the `◎` symbol, which some fonts could not draw.
+
+#### Removed
+- `economy.currencyItem`. It only changed trading, so with any other value trades and fares used different items. A line left in an existing `businesscraft.toml` is ignored.
+
+### Item tooltips and `/bc cleartowns`
+
+#### Added
+- Hover tooltips saying what each item is for: Town Centre, Platform Interface and Conductor's Clipboard (`tooltip.businesscraft.*` lang keys).
+
+#### Changed
+- `/cleartowns` is now `/bc cleartowns`, like the other admin commands. Same permission level and behaviour.
+
+### Town Centre break drops
+
+#### Fixed
+- Breaking a Town Centre drops every item in its 18-slot Payment Board buffer, not just the input slot. Claimed fares, overflow rewards and contract cargo in the buffer used to be deleted with the town. Unclaimed Payment Board rewards are still lost.
+
+### Network version check
+
+#### Changed
+- Client and server must run the same BusinessCraft version. On Forge the network channel version is now the mod version instead of a fixed `"2"`, so Forge refuses a mismatched client at login. Fabric had no check at all: a new login handshake (`businesscraft:version`) disconnects a client on another version, or without BusinessCraft, with a message naming both versions. Before this, a mismatched client could join and then fail on packet decode errors.
+
+#### Fixed
+- The Forge startup log no longer says "Press F3+K in-game to toggle town debug overlay". That overlay is compiled out.
+
+### 0.9.0-alpha31
+
+#### Fixed
+- Opening the Trade screen no longer shows the town boundary. `PlayerExitUIPacket` is only sent when the Town Centre itself closes, not when a nested screen such as Trade opens.
+
+#### Added
+- The Market Graph can toggle other towns' price series onto the chart, alongside the global index and this town's price.
+
+
 ### Market graph view: global and town price history
 
 #### Added

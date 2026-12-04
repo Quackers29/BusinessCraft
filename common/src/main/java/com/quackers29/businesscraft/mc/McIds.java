@@ -74,11 +74,6 @@ public final class McIds {
         return item == null ? String.valueOf(id) : item.getDescriptionId();
     }
 
-    /** Emeralds paid out as rewards; a constant item, so no registry lookup can lose a payment. */
-    public static ItemStack emeralds(int count) {
-        return new ItemStack(Items.EMERALD, count);
-    }
-
     /** An id-keyed map re-keyed by item for icon drawing; unknown ids are left out. */
     public static <V> Map<Item, V> byItem(Map<ResourceId, V> byId) {
         Map<Item, V> view = new LinkedHashMap<>();

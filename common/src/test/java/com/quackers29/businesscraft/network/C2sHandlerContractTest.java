@@ -5,8 +5,6 @@ import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.api.NetworkMessages;
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.network.packets.debug.RequestTownDataPacket;
-import com.quackers29.businesscraft.network.packets.debug.TownDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import com.quackers29.businesscraft.network.packets.town.SetTownNamePacket;
 import com.quackers29.businesscraft.testutil.BareWorld;
@@ -152,19 +150,6 @@ class C2sHandlerContractTest {
         QueuedContext context = new QueuedContext(player);
         descriptor.handler().accept(packet, context);
         context.queued.forEach(Runnable::run);
-    }
-
-    @Test
-    void townDebugDataGoesOnlyToPlayersAtTheAdminLevel() {
-        BareWorld.BarePlayer player = BareWorld.player(BareWorld.level(null));
-        player.permissionLevel = ServerPacketGuards.adminPermissionLevel() - 1;
-        run(sample(RequestTownDataPacket.class), player);
-        assertTrue(sent.isEmpty());
-
-        player.permissionLevel = ServerPacketGuards.adminPermissionLevel();
-        run(sample(RequestTownDataPacket.class), player);
-        assertEquals(1, sent.size());
-        assertTrue(sent.get(0)[0] instanceof TownDataResponsePacket);
     }
 
     @Test

@@ -35,10 +35,6 @@ public class CommonClientSetup {
     public static void init() {
         LOGGER.info("Initializing Common Client Setup...");
 
-        if (DebugConfig.isEnabled(DebugConfig.DEBUG_OVERLAY)) {
-            TownDebugKeyHandler.initialize();
-            TownDebugOverlay.initialize();
-        }
         PlatformPathKeyHandler.initialize();
 
         ClientRenderEvents.initialize();

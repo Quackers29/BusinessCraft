@@ -179,7 +179,7 @@ _IDs not shown were dropped during verification and are not part of the verified
 - **M5.3** Treat repeat visitors as a major feature: returning tourists keep a persistent visit history and XP, and that feeds Town Overview stats (average tourist distance, total tourism revenue, and repeat-visitor counts). This needs a dedicated design and plan pass before it is built. _(source: tasks/ROADMAP_v1.md Supporting work, Gareth t250u, serves P10)_ **[NEEDS DESIGN]**
 - **M5.4** Add subtle vanilla arrival particles and sound cues on tourist payout and contract delivery without adding extra chat spam. _(source: tasks/ROADMAP_v1.md Supporting work, serves P20)_
 - **M5.5** Add optional configurable first-delivery and tourist-volume milestone types alongside existing distance milestones. _(source: tasks/ROADMAP_v1.md Supporting work, serves P8, P20)_
-- **M5.6** Add a `/bc help` / version command and display the mod version in the F4 town debug overlay. _(source: tasks/toImprove.md item 8, serves P10)_
+- **M5.6** Add a `/bc help` / version command. _(source: tasks/toImprove.md item 8, serves P10)_
 - **M5.7** Add an automated save/reload smoke check verifying `DestinationMode`, `learnedRoutes`, contracts, and prestige survive a server restart. _(source: test_review.md improvement 5, serves P11)_
 - **M5.8** Add a survival-mode loop check to the showcase testbed (craft/place Town Centre, minecart boarding, payment arrival). _(source: test_review.md improvement 6)_
 - **M5.9** Add a multiplayer smoke stage where a distant client sends town/platform packets beyond reach and asserts server rejection. _(source: test_review.md improvement 4, serves P11)_

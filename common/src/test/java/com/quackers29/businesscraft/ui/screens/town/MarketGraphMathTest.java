@@ -125,4 +125,21 @@ class MarketGraphMathTest {
         assertEquals("140", MarketGraphMath.formatPrice(140.4f));
         assertEquals("-", MarketGraphMath.formatPrice(0.0f));
     }
+
+    @Test
+    void hoverAtAndPriceNearTickSupportExtraTownSeries() {
+        ClippedSeries other = new ClippedSeries(
+                new long[] { 1000L, 2500L, 4000L },
+                new float[] { 0.8f, 1.1f, 1.4f });
+
+        // Works even when global and current town series are empty
+        HoverPoint pt = MarketGraphMath.hoverAt(250f, 100, 300, 1000L, 4000L,
+                ClippedSeries.EMPTY, ClippedSeries.EMPTY, java.util.List.of(other));
+        assertNotNull(pt);
+        assertEquals(2500L, pt.tick());
+        assertFalse(pt.hasGlobal());
+        assertFalse(pt.hasTown());
+        assertEquals(1.1f, MarketGraphMath.priceNearTick(other, pt.tick()), 1e-6f);
+        assertTrue(Float.isNaN(MarketGraphMath.priceNearTick(ClippedSeries.EMPTY, pt.tick())));
+    }
 }

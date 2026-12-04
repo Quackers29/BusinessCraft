@@ -38,6 +38,22 @@ public final class UiTheme {
     public static final int GRAPH_GLOBAL = AQUA;
     public static final int GRAPH_TOWN = GOLD;
     public static final int GRAPH_GUIDE = 0xFF7B8599;
+    /** Distinct colors for other towns' series on the market graph (avoiding GRAPH_GLOBAL aqua and GRAPH_TOWN gold). */
+    public static final int[] GRAPH_OTHER_TOWNS = {
+            0xFF7ED99A, // mint green
+            0xFFF28B82, // coral
+            0xFFC59BFF, // lavender
+            0xFFFFAD66, // peach
+            0xFFF48FB1, // rose pink
+            0xFF5CD6C8, // teal
+            0xFF90A4F8, // periwinkle
+            0xFFB8E06B, // lime
+    };
+
+    public static int graphOtherTownColor(int index) {
+        int len = GRAPH_OTHER_TOWNS.length;
+        return GRAPH_OTHER_TOWNS[((index % len) + len) % len];
+    }
 
     public static final int SPACE_1 = 4;
     public static final int SPACE_2 = 8;
