@@ -3,7 +3,9 @@ package com.quackers29.businesscraft.network.packets.storage;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.economy.GlobalMarket;
+import com.quackers29.businesscraft.economy.TownMarket;
 import com.quackers29.businesscraft.economy.TradePricing;
+import com.quackers29.businesscraft.economy.TradeSpread;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
@@ -19,7 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Buys items from a town's stock at the global market price, paid from the sender's inventory.
+ * Buys items from a town's stock at the town's price plus the spread, paid from the sender's inventory.
  * The request names only the item and count; the server sets the price and checks everything.
  */
 public class BuyResourcePacket extends BaseBlockEntityPacket {
@@ -82,6 +84,10 @@ public class BuyResourcePacket extends BaseBlockEntityPacket {
                 player.sendSystemMessage(Component.literal("The town does not sell that."));
                 return;
             }
+            if (!GlobalMarket.get().isListed(resourceId)) {
+                player.sendSystemMessage(Component.literal(TradeResourcePacket.NOT_TRADED));
+                return;
+            }
             Item item = McIds.item(id);
             String itemName = item.getDescription().getString();
             float unitValue = TownStockService.unitValue(id);
@@ -91,8 +97,11 @@ public class BuyResourcePacket extends BaseBlockEntityPacket {
                 desk.townInterface().syncTownData();
                 return;
             }
-            float unitPrice = GlobalMarket.get().getPrice(resourceId);
-            int cost = TradePricing.purchaseCost(count, unitPrice * unitValue);
+            int cost = TradePricing.purchaseCost(TownMarket.quote(town, resourceId, unitValue).purchaseValue(count)
+                    * TradeSpread.forPlayer(player.getUUID(), town).playerPays());
+            if (cost >= 0 && !desk.withinBudget(player, cost)) {
+                return;
+            }
             if (cost < 0 || !PlayerItemExchange.tryTake(player, desk.currency(), cost)) {
                 player.sendSystemMessage(Component.literal("You need " + Math.max(cost, 0) + " " + desk.currencyName()
                         + " to buy " + count + " " + itemName + "."));
@@ -102,14 +111,14 @@ public class BuyResourcePacket extends BaseBlockEntityPacket {
             town.getStockService().payCost(resourceId, units);
             town.getStockService().depositItem(McIds.id(desk.currency()), cost);
             PlayerItemExchange.give(player, item, count);
-            GlobalMarket.get().recordTrade(resourceId, units, unitPrice);
+            GlobalMarket.get().recordPlayerPurchase(resourceId, units);
 
             player.sendSystemMessage(Component.literal("Bought " + count + " " + itemName + " from "
                     + town.getName() + " for " + cost + " " + desk.currencyName() + "."));
             DebugConfig.debug(LOGGER, DebugConfig.TRADE_OPERATIONS, "Player {} bought {} x{} from town {} for {}",
                     player.getName().getString(), itemName, count, town.getName(), cost);
 
-            desk.complete(player);
+            desk.complete(player, cost);
         });
     }
 

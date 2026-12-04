@@ -388,6 +388,10 @@ public class TownManager {
     public void tick() {
         if (level != null) {
             platformTourists.tick(level);
+            // One clock for the one market: the overworld's game time
+            if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+                com.quackers29.businesscraft.economy.GlobalMarket.get().advanceTo(level.getGameTime());
+            }
         }
         // The multiplayer smoke seeds a fixed scene, then waits while two clients boot.
         // Town recipes (tourism, starvation) would move population during that wait and

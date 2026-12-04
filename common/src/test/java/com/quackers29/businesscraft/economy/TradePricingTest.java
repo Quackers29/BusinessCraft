@@ -9,21 +9,18 @@ class TradePricingTest {
 
     @Test
     void purchasesRoundUpAndCostAtLeastOne() {
-        assertEquals(8, TradePricing.purchaseCost(15, 0.5f));
-        assertEquals(1, TradePricing.purchaseCost(1, 0.0001f));
-        assertEquals(1, TradePricing.purchaseCost(10, 0.1f), "float noise does not add an emerald");
-        assertEquals(-1, TradePricing.purchaseCost(0, 1f));
-        assertEquals(-1, TradePricing.purchaseCost(1, Float.NaN));
-        assertEquals(-1, TradePricing.purchaseCost(64, 1.0e30f));
+        assertEquals(8, TradePricing.purchaseCost(7.5));
+        assertEquals(1, TradePricing.purchaseCost(0.0001));
+        assertEquals(1, TradePricing.purchaseCost(10 * 0.1f), "float noise does not add an emerald");
+        assertEquals(-1, TradePricing.purchaseCost(0));
+        assertEquals(-1, TradePricing.purchaseCost(Double.NaN));
+        assertEquals(-1, TradePricing.purchaseCost(6.4e31));
     }
 
     @Test
-    void buyingAndSellingBackNeverMakesMoney() {
-        for (float price : new float[] { 0.003f, 0.1f, 0.4f, 1f, 1.7f, 13.25f }) {
-            for (int count = 1; count <= 64; count++) {
-                assertTrue(TradePricing.saleValue(count, price, 1_000_000, 1_000_000)
-                        <= TradePricing.purchaseCost(count, price), price + " x" + count);
-            }
+    void roundingNeverMakesMoney() {
+        for (double value : new double[] { 0.003, 0.9999, 1, 1.5, 13.25, 848 }) {
+            assertTrue(TradePricing.saleValue(value, 1_000_000, 1_000_000) <= TradePricing.purchaseCost(value));
         }
     }
 }

@@ -3,16 +3,20 @@ package com.quackers29.businesscraft.data.codec;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.economy.MarketPriceHistory;
 import com.quackers29.businesscraft.economy.PriceHistoryBuffer;
+import com.quackers29.businesscraft.economy.PriceSample;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** NBT form of the global market's prices, traded volumes, and bounded price history. */
+/** NBT form of the global market's prices, player offsets, volumes, global price history, and town price history. */
 public final class MarketCodec {
-    private static final String KEY_HISTORY = "history";
+    private static final String KEY_TOWN_HISTORY = "townHistory";
     private static final String KEY_LAST_SAMPLE_TICK = "lastSampleTick";
     private static final String KEY_GLOBAL = "global";
     private static final String KEY_TOWNS = "towns";
@@ -23,13 +27,25 @@ public final class MarketCodec {
     }
 
     public static void write(GlobalMarket market, CompoundTag tag) {
-        CompoundTag prices = new CompoundTag();
-        market.getPrices().forEach(prices::putFloat);
-        tag.put("prices", prices);
+        tag.put("prices", writePrices(market.getPrices()));
 
         CompoundTag volume = new CompoundTag();
         market.getVolumes().forEach(volume::putLong);
         tag.put("volume", volume);
+
+        CompoundTag offsets = new CompoundTag();
+        market.getPlayerOffsets().forEach(offsets::putDouble);
+        tag.put("playerOffsets", offsets);
+        tag.putLong("decayedAt", market.getDecayedAt());
+
+        ListTag history = new ListTag();
+        for (PriceSample sample : market.getHistory()) {
+            CompoundTag entry = new CompoundTag();
+            entry.putLong("time", sample.gameTime());
+            entry.put("prices", writePrices(sample.prices()));
+            history.add(entry);
+        }
+        tag.put("history", history);
     }
 
     /** Writes both live market prices/volumes and bounded price history. */
@@ -38,7 +54,7 @@ public final class MarketCodec {
         writeHistory(history, tag);
     }
 
-    /** Writes {@link MarketPriceHistory} into {@code tag} under {@code "history"}. */
+    /** Writes {@link MarketPriceHistory} into {@code tag} under {@code "townHistory"}. */
     public static void writeHistory(MarketPriceHistory history, CompoundTag tag) {
         if (history == null) {
             return;
@@ -70,22 +86,42 @@ public final class MarketCodec {
         }
         historyTag.put(KEY_TOWNS, townsTag);
 
-        tag.put(KEY_HISTORY, historyTag);
+        tag.put(KEY_TOWN_HISTORY, historyTag);
     }
 
     /** Replaces the market's contents with the tag's. */
     public static void read(GlobalMarket market, CompoundTag tag) {
-        Map<String, Float> prices = new HashMap<>();
-        CompoundTag pricesTag = tag.getCompound("prices");
-        for (String key : pricesTag.getAllKeys()) {
-            prices.put(key, pricesTag.getFloat(key));
-        }
         Map<String, Long> volume = new HashMap<>();
         CompoundTag volumeTag = tag.getCompound("volume");
         for (String key : volumeTag.getAllKeys()) {
             volume.put(key, volumeTag.getLong(key));
         }
-        market.restore(prices, volume);
+        Map<String, Double> offsets = new HashMap<>();
+        CompoundTag offsetTag = tag.getCompound("playerOffsets");
+        for (String key : offsetTag.getAllKeys()) {
+            offsets.put(key, offsetTag.getDouble(key));
+        }
+        List<PriceSample> history = new ArrayList<>();
+        ListTag historyTag = tag.getList("history", Tag.TAG_COMPOUND);
+        for (int i = 0; i < historyTag.size(); i++) {
+            CompoundTag entry = historyTag.getCompound(i);
+            history.add(new PriceSample(entry.getLong("time"), readPrices(entry.getCompound("prices"))));
+        }
+        market.restore(readPrices(tag.getCompound("prices")), volume, offsets, tag.getLong("decayedAt"), history);
+    }
+
+    private static CompoundTag writePrices(Map<String, Float> prices) {
+        CompoundTag tag = new CompoundTag();
+        prices.forEach(tag::putFloat);
+        return tag;
+    }
+
+    private static Map<String, Float> readPrices(CompoundTag tag) {
+        Map<String, Float> prices = new HashMap<>();
+        for (String key : tag.getAllKeys()) {
+            prices.put(key, tag.getFloat(key));
+        }
+        return prices;
     }
 
     /** Replaces both live market state and price history with the tag's contents. */
@@ -95,18 +131,18 @@ public final class MarketCodec {
     }
 
     /**
-     * Replaces {@link MarketPriceHistory} with the tag's {@code "history"} compound.
+     * Replaces {@link MarketPriceHistory} with the tag's {@code "townHistory"} compound.
      * Tolerates an absent field by restoring an empty history.
      */
     public static void readHistory(MarketPriceHistory history, CompoundTag tag) {
         if (history == null) {
             return;
         }
-        if (tag == null || !tag.contains(KEY_HISTORY, Tag.TAG_COMPOUND)) {
+        if (tag == null || !tag.contains(KEY_TOWN_HISTORY, Tag.TAG_COMPOUND)) {
             history.restore(MarketPriceHistory.NO_SAMPLE_TICK, Map.of(), Map.of());
             return;
         }
-        CompoundTag historyTag = tag.getCompound(KEY_HISTORY);
+        CompoundTag historyTag = tag.getCompound(KEY_TOWN_HISTORY);
         long lastSampleTick = historyTag.contains(KEY_LAST_SAMPLE_TICK, Tag.TAG_LONG)
                 ? historyTag.getLong(KEY_LAST_SAMPLE_TICK)
                 : MarketPriceHistory.NO_SAMPLE_TICK;
