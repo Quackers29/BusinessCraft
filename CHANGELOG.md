@@ -17,7 +17,7 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 - Towns run themselves at a slow default pace and pick their own research. `production.speedMultiplier` and `research.speedMultiplier` change the pace.
 - Production, Upgrades and Resources screens show real recipe states, times, amounts and per-minute rates.
 - Reworked autonomous contract pricing and bidding, with `base_price` in `items.csv` and a separate courier job.
-- Rebuilt trade screen: buy and sell at global market prices with a daily limit per player.
+- Rebuilt trade screen: buy and sell market items at town prices, within a daily emerald budget per town.
 - Destination towns get a small arrival bonus.
 - Tourists also board stopped boats and free seats on stopped Create contraptions (Create not yet verified in game).
 - Tourists spawn, board and arrive from loaded Platform Interfaces; the Town Centre chunk need not be loaded.
@@ -33,6 +33,22 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 - Many UI, persistence and loader-parity fixes. Full detail is under Unreleased.
 
 ## [Unreleased]
+
+### Trade economy: market-only trading, town prices and daily budgets
+
+#### Added
+- Player sales push an item's global price down and purchases push it up, in proportion to quantity (about 6% for 64 units, at most half or double). The effect halves every in-game day. Contracts keep setting the underlying price.
+- Town prices: a town pays up to 1.5x the global price for what it holds below its target range (`production.minStockPercent` to `production.excessStockPercent` of storage), and down to 0.5x for what it holds above it.
+- A fixed spread: players buy at 125% of the town price and sell at 75% of it.
+- A daily emerald budget per player per town, `64 x town emeralds / emerald storage cap` (rounded down, at most 64). Emeralds paid in sales and purchases both count. The trade screen header shows what is left.
+- The trade screen shows the global and town price on both sides.
+- The market keeps an hourly price history for the last seven in-game days (no screen for it yet).
+
+#### Changed
+- Only resources listed in `items.csv` with a market price can be traded. Anything else is refused with "Not traded on the market" and nothing is taken (previously priced at 1 emerald).
+
+#### Removed
+- `trading.dailyLimitPerPlayer` and the daily trade count.
 
 ### Fixed
 - Courier contracts no longer time out and fall back to snail mail mid-delivery while a hopper is still feeding cargo (which left delivery progress stuck at 63/64 with the final log rejected in the input slot). Short-distance courier jobs also now get a minimum delivery window sized for the lot.

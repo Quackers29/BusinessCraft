@@ -43,7 +43,7 @@ Found towns, build the rail and boat links between them, and get paid by distanc
 - Platforms that learn your routes in Auto mode
 - Tourists with 32 looks, names and distance ranks, plus the Conductor's Clipboard
 - Contracts: towns auction surplus goods to each other, and you can take courier jobs
-- Manual trading with towns at market prices with a daily limit per player (on by default, toggleable in config)
+- Manual trading in market items at prices set by the global market and each town's needs, with a daily emerald budget per player per town (on by default, toggleable in config)
 - Editable config and CSV data files that reload in game
 
 ### What to expect
