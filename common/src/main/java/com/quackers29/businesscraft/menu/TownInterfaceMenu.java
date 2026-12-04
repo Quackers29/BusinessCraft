@@ -65,9 +65,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu implements TownView
     private int silverCoins = 0;
     private int bronzeCoins = 0;
 
-    // Settings
-    private boolean taxesEnabled = false;
-
     /**
      * Constructor for server-side menu creation
      */
@@ -288,15 +285,6 @@ public class TownInterfaceMenu extends AbstractContainerMenu implements TownView
 
     public int getBronzeCoins() {
         return bronzeCoins;
-    }
-
-    public boolean isTaxesEnabled() {
-        return taxesEnabled;
-    }
-
-    public void setTaxesEnabled(boolean enabled) {
-        this.taxesEnabled = enabled;
-        // In a real implementation, this would trigger a server-side update
     }
 
     /**

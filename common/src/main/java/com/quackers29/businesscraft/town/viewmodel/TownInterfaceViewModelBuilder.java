@@ -76,7 +76,6 @@ public class TownInterfaceViewModelBuilder {
 
         // 6. Settings
         boolean spawning = town.canSpawnTourists();
-        boolean taxes = false; // Placeholder
 
         // 7. Cumulative Tourism Stats (for config requirements like "tourism" and "tourism_dist")
         long totalTouristsArrived = town.getTotalTouristsArrived();
@@ -109,7 +108,6 @@ public class TownInterfaceViewModelBuilder {
                 happyStatus,
                 wuStatus,
                 spawning,
-                taxes,
                 (int) totalTouristsArrived,
                 totalTouristDistance,
                 borderRadius,
@@ -125,7 +123,7 @@ public class TownInterfaceViewModelBuilder {
                 "-/-", "-/-", "-%", "-/-",
                 new TownInterfaceViewModel.Figures(0, 0, 0, 0, 50f, 0, 0),
                 Status.CRITICAL, Status.CRITICAL, Status.CRITICAL,
-                false, false,
+                false,
                 0,    // totalTouristsArrived
                 0.0,  // totalTouristDistance
                 50f,  // borderRadius default

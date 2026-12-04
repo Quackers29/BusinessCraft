@@ -711,7 +711,7 @@ class PacketCodecRoundTripTest {
                             TownInterfaceViewModel.Status.NORMAL,
                             TownInterfaceViewModel.Status.NORMAL,
                             TownInterfaceViewModel.Status.WARNING,
-                            true, false, 42, 12345.5, 18.0f, "Known · 12.3km",
+                            true, 42, 12345.5, 18.0f, "Known · 12.3km",
                             "", "3 waiting", "2 recent");
                     return new TownInterfaceViewModelSyncPacket(POS_A, vm);
                 },
