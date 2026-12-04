@@ -6,10 +6,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Pure, loader-neutral interval sampler for {@link MarketPriceHistory}.
+ * Pure, loader-neutral sampler for per-town price history ({@link MarketPriceHistory}).
  * <p>
- * Drives periodic sampling from an injected game-time tick source and price lookup functions,
- * with bounded catch-up when server game time jumps forward.
+ * Global history is sampled by {@link GlobalMarket#advanceTo(long)}. In live worlds,
+ * {@link #recordAt(long, Collection, Collection, TownPriceSource)} is invoked on the exact same
+ * tick hook whenever {@link GlobalMarket#advanceTo(long)} records a global sample so town and
+ * global timestamps line up. {@link #tick(long, Collection, Collection, TownPriceSource)} also
+ * provides standalone interval + bounded catch-up stepping for deterministic tests.
  */
 public final class MarketHistorySampler {
 
@@ -20,14 +23,8 @@ public final class MarketHistorySampler {
     public static final int MAX_CATCHUP_SAMPLES = 4;
 
     @FunctionalInterface
-    public interface GlobalPriceSource {
-        /** Returns a positive finite price for {@code resourceId}, or {@code NaN}/{@code <= 0} if unpriced. */
-        float price(String resourceId);
-    }
-
-    @FunctionalInterface
     public interface TownPriceSource {
-        /** Returns a positive finite market price index for {@code townId} and {@code resourceId}, or {@code NaN}/{@code <= 0} if unpriced. */
+        /** Returns a positive finite mid-price index for {@code townId} and {@code resourceId}, or {@code NaN}/{@code <= 0} if unpriced. */
         float price(UUID townId, String resourceId);
     }
 
@@ -63,6 +60,25 @@ public final class MarketHistorySampler {
     }
 
     /**
+     * Records a single per-town snapshot at {@code sampleTick} (used when hooked directly to
+     * {@link GlobalMarket#advanceTo(long)}). Skips duplicates if {@code sampleTick} was already
+     * recorded as the last sample tick.
+     *
+     * @return {@code true} if the snapshot was recorded
+     */
+    public boolean recordAt(long sampleTick,
+            Collection<String> resourceIds,
+            Collection<UUID> townIds,
+            TownPriceSource townPrices) {
+        if (sampleTick < 0L || sampleTick == history.getLastSampleTick()) {
+            return false;
+        }
+        recordSnapshot(sampleTick, resourceIds, townIds, townPrices);
+        history.setLastSampleTick(sampleTick);
+        return true;
+    }
+
+    /**
      * Advances the sampler to {@code currentTick}, recording 0 to {@link #getMaxCatchupSamples()}
      * snapshots as intervals elapse.
      *
@@ -71,14 +87,13 @@ public final class MarketHistorySampler {
     public int tick(long currentTick,
             Collection<String> resourceIds,
             Collection<UUID> townIds,
-            GlobalPriceSource globalPrices,
             TownPriceSource townPrices) {
         if (currentTick < 0L) {
             return 0;
         }
         long last = history.getLastSampleTick();
         if (last == MarketPriceHistory.NO_SAMPLE_TICK) {
-            recordSnapshot(currentTick, resourceIds, townIds, globalPrices, townPrices);
+            recordSnapshot(currentTick, resourceIds, townIds, townPrices);
             history.setLastSampleTick(currentTick);
             return 1;
         }
@@ -98,7 +113,7 @@ public final class MarketHistorySampler {
         long recordedTick = last;
         for (int i = 0; i < samplesToRecord; i++) {
             recordedTick = firstSampleTick + (long) i * intervalTicks;
-            recordSnapshot(recordedTick, resourceIds, townIds, globalPrices, townPrices);
+            recordSnapshot(recordedTick, resourceIds, townIds, townPrices);
         }
         history.setLastSampleTick(recordedTick);
         return (int) samplesToRecord;
@@ -107,29 +122,23 @@ public final class MarketHistorySampler {
     private void recordSnapshot(long sampleTick,
             Collection<String> resourceIds,
             Collection<UUID> townIds,
-            GlobalPriceSource globalPrices,
             TownPriceSource townPrices) {
-        if (resourceIds == null || resourceIds.isEmpty()) {
+        if (resourceIds == null || resourceIds.isEmpty() || townPrices == null
+                || townIds == null || townIds.isEmpty()) {
             return;
         }
-        Set<UUID> validTowns = townIds == null ? Set.of() : new LinkedHashSet<>(townIds);
+        Set<UUID> validTowns = new LinkedHashSet<>(townIds);
         for (String resourceId : resourceIds) {
             if (resourceId == null || resourceId.isEmpty()) {
                 continue;
             }
-            float globalPrice = globalPrices == null ? Float.NaN : globalPrices.price(resourceId);
-            if (isValidPrice(globalPrice)) {
-                history.recordGlobal(resourceId, sampleTick, globalPrice);
-            }
-            if (townPrices != null && !validTowns.isEmpty()) {
-                for (UUID townId : validTowns) {
-                    if (townId == null) {
-                        continue;
-                    }
-                    float townPrice = townPrices.price(townId, resourceId);
-                    if (isValidPrice(townPrice)) {
-                        history.recordTown(townId, resourceId, sampleTick, townPrice);
-                    }
+            for (UUID townId : validTowns) {
+                if (townId == null) {
+                    continue;
+                }
+                float townPrice = townPrices.price(townId, resourceId);
+                if (isValidPrice(townPrice)) {
+                    history.recordTown(townId, resourceId, sampleTick, townPrice);
                 }
             }
         }

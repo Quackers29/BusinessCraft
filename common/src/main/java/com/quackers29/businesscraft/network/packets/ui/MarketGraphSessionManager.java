@@ -4,6 +4,7 @@ import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.economy.MarketHistoryService;
 import com.quackers29.businesscraft.economy.MarketPriceHistory;
 import com.quackers29.businesscraft.economy.PriceHistoryBuffer;
@@ -213,13 +214,12 @@ public final class MarketGraphSessionManager {
                 continue;
             }
 
-            PriceHistoryBuffer globalBuf = history.getGlobalSeries(resourceId);
+            GlobalMarket.SeriesSnapshot gLatest = GlobalMarket.get().latestHistoryOf(resourceId);
             PriceHistoryBuffer townBuf = history.getTownSeries(session.townId(), resourceId);
-            PriceHistoryBuffer.Sample gLatest = globalBuf == null ? null : globalBuf.latest();
             PriceHistoryBuffer.Sample tLatest = townBuf == null ? null : townBuf.latest();
 
-            long[] gTicks = gLatest != null ? new long[] { gLatest.tick() } : new long[0];
-            float[] gPrices = gLatest != null ? new float[] { gLatest.price() } : new float[0];
+            long[] gTicks = gLatest.ticks();
+            float[] gPrices = gLatest.prices();
             long[] tTicks = tLatest != null ? new long[] { tLatest.tick() } : new long[0];
             float[] tPrices = tLatest != null ? new float[] { tLatest.price() } : new float[0];
 
@@ -235,12 +235,11 @@ public final class MarketGraphSessionManager {
 
     private static void sendFullSeries(ServerPlayer player, BlockPos townPos, Town town,
             String resourceId, long currentTick) {
-        MarketPriceHistory history = MarketPriceHistory.get();
-        PriceHistoryBuffer globalBuf = history.getGlobalSeries(resourceId);
-        PriceHistoryBuffer townBuf = history.getTownSeries(town.getId(), resourceId);
+        GlobalMarket.SeriesSnapshot globalSeries = GlobalMarket.get().historyOf(resourceId);
+        PriceHistoryBuffer townBuf = MarketPriceHistory.get().getTownSeries(town.getId(), resourceId);
 
-        long[] gTicks = globalBuf != null ? globalBuf.copyTicks() : new long[0];
-        float[] gPrices = globalBuf != null ? globalBuf.copyPrices() : new float[0];
+        long[] gTicks = globalSeries.ticks();
+        float[] gPrices = globalSeries.prices();
         long[] tTicks = townBuf != null ? townBuf.copyTicks() : new long[0];
         float[] tPrices = townBuf != null ? townBuf.copyPrices() : new float[0];
 

@@ -39,9 +39,9 @@ class WorldStateResetTest {
         AtomicInteger dirtied = new AtomicInteger();
         GlobalMarket.get().setDirtyCallback(dirtied::incrementAndGet);
         MarketPriceHistory.get().setDirtyCallback(dirtied::incrementAndGet);
+        UUID town = UUID.randomUUID();
         GlobalMarket.get().setPrice("wood", 4f);
-        MarketPriceHistory.get().recordGlobal("wood", 1000L, 4f);
-        MarketPriceHistory.get().recordTown(UUID.randomUUID(), "wood", 1000L, 4.2f);
+        MarketPriceHistory.get().recordTown(town, "wood", 1000L, 4.2f);
         UUID player = UUID.randomUUID();
         PlatformPathSessions.begin(player, Level.OVERWORLD, BlockPos.ZERO, UUID.randomUUID());
         TownManager.createHeadless();
@@ -50,11 +50,10 @@ class WorldStateResetTest {
         WorldStateReset.onServerStopped();
         assertEquals(0, dirtied.get());
         GlobalMarket.get().setPrice("wood", 2f);
-        MarketPriceHistory.get().recordGlobal("wood", 2000L, 2f);
+        MarketPriceHistory.get().recordTown(town, "wood", 2000L, 2.1f);
 
         assertEquals(0, dirtied.get(), "the old world's save callback is dropped");
-        assertTrue(MarketPriceHistory.get().getTownSeriesMap().isEmpty());
-        assertEquals(1, MarketPriceHistory.get().getGlobalSeries("wood").size(),
+        assertEquals(1, MarketPriceHistory.get().getTownSeries(town, "wood").size(),
                 "old world history was cleared before new write");
         assertNull(PlatformPathSessions.get(player));
         assertTrue(TownManager.getAllInstances().isEmpty());

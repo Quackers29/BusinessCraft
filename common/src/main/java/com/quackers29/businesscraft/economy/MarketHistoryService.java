@@ -16,10 +16,13 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 
 /**
- * Server-side bridge between {@link MarketHistorySampler}, {@link GlobalMarket}, and live towns.
+ * Server-side bridge between {@link GlobalMarket}, {@link TownMarket}, {@link MarketHistorySampler},
+ * and live towns.
  * <p>
- * All price reads go through {@link #globalPrice(String)} and {@link #townPrice(Town, String)}
- * so dynamic per-town pricing changes only need updating in one place.
+ * Global history is owned and sampled by {@link GlobalMarket#advanceTo(long)}. Whenever a new
+ * global hourly sample is taken, {@link #onGlobalSample(ServerLevel, long)} records the matching
+ * per-town mid-prices ({@link TownMarket#unitPrice(Town, String)}) for every listed market item
+ * so town and global series share identical timestamps.
  */
 public final class MarketHistoryService {
 
@@ -29,37 +32,35 @@ public final class MarketHistoryService {
     private MarketHistoryService() {
     }
 
-    /** Installs a listener invoked on the server thread whenever new samples are recorded. */
+    /** Installs a listener invoked on the server thread whenever new hourly samples are recorded. */
     public static void setSampleListener(BiConsumer<MinecraftServer, Long> listener) {
         sampleListener = listener;
     }
 
     /**
-     * Single indirection for the global market price index of {@code resourceId}.
-     * Returns {@code Float.NaN} when the resource has no known price.
+     * Live global price index of a listed resource, or {@code Float.NaN} if not listed on the market.
      */
     public static float globalPrice(String resourceId) {
         if (resourceId == null || resourceId.isEmpty()) {
             return Float.NaN;
         }
         GlobalMarket market = GlobalMarket.get();
-        if (market.getPrices().containsKey(resourceId)
-                || ResourceRegistry.get(resourceId) != null
-                || ReferencePrices.find(resourceId).isPresent()) {
-            return market.getPrice(resourceId);
+        if (!market.isListed(resourceId)) {
+            return Float.NaN;
         }
-        return Float.NaN;
+        return market.getPrice(resourceId);
     }
 
     /**
-     * Single indirection for a town's market price index (mid price) of {@code resourceId}.
-     * When per-town dynamic pricing / spread is introduced, only this method needs to change.
+     * Single indirection for a town's market price index (mid price before the buy/sell spread)
+     * of a listed resource. Returns {@code Float.NaN} if the town is null or the item is not listed.
      */
     public static float townPrice(Town town, String resourceId) {
-        if (town == null) {
+        if (town == null || resourceId == null || resourceId.isEmpty()
+                || !GlobalMarket.get().isListed(resourceId)) {
             return Float.NaN;
         }
-        return globalPrice(resourceId);
+        return TownMarket.unitPrice(town, resourceId);
     }
 
     /** Ledger resource id of the configured currency item (excluded from market graphs). */
@@ -69,23 +70,14 @@ public final class MarketHistoryService {
         return TownStockService.idFor(currency);
     }
 
-    /** All market resource ids (registered resources + traded/recorded resources), excluding currency. */
+    /** All listed market resource ids, excluding the configured currency item. */
     public static Set<String> allMarketResourceIds() {
         String currencyId = currencyResourceId();
+        GlobalMarket market = GlobalMarket.get();
         Set<String> ids = new LinkedHashSet<>();
         for (ResourceType type : ResourceRegistry.getAll()) {
             String id = type.getId();
-            if (id != null && !id.isEmpty() && !id.equals(currencyId)) {
-                ids.add(id);
-            }
-        }
-        for (String id : GlobalMarket.get().getPrices().keySet()) {
-            if (id != null && !id.isEmpty() && !id.equals(currencyId)) {
-                ids.add(id);
-            }
-        }
-        for (String id : MarketPriceHistory.get().getGlobalSeriesMap().keySet()) {
-            if (id != null && !id.isEmpty() && !id.equals(currencyId)) {
+            if (id != null && !id.isEmpty() && !id.equals(currencyId) && market.isListed(id)) {
                 ids.add(id);
             }
         }
@@ -93,38 +85,29 @@ public final class MarketHistoryService {
     }
 
     /**
-     * Invoked once per server tick from the overworld-anchored {@link TownManager#tick()}.
-     * Fast-paths in O(1) on non-boundary ticks without scanning items or towns.
+     * Invoked from {@link TownManager#tick()} on the overworld immediately after
+     * {@link GlobalMarket#advanceTo(long)} records a new hourly global sample.
      */
-    public static void tickServer(ServerLevel overworld) {
+    public static void onGlobalSample(ServerLevel overworld, long gameTime) {
         if (overworld == null) {
             return;
         }
-        long gameTime = overworld.getGameTime();
         MarketPriceHistory history = MarketPriceHistory.get();
-        long last = history.getLastSampleTick();
-        if (last != MarketPriceHistory.NO_SAMPLE_TICK && gameTime >= last
-                && (gameTime - last) < SAMPLER.getIntervalTicks()) {
-            return;
-        }
-
         Map<UUID, Town> townsById = collectAllTowns();
         Set<String> resourceIds = allMarketResourceIds();
 
-        int recorded = SAMPLER.tick(
+        SAMPLER.recordAt(
                 gameTime,
                 resourceIds,
                 townsById.keySet(),
-                MarketHistoryService::globalPrice,
                 (townId, resourceId) -> townPrice(townsById.get(townId), resourceId));
 
-        if (recorded > 0) {
-            history.pruneTownsNotIn(townsById.keySet());
-            BiConsumer<MinecraftServer, Long> listener = sampleListener;
-            MinecraftServer server = overworld.getServer();
-            if (listener != null && server != null) {
-                listener.accept(server, history.getLastSampleTick());
-            }
+        history.pruneTownsNotIn(townsById.keySet());
+
+        BiConsumer<MinecraftServer, Long> listener = sampleListener;
+        MinecraftServer server = overworld.getServer();
+        if (listener != null && server != null) {
+            listener.accept(server, gameTime);
         }
     }
 

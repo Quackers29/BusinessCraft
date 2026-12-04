@@ -12,23 +12,23 @@ import static org.junit.jupiter.api.Assertions.*;
 class MarketPriceHistoryTest {
 
     @Test
-    void defaultConstantsMatchHourlySamplingForSevenDays() {
+    void defaultConstantsMatchGlobalMarketHourlySamplingForSevenDays() {
+        assertEquals(GlobalMarket.SAMPLE_INTERVAL_TICKS, MarketPriceHistory.SAMPLE_INTERVAL_TICKS);
+        assertEquals(GlobalMarket.MAX_SAMPLES, MarketPriceHistory.CAPACITY);
         assertEquals(1000L, MarketPriceHistory.SAMPLE_INTERVAL_TICKS);
         assertEquals(168, MarketPriceHistory.CAPACITY);
     }
 
     @Test
-    void recordsGlobalAndPerTownSeriesIndependently() {
+    void recordsPerTownSeriesIndependently() {
         MarketPriceHistory history = new MarketPriceHistory(4);
         UUID townA = UUID.randomUUID();
         UUID townB = UUID.randomUUID();
 
-        assertTrue(history.recordGlobal("wood", 1000L, 0.25f));
         assertTrue(history.recordTown(townA, "wood", 1000L, 0.30f));
         assertTrue(history.recordTown(townB, "wood", 1000L, 0.20f));
         assertTrue(history.recordTown(townA, "iron", 1000L, 2.10f));
 
-        assertEquals(0.25f, history.getGlobalSeries("wood").latest().price(), 1e-6f);
         assertEquals(0.30f, history.getTownSeries(townA, "wood").latest().price(), 1e-6f);
         assertEquals(0.20f, history.getTownSeries(townB, "wood").latest().price(), 1e-6f);
         assertEquals(2.10f, history.getTownSeries(townA, "iron").latest().price(), 1e-6f);
@@ -43,7 +43,6 @@ class MarketPriceHistoryTest {
 
         UUID townA = UUID.randomUUID();
         UUID townB = UUID.randomUUID();
-        history.recordGlobal("wood", 1000L, 1.0f);
         history.recordTown(townA, "wood", 1000L, 1.1f);
         history.recordTown(townB, "wood", 1000L, 0.9f);
         dirty.set(0);
@@ -55,7 +54,6 @@ class MarketPriceHistoryTest {
 
         assertNull(history.getTownSeries(townA, "wood"));
         assertNotNull(history.getTownSeries(townB, "wood"));
-        assertNotNull(history.getGlobalSeries("wood"));
         assertEquals(1, history.townCount());
     }
 
@@ -84,19 +82,17 @@ class MarketPriceHistoryTest {
         history.setDirtyCallback(dirty::incrementAndGet);
 
         UUID town = UUID.randomUUID();
-        history.recordGlobal("wood", 1000L, 1.0f);
         history.recordTown(town, "wood", 1000L, 1.2f);
         history.setLastSampleTick(1000L);
         dirty.set(0);
 
         history.unload();
         assertEquals(0, dirty.get());
-        assertTrue(history.getGlobalSeriesMap().isEmpty());
         assertTrue(history.getTownSeriesMap().isEmpty());
         assertEquals(MarketPriceHistory.NO_SAMPLE_TICK, history.getLastSampleTick());
 
         // Subsequent writes must not invoke the detached callback
-        history.recordGlobal("wood", 2000L, 1.5f);
+        history.recordTown(town, "wood", 2000L, 1.5f);
         assertEquals(0, dirty.get());
     }
 
@@ -106,7 +102,8 @@ class MarketPriceHistoryTest {
         AtomicInteger dirty = new AtomicInteger();
         history.setDirtyCallback(dirty::incrementAndGet);
 
-        history.recordGlobal("old_item", 500L, 9.0f);
+        UUID oldTown = UUID.randomUUID();
+        history.recordTown(oldTown, "old_item", 500L, 9.0f);
         dirty.set(0);
 
         PriceHistoryBuffer buf = new PriceHistoryBuffer(3);
@@ -114,12 +111,11 @@ class MarketPriceHistoryTest {
         buf.record(2000L, 0.6f);
         UUID town = UUID.randomUUID();
 
-        history.restore(2000L, Map.of("wood", buf), Map.of(town, Map.of("wood", buf)));
+        history.restore(2000L, Map.of(town, Map.of("wood", buf)));
 
         assertEquals(0, dirty.get());
         assertEquals(2000L, history.getLastSampleTick());
-        assertNull(history.getGlobalSeries("old_item"));
-        assertEquals(2, history.getGlobalSeries("wood").size());
+        assertNull(history.getTownSeries(oldTown, "old_item"));
         assertEquals(2, history.getTownSeries(town, "wood").size());
     }
 }

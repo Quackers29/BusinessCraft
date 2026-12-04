@@ -142,8 +142,10 @@ public class GlobalMarket {
     /**
      * Moves the market to a server game time: player offsets fade and, once per in-game hour, a
      * price sample is recorded. Call every tick; it does little between intervals.
+     *
+     * @return {@code true} if a new hourly price sample was recorded on this call
      */
-    public void advanceTo(long gameTime) {
+    public boolean advanceTo(long gameTime) {
         boolean changed = false;
         if (decayedAt == NEVER || gameTime < decayedAt) {
             decayedAt = gameTime;
@@ -154,13 +156,16 @@ public class GlobalMarket {
             playerOffsets.values().removeIf(offset -> offset == 0.0);
             decayedAt = gameTime;
         }
+        boolean sampled = false;
         PriceSample last = history.peekLast();
         if (last == null || gameTime / SAMPLE_INTERVAL_TICKS > last.gameTime() / SAMPLE_INTERVAL_TICKS) {
-            changed |= sample(gameTime);
+            sampled = sample(gameTime);
+            changed |= sampled;
         }
         if (changed) {
             markDirty();
         }
+        return sampled;
     }
 
     private boolean sample(long gameTime) {
@@ -187,6 +192,55 @@ public class GlobalMarket {
     /** Recorded price samples, oldest first. */
     public List<PriceSample> getHistory() {
         return new ArrayList<>(history);
+    }
+
+    /** Oldest-to-newest timestamps and prices for a single resource extracted from {@link #getHistory()}. */
+    public record SeriesSnapshot(long[] ticks, float[] prices) {
+    }
+
+    /** Extracts the recorded global history for {@code resourceId}, oldest first. */
+    public SeriesSnapshot historyOf(String resourceId) {
+        if (resourceId == null || resourceId.isEmpty() || history.isEmpty()) {
+            return new SeriesSnapshot(new long[0], new float[0]);
+        }
+        int count = 0;
+        for (PriceSample sample : history) {
+            Float p = sample.prices().get(resourceId);
+            if (p != null && Float.isFinite(p) && p > 0.0f) {
+                count++;
+            }
+        }
+        if (count == 0) {
+            return new SeriesSnapshot(new long[0], new float[0]);
+        }
+        long[] ticks = new long[count];
+        float[] vals = new float[count];
+        int i = 0;
+        for (PriceSample sample : history) {
+            Float p = sample.prices().get(resourceId);
+            if (p != null && Float.isFinite(p) && p > 0.0f) {
+                ticks[i] = sample.gameTime();
+                vals[i] = p;
+                i++;
+            }
+        }
+        return new SeriesSnapshot(ticks, vals);
+    }
+
+    /** Most recent recorded global sample for {@code resourceId}, or empty arrays if none. */
+    public SeriesSnapshot latestHistoryOf(String resourceId) {
+        if (resourceId == null || resourceId.isEmpty()) {
+            return new SeriesSnapshot(new long[0], new float[0]);
+        }
+        PriceSample last = history.peekLast();
+        if (last == null) {
+            return new SeriesSnapshot(new long[0], new float[0]);
+        }
+        Float p = last.prices().get(resourceId);
+        if (p == null || !Float.isFinite(p) || p <= 0.0f) {
+            return new SeriesSnapshot(new long[0], new float[0]);
+        }
+        return new SeriesSnapshot(new long[] { last.gameTime() }, new float[] { p });
     }
 
     /** The server game time offsets were last faded at, or -1 before the first tick. */

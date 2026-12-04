@@ -9,22 +9,25 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Bounded price history for every market item: one global series per resource id,
- * plus one series per town per resource id.
+ * Bounded per-town price history for every listed market item.
+ * <p>
+ * Global price history lives in {@link GlobalMarket#getHistory()}; this store tracks only the
+ * per-town mid-price series so global history is never duplicated. Samples are aligned to the
+ * same hourly cadence and 7-day retention as {@link GlobalMarket}.
  * <p>
  * Pure domain storage with no Minecraft dependencies. Saved alongside {@link GlobalMarket}
  * and cleared on server stop so worlds never leak history into each other.
  */
 public final class MarketPriceHistory {
 
-    /** Sampling interval: one in-game hour (24,000 / 24 = 1,000 server game ticks). */
-    public static final long SAMPLE_INTERVAL_TICKS = TradeLimitLedger.TICKS_PER_DAY / 24L;
+    /** Sampling interval: one in-game hour, matching {@link GlobalMarket#SAMPLE_INTERVAL_TICKS}. */
+    public static final long SAMPLE_INTERVAL_TICKS = GlobalMarket.SAMPLE_INTERVAL_TICKS;
+
+    /** Ring-buffer capacity per series: 7 in-game days of hourly samples, matching {@link GlobalMarket#MAX_SAMPLES}. */
+    public static final int CAPACITY = GlobalMarket.MAX_SAMPLES;
 
     /** Retention window in in-game days. */
-    public static final int RETENTION_DAYS = 7;
-
-    /** Ring-buffer capacity per series: 7 in-game days of hourly samples (168). */
-    public static final int CAPACITY = RETENTION_DAYS * 24;
+    public static final int RETENTION_DAYS = CAPACITY / 24;
 
     /** Sentinel indicating no sample has been recorded yet. */
     public static final long NO_SAMPLE_TICK = -1L;
@@ -32,7 +35,6 @@ public final class MarketPriceHistory {
     private static final MarketPriceHistory INSTANCE = new MarketPriceHistory(CAPACITY);
 
     private final int capacity;
-    private final Map<String, PriceHistoryBuffer> globalSeries = new HashMap<>();
     private final Map<UUID, Map<String, PriceHistoryBuffer>> townSeries = new HashMap<>();
     private long lastSampleTick = NO_SAMPLE_TICK;
     private Runnable dirtyCallback;
@@ -73,22 +75,6 @@ public final class MarketPriceHistory {
         }
     }
 
-    /** Records one global price sample for {@code resourceId}. */
-    public boolean recordGlobal(String resourceId, long tick, float price) {
-        if (resourceId == null || resourceId.isEmpty()) {
-            return false;
-        }
-        PriceHistoryBuffer buffer = globalSeries.computeIfAbsent(resourceId, k -> new PriceHistoryBuffer(capacity));
-        if (buffer.record(tick, price)) {
-            markDirty();
-            return true;
-        }
-        if (buffer.isEmpty()) {
-            globalSeries.remove(resourceId);
-        }
-        return false;
-    }
-
     /** Records one town price sample for {@code townId} and {@code resourceId}. */
     public boolean recordTown(UUID townId, String resourceId, long tick, float price) {
         if (townId == null || resourceId == null || resourceId.isEmpty()) {
@@ -109,21 +95,12 @@ public final class MarketPriceHistory {
         return false;
     }
 
-    public PriceHistoryBuffer getGlobalSeries(String resourceId) {
-        return resourceId == null ? null : globalSeries.get(resourceId);
-    }
-
     public PriceHistoryBuffer getTownSeries(UUID townId, String resourceId) {
         if (townId == null || resourceId == null) {
             return null;
         }
         Map<String, PriceHistoryBuffer> byItem = townSeries.get(townId);
         return byItem == null ? null : byItem.get(resourceId);
-    }
-
-    public List<PriceHistoryBuffer.Sample> globalSamples(String resourceId, int maxSamples) {
-        PriceHistoryBuffer buf = getGlobalSeries(resourceId);
-        return buf == null ? List.of() : buf.samples(maxSamples);
     }
 
     public List<PriceHistoryBuffer.Sample> townSamples(UUID townId, String resourceId, int maxSamples) {
@@ -164,10 +141,6 @@ public final class MarketPriceHistory {
         return removed;
     }
 
-    public Map<String, PriceHistoryBuffer> getGlobalSeriesMap() {
-        return Collections.unmodifiableMap(globalSeries);
-    }
-
     public Map<UUID, Map<String, PriceHistoryBuffer>> getTownSeriesMap() {
         return Collections.unmodifiableMap(townSeries);
     }
@@ -176,9 +149,8 @@ public final class MarketPriceHistory {
         return townSeries.size();
     }
 
-    /** Clears all history and marks dirty (for creating fresh saved data). */
+    /** Clears all town history and marks dirty (for creating fresh saved data). */
     public void reset() {
-        globalSeries.clear();
         townSeries.clear();
         lastSampleTick = NO_SAMPLE_TICK;
         markDirty();
@@ -190,30 +162,15 @@ public final class MarketPriceHistory {
      */
     public void unload() {
         dirtyCallback = null;
-        globalSeries.clear();
         townSeries.clear();
         lastSampleTick = NO_SAMPLE_TICK;
     }
 
-    /** Replaces all series with loaded state without marking dirty. */
+    /** Replaces all town series with loaded state without marking dirty. */
     public void restore(long storedLastSampleTick,
-            Map<String, PriceHistoryBuffer> storedGlobal,
             Map<UUID, Map<String, PriceHistoryBuffer>> storedTowns) {
-        globalSeries.clear();
         townSeries.clear();
         this.lastSampleTick = storedLastSampleTick;
-        if (storedGlobal != null) {
-            for (Map.Entry<String, PriceHistoryBuffer> entry : storedGlobal.entrySet()) {
-                if (entry.getKey() != null && !entry.getKey().isEmpty()
-                        && entry.getValue() != null && !entry.getValue().isEmpty()) {
-                    PriceHistoryBuffer copy = new PriceHistoryBuffer(capacity);
-                    copy.restore(entry.getValue().copyTicks(), entry.getValue().copyPrices());
-                    if (!copy.isEmpty()) {
-                        globalSeries.put(entry.getKey(), copy);
-                    }
-                }
-            }
-        }
         if (storedTowns != null) {
             for (Map.Entry<UUID, Map<String, PriceHistoryBuffer>> townEntry : storedTowns.entrySet()) {
                 if (townEntry.getKey() == null || townEntry.getValue() == null) {

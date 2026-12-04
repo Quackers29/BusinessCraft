@@ -18,7 +18,6 @@ import java.util.UUID;
 public final class MarketCodec {
     private static final String KEY_TOWN_HISTORY = "townHistory";
     private static final String KEY_LAST_SAMPLE_TICK = "lastSampleTick";
-    private static final String KEY_GLOBAL = "global";
     private static final String KEY_TOWNS = "towns";
     private static final String KEY_TICKS = "t";
     private static final String KEY_PRICES = "p";
@@ -48,28 +47,19 @@ public final class MarketCodec {
         tag.put("history", history);
     }
 
-    /** Writes both live market prices/volumes and bounded price history. */
+    /** Writes live global market state (including global history) plus per-town price history. */
     public static void write(GlobalMarket market, MarketPriceHistory history, CompoundTag tag) {
         write(market, tag);
         writeHistory(history, tag);
     }
 
-    /** Writes {@link MarketPriceHistory} into {@code tag} under {@code "townHistory"}. */
+    /** Writes per-town {@link MarketPriceHistory} into {@code tag} under {@code "townHistory"}. */
     public static void writeHistory(MarketPriceHistory history, CompoundTag tag) {
         if (history == null) {
             return;
         }
         CompoundTag historyTag = new CompoundTag();
         historyTag.putLong(KEY_LAST_SAMPLE_TICK, history.getLastSampleTick());
-
-        CompoundTag globalTag = new CompoundTag();
-        for (Map.Entry<String, PriceHistoryBuffer> entry : history.getGlobalSeriesMap().entrySet()) {
-            PriceHistoryBuffer buf = entry.getValue();
-            if (buf != null && !buf.isEmpty()) {
-                globalTag.put(entry.getKey(), writeSeries(buf));
-            }
-        }
-        historyTag.put(KEY_GLOBAL, globalTag);
 
         CompoundTag townsTag = new CompoundTag();
         for (Map.Entry<UUID, Map<String, PriceHistoryBuffer>> townEntry : history.getTownSeriesMap().entrySet()) {
@@ -124,14 +114,14 @@ public final class MarketCodec {
         return prices;
     }
 
-    /** Replaces both live market state and price history with the tag's contents. */
+    /** Replaces both live market state and per-town price history with the tag's contents. */
     public static void read(GlobalMarket market, MarketPriceHistory history, CompoundTag tag) {
         read(market, tag);
         readHistory(history, tag);
     }
 
     /**
-     * Replaces {@link MarketPriceHistory} with the tag's {@code "townHistory"} compound.
+     * Replaces per-town {@link MarketPriceHistory} with the tag's {@code "townHistory"} compound.
      * Tolerates an absent field by restoring an empty history.
      */
     public static void readHistory(MarketPriceHistory history, CompoundTag tag) {
@@ -139,7 +129,7 @@ public final class MarketCodec {
             return;
         }
         if (tag == null || !tag.contains(KEY_TOWN_HISTORY, Tag.TAG_COMPOUND)) {
-            history.restore(MarketPriceHistory.NO_SAMPLE_TICK, Map.of(), Map.of());
+            history.restore(MarketPriceHistory.NO_SAMPLE_TICK, Map.of());
             return;
         }
         CompoundTag historyTag = tag.getCompound(KEY_TOWN_HISTORY);
@@ -147,17 +137,6 @@ public final class MarketCodec {
                 ? historyTag.getLong(KEY_LAST_SAMPLE_TICK)
                 : MarketPriceHistory.NO_SAMPLE_TICK;
         int capacity = history.getCapacity();
-
-        Map<String, PriceHistoryBuffer> global = new HashMap<>();
-        CompoundTag globalTag = historyTag.getCompound(KEY_GLOBAL);
-        for (String resourceId : globalTag.getAllKeys()) {
-            if (globalTag.contains(resourceId, Tag.TAG_COMPOUND)) {
-                PriceHistoryBuffer buf = readSeries(globalTag.getCompound(resourceId), capacity);
-                if (!buf.isEmpty()) {
-                    global.put(resourceId, buf);
-                }
-            }
-        }
 
         Map<UUID, Map<String, PriceHistoryBuffer>> towns = new HashMap<>();
         CompoundTag townsTag = historyTag.getCompound(KEY_TOWNS);
@@ -181,7 +160,7 @@ public final class MarketCodec {
             }
         }
 
-        history.restore(lastSampleTick, global, towns);
+        history.restore(lastSampleTick, towns);
     }
 
     private static CompoundTag writeSeries(PriceHistoryBuffer buf) {

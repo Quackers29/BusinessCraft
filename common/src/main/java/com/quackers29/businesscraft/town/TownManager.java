@@ -390,7 +390,10 @@ public class TownManager {
             platformTourists.tick(level);
             // One clock for the one market: the overworld's game time
             if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
-                com.quackers29.businesscraft.economy.GlobalMarket.get().advanceTo(level.getGameTime());
+                long gameTime = level.getGameTime();
+                if (com.quackers29.businesscraft.economy.GlobalMarket.get().advanceTo(gameTime)) {
+                    com.quackers29.businesscraft.economy.MarketHistoryService.onGlobalSample(level, gameTime);
+                }
             }
         }
         // The multiplayer smoke seeds a fixed scene, then waits while two clients boot.
@@ -404,9 +407,6 @@ public class TownManager {
         }
         for (Town town : savedData.getTowns().values()) {
             town.tick();
-        }
-        if (com.quackers29.businesscraft.contract.ContractBoardAnchor.isAnchorLevel(level)) {
-            com.quackers29.businesscraft.economy.MarketHistoryService.tickServer(level);
         }
     }
 }
