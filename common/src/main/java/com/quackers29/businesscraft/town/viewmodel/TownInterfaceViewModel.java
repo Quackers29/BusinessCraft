@@ -61,7 +61,6 @@ public class TownInterfaceViewModel implements IViewModel {
 
     // Settings (True/False state only)
     private final boolean spawningEnabled;
-    private final boolean taxesEnabled;
 
     // Cumulative Tourism Stats (for config requirements like "tourism" and "tourism_dist")
     private final int totalTouristsArrived;
@@ -89,7 +88,6 @@ public class TownInterfaceViewModel implements IViewModel {
             Status happinessStatus,
             Status workUnitsStatus,
             boolean spawningEnabled,
-            boolean taxesEnabled,
             int totalTouristsArrived,
             double totalTouristDistance,
             float borderRadius,
@@ -109,7 +107,6 @@ public class TownInterfaceViewModel implements IViewModel {
         this.happinessStatus = happinessStatus;
         this.workUnitsStatus = workUnitsStatus;
         this.spawningEnabled = spawningEnabled;
-        this.taxesEnabled = taxesEnabled;
         this.totalTouristsArrived = totalTouristsArrived;
         this.totalTouristDistance = totalTouristDistance;
         this.borderRadius = borderRadius;
@@ -132,7 +129,6 @@ public class TownInterfaceViewModel implements IViewModel {
         this.happinessStatus = buf.readEnum(Status.class);
         this.workUnitsStatus = buf.readEnum(Status.class);
         this.spawningEnabled = buf.readBoolean();
-        this.taxesEnabled = buf.readBoolean();
         this.totalTouristsArrived = buf.readInt();
         this.totalTouristDistance = buf.readDouble();
         this.borderRadius = buf.readFloat();
@@ -155,7 +151,6 @@ public class TownInterfaceViewModel implements IViewModel {
         buf.writeEnum(happinessStatus);
         buf.writeEnum(workUnitsStatus);
         buf.writeBoolean(spawningEnabled);
-        buf.writeBoolean(taxesEnabled);
         buf.writeInt(totalTouristsArrived);
         buf.writeDouble(totalTouristDistance);
         buf.writeFloat(borderRadius);
@@ -212,10 +207,6 @@ public class TownInterfaceViewModel implements IViewModel {
 
     public boolean isSpawningEnabled() {
         return spawningEnabled;
-    }
-
-    public boolean isTaxesEnabled() {
-        return taxesEnabled;
     }
 
     public String getPrimaryWarning() {

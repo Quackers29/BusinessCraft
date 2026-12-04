@@ -34,6 +34,14 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Cleanup
+
+#### Removed
+- The unused `taxes` placeholder: it was always `false`, sent with every Town Centre sync, and never read. Gone from `TownInterfaceViewModel`, its builder and `TownInterfaceMenu`. The `taxes` production recipe is unaffected.
+
+#### Changed
+- Fabric: `fabric.mod.json` depends on Fabric API by its current mod id, `fabric-api`, instead of the legacy alias `fabric`.
+
 ### F4 town debug overlay removed
 
 #### Removed
