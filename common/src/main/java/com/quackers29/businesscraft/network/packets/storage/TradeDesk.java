@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network.packets.storage;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.data.TradeBudgetSavedData;
@@ -102,13 +103,6 @@ record TradeDesk(TradeMenu menu, TownInterfaceEntity townInterface, TownManager 
     }
 
     private static Item resolveCurrencyItem() {
-        ResourceLocation location = BCIds.tryParse(EconomyConfig.get().currencyItem);
-        Item configured = location == null ? Items.AIR : BuiltInRegistries.ITEM.get(location);
-        if (configured == Items.AIR) {
-            LOGGER.warn("Configured currency item '{}' not found, defaulting to Emerald",
-                    EconomyConfig.get().currencyItem);
-            return Items.EMERALD;
-        }
-        return configured;
+        return Currency.item();
     }
 }

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.showcase;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.contract.ContractBoard;
@@ -92,7 +93,7 @@ public final class ShowcaseSetup {
                 town.getId(),
                 town.getName(),
                 3_600_000L,
-                TownStockService.emeraldId(),
+                Currency.ledgerId(),
                 1,
                 1.0f);
         board.addContract(contract);
@@ -139,7 +140,7 @@ public final class ShowcaseSetup {
         town.addResource("food", 128);
         town.addResource("iron", 40);
         // A well-filled emerald store, so the player has a sizeable budget
-        town.addResource(TownStockService.emeraldId(), 1500 - town.getResourceCount(TownStockService.emeraldId()));
+        town.addResource(Currency.ledgerId(), 1500 - town.getResourceCount(Currency.ledgerId()));
         townInterface.setChanged();
         server.getPlayerList().getPlayers()
                 .forEach(player -> player.getInventory().add(new ItemStack(Items.EMERALD, 64)));

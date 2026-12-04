@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.data;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.mc.McCoords;
@@ -380,7 +381,7 @@ public class VisitorProcessingHelper {
         try {
             // Create a reward entry for the tourist payment
             List<net.minecraft.world.item.ItemStack> rewardItems = new ArrayList<>();
-            rewardItems.add(McIds.emeralds(payment));
+            rewardItems.add(Currency.stack(payment));
 
             UUID rewardId = town.getPaymentBoard().addReward(
                     RewardSource.TOURIST_PAYMENT,
@@ -424,8 +425,7 @@ public class VisitorProcessingHelper {
 
             // Add emerald payment if any
             if (payment > 0) {
-                rewardItems
-                        .add(McIds.emeralds(payment));
+                rewardItems.add(Currency.stack(payment));
             }
 
             // Add milestone rewards if any

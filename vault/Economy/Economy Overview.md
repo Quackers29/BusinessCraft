@@ -5,7 +5,7 @@ tags:
 ---
 # Economy Overview
 
-**TL;DR**: Towns earn emeralds from arriving tourists (distance-based fares + milestone bonuses), delivered to a claimable Payment Board; a global market and currency config round out the economy.
+**TL;DR**: Towns earn emeralds from arriving tourists (distance-based fares + milestone bonuses), delivered to a claimable Payment Board; a global market rounds out the economy. The currency is the item the `money` row of `items.csv` maps to (emerald by default; see [[Config/Config Overview|Config]]).
 
 ## Systems in this area
 - **Distance Payment Calculation** — Each batch of arriving tourists pays the destination town emeralds based on how far they actually traveled along their route (real path distance, not straight-line). A batch whose average distance is below `economy.minPayoutDistance` pays nothing; any batch that qualifies pays at least 1 emerald.

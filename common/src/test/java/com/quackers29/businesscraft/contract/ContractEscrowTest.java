@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.data.codec.ContractCodec;
@@ -86,11 +87,11 @@ class ContractEscrowTest {
     }
 
     private static long emeralds(Town t) {
-        return t.getResourceCount(TownStockService.emeraldId());
+        return t.getResourceCount(Currency.ledgerId());
     }
 
     private static long escrowed(Town t) {
-        return t.getEscrowResourceCount(TownStockService.emeraldId());
+        return t.getEscrowResourceCount(Currency.ledgerId());
     }
 
     /** Advances the contract to its next state transition. */
@@ -103,7 +104,7 @@ class ContractEscrowTest {
 
     @Test
     void B1_courierCostEscrow_isSpentWhenSnailMailCompletes() {
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
 
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
@@ -124,8 +125,8 @@ class ContractEscrowTest {
 
     @Test
     void B1_outbidBidder_getsExactEscrowBack() {
-        bidderA.addResource(TownStockService.emeraldId(), 100);
-        bidderB.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
+        bidderB.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
 
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
@@ -139,8 +140,8 @@ class ContractEscrowTest {
 
     @Test
     void B1_lowerBidFromAnotherTown_isRefundedWhenAuctionCloses() {
-        bidderA.addResource(TownStockService.emeraldId(), 100);
-        bidderB.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
+        bidderB.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
 
         board.addBid(sc.getId(), bidderB.getId(), 30f, null);
@@ -155,7 +156,7 @@ class ContractEscrowTest {
 
     @Test
     void B1_raisingOwnBid_onlyChargesTheDifference() {
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
 
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
@@ -168,7 +169,7 @@ class ContractEscrowTest {
 
     @Test
     void B1_escrowSurvivesNbtRoundTrip() {
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
 
@@ -182,7 +183,7 @@ class ContractEscrowTest {
     @Test
     void B1_cancelledContract_refundsActiveBidsAndCourierEscrow() {
         // Cancel during auction: active bidder gets bid + courierCost back.
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         SellContract openAuction = listContract();
         board.addBid(openAuction.getId(), bidderA.getId(), 15f, null);
         board.removeContract(openAuction.getId());
@@ -206,8 +207,8 @@ class ContractEscrowTest {
 
     @Test
     void B2_insolventBid_isRejectedAndMintsNothing() {
-        bidderA.addResource(TownStockService.emeraldId(), 5);
-        bidderB.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 5);
+        bidderB.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
 
         board.addBid(sc.getId(), bidderA.getId(), 50f, null);
@@ -223,7 +224,7 @@ class ContractEscrowTest {
 
     @Test
     void B2_bidMustBeAffordableIncludingCourierCost() {
-        bidderA.addResource(TownStockService.emeraldId(), 10 + COURIER_COST - 1);
+        bidderA.addResource(Currency.ledgerId(), 10 + COURIER_COST - 1);
         SellContract sc = listContract();
 
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
@@ -234,7 +235,7 @@ class ContractEscrowTest {
 
     @Test
     void B2_nonPositiveAndNanBids_areRejected() {
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
 
         board.addBid(sc.getId(), bidderA.getId(), -5f, null);
@@ -250,7 +251,7 @@ class ContractEscrowTest {
     @Test
     void B3_playerCourierThatNeverDelivers_fallsBackToSnailMailAndResolves() {
         ContractConfig.get().courierAcceptanceMinutes = 10.0;
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
         expireAndTick(sc); // auction closes, courier window opens
@@ -272,7 +273,7 @@ class ContractEscrowTest {
 
     @Test
     void B3_lateCourierDelivery_isRejectedAfterTheFallback() {
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
         expireAndTick(sc);
@@ -287,7 +288,7 @@ class ContractEscrowTest {
 
     @Test
     void B3_courierDelivery_releasesTheCourierFeeEscrow() {
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
         expireAndTick(sc);
@@ -304,7 +305,7 @@ class ContractEscrowTest {
 
     @Test
     void aBidOnAClosedAuctionNeverTakesTheCourierJob() {
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         SellContract sc = listContract();
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
         expireAndTick(sc);
@@ -329,7 +330,7 @@ class ContractEscrowTest {
     @Test
     void clearingAnOpenAuctionReturnsCargoAndBidEscrow() {
         SellContract sc = listWood(); // loads items.csv, which names the emerald resource
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
 
         assertEquals(1, board.clearAndRefund());
@@ -344,7 +345,7 @@ class ContractEscrowTest {
     @Test
     void clearingASoldContractDeliversTheCargoAndRefundsTheCourierFee() {
         SellContract sc = listWood(); // loads items.csv, which names the emerald resource
-        bidderA.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
         board.addBid(sc.getId(), bidderA.getId(), 10f, null);
         expireAndTick(sc);
 

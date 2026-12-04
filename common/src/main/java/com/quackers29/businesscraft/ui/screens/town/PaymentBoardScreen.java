@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.menu.PaymentBoardMenu;
 import com.quackers29.businesscraft.ui.util.InventoryRenderer;
@@ -469,7 +470,7 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
                 // Fallback to calculating from emeralds if metadata is corrupted
                 int totalEmeralds = 0;
                 for (ItemStack stack : reward.getRewards()) {
-                    if (stack.getItem() == net.minecraft.world.item.Items.EMERALD) {
+                    if (Currency.is(stack)) {
                         totalEmeralds += stack.getCount();
                     }
                 }
@@ -511,7 +512,7 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
 
         // First, add emeralds if present
         for (ItemStack stack : items) {
-            if (stack.getItem() == net.minecraft.world.item.Items.EMERALD &&
+            if (Currency.is(stack) &&
                     !seenItems.contains(stack.getItem()) && unique.size() < maxItems) {
                 unique.add(stack);
                 seenItems.add(stack.getItem());
@@ -521,7 +522,7 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
 
         // Then add other unique items
         for (ItemStack stack : items) {
-            if (stack.getItem() != net.minecraft.world.item.Items.EMERALD &&
+            if (!Currency.is(stack) &&
                     !seenItems.contains(stack.getItem()) && unique.size() < maxItems) {
                 unique.add(stack);
                 seenItems.add(stack.getItem());
@@ -570,14 +571,14 @@ public class PaymentBoardScreen extends AbstractContainerScreen<PaymentBoardMenu
 
         // Line 2: "Fare: [Emeralds paid for travel]"
         if (fareAmount != null && !fareAmount.isEmpty()) {
-            tooltipLines.add(net.minecraft.network.chat.Component.literal("Fare: " + fareAmount + " emeralds")
+            tooltipLines.add(net.minecraft.network.chat.Component.literal("Fare: " + Currency.amount(fareAmount))
                     .withStyle(ChatFormatting.GREEN));
         }
 
         // Line 3: "Milestone: [Rewards]" (milestone rewards only, no distance)
         List<String> milestoneRewards = new ArrayList<>();
         for (ItemStack stack : reward.getRewards()) {
-            if (stack.getItem() != net.minecraft.world.item.Items.EMERALD) {
+            if (!Currency.is(stack)) {
                 String itemName = stack.getHoverName().getString();
                 if (stack.getCount() > 1) {
                     milestoneRewards.add(stack.getCount() + "x" + itemName);

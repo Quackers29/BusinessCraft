@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.data.codec.TownCodec;
@@ -183,7 +184,7 @@ class TownProductionProcessingTest {
         assertEquals(0, count("wood"));
         assertEquals(0, count("food"));
         assertEquals(3, count("planks"));
-        assertEquals(5, count(TownStockService.emeraldId()));
+        assertEquals(5, count(Currency.ledgerId()));
     }
 
     // --- expression amounts ---
@@ -196,7 +197,7 @@ class TownProductionProcessingTest {
 
         tick(6);
 
-        assertEquals(14, count(TownStockService.emeraldId()));
+        assertEquals(14, count(Currency.ledgerId()));
     }
 
     @Test
@@ -208,12 +209,12 @@ class TownProductionProcessingTest {
 
         tick(12);
         assertEquals(4, count("food"), "needs 5 food for 5 pop");
-        assertEquals(0, count(TownStockService.emeraldId()));
+        assertEquals(0, count(Currency.ledgerId()));
 
         town.addResource("food", 3);
         tick(6);
         assertEquals(2, count("food"));
-        assertEquals(1, count(TownStockService.emeraldId()));
+        assertEquals(1, count(Currency.ledgerId()));
     }
 
     @Test

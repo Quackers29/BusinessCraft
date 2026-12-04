@@ -63,11 +63,9 @@ public final class MarketHistoryService {
         return TownMarket.unitPrice(town, resourceId);
     }
 
-    /** Ledger resource id of the configured currency item (excluded from market graphs). */
+    /** Ledger resource id of the currency (excluded from market graphs). */
     public static String currencyResourceId() {
-        ResourceId configured = ResourceId.tryParse(EconomyConfig.get().currencyItem);
-        ResourceId currency = configured != null ? configured : ResourceId.EMERALD;
-        return TownStockService.idFor(currency);
+        return Currency.ledgerId();
     }
 
     /** All listed market resource ids, excluding the configured currency item. */

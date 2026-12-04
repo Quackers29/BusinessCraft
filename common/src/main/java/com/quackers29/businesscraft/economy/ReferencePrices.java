@@ -46,7 +46,7 @@ public final class ReferencePrices {
             return type.getBasePrice();
         }
         // Emeralds are the unit prices are counted in
-        if (resourceId.equals(TownStockService.emeraldId())) {
+        if (resourceId.equals(Currency.ledgerId())) {
             return 1.0;
         }
         if (!visiting.add(resourceId)) {

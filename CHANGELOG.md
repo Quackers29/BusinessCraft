@@ -34,6 +34,15 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### One currency: the `money` row of `items.csv`
+
+#### Changed
+- The currency is now the item that the `money` row of `items.csv` maps to (emerald by default), everywhere: tourist fares, courier rewards, trading, the Payment Board, contract and market labels, leaderboards and the Market Graph. A modpack swaps currency by editing that one line. Town treasuries and escrow stay in the `money` ledger, so saves are unaffected.
+- Contract screens name the currency ("12 Emeralds", "0.5 Emeralds/unit") instead of "emeralds" or the `◎` symbol, which some fonts could not draw.
+
+#### Removed
+- `economy.currencyItem`. It only changed trading, so with any other value trades and fares used different items. A line left in an existing `businesscraft.toml` is ignored.
+
 ### Item tooltips and `/bc cleartowns`
 
 #### Added

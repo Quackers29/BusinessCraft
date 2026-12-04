@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract.viewmodel;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.core.ResourceId;
@@ -150,12 +151,12 @@ public class ContractSummaryViewModelBuilder {
 
         float highestBid = sc.getHighestBid();
         String highestBidDisplay = highestBid > 0
-                ? PRICE_FORMAT.get().format(highestBid) + " emeralds"
+                ? Currency.amount(PRICE_FORMAT.get().format(highestBid), highestBid)
                 : "No bids";
 
         String statusDisplay = calculateStatus(sc);
 
-        String priceDisplay = PRICE_FORMAT.get().format(sc.getPricePerUnit()) + " emeralds/unit";
+        String priceDisplay = Currency.perUnit(PRICE_FORMAT.get().format(sc.getPricePerUnit()));
 
         boolean canBid = calculateCanBid(sc, serverTime);
         boolean canAcceptCourier = calculateCanAcceptCourier(sc);

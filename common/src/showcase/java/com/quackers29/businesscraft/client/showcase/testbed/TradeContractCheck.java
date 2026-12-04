@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.showcase.testbed;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.client.showcase.Showcase;
 import com.quackers29.businesscraft.client.showcase.ShowcaseNavigator;
 import com.quackers29.businesscraft.ui.util.UiButtonIds;
@@ -183,8 +184,8 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
             error = "town B or contract missing for bid";
             return;
         }
-        buyer.addResource(TownStockService.emeraldId(), 500);
-        buyerEmeraldsBefore = buyer.getResourceCount(TownStockService.emeraldId());
+        buyer.addResource(Currency.ledgerId(), 500);
+        buyerEmeraldsBefore = buyer.getResourceCount(Currency.ledgerId());
         ContractBoard board = ContractBoard.get(level);
         board.addBid(contractId, buyer.getId(), BID_AMOUNT, level);
         SellContract sc = (SellContract) board.getContract(contractId);
@@ -192,7 +193,7 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
             sc.expireNow();
             board.tick(level);
             auctionClosed = sc.isAuctionClosed() && buyer.getId().equals(sc.getWinningTownId());
-            buyerEmeraldsAfter = buyer.getResourceCount(TownStockService.emeraldId());
+            buyerEmeraldsAfter = buyer.getResourceCount(Currency.ledgerId());
         }
         LOGGER.info("Testbed bid placed; auctionClosed={} buyerEmeralds {} -> {}",
                 auctionClosed, buyerEmeraldsBefore, buyerEmeraldsAfter);
@@ -208,7 +209,7 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
         }
         Town buyer = TownManager.get(level).getTown(context.townBId());
         if (buyer != null) {
-            buyerEmeraldsBefore = buyerEmeraldsBefore > 0 ? buyerEmeraldsBefore : buyer.getResourceCount(TownStockService.emeraldId());
+            buyerEmeraldsBefore = buyerEmeraldsBefore > 0 ? buyerEmeraldsBefore : buyer.getResourceCount(Currency.ledgerId());
         }
         sc.expireNow();
         board.tick(level);
@@ -218,7 +219,7 @@ public final class TradeContractCheck implements ShowcaseTestbedCheck {
         board.tick(level);
         contractCompleted = sc.isCompleted();
         if (buyer != null) {
-            buyerEmeraldsAfter = buyer.getResourceCount(TownStockService.emeraldId());
+            buyerEmeraldsAfter = buyer.getResourceCount(Currency.ledgerId());
         }
         LOGGER.info("Testbed delivery fast-forward completed={} delivered={}", contractCompleted, sc.isDelivered());
     }

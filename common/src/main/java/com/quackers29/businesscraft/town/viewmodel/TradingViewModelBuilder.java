@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.core.ResourceId;
@@ -41,13 +42,8 @@ public class TradingViewModelBuilder {
         TownStockService stockService = town.getStockService();
 
         // Determine currency name once
-        String currencyName = "Emeralds";
-        ResourceId currencyItem = ResourceId.EMERALD;
-        ResourceId configured = ResourceId.tryParse(EconomyConfig.get().currencyItem);
-        if (McIds.exists(configured)) {
-            currencyName = McIds.displayName(configured);
-            currencyItem = configured;
-        }
+        String currencyName = Currency.name();
+        ResourceId currencyItem = Currency.itemId();
 
         // Every registered resource (from CSV)
         // This ensures we show items that might have 0 stock but are "known" to the

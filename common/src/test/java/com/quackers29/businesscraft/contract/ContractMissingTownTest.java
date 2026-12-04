@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -54,8 +55,8 @@ class ContractMissingTownTest {
         bidderA = town("BidderA", 100);
         bidderB = town("BidderB", 100);
         board = ContractBoard.headless(towns::get);
-        bidderA.addResource(TownStockService.emeraldId(), 100);
-        bidderB.addResource(TownStockService.emeraldId(), 100);
+        bidderA.addResource(Currency.ledgerId(), 100);
+        bidderB.addResource(Currency.ledgerId(), 100);
     }
 
     @AfterEach
@@ -83,7 +84,7 @@ class ContractMissingTownTest {
     }
 
     private static long emeralds(Town t) {
-        return t.getResourceCount(TownStockService.emeraldId());
+        return t.getResourceCount(Currency.ledgerId());
     }
 
     @Test
@@ -100,7 +101,7 @@ class ContractMissingTownTest {
 
         assertNull(board.getContract(sc.getId()));
         assertEquals(100, emeralds(bidderA));
-        assertEquals(0, bidderA.getEscrowResourceCount(TownStockService.emeraldId()));
+        assertEquals(0, bidderA.getEscrowResourceCount(Currency.ledgerId()));
         assertEquals(cargoBefore, bidderA.getResourceCount(resourceId));
     }
 

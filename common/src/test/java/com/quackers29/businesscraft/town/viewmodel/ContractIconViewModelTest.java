@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder.Tab;
@@ -23,7 +24,7 @@ class ContractIconViewModelTest extends ViewModelBuilderFixture {
 
     @Test
     void iconFollowsTheLedgerId() {
-        assertEquals("minecraft:emerald", iconFor(TownStockService.emeraldId()));
+        assertEquals("minecraft:emerald", iconFor(Currency.ledgerId()));
         assertEquals("minecraft:nether_star", iconFor("minecraft:nether_star"));
         assertEquals("", iconFor("no_such_resource"));
     }

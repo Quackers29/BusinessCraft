@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
+import com.quackers29.businesscraft.economy.Currency;
 import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.contract.Contract;
@@ -161,7 +162,7 @@ public class TownContractComponent implements TownComponent {
                 wanted,
                 sc.getHighestBid(),
                 ContractBoard.calculateCourierCost(town, manager.getTown(sc.getIssuerTownId())),
-                town.getResourceCount(TownStockService.emeraldId()),
+                town.getResourceCount(Currency.ledgerId()),
                 jitter);
     }
 
@@ -190,7 +191,7 @@ public class TownContractComponent implements TownComponent {
         }
 
         // Check all resources for excess (excluding currency)
-        String currency = TownStockService.emeraldId();
+        String currency = Currency.ledgerId();
         for (String resourceId : List.copyOf(town.getAllResources().keySet())) {
             // Skip emeralds - they are the currency
             if (resourceId.equals(currency)) {
