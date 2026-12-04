@@ -762,13 +762,16 @@ class PacketCodecRoundTripTest {
                     var info = new TradingViewModel.TradingResourceInfo(
                             "food", "Food", "100/500", 100f, 500f, 1.5f, "1.5E",
                             true, true, "Available", "Click to trade");
+                    var quote = new TradingViewModel.ItemQuote("food",
+                            new com.quackers29.businesscraft.economy.MarketQuote(0.2, -0.1, 100, 500, 300, 400, 1),
+                            "0.18", "0.24");
                     var vm = new TradingViewModel(Map.of("food", info),
-                            Map.of("minecraft:bread", new TradingViewModel.ItemQuote("food", 1.5f)),
+                            Map.of("minecraft:bread", quote),
                             "Emeralds", "Just now",
-                            new TradingViewModel.Desk("Oakville", "minecraft:emerald", 40, 1.0f,
-                                    List.of(new TradingViewModel.BuyOffer("minecraft:bread", "Bread", 1.5f, 100,
-                                            "1.5"))),
-                            TradingViewModel.Allowance.of(20, 3));
+                            new TradingViewModel.Desk("Oakville", "minecraft:emerald", 40,
+                                    List.of(new TradingViewModel.BuyOffer("minecraft:bread", "Bread", quote, 100))),
+                            TradingViewModel.Allowance.of(20, 3),
+                            new com.quackers29.businesscraft.economy.TradeSpread(1.3, 0.7));
                     return new TradingViewModelSyncPacket(vm);
                 },
                 (a, b) -> {
@@ -780,6 +783,7 @@ class PacketCodecRoundTripTest {
                     assertEquals(va.getItemQuotes(), vb.getItemQuotes());
                     assertEquals(va.getDesk(), vb.getDesk());
                     assertEquals(va.getAllowance(), vb.getAllowance());
+                    assertEquals(va.getSpread(), vb.getSpread());
                 });
 
         addSample(m, ContractListSyncPacket.class,

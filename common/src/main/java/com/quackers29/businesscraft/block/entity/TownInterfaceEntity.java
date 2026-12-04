@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.block.entity;
 
 import com.quackers29.businesscraft.data.TradeLimitSavedData;
+import com.quackers29.businesscraft.economy.TradeSpread;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.data.codec.PlatformCodec;
 import com.quackers29.businesscraft.mc.McIds;
@@ -264,13 +265,15 @@ public class TownInterfaceEntity extends BlockEntity
 
         TradingViewModel viewModel = TradingViewModelBuilder.build(town);
         for (ServerPlayer player : viewers) {
-            sendTradingViewModel(serverLevel, player, viewModel);
+            sendTradingViewModel(serverLevel, player, town, viewModel);
         }
     }
 
     /** Each player gets the town's model with their own daily trade limit filled in. */
-    private void sendTradingViewModel(ServerLevel serverLevel, ServerPlayer player, TradingViewModel viewModel) {
-        TradingViewModel own = viewModel.withAllowance(TradeLimitSavedData.allowance(serverLevel, player.getUUID()));
+    private void sendTradingViewModel(ServerLevel serverLevel, ServerPlayer player, Town town,
+            TradingViewModel viewModel) {
+        TradingViewModel own = viewModel.withAllowance(TradeLimitSavedData.allowance(serverLevel, player.getUUID()))
+                .withSpread(TradeSpread.forPlayer(player.getUUID(), town));
         PlatformAccess.getNetworkMessages().sendToPlayer(new TradingViewModelSyncPacket(own), player);
     }
 
@@ -293,7 +296,7 @@ public class TownInterfaceEntity extends BlockEntity
         TradingViewModel viewModel = TradingViewModelBuilder.build(town);
 
         if (level instanceof ServerLevel serverLevel) {
-            sendTradingViewModel(serverLevel, player, viewModel);
+            sendTradingViewModel(serverLevel, player, town, viewModel);
         }
 
         DebugConfig.debug(LOGGER, DebugConfig.SYNC_HELPERS,

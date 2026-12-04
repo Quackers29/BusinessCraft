@@ -12,6 +12,7 @@ import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 final class TradeOffers {
     static final String LOADING = "Loading prices...";
     static final String LIMIT_REACHED = "Daily limit reached";
+    static final String NOT_TRADED = "Not traded on the market";
 
     private TradeOffers() {
     }
@@ -22,6 +23,16 @@ final class TradeOffers {
      * @param allowed  whether the button is enabled
      */
     record Preview(String headline, String detail, boolean allowed) {
+    }
+
+    /** The two prices of one item, for the line under a sale. */
+    static String prices(TradingViewModel.ItemQuote quote) {
+        return "Town " + quote.townDisplay() + "  Global " + quote.globalDisplay();
+    }
+
+    /** A share of a price as a whole percentage. */
+    static String percent(double multiplier) {
+        return Math.round(multiplier * 100) + "%";
     }
 
     static Preview sale(TradingViewModel vm, String itemId, int count, boolean plainStack) {
@@ -38,10 +49,13 @@ final class TradeOffers {
             return new Preview("Not bought", "Damaged or tagged item", false);
         }
         TradingViewModel.ItemQuote quote = vm.getQuote(itemId);
-        float price = quote == null ? vm.getDesk().unquotedPrice() : quote.pricePerItem();
-        TradingViewModel.TradingResourceInfo info = quote == null ? null : vm.getResourceInfo().get(quote.resourceId());
+        if (quote == null) {
+            return new Preview(NOT_TRADED, "", false);
+        }
+        TradingViewModel.TradingResourceInfo info = vm.getResourceInfo().get(quote.resourceId());
         String stock = info == null ? "Town has none" : "Town stock: " + info.stockDisplay();
-        int payment = TradePricing.saleValue(count, price, vm.getDesk().salePayoutCap(), Integer.MAX_VALUE);
+        int payment = TradePricing.saleValue(quote.market().saleValue(count) * vm.getSpread().playerReceives(),
+                vm.getDesk().salePayoutCap(), Integer.MAX_VALUE);
         if (payment <= 0) {
             return new Preview("Pays nothing",
                     vm.getDesk().salePayoutCap() <= 0 ? "Town cannot pay" : "Sell more at once", false);
@@ -64,7 +78,7 @@ final class TradeOffers {
         if (offer == null) {
             return new Preview("Pick an item", "", false);
         }
-        int cost = TradePricing.purchaseCost(count, offer.pricePerItem());
+        int cost = TradePricing.purchaseCost(offer.quote().market().purchaseValue(count) * vm.getSpread().playerPays());
         if (cost < 0) {
             return new Preview("Not for sale", "", false);
         }

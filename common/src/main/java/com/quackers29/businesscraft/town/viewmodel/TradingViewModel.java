@@ -1,5 +1,8 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.economy.MarketQuote;
+import com.quackers29.businesscraft.economy.TradeSpread;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -23,11 +26,13 @@ public class TradingViewModel {
 
     private final Desk desk;
 
-    // The receiving player's daily trade limit
+    // The receiving player's daily trade limit and spread
     private final Allowance allowance;
+    private final TradeSpread spread;
 
     public TradingViewModel(Map<String, TradingResourceInfo> resourceInfo, Map<String, ItemQuote> itemQuotes,
-            String currencyName, String lastUpdatedText, Desk desk, Allowance allowance) {
+            String currencyName, String lastUpdatedText, Desk desk, Allowance allowance, TradeSpread spread) {
+        this.spread = spread;
         this.desk = desk;
         this.allowance = allowance;
         this.resourceInfo = resourceInfo;
@@ -46,7 +51,16 @@ public class TradingViewModel {
 
     /** This model with one player's daily limit filled in. */
     public TradingViewModel withAllowance(Allowance value) {
-        return new TradingViewModel(resourceInfo, itemQuotes, currencyName, lastUpdatedText, desk, value);
+        return new TradingViewModel(resourceInfo, itemQuotes, currencyName, lastUpdatedText, desk, value, spread);
+    }
+
+    public TradeSpread getSpread() {
+        return spread;
+    }
+
+    /** This model with one player's buy and sell multipliers filled in. */
+    public TradingViewModel withSpread(TradeSpread value) {
+        return new TradingViewModel(resourceInfo, itemQuotes, currencyName, lastUpdatedText, desk, allowance, value);
     }
 
     public Map<String, TradingResourceInfo> getResourceInfo() {
@@ -75,16 +89,14 @@ public class TradingViewModel {
      *
      * @param currencyItemId   item trades are paid in
      * @param salePayoutCap    most currency the town pays for one sale right now
-     * @param unquotedPrice    what one item without a quote sells for
      * @param offers           what the town sells, sorted by name
      */
-    public record Desk(String townName, String currencyItemId, int salePayoutCap, float unquotedPrice,
-            List<BuyOffer> offers) {
-        public static final Desk EMPTY = new Desk("", "minecraft:emerald", 0, 0f, List.of());
+    public record Desk(String townName, String currencyItemId, int salePayoutCap, List<BuyOffer> offers) {
+        public static final Desk EMPTY = new Desk("", "minecraft:emerald", 0, List.of());
     }
 
-    /** One item the town sells from stock, at the global market price. */
-    public record BuyOffer(String itemId, String displayName, float pricePerItem, int available, String priceDisplay) {
+    /** One item the town sells from stock. */
+    public record BuyOffer(String itemId, String displayName, ItemQuote quote, int available) {
     }
 
     /** A player's manual trades today. A {@code limit} of 0 means no limit. */
@@ -104,10 +116,10 @@ public class TradingViewModel {
     }
 
     /**
-     * Which resource an item is stocked as, and the price of one item: the resource's unit price times
-     * the units the item is worth.
+     * Which resource a market item is stocked as and how this town prices it, with the global and town
+     * prices of one item formatted for display. Items without a quote cannot be traded.
      */
-    public record ItemQuote(String resourceId, float pricePerItem) {
+    public record ItemQuote(String resourceId, MarketQuote market, String globalDisplay, String townDisplay) {
     }
 
     /**

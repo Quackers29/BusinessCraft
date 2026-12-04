@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.network.packets;
 
+import com.quackers29.businesscraft.economy.MarketQuote;
+import com.quackers29.businesscraft.economy.TradeSpread;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
@@ -55,25 +57,24 @@ public class TradingViewModelSyncPacket implements BCPacket {
         int quoteCount = ServerPacketGuards.readBoundedSize(buf);
         Map<String, TradingViewModel.ItemQuote> quotes = new HashMap<>(quoteCount);
         for (int i = 0; i < quoteCount; i++) {
-            quotes.put(buf.readUtf(), new TradingViewModel.ItemQuote(buf.readUtf(), buf.readFloat()));
+            quotes.put(buf.readUtf(), readQuote(buf));
         }
 
         String townName = buf.readUtf();
         String currencyItemId = buf.readUtf();
         int salePayoutCap = buf.readInt();
-        float unquotedPrice = buf.readFloat();
         int offerCount = ServerPacketGuards.readBoundedSize(buf);
         List<TradingViewModel.BuyOffer> offers = new ArrayList<>(offerCount);
         for (int i = 0; i < offerCount; i++) {
-            offers.add(new TradingViewModel.BuyOffer(buf.readUtf(), buf.readUtf(), buf.readFloat(),
-                    buf.readInt(), buf.readUtf()));
+            offers.add(new TradingViewModel.BuyOffer(buf.readUtf(), buf.readUtf(), readQuote(buf),
+                    buf.readInt()));
         }
         TradingViewModel.Allowance allowance =
                 new TradingViewModel.Allowance(buf.readInt(), buf.readInt(), buf.readUtf());
 
         this.viewModel = new TradingViewModel(map, quotes, currencyName, lastUpdated,
-                new TradingViewModel.Desk(townName, currencyItemId, salePayoutCap, unquotedPrice, offers),
-                allowance);
+                new TradingViewModel.Desk(townName, currencyItemId, salePayoutCap, offers),
+                allowance, new TradeSpread(buf.readDouble(), buf.readDouble()));
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -100,27 +101,47 @@ public class TradingViewModelSyncPacket implements BCPacket {
         buf.writeInt(viewModel.getItemQuotes().size());
         viewModel.getItemQuotes().forEach((itemId, quote) -> {
             buf.writeUtf(itemId);
-            buf.writeUtf(quote.resourceId());
-            buf.writeFloat(quote.pricePerItem());
+            writeQuote(buf, quote);
         });
 
         TradingViewModel.Desk desk = viewModel.getDesk();
         buf.writeUtf(desk.townName());
         buf.writeUtf(desk.currencyItemId());
         buf.writeInt(desk.salePayoutCap());
-        buf.writeFloat(desk.unquotedPrice());
         buf.writeInt(desk.offers().size());
         for (TradingViewModel.BuyOffer offer : desk.offers()) {
             buf.writeUtf(offer.itemId());
             buf.writeUtf(offer.displayName());
-            buf.writeFloat(offer.pricePerItem());
+            writeQuote(buf, offer.quote());
             buf.writeInt(offer.available());
-            buf.writeUtf(offer.priceDisplay());
         }
 
         buf.writeInt(viewModel.getAllowance().limit());
         buf.writeInt(viewModel.getAllowance().used());
         buf.writeUtf(viewModel.getAllowance().text());
+        buf.writeDouble(viewModel.getSpread().playerPays());
+        buf.writeDouble(viewModel.getSpread().playerReceives());
+    }
+
+    private static void writeQuote(FriendlyByteBuf buf, TradingViewModel.ItemQuote quote) {
+        buf.writeUtf(quote.resourceId());
+        MarketQuote market = quote.market();
+        buf.writeDouble(market.basePrice());
+        buf.writeDouble(market.playerOffset());
+        buf.writeDouble(market.stock());
+        buf.writeDouble(market.cap());
+        buf.writeDouble(market.targetLow());
+        buf.writeDouble(market.targetHigh());
+        buf.writeDouble(market.unitsPerItem());
+        buf.writeUtf(quote.globalDisplay());
+        buf.writeUtf(quote.townDisplay());
+    }
+
+    private static TradingViewModel.ItemQuote readQuote(FriendlyByteBuf buf) {
+        return new TradingViewModel.ItemQuote(buf.readUtf(),
+                new MarketQuote(buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                        buf.readDouble(), buf.readDouble(), buf.readDouble()),
+                buf.readUtf(), buf.readUtf());
     }
 
     public static void encode(TradingViewModelSyncPacket msg, FriendlyByteBuf buf) {

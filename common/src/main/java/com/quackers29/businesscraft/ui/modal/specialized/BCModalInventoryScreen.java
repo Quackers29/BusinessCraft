@@ -16,7 +16,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
 /**
- * The trade screen: sell the input stack to a town, or buy from its stock, at the global market
+ * The trade screen: sell the input stack to a town, or buy from its stock, at the town's market
  * price. It owns the chrome, input routing and lifecycle; {@link TradeSellPanel} and
  * {@link TradeBuyPanel} draw the two halves from the server's {@link TradingViewModel}.
  */

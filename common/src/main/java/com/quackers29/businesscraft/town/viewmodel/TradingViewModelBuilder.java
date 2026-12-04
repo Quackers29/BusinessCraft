@@ -4,9 +4,11 @@ import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.economy.GlobalMarket;
-import com.quackers29.businesscraft.economy.ReferencePrices;
+import com.quackers29.businesscraft.economy.MarketQuote;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
+import com.quackers29.businesscraft.economy.TownMarket;
+import com.quackers29.businesscraft.economy.TradeSpread;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import java.text.DecimalFormat;
@@ -32,7 +34,7 @@ public class TradingViewModelBuilder {
     public static TradingViewModel build(Town town) {
         if (town == null) {
             return new TradingViewModel(Map.of(), Map.of(), "Unknown", "No Town Data",
-                    TradingViewModel.Desk.EMPTY, TradingViewModel.Allowance.UNLIMITED);
+                    TradingViewModel.Desk.EMPTY, TradingViewModel.Allowance.UNLIMITED, TradeSpread.STANDARD);
         }
 
         Map<String, TradingViewModel.TradingResourceInfo> infoMap = new HashMap<>();
@@ -47,15 +49,11 @@ public class TradingViewModelBuilder {
             currencyItem = configured;
         }
 
-        // Create a set to track processed resource IDs
-        java.util.Set<String> processedIds = new java.util.HashSet<>();
-
-        // 1. Iterate through all REGISTERED resources (from CSV)
+        // Every registered resource (from CSV)
         // This ensures we show items that might have 0 stock but are "known" to the
         // system
         for (ResourceType type : ResourceRegistry.getAll()) {
             String id = type.getId();
-            processedIds.add(id);
 
             float stock = stockService.getStock(id);
             float cap = stockService.getStorageCap(id);
@@ -70,81 +68,56 @@ public class TradingViewModelBuilder {
             addResourceInfo(infoMap, id, displayName, stock, cap, price, currencyName, town, currencyItem);
         }
 
-        // 2. Iterate through all ACTUAL resources in the town
-        // This ensures we catch unregistered items (e.g. Town Interface, Mod Items)
         String currencyId = TownStockService.idFor(currencyItem);
-        for (Map.Entry<String, Long> entry : town.getAllResources().entrySet()) {
-            String id = entry.getKey();
-            if (id.equals(currencyId) || !processedIds.add(id))
-                continue; // Skip currency itself and what is already listed
-
-            float stock = entry.getValue();
-            float cap = stockService.getStorageCap(id);
-            float price = GlobalMarket.get().getPrice(id);
-            ResourceId item = TownStockService.itemIdFor(id);
-            String displayName = item == null ? id : McIds.displayName(item);
-
-            addResourceInfo(infoMap, id, displayName, stock, cap, price, currencyName, town, currencyItem);
-        }
-
         float currencyValue = TownStockService.unitValue(currencyItem);
         long townFunds = (long) (town.getResourceCount(currencyId) / (double) currencyValue);
+        Map<String, TradingViewModel.ItemQuote> quotes = quoteItems(town, currencyId);
         TradingViewModel.Desk desk = new TradingViewModel.Desk(town.getName(), currencyItem.toString(),
                 (int) Math.max(0, Math.min(townFunds, EconomyConfig.get().tradingMaxPaymentPerTrade)),
-                ReferencePrices.unknownPrice(), buyOffers(town, infoMap, currencyId));
+                buyOffers(town, quotes));
 
-        return new TradingViewModel(infoMap, quoteItems(infoMap, currencyId), currencyName,
-                "Updated: " + java.time.LocalTime.now().toString(), desk, TradingViewModel.Allowance.UNLIMITED);
+        return new TradingViewModel(infoMap, quotes, currencyName,
+                "Updated: " + java.time.LocalTime.now().toString(), desk, TradingViewModel.Allowance.UNLIMITED,
+                TradeSpread.STANDARD);
     }
 
-    /** What the town can sell: each stocked resource as its canonical item. */
+    /** What the town can sell: each stocked market resource as its canonical item. */
     private static List<TradingViewModel.BuyOffer> buyOffers(Town town,
-            Map<String, TradingViewModel.TradingResourceInfo> listed, String currencyId) {
+            Map<String, TradingViewModel.ItemQuote> quotes) {
         List<TradingViewModel.BuyOffer> offers = new ArrayList<>();
-        for (TradingViewModel.TradingResourceInfo info : listed.values()) {
-            ResourceId item = TownStockService.itemIdFor(info.resourceId());
-            if (item == null || info.resourceId().equals(currencyId)
-                    || !info.resourceId().equals(TownStockService.idFor(item))) {
+        for (ResourceType type : ResourceRegistry.getAll()) {
+            ResourceId item = TownStockService.itemIdFor(type.getId());
+            TradingViewModel.ItemQuote quote = item == null ? null : quotes.get(item.toString());
+            if (quote == null || !quote.resourceId().equals(type.getId())) {
                 continue;
             }
-            float unitValue = TownStockService.unitValue(item);
             int available = (int) Math.min(Integer.MAX_VALUE,
-                    town.getResourceCount(info.resourceId()) / (double) unitValue + 1.0e-4);
-            if (available <= 0) {
-                continue;
+                    town.getResourceCount(type.getId()) / (double) TownStockService.unitValue(item) + 1.0e-4);
+            if (available > 0) {
+                offers.add(new TradingViewModel.BuyOffer(item.toString(), McIds.displayName(item), quote, available));
             }
-            float price = info.pricePerUnit() * unitValue;
-            offers.add(new TradingViewModel.BuyOffer(item.toString(), McIds.displayName(item), price, available,
-                    OFFER_PRICE_FORMAT.get().format(price)));
         }
         offers.sort(Comparator.comparing(TradingViewModel.BuyOffer::displayName)
                 .thenComparing(TradingViewModel.BuyOffer::itemId));
         return offers;
     }
 
-    /** Every item that stocks a listed or market-priced resource, priced as a sale of it is settled. */
-    private static Map<String, TradingViewModel.ItemQuote> quoteItems(
-            Map<String, TradingViewModel.TradingResourceInfo> listed, String currencyId) {
+    /** A quote for every item that stocks a resource traded on the market, except the currency. */
+    private static Map<String, TradingViewModel.ItemQuote> quoteItems(Town town, String currencyId) {
         java.util.Set<ResourceId> items = new java.util.HashSet<>();
         for (ResourceType type : ResourceRegistry.getAll()) {
             items.add(type.getCanonicalItemId());
             items.addAll(type.getEquivalents().keySet());
         }
-        java.util.Set<String> priced = new java.util.HashSet<>(listed.keySet());
-        priced.addAll(GlobalMarket.get().getPrices().keySet());
-        for (String id : priced) {
-            ResourceId item = TownStockService.itemIdFor(id);
-            if (item != null) {
-                items.add(item);
-            }
-        }
 
         Map<String, TradingViewModel.ItemQuote> quotes = new HashMap<>();
         for (ResourceId item : items) {
             String id = TownStockService.idFor(item);
-            if (id != null && !id.equals(currencyId) && priced.contains(id)) {
-                quotes.put(item.toString(), new TradingViewModel.ItemQuote(id,
-                        GlobalMarket.get().getPrice(id) * TownStockService.unitValue(item)));
+            if (id != null && !id.equals(currencyId) && GlobalMarket.get().isListed(id)) {
+                MarketQuote quote = TownMarket.quote(town, id, TownStockService.unitValue(item));
+                quotes.put(item.toString(), new TradingViewModel.ItemQuote(id, quote,
+                        OFFER_PRICE_FORMAT.get().format(quote.globalPrice()),
+                        OFFER_PRICE_FORMAT.get().format(quote.townPrice())));
             }
         }
         return quotes;

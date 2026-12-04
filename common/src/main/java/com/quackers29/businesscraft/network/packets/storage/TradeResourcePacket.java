@@ -5,7 +5,9 @@ import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.util.ItemStackTags;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.economy.GlobalMarket;
+import com.quackers29.businesscraft.economy.TownMarket;
 import com.quackers29.businesscraft.economy.TradePricing;
+import com.quackers29.businesscraft.economy.TradeSpread;
 import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PlayerItemExchange;
@@ -29,6 +31,7 @@ import org.slf4j.LoggerFactory;
  */
 public class TradeResourcePacket extends BaseBlockEntityPacket {
     private static final Logger LOGGER = LoggerFactory.getLogger(TradeResourcePacket.class);
+    static final String NOT_TRADED = "Not traded on the market.";
     private final ItemStack itemToTrade;
     private final int slotId;
 
@@ -90,11 +93,16 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
                 player.sendSystemMessage(Component.literal("The town does not buy its own currency."));
                 return;
             }
+            if (!GlobalMarket.get().isListed(resourceId)) {
+                player.sendSystemMessage(Component.literal(NOT_TRADED));
+                return;
+            }
             float unitValue = TownStockService.unitValue(McIds.id(soldItem));
-            float unitPrice = GlobalMarket.get().getPrice(resourceId);
+            double value = TownMarket.quote(town, resourceId, unitValue).saleValue(itemToTrade.getCount())
+                    * TradeSpread.forPlayer(player.getUUID(), town).playerReceives();
             long townFunds = desk.townFunds();
-            int maxPayment = EconomyConfig.get().tradingMaxPaymentPerTrade;
-            if (TradePricing.saleValue(itemToTrade.getCount(), unitPrice * unitValue, townFunds, maxPayment) <= 0) {
+            int offer = TradePricing.saleValue(value, townFunds, EconomyConfig.get().tradingMaxPaymentPerTrade);
+            if (offer <= 0) {
                 // Nothing is taken, and no trade is used up, for a sale that would pay nothing
                 player.sendSystemMessage(Component.literal(townFunds <= 0
                         ? town.getName() + " cannot afford to buy anything right now."
@@ -102,8 +110,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
                 return;
             }
 
-            Settlement settlement = settle(menu.getInputSlot(), itemToTrade, unitPrice * unitValue,
-                    townFunds, maxPayment);
+            Settlement settlement = settle(menu.getInputSlot(), itemToTrade, offer);
             if (settlement == null) {
                 // Client and server disagree about the input slot, or the stack cannot be sold.
                 menu.broadcastFullState();
@@ -133,11 +140,11 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
     }
 
     /**
-     * Removes the requested count from the server's input slot. Returns null, leaving the
-     * slot untouched, unless the slot holds at least that many of the requested item as a
-     * plain stack (town stores keep counts only, so tagged or damaged stacks are not sold).
+     * Removes the requested count from the server's input slot, to be paid {@code payment}. Returns
+     * null, leaving the slot untouched, unless the slot holds at least that many of the requested item
+     * as a plain stack (town stores keep counts only, so tagged or damaged stacks are not sold).
      */
-    static Settlement settle(Slot input, ItemStack requested, float unitPrice, long townCurrency, int maxPayment) {
+    static Settlement settle(Slot input, ItemStack requested, int payment) {
         if (input == null || requested == null || requested.isEmpty()) {
             return null;
         }
@@ -151,7 +158,7 @@ public class TradeResourcePacket extends BaseBlockEntityPacket {
             return null;
         }
         input.setChanged();
-        return new Settlement(sold, TradePricing.saleValue(sold.getCount(), unitPrice, townCurrency, maxPayment));
+        return new Settlement(sold, payment);
     }
 
     /** Puts as much of the payment as fits into the output slot and returns the remainder. */

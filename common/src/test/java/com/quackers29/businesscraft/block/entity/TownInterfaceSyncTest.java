@@ -273,7 +273,10 @@ class TownInterfaceSyncTest {
         run(new TradeResourcePacket(POS, new ItemStack(Items.IRON_BLOCK, 2), TradeMenu.SLOT_INPUT), player);
 
         assertEquals(18, town.getResourceCount("iron"));
-        assertEquals(100 - (long) (18 * unitPrice), town.getResourceCount("money"));
+        // 18 units at 0.75 of the price, less the drop the sale causes: 26.7, rounded down
+        assertEquals(2f, unitPrice);
+        assertEquals(74, town.getResourceCount("money"));
+        assertTrue(GlobalMarket.get().getPrice("iron") < unitPrice, "the sale lowers the global price");
     }
 
     private BareWorld.BarePlayer trader(int emeralds) {
@@ -293,8 +296,9 @@ class TownInterfaceSyncTest {
         run(new BuyResourcePacket(POS, "minecraft:bread", 15), player);
 
         assertEquals(35, town.getResourceCount("food"));
-        assertEquals(8, town.getResourceCount("money"), "7.5 rounds up");
-        assertEquals(56, player.getInventory().countItem(Items.EMERALD));
+        assertEquals(10, town.getResourceCount("money"), "7.5 at 1.25 of the price rounds up");
+        assertEquals(54, player.getInventory().countItem(Items.EMERALD));
+        assertTrue(GlobalMarket.get().getPrice("food") > 0.5f, "the purchase raises the global price");
         assertEquals(15, player.getInventory().countItem(Items.BREAD));
         assertEquals(1, TradeLimitSavedData.allowance(level, player.getUUID()).used());
     }
@@ -373,6 +377,37 @@ class TownInterfaceSyncTest {
         assertEquals(5, menu.getInputSlot().getItem().getCount());
         assertEquals(0, town.getResourceCount("food"));
         assertEquals(0, TradeLimitSavedData.allowance(level, player.getUUID()).used());
+    }
+
+    @Test
+    void sellingStacksOfSticksEarnsAndTakesNothing() {
+        town.addResource("money", 5000);
+        BareWorld.BarePlayer player = trader(0);
+        TradeMenu menu = (TradeMenu) player.containerMenu;
+
+        for (int trade = 0; trade < 20; trade++) {
+            menu.getInputSlot().set(new ItemStack(Items.STICK, 64));
+            run(new TradeResourcePacket(POS, new ItemStack(Items.STICK, 64), TradeMenu.SLOT_INPUT), player);
+            assertEquals(64, menu.getInputSlot().getItem().getCount(), "off the market: nothing is taken");
+        }
+
+        assertEquals(5000, town.getResourceCount("money"));
+        assertEquals(0, town.getResourceCount("minecraft:stick"));
+        assertTrue(menu.getSlot(1).getItem().isEmpty());
+        assertEquals(0, player.getInventory().countItem(Items.EMERALD));
+        assertEquals("Not traded on the market.", player.messages.get(0));
+    }
+
+    @Test
+    void anItemOffTheMarketCannotBeBoughtEvenFromStock() {
+        town.addResource("minecraft:stick", 64);
+        BareWorld.BarePlayer player = trader(64);
+
+        run(new BuyResourcePacket(POS, "minecraft:stick", 16), player);
+
+        assertEquals(64, town.getResourceCount("minecraft:stick"));
+        assertEquals(64, player.getInventory().countItem(Items.EMERALD));
+        assertEquals(List.of("Not traded on the market."), player.messages);
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.ui.modal.specialized;
 
+import com.quackers29.businesscraft.economy.MarketQuote;
+import com.quackers29.businesscraft.economy.TradeSpread;
 import com.quackers29.businesscraft.town.viewmodel.TradingViewModel;
 import org.junit.jupiter.api.Test;
 
@@ -11,25 +13,37 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TradeOffersTest {
+    // No target range, no player effect: 1 emerald a loaf at the town
+    private static final TradingViewModel.ItemQuote QUOTE = new TradingViewModel.ItemQuote("food",
+            new MarketQuote(1.0, 0.0, 0, 0, 0, 0, 1), "1", "1");
     private static final TradingViewModel.BuyOffer BREAD =
-            new TradingViewModel.BuyOffer("minecraft:bread", "Bread", 0.5f, 20, "0.5");
+            new TradingViewModel.BuyOffer("minecraft:bread", "Bread", QUOTE, 20);
 
     private static TradingViewModel model(int payoutCap, TradingViewModel.Allowance allowance) {
         return new TradingViewModel(Map.of(),
-                Map.of("minecraft:bread", new TradingViewModel.ItemQuote("food", 0.5f)), "Emerald", "now",
-                new TradingViewModel.Desk("Oakville", "minecraft:emerald", payoutCap, 1f, List.of(BREAD)),
-                allowance);
+                Map.of("minecraft:bread", QUOTE), "Emerald", "now",
+                new TradingViewModel.Desk("Oakville", "minecraft:emerald", payoutCap, List.of(BREAD)),
+                allowance, TradeSpread.STANDARD);
     }
 
     @Test
-    void aSaleShowsWhatTheTownWillPay() {
+    void aSaleShowsWhatTheTownWillPayAfterTheSpread() {
         TradingViewModel vm = model(10, TradingViewModel.Allowance.UNLIMITED);
 
-        assertEquals("Earn: 8 Emerald", TradeOffers.sale(vm, "minecraft:bread", 16, true).headline());
+        // 8 loaves at 0.75, less the price drop the sale itself causes
+        assertEquals("Earn: 5 Emerald", TradeOffers.sale(vm, "minecraft:bread", 8, true).headline());
         assertEquals("Earn: 10 Emerald", TradeOffers.sale(vm, "minecraft:bread", 64, true).headline(),
                 "capped by the server's figure");
-        assertEquals("Earn: 3 Emerald", TradeOffers.sale(vm, "minecraft:dirt", 3, true).headline(),
-                "unquoted items use the server's default price");
+        assertEquals("Town 1  Global 1", TradeOffers.prices(QUOTE));
+    }
+
+    @Test
+    void anItemOffTheMarketCannotBeSold() {
+        TradeOffers.Preview preview =
+                TradeOffers.sale(model(10, TradingViewModel.Allowance.UNLIMITED), "minecraft:stick", 64, true);
+
+        assertEquals(TradeOffers.NOT_TRADED, preview.headline());
+        assertFalse(preview.allowed());
     }
 
     @Test
@@ -49,7 +63,7 @@ class TradeOffersTest {
     void aPurchaseNeedsStockFundsAndATradeLeft() {
         TradingViewModel vm = model(10, TradingViewModel.Allowance.of(20, 19));
 
-        assertTrue(TradeOffers.purchase(vm, BREAD, 16, 8).allowed());
+        assertTrue(TradeOffers.purchase(vm, BREAD, 16, 21).allowed());
         assertEquals("You have 7", TradeOffers.purchase(vm, BREAD, 16, 7).detail());
         assertEquals("Only 20 in stock", TradeOffers.purchase(vm, BREAD, 64, 99).detail());
         assertFalse(TradeOffers.purchase(vm, null, 1, 99).allowed());
