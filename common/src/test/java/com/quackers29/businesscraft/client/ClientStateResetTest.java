@@ -2,7 +2,9 @@ package com.quackers29.businesscraft.client;
 
 import com.quackers29.businesscraft.client.render.world.ClientTownIndicatorCache;
 import com.quackers29.businesscraft.client.render.world.VisualizationManager;
+import com.quackers29.businesscraft.network.packets.ui.ClientMarketGraphCache;
 import com.quackers29.businesscraft.network.packets.ui.ClientTownMapCache;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphCatalogPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.viewmodel.MarketViewModel;
@@ -52,6 +54,18 @@ class ClientStateResetTest {
         ClientStateReset.clearAll();
 
         assertNull(market.getMarketViewModel());
+    }
+
+    @Test
+    void clearAllEmptiesClientMarketGraphCache() {
+        ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
+        cache.applyCatalog(new MarketGraphCatalogPacket(BlockPos.ZERO, "Old World", "Emerald", 1000L,
+                List.of(new MarketGraphCatalogPacket.ItemSummary("wood", "minecraft:oak_log", "Oak Log", 0.25f, 0.25f))));
+
+        ClientStateReset.clearAll();
+
+        assertFalse(cache.hasCatalogFor(BlockPos.ZERO));
+        assertTrue(cache.getItems().isEmpty());
     }
 
     @Test

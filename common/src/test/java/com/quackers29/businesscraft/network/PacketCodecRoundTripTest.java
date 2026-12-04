@@ -40,6 +40,9 @@ import com.quackers29.businesscraft.network.packets.ui.ContractDetailSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractListSyncPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataResponsePacket;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphCatalogPacket;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphRequestPacket;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphSeriesPacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenContractBoardPacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenDestinationsUIPacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenPaymentBoardPacket;
@@ -143,7 +146,7 @@ class PacketCodecRoundTripTest {
 
     @Test
     void allPacketIdsAndTypesAreUniqueAndLookupMatches() {
-        assertEquals(48, CommonPackets.ALL.size(), "Expected all 48 concrete packets in CommonPackets.ALL");
+        assertEquals(51, CommonPackets.ALL.size(), "Expected all 51 concrete packets in CommonPackets.ALL");
         Set<ResourceLocation> ids = new HashSet<>();
         Set<Class<?>> types = new HashSet<>();
 
@@ -478,6 +481,14 @@ class PacketCodecRoundTripTest {
         addSample(m, VisitHistoryRequestPacket.class,
                 () -> new VisitHistoryRequestPacket(POS_A),
                 (a, b) -> assertEquals(a.getPos(), b.getPos()));
+
+        addSample(m, MarketGraphRequestPacket.class,
+                () -> MarketGraphRequestPacket.select(POS_A, "wood"),
+                (a, b) -> {
+                    assertEquals(a.getTownPos(), b.getTownPos());
+                    assertEquals(a.getAction(), b.getAction());
+                    assertEquals(a.getResourceId(), b.getResourceId());
+                });
 
         // --- S2C ---
         addSample(m, RefreshPlatformsPacket.class,
@@ -841,6 +852,39 @@ class PacketCodecRoundTripTest {
                 (a, b) -> {
                     assertEquals(a.getBlockPos(), b.getBlockPos());
                     assertEquals(a.getEntries(), b.getEntries());
+                });
+
+        addSample(m, MarketGraphCatalogPacket.class,
+                () -> new MarketGraphCatalogPacket(
+                        POS_A, "Oakville", "Emerald", 48000L,
+                        List.of(new MarketGraphCatalogPacket.ItemSummary(
+                                "wood", "minecraft:oak_log", "Oak Log", 0.25f, 0.28f))),
+                (a, b) -> {
+                    assertEquals(a.getTownPos(), b.getTownPos());
+                    assertEquals(a.getTownName(), b.getTownName());
+                    assertEquals(a.getCurrencyName(), b.getCurrencyName());
+                    assertEquals(a.getCurrentGameTick(), b.getCurrentGameTick());
+                    assertEquals(a.getItems(), b.getItems());
+                });
+
+        addSample(m, MarketGraphSeriesPacket.class,
+                () -> new MarketGraphSeriesPacket(
+                        POS_A, "wood", 48000L, false, 0.27f, 0.30f,
+                        new long[] { 46000L, 47000L, 48000L },
+                        new float[] { 0.25f, 0.26f, 0.27f },
+                        new long[] { 47000L, 48000L },
+                        new float[] { 0.29f, 0.30f }),
+                (a, b) -> {
+                    assertEquals(a.getTownPos(), b.getTownPos());
+                    assertEquals(a.getResourceId(), b.getResourceId());
+                    assertEquals(a.getCurrentGameTick(), b.getCurrentGameTick());
+                    assertEquals(a.isAppend(), b.isAppend());
+                    assertEquals(a.getCurrentGlobalPrice(), b.getCurrentGlobalPrice(), 0.0f);
+                    assertEquals(a.getCurrentTownPrice(), b.getCurrentTownPrice(), 0.0f);
+                    assertArrayEquals(a.getGlobalTicks(), b.getGlobalTicks());
+                    assertArrayEquals(a.getGlobalPrices(), b.getGlobalPrices(), 0.0f);
+                    assertArrayEquals(a.getTownTicks(), b.getTownTicks());
+                    assertArrayEquals(a.getTownPrices(), b.getTownPrices(), 0.0f);
                 });
 
         return m;

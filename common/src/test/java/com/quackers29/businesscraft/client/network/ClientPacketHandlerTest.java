@@ -9,7 +9,10 @@ import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PacketDescriptor;
 import com.quackers29.businesscraft.network.packets.storage.BufferSlotStorageResponsePacket;
 import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponsePacket;
+import com.quackers29.businesscraft.network.packets.ui.ClientMarketGraphCache;
 import com.quackers29.businesscraft.network.packets.ui.ClientTownMapCache;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphCatalogPacket;
+import com.quackers29.businesscraft.network.packets.ui.MarketGraphSeriesPacket;
 import com.quackers29.businesscraft.network.packets.ui.TownMapDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.TownPlatformDataResponsePacket;
 import com.quackers29.businesscraft.testutil.McBootstrap;
@@ -102,7 +105,10 @@ class ClientPacketHandlerTest {
         List<BCPacket> packets = List.of(new BufferSlotStorageResponsePacket(new SlotBasedStorage(1)),
                 new PaymentBoardResponsePacket(List.of()),
                 new TownMapDataResponsePacket(),
-                new TownPlatformDataResponsePacket(TOWN));
+                new TownPlatformDataResponsePacket(TOWN),
+                new MarketGraphCatalogPacket(BlockPos.ZERO, "Oakville", "Emerald", 1000L, List.of()),
+                new MarketGraphSeriesPacket(BlockPos.ZERO, "wood", 1000L, false, 0.25f, 0.25f,
+                        new long[0], new float[0], new long[0], new float[0]));
 
         for (BCPacket packet : packets) {
             @SuppressWarnings("unchecked")
