@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.block.entity;
 
-import com.quackers29.businesscraft.data.TradeLimitSavedData;
-import com.quackers29.businesscraft.economy.TradeLimitLedger;
+import com.quackers29.businesscraft.data.TradeBudgetSavedData;
+import com.quackers29.businesscraft.economy.TradeBudgetLedger;
 import com.quackers29.businesscraft.network.packets.storage.BuyResourcePacket;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.core.ResourceId;
@@ -202,7 +202,7 @@ class TownInterfaceSyncTest {
     @Test
     void aTradeSyncsTheTownOnce() {
         EconomyConfig.get().tradingEnabled = true;
-        town.addResource("money", 100);
+        fundTown(2000);
         GlobalMarket.get().setPrice("food", 1f);
         BareWorld.BarePlayer player = player();
         TradeMenu menu = new TradeMenu(1, player.getInventory(), POS);
@@ -261,9 +261,10 @@ class TownInterfaceSyncTest {
 
     @Test
     void aSaleIsStockedAndPaidAtTheItemsUnitValue() {
+        fundTown(2000);
         listIronEquivalents();
         EconomyConfig.get().tradingEnabled = true;
-        town.addResource("money", 100);
+        town.addResource("iron", 1300); // inside the target range
         BareWorld.BarePlayer player = player();
         TradeMenu menu = new TradeMenu(1, player.getInventory(), POS);
         menu.getInputSlot().set(new ItemStack(Items.IRON_BLOCK, 2));
@@ -272,8 +273,11 @@ class TownInterfaceSyncTest {
 
         run(new TradeResourcePacket(POS, new ItemStack(Items.IRON_BLOCK, 2), TradeMenu.SLOT_INPUT), player);
 
-        assertEquals(18, town.getResourceCount("iron"));
-        assertEquals(100 - (long) (18 * unitPrice), town.getResourceCount("money"));
+        assertEquals(1318, town.getResourceCount("iron"));
+        // 18 units at 0.75 of the price, less the drop the sale causes: 26.7, rounded down
+        assertEquals(2f, unitPrice);
+        assertEquals(1974, town.getResourceCount("money"));
+        assertTrue(GlobalMarket.get().getPrice("iron") < unitPrice, "the sale lowers the global price");
     }
 
     private BareWorld.BarePlayer trader(int emeralds) {
@@ -286,23 +290,25 @@ class TownInterfaceSyncTest {
 
     @Test
     void aPurchaseMovesStockAndCurrencyAtTheMarketPrice() {
-        town.addResource("food", 50);
+        fundTown(2000);
+        town.addResource("food", 1300 - town.getResourceCount("food")); // inside the target range
         GlobalMarket.get().setPrice("food", 0.5f);
         BareWorld.BarePlayer player = trader(64);
 
         run(new BuyResourcePacket(POS, "minecraft:bread", 15), player);
 
-        assertEquals(35, town.getResourceCount("food"));
-        assertEquals(8, town.getResourceCount("money"), "7.5 rounds up");
-        assertEquals(56, player.getInventory().countItem(Items.EMERALD));
+        assertEquals(1285, town.getResourceCount("food"));
+        assertEquals(2010, town.getResourceCount("money"), "7.5 at 1.25 of the price rounds up");
+        assertEquals(54, player.getInventory().countItem(Items.EMERALD));
+        assertTrue(GlobalMarket.get().getPrice("food") > 0.5f, "the purchase raises the global price");
         assertEquals(15, player.getInventory().countItem(Items.BREAD));
-        assertEquals(1, TradeLimitSavedData.allowance(level, player.getUUID()).used());
+        assertEquals(10, spent(player), "the purchase counts its emeralds");
     }
 
     @Test
-    void aRefusedPurchaseChangesNothingAndUsesUpNoTrade() {
-        town.addResource("food", 10);
-        town.addResource("money", 10);
+    void aRefusedPurchaseChangesNothingAndUsesNoBudget() {
+        fundTown(2000);
+        town.addResource("food", 10 - town.getResourceCount("food"));
         GlobalMarket.get().setPrice("food", 1f);
         BareWorld.BarePlayer player = trader(3);
 
@@ -313,10 +319,10 @@ class TownInterfaceSyncTest {
         run(new BuyResourcePacket(POS, "minecraft:bread", BuyResourcePacket.MAX_COUNT + 1), player);
 
         assertEquals(10, town.getResourceCount("food"));
-        assertEquals(10, town.getResourceCount("money"));
+        assertEquals(2000, town.getResourceCount("money"));
         assertEquals(3, player.getInventory().countItem(Items.EMERALD));
         assertEquals(0, player.getInventory().countItem(Items.BREAD));
-        assertEquals(0, TradeLimitSavedData.allowance(level, player.getUUID()).used());
+        assertEquals(0, spent(player));
     }
 
     @Test
@@ -331,35 +337,56 @@ class TownInterfaceSyncTest {
         assertEquals(10, player.getInventory().countItem(Items.EMERALD));
     }
 
+    private int spent(ServerPlayer player) {
+        return TradeBudgetSavedData.spent(level, player.getUUID(), town.getId());
+    }
+
+    /** Gives the town its 2000 storage cap and this many emeralds, so players have a budget there. */
+    private void fundTown(long emeralds) {
+        env.loadBundledRegistries();
+        town.getUpgrades().unlockNode("basic_settlement");
+        town.addResource("money", emeralds - town.getResourceCount("money"));
+        assertEquals(2000f, town.getStorageCap("money"));
+    }
+
     @Test
-    void salesAndPurchasesShareOneDailyLimitThatResetsNextDay() {
-        int saved = EconomyConfig.get().tradingDailyLimitPerPlayer;
-        EconomyConfig.get().tradingDailyLimitPerPlayer = 2;
-        try {
-            town.addResource("food", 50);
-            town.addResource("money", 50);
-            GlobalMarket.get().setPrice("food", 1f);
-            BareWorld.BarePlayer player = trader(10);
-            TradeMenu menu = (TradeMenu) player.containerMenu;
+    void salesAndPurchasesShareOneDailyBudgetThatResetsNextDay() {
+        fundTown(250); // a budget of 8
+        town.addResource("food", 1900); // overflowing, so loaves are cheap
+        GlobalMarket.get().setPrice("food", 4f);
+        BareWorld.BarePlayer player = trader(64);
+        TradeMenu menu = (TradeMenu) player.containerMenu;
 
-            run(new BuyResourcePacket(POS, "minecraft:bread", 1), player);
-            menu.getInputSlot().set(new ItemStack(Items.BREAD, 4));
-            run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 2), TradeMenu.SLOT_INPUT), player);
-            player.messages.clear();
-            run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 2), TradeMenu.SLOT_INPUT), player);
-            run(new BuyResourcePacket(POS, "minecraft:bread", 1), player);
+        run(new BuyResourcePacket(POS, "minecraft:bread", 1), player); // 4 x ~0.6 x 1.25: 4
+        int bought = spent(player);
+        assertTrue(bought > 0 && bought < 8);
+        menu.getInputSlot().set(new ItemStack(Items.BREAD, 64));
+        run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 2), TradeMenu.SLOT_INPUT), player);
+        int both = spent(player);
+        assertTrue(both > bought, "the sale counts too");
 
-            assertEquals(51, town.getResourceCount("food"));
-            assertEquals(2, menu.getInputSlot().getItem().getCount());
-            assertEquals(List.of("You have reached today's trade limit.", "You have reached today's trade limit."),
-                    player.messages);
+        long food = town.getResourceCount("food");
+        run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 20), TradeMenu.SLOT_INPUT), player);
+        run(new BuyResourcePacket(POS, "minecraft:bread", 16), player);
 
-            level.gameTime += TradeLimitLedger.TICKS_PER_DAY;
-            run(new BuyResourcePacket(POS, "minecraft:bread", 1), player);
-            assertEquals(50, town.getResourceCount("food"));
-        } finally {
-            EconomyConfig.get().tradingDailyLimitPerPlayer = saved;
-        }
+        assertEquals(food, town.getResourceCount("food"), "trades over the budget change nothing");
+        assertEquals(62, menu.getInputSlot().getItem().getCount());
+        assertEquals(both, spent(player));
+        assertTrue(player.messages.get(player.messages.size() - 1).contains("budget"));
+
+        level.gameTime += TradeBudgetLedger.TICKS_PER_DAY;
+        assertEquals(0, spent(player));
+    }
+
+    @Test
+    void aTownWithNoEmeraldsToSpeakOfTakesNoTrade() {
+        town.addResource("food", 10);
+        BareWorld.BarePlayer player = trader(64);
+
+        run(new BuyResourcePacket(POS, "minecraft:bread", 1), player);
+
+        assertEquals(10, town.getResourceCount("food"));
+        assertEquals(64, player.getInventory().countItem(Items.EMERALD));
     }
 
     @Test
@@ -372,7 +399,38 @@ class TownInterfaceSyncTest {
 
         assertEquals(5, menu.getInputSlot().getItem().getCount());
         assertEquals(0, town.getResourceCount("food"));
-        assertEquals(0, TradeLimitSavedData.allowance(level, player.getUUID()).used());
+        assertEquals(0, spent(player));
+    }
+
+    @Test
+    void sellingStacksOfSticksEarnsAndTakesNothing() {
+        town.addResource("money", 5000);
+        BareWorld.BarePlayer player = trader(0);
+        TradeMenu menu = (TradeMenu) player.containerMenu;
+
+        for (int trade = 0; trade < 20; trade++) {
+            menu.getInputSlot().set(new ItemStack(Items.STICK, 64));
+            run(new TradeResourcePacket(POS, new ItemStack(Items.STICK, 64), TradeMenu.SLOT_INPUT), player);
+            assertEquals(64, menu.getInputSlot().getItem().getCount(), "off the market: nothing is taken");
+        }
+
+        assertEquals(5000, town.getResourceCount("money"));
+        assertEquals(0, town.getResourceCount("minecraft:stick"));
+        assertTrue(menu.getSlot(1).getItem().isEmpty());
+        assertEquals(0, player.getInventory().countItem(Items.EMERALD));
+        assertEquals("Not traded on the market.", player.messages.get(0));
+    }
+
+    @Test
+    void anItemOffTheMarketCannotBeBoughtEvenFromStock() {
+        town.addResource("minecraft:stick", 64);
+        BareWorld.BarePlayer player = trader(64);
+
+        run(new BuyResourcePacket(POS, "minecraft:stick", 16), player);
+
+        assertEquals(64, town.getResourceCount("minecraft:stick"));
+        assertEquals(64, player.getInventory().countItem(Items.EMERALD));
+        assertEquals(List.of("Not traded on the market."), player.messages);
     }
 
     @Test

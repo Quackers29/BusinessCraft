@@ -46,18 +46,19 @@ class TradingViewModelBuilderTest extends ViewModelBuilderFixture {
     }
 
     @Test
-    void theTownOffersItsStockAtTheMarketPriceButNeverItsCurrency() {
+    void theTownOffersItsStockWithBothPricesButNeverItsCurrency() {
+        town.getUpgrades().unlockNode("basic_settlement");
         town.addResource("wood", 12);
         town.addResource(TownStockService.emeraldId(), 30);
-        GlobalMarket.get().setPrice("wood", 0.25f);
+        GlobalMarket.get().setPrice("wood", 1f);
 
         TradingViewModel vm = TradingViewModelBuilder.build(town);
 
         var offers = vm.getDesk().offers();
         assertEquals(1, offers.size());
         assertEquals(12, offers.get(0).available());
-        assertEquals(0.25f, offers.get(0).pricePerItem());
-        assertEquals("0.25", offers.get(0).priceDisplay());
+        assertEquals("1", offers.get(0).quote().globalDisplay());
+        assertEquals("1.495", offers.get(0).quote().townDisplay(), "nearly out of stock");
         assertEquals(30, vm.getDesk().salePayoutCap());
         assertEquals(town.getName(), vm.getDesk().townName());
         assertNull(vm.getQuote("minecraft:emerald"));
@@ -68,24 +69,23 @@ class TradingViewModelBuilderTest extends ViewModelBuilderFixture {
     void itemsAreQuotedAtTheirUnitValue() {
         var equivalents = ResourceRegistry.get("iron").getEquivalents();
         equivalents.put(ResourceId.parse("iron_block"), 9f);
-        town.addResource("minecraft:nether_star", 1);
 
         TradingViewModel vm = TradingViewModelBuilder.build(town);
-        float iron = vm.getResourceInfo().get("iron").pricePerUnit();
 
-        assertEquals(new TradingViewModel.ItemQuote("iron", iron * 9f), vm.getQuote("minecraft:iron_block"));
-        assertEquals("minecraft:nether_star", vm.getQuote("minecraft:nether_star").resourceId());
+        assertEquals(vm.getQuote("minecraft:iron_ingot").market().globalPrice() * 9,
+                vm.getQuote("minecraft:iron_block").market().globalPrice(), 1e-6);
+        assertEquals("iron", vm.getQuote("minecraft:iron_block").resourceId());
         assertNull(vm.getQuote("minecraft:dirt"));
     }
 
     @Test
-    void unregisteredStockIsListedByItemIdAndTheCurrencyIsNot() {
+    void itemsOffTheMarketAreNeitherQuotedNorOffered() {
         town.addResource("minecraft:nether_star", 2);
-        town.addResource(TownStockService.emeraldId(), 50);
 
-        var info = TradingViewModelBuilder.build(town).getResourceInfo();
+        TradingViewModel vm = TradingViewModelBuilder.build(town);
 
-        assertEquals(2f, info.get("minecraft:nether_star").currentStock());
-        assertFalse(info.containsKey("minecraft:emerald"));
+        assertNull(vm.getQuote("minecraft:nether_star"));
+        assertTrue(vm.getDesk().offers().isEmpty());
+        assertFalse(vm.getResourceInfo().containsKey("minecraft:nether_star"));
     }
 }

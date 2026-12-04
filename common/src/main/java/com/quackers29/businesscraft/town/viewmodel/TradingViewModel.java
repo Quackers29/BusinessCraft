@@ -1,5 +1,8 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.economy.MarketQuote;
+import com.quackers29.businesscraft.economy.TradeSpread;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -23,13 +26,15 @@ public class TradingViewModel {
 
     private final Desk desk;
 
-    // The receiving player's daily trade limit
-    private final Allowance allowance;
+    // The receiving player's budget and spread
+    private final Budget budget;
+    private final TradeSpread spread;
 
     public TradingViewModel(Map<String, TradingResourceInfo> resourceInfo, Map<String, ItemQuote> itemQuotes,
-            String currencyName, String lastUpdatedText, Desk desk, Allowance allowance) {
+            String currencyName, String lastUpdatedText, Desk desk, Budget budget, TradeSpread spread) {
+        this.spread = spread;
         this.desk = desk;
-        this.allowance = allowance;
+        this.budget = budget;
         this.resourceInfo = resourceInfo;
         this.itemQuotes = itemQuotes;
         this.currencyName = currencyName;
@@ -40,13 +45,22 @@ public class TradingViewModel {
         return desk;
     }
 
-    public Allowance getAllowance() {
-        return allowance;
+    public Budget getBudget() {
+        return budget;
     }
 
-    /** This model with one player's daily limit filled in. */
-    public TradingViewModel withAllowance(Allowance value) {
-        return new TradingViewModel(resourceInfo, itemQuotes, currencyName, lastUpdatedText, desk, value);
+    /** This model with one player's daily budget filled in. */
+    public TradingViewModel withBudget(Budget value) {
+        return new TradingViewModel(resourceInfo, itemQuotes, currencyName, lastUpdatedText, desk, value, spread);
+    }
+
+    public TradeSpread getSpread() {
+        return spread;
+    }
+
+    /** This model with one player's buy and sell multipliers filled in. */
+    public TradingViewModel withSpread(TradeSpread value) {
+        return new TradingViewModel(resourceInfo, itemQuotes, currencyName, lastUpdatedText, desk, budget, value);
     }
 
     public Map<String, TradingResourceInfo> getResourceInfo() {
@@ -75,39 +89,37 @@ public class TradingViewModel {
      *
      * @param currencyItemId   item trades are paid in
      * @param salePayoutCap    most currency the town pays for one sale right now
-     * @param unquotedPrice    what one item without a quote sells for
      * @param offers           what the town sells, sorted by name
      */
-    public record Desk(String townName, String currencyItemId, int salePayoutCap, float unquotedPrice,
-            List<BuyOffer> offers) {
-        public static final Desk EMPTY = new Desk("", "minecraft:emerald", 0, 0f, List.of());
+    public record Desk(String townName, String currencyItemId, int salePayoutCap, List<BuyOffer> offers) {
+        public static final Desk EMPTY = new Desk("", "minecraft:emerald", 0, List.of());
     }
 
-    /** One item the town sells from stock, at the global market price. */
-    public record BuyOffer(String itemId, String displayName, float pricePerItem, int available, String priceDisplay) {
+    /** One item the town sells from stock. */
+    public record BuyOffer(String itemId, String displayName, ItemQuote quote, int available) {
     }
 
-    /** A player's manual trades today. A {@code limit} of 0 means no limit. */
-    public record Allowance(int limit, int used, String text) {
-        public static final Allowance UNLIMITED = of(0, 0);
+    /** The receiving player's budget at this town today, in currency items. */
+    public record Budget(int remaining, int total, String text) {
+        public static final Budget NONE = new Budget(0, 0, "");
 
-        public static Allowance of(int limit, int used) {
-            if (limit <= 0) {
-                return new Allowance(0, used, "No daily limit");
-            }
-            return new Allowance(limit, used, "Trades left today: " + Math.max(0, limit - used) + "/" + limit);
+        public static Budget of(int total, int spent, String currencyName) {
+            int left = Math.max(0, total - spent);
+            String unit = currencyName.toLowerCase(java.util.Locale.ROOT);
+            return new Budget(left, total,
+                    "Budget today: " + left + " / " + total + " " + (unit.endsWith("s") ? unit : unit + "s"));
         }
 
         public boolean exhausted() {
-            return limit > 0 && used >= limit;
+            return remaining <= 0;
         }
     }
 
     /**
-     * Which resource an item is stocked as, and the price of one item: the resource's unit price times
-     * the units the item is worth.
+     * Which resource a market item is stocked as and how this town prices it, with the global and town
+     * prices of one item formatted for display. Items without a quote cannot be traded.
      */
-    public record ItemQuote(String resourceId, float pricePerItem) {
+    public record ItemQuote(String resourceId, MarketQuote market, String globalDisplay, String townDisplay) {
     }
 
     /**

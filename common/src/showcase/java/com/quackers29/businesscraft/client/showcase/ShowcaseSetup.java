@@ -131,7 +131,8 @@ public final class ShowcaseSetup {
         town.addResource("wood", 240);
         town.addResource("food", 128);
         town.addResource("iron", 40);
-        town.addResource(TownStockService.emeraldId(), 500);
+        // A well-filled emerald store, so the player has a sizeable budget
+        town.addResource(TownStockService.emeraldId(), 1500 - town.getResourceCount(TownStockService.emeraldId()));
         townInterface.setChanged();
         server.getPlayerList().getPlayers()
                 .forEach(player -> player.getInventory().add(new ItemStack(Items.EMERALD, 64)));

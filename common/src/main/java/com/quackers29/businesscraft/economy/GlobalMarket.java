@@ -5,10 +5,25 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
+/**
+ * The global price index. Each resource has a town-driven price, learned from contracts, and a
+ * temporary offset from player trades ({@link MarketImpact}). {@link #getPrice} combines the two.
+ */
 public class GlobalMarket {
+    /** Server game ticks between price history samples: one in-game hour. */
+    public static final long SAMPLE_INTERVAL_TICKS = 1000L;
+    /** Samples kept: seven in-game days. */
+    public static final int MAX_SAMPLES = 168;
+    private static final long DECAY_INTERVAL_TICKS = 100L;
+    private static final long NEVER = -1L;
+
     /** Lowest global market price an item can fall to. */
     public static final double MIN_PRICE = 0.0001;
 
@@ -20,6 +35,9 @@ public class GlobalMarket {
 
     private final Map<String, Float> prices = new HashMap<>();
     private final Map<String, Long> totalVolume = new HashMap<>();
+    private final Map<String, Double> playerOffsets = new HashMap<>();
+    private final Deque<PriceSample> history = new ArrayDeque<>();
+    private long decayedAt = NEVER;
     private Runnable dirtyCallback;
 
     public void setDirtyCallback(Runnable callback) {
@@ -42,8 +60,7 @@ public class GlobalMarket {
     }
 
     public void reset() {
-        prices.clear();
-        totalVolume.clear();
+        clear();
         LOGGER.info("GlobalMarket reset - all prices cleared for new world");
         markDirty();
     }
@@ -54,23 +71,127 @@ public class GlobalMarket {
      */
     public void unload() {
         dirtyCallback = null;
-        prices.clear();
-        totalVolume.clear();
+        clear();
     }
 
+    private void clear() {
+        prices.clear();
+        totalVolume.clear();
+        playerOffsets.clear();
+        history.clear();
+        decayedAt = NEVER;
+    }
+
+    /** The global price of one unit right now, including the effect of recent player trades. */
     public float getPrice(String resourceId) {
+        return (float) Math.max(getBasePrice(resourceId) * Math.exp(getPlayerOffset(resourceId)), MIN_PRICE);
+    }
+
+    /** The price of one unit as towns' own trading sets it, without player influence. */
+    public float getBasePrice(String resourceId) {
         Float traded = prices.get(resourceId);
         float price = traded != null ? traded : ReferencePrices.unitPrice(resourceId);
         return Math.max(price, minPrice());
     }
 
+    /** The current player-trade offset on the logarithm of a price; 0 when players have no effect. */
+    public double getPlayerOffset(String resourceId) {
+        return playerOffsets.getOrDefault(resourceId, 0.0);
+    }
+
+    /**
+     * Whether a resource is traded on the market: it is listed in items.csv and has a price there
+     * or from towns' trading. Nothing else can be bought or sold by players.
+     */
+    public boolean isListed(String resourceId) {
+        return resourceId != null && ResourceRegistry.get(resourceId) != null
+                && (prices.containsKey(resourceId) || ReferencePrices.find(resourceId).isPresent());
+    }
+
+    /** Sets the town-driven price. */
     public void setPrice(String resourceId, float price) {
         prices.put(resourceId, Math.max(price, minPrice()));
         markDirty();
     }
 
+    /** Town-driven prices of resources towns have traded. */
     public Map<String, Float> getPrices() {
         return java.util.Collections.unmodifiableMap(prices);
+    }
+
+    public Map<String, Double> getPlayerOffsets() {
+        return java.util.Collections.unmodifiableMap(playerOffsets);
+    }
+
+    /** A player sold to a town: the global price drops in proportion to the units. */
+    public void recordPlayerSale(String resourceId, float units) {
+        recordPlayerTrade(resourceId, units, true);
+    }
+
+    /** A player bought from a town: the global price rises in proportion to the units. */
+    public void recordPlayerPurchase(String resourceId, float units) {
+        recordPlayerTrade(resourceId, units, false);
+    }
+
+    private void recordPlayerTrade(String resourceId, float units, boolean sale) {
+        totalVolume.merge(resourceId, (long) units, Long::sum);
+        playerOffsets.put(resourceId, MarketImpact.afterTrade(getPlayerOffset(resourceId), units, sale));
+        markDirty();
+    }
+
+    /**
+     * Moves the market to a server game time: player offsets fade and, once per in-game hour, a
+     * price sample is recorded. Call every tick; it does little between intervals.
+     */
+    public void advanceTo(long gameTime) {
+        boolean changed = false;
+        if (decayedAt == NEVER || gameTime < decayedAt) {
+            decayedAt = gameTime;
+        } else if (gameTime - decayedAt >= DECAY_INTERVAL_TICKS) {
+            long elapsed = gameTime - decayedAt;
+            changed = !playerOffsets.isEmpty();
+            playerOffsets.replaceAll((id, offset) -> MarketImpact.decayed(offset, elapsed));
+            playerOffsets.values().removeIf(offset -> offset == 0.0);
+            decayedAt = gameTime;
+        }
+        PriceSample last = history.peekLast();
+        if (last == null || gameTime / SAMPLE_INTERVAL_TICKS > last.gameTime() / SAMPLE_INTERVAL_TICKS) {
+            changed |= sample(gameTime);
+        }
+        if (changed) {
+            markDirty();
+        }
+    }
+
+    private boolean sample(long gameTime) {
+        Map<String, Float> now = new HashMap<>();
+        for (ResourceType type : ResourceRegistry.getAll()) {
+            if (isListed(type.getId())) {
+                now.put(type.getId(), getPrice(type.getId()));
+            }
+        }
+        if (now.isEmpty()) {
+            return false;
+        }
+        addSample(new PriceSample(gameTime, now));
+        return true;
+    }
+
+    private void addSample(PriceSample sample) {
+        history.addLast(sample);
+        while (history.size() > MAX_SAMPLES) {
+            history.removeFirst();
+        }
+    }
+
+    /** Recorded price samples, oldest first. */
+    public List<PriceSample> getHistory() {
+        return new ArrayList<>(history);
+    }
+
+    /** The server game time offsets were last faded at, or -1 before the first tick. */
+    public long getDecayedAt() {
+        return decayedAt;
     }
 
     public void recordTrade(String resourceId, float quantity, float unitPrice) {
@@ -80,7 +201,7 @@ public class GlobalMarket {
 
         // Update price (weighted average or simple learning)
         // For now, simple convergence towards the traded price
-        float currentPrice = getPrice(resourceId);
+        float currentPrice = getBasePrice(resourceId);
         float rate = (float) EconomyConfig.get().marketPriceLearningRate;
         float newPrice = (currentPrice * (1 - rate)) + (unitPrice * rate);
         // Enforce minimum price floor
@@ -92,7 +213,7 @@ public class GlobalMarket {
     }
 
     public void recordFailedAuction(String resourceId) {
-        float currentPrice = getPrice(resourceId);
+        float currentPrice = getBasePrice(resourceId);
         float dropRate = (float) EconomyConfig.get().marketFailedAuctionDropRate;
         // Unsold lots are normal for a town nobody trades with, so they alone cannot wipe out a price
         float floor = (float) (ReferencePrices.find(resourceId).orElse(0) * FAILED_AUCTION_FLOOR_SHARE);
@@ -111,13 +232,16 @@ public class GlobalMarket {
     }
 
     /** Replaces the contents with stored data, without flagging it for saving. */
-    public void restore(Map<String, Float> storedPrices, Map<String, Long> storedVolume) {
+    public void restore(Map<String, Float> storedPrices, Map<String, Long> storedVolume,
+            Map<String, Double> storedOffsets, long storedDecayedAt, List<PriceSample> storedHistory) {
         // Clear existing data first to prevent cross-world contamination
-        prices.clear();
-        totalVolume.clear();
+        clear();
         // Enforce the price floor on load to fix corrupted data
         storedPrices.forEach((id, price) -> prices.put(id, Math.max(price, minPrice())));
         totalVolume.putAll(storedVolume);
+        playerOffsets.putAll(storedOffsets);
+        decayedAt = storedDecayedAt;
+        storedHistory.forEach(this::addSample);
         LOGGER.info("GlobalMarket loaded - {} prices, {} volume entries", prices.size(), totalVolume.size());
     }
 }

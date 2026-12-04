@@ -35,7 +35,7 @@ class TradeResourcePacketTest {
         Slot input = slotHolding(new ItemStack(Items.BREAD, 10));
 
         TradeResourcePacket.Settlement result = TradeResourcePacket.settle(
-                input, new ItemStack(Items.BREAD, 6), 2.0f, 1000, 1000);
+                input, new ItemStack(Items.BREAD, 6), 12);
 
         assertEquals(6, result.sold().getCount());
         assertEquals(12, result.payment());
@@ -45,11 +45,11 @@ class TradeResourcePacketTest {
     @Test
     void settleRefusesItemsTheServerSlotDoesNotHold() {
         Slot empty = slotHolding(ItemStack.EMPTY);
-        assertNull(TradeResourcePacket.settle(empty, new ItemStack(Items.DIAMOND, 64), 5.0f, 1000, 1000));
+        assertNull(TradeResourcePacket.settle(empty, new ItemStack(Items.DIAMOND, 64), 5));
 
         Slot input = slotHolding(new ItemStack(Items.BREAD, 3));
-        assertNull(TradeResourcePacket.settle(input, new ItemStack(Items.BREAD, 4), 5.0f, 1000, 1000));
-        assertNull(TradeResourcePacket.settle(input, new ItemStack(Items.DIAMOND, 1), 5.0f, 1000, 1000));
+        assertNull(TradeResourcePacket.settle(input, new ItemStack(Items.BREAD, 4), 5));
+        assertNull(TradeResourcePacket.settle(input, new ItemStack(Items.DIAMOND, 1), 5));
         assertEquals(3, input.getItem().getCount());
     }
 
@@ -59,19 +59,19 @@ class TradeResourcePacketTest {
         named.getOrCreateTag().putString("contract", "x");
         Slot input = slotHolding(named);
 
-        assertNull(TradeResourcePacket.settle(input, new ItemStack(Items.BREAD, 1), 1.0f, 100, 100));
+        assertNull(TradeResourcePacket.settle(input, new ItemStack(Items.BREAD, 1), 1));
         assertEquals(3, input.getItem().getCount());
     }
 
     @Test
     void paymentIsCappedAndNeverOverflows() {
-        assertEquals(7, TradePricing.saleValue(10, 2.0f, 7, 100));
-        assertEquals(5, TradePricing.saleValue(10, 2.0f, 100, 5));
-        assertEquals(100, TradePricing.saleValue(64, 1.0e30f, Long.MAX_VALUE, 100));
-        assertEquals(0, TradePricing.saleValue(64, Float.POSITIVE_INFINITY, 100, 100));
-        assertEquals(0, TradePricing.saleValue(64, Float.NaN, 100, 100));
-        assertEquals(0, TradePricing.saleValue(64, -1.0f, 100, 100));
-        assertEquals(0, TradePricing.saleValue(1, 0.5f, 100, 100));
+        assertEquals(7, TradePricing.saleValue(20, 7, 100));
+        assertEquals(5, TradePricing.saleValue(20, 100, 5));
+        assertEquals(100, TradePricing.saleValue(6.4e31, Long.MAX_VALUE, 100));
+        assertEquals(0, TradePricing.saleValue(Double.POSITIVE_INFINITY, 100, 100));
+        assertEquals(0, TradePricing.saleValue(Double.NaN, 100, 100));
+        assertEquals(0, TradePricing.saleValue(-64, 100, 100));
+        assertEquals(0, TradePricing.saleValue(0.5, 100, 100));
     }
 
     @Test

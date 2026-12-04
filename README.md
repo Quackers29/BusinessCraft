@@ -43,7 +43,7 @@ Player guides:
 - **Platforms**, up to 10 per town, each with its own path and destination mode (Any, Auto or Specific).
 - **Production and research** (on by default): towns farm, cut wood, tax, grow and pick their own upgrades.
 - **Contracts** (on by default): towns auction surplus to each other. Players can take courier jobs.
-- **Manual trading** (on by default): sell to and buy from a town at market prices, with a daily limit per player. If turned off in config, the Trade button is greyed out with the tooltip "Trading is disabled in config".
+- **Manual trading** (on by default): sell market items to a town and buy from its stock. Prices follow the global market and what the town needs, and each player has a daily emerald budget per town. If turned off in config, the Trade button is greyed out with the tooltip "Trading is disabled in config".
 
 The default pace is **very slow** and assumes towns are mostly left alone: a town develops over many in-game days. Most towns start unconnected, and no town needs a trading partner to progress.
 

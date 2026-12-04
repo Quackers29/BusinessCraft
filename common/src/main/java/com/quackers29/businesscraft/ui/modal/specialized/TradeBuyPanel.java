@@ -50,7 +50,7 @@ final class TradeBuyPanel {
             quantityButtons[i] = new TradeButton(left + i * 45, top + 133, 42, UiTheme.BUTTON_HEIGHT_COMPACT);
         }
         this.buy = new TradeButton(left, top + 165, WIDTH, UiTheme.BUTTON_HEIGHT);
-        this.grid = UIGridBuilder.create(left, top + GRID_TOP, WIDTH, GRID_HEIGHT, 2)
+        this.grid = UIGridBuilder.create(left, top + GRID_TOP, WIDTH, GRID_HEIGHT, 3)
                 .drawBackground(false)
                 .drawBorder(false)
                 .withMargins(2, 1)
@@ -82,8 +82,9 @@ final class TradeBuyPanel {
         for (int row = 0; row < shown.size(); row++) {
             TradingViewModel.BuyOffer offer = shown.get(row);
             grid.addItem(row, 0, item(offer.itemId()), offer.available(), null);
-            grid.addLabel(row, 1, offer.priceDisplay(),
-                    Objects.equals(offer.itemId(), selected) ? UiTheme.GOLD : UiTheme.TEXT);
+            boolean picked = Objects.equals(offer.itemId(), selected);
+            grid.addLabel(row, 1, offer.quote().townDisplay(), picked ? UiTheme.GOLD : UiTheme.TEXT);
+            grid.addLabel(row, 2, offer.quote().globalDisplay(), UiTheme.MUTED);
         }
         grid.updateTotalRows(shown.size());
     }
@@ -117,7 +118,9 @@ final class TradeBuyPanel {
 
     void render(GuiGraphics graphics, TradingViewModel vm, int mouseX, int mouseY) {
         refresh(vm);
-        graphics.drawString(font, "Buy from town", left, top + 27, UiTheme.AQUA, false);
+        graphics.drawString(font, "Buy", left, top + 27, UiTheme.AQUA, false);
+        columnTitle(graphics, "Town", 1);
+        columnTitle(graphics, "Global", 2);
         graphics.fill(left, top + GRID_TOP, left + WIDTH, top + GRID_TOP + GRID_HEIGHT, UiTheme.SECTION);
         if (shown.isEmpty()) {
             String empty = vm == null ? "Loading..." : "Nothing in stock";
@@ -133,6 +136,11 @@ final class TradeBuyPanel {
         TradeOffers.Preview preview = preview(vm);
         line(graphics, preview.headline(), 154, preview.allowed() ? UiTheme.TEXT : UiTheme.MUTED);
         buy.draw(graphics, font, "Buy", preview.allowed(), false, mouseX, mouseY);
+    }
+
+    private void columnTitle(GuiGraphics graphics, String title, int column) {
+        int centre = left + WIDTH * (2 * column + 1) / 6;
+        graphics.drawString(font, title, centre - font.width(title) / 2, top + 27, UiTheme.MUTED, false);
     }
 
     private void line(GuiGraphics graphics, String text, int y, int color) {
@@ -154,7 +162,10 @@ final class TradeBuyPanel {
             TradingViewModel.BuyOffer offer = shown.get(row);
             graphics.renderComponentTooltip(font, List.of(
                     Component.literal(offer.displayName()),
-                    Component.literal(offer.priceDisplay() + " " + vm.getCurrencyName() + " each"),
+                    Component.literal("Global price: " + offer.quote().globalDisplay() + " each"),
+                    Component.literal("Town price: " + offer.quote().townDisplay() + " each"),
+                    Component.literal("You pay " + TradeOffers.percent(vm.getSpread().playerPays())
+                            + " of the town price"),
                     Component.literal("In stock: " + offer.available())), mouseX, mouseY);
         }
     }
