@@ -127,7 +127,7 @@ public class BusinessCraftForge {
         // Register the world unload event listener
         MinecraftForge.EVENT_BUS.addListener(this::onLevelUnload);
 
-        LOGGER.info("BusinessCraft Forge initialized. Press F3+K in-game to toggle town debug overlay.");
+        LOGGER.info("BusinessCraft Forge initialized.");
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {

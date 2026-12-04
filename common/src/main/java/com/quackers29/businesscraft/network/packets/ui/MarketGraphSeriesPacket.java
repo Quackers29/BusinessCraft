@@ -8,15 +8,49 @@ import com.quackers29.businesscraft.network.ServerPacketGuards;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
 /**
- * Server-to-client price history series for one selected market item (both global and town series).
- * Uses delta-varlong encoding for timestamps and exact IEEE-754 floats for prices, bounded by
- * {@link MarketPriceHistory#CAPACITY}.
+ * Server-to-client price history series for one selected market item (global, current town,
+ * and all other towns). Uses delta-varlong encoding for timestamps and exact IEEE-754 floats
+ * for prices, bounded by {@link MarketPriceHistory#CAPACITY} and {@link #MAX_OTHER_TOWNS}.
  * <p>
  * When {@link #isAppend()} is {@code false}, the series replaces the client's cached buffer for this item.
  * When {@link #isAppend()} is {@code true}, the samples are appended as live updates while the screen stays open.
  */
 public class MarketGraphSeriesPacket implements BCPacket {
+
+    /** Hard cap on how many other towns' series are serialized in a single packet. */
+    public static final int MAX_OTHER_TOWNS = 64;
+
+    /** One other town's price history series for the selected item. */
+    public record OtherTownSeries(
+            UUID townId,
+            String townName,
+            float currentPrice,
+            long[] ticks,
+            float[] prices) {
+        public OtherTownSeries {
+            townId = townId != null ? townId : new UUID(0L, 0L);
+            townName = townName != null ? townName : "";
+            int len = boundedLength(ticks, prices);
+            ticks = copyTail(ticks, len);
+            prices = copyTail(prices, len);
+        }
+
+        @Override
+        public long[] ticks() {
+            return ticks.clone();
+        }
+
+        @Override
+        public float[] prices() {
+            return prices.clone();
+        }
+    }
 
     private final BlockPos townPos;
     private final String resourceId;
@@ -28,11 +62,21 @@ public class MarketGraphSeriesPacket implements BCPacket {
     private final float[] globalPrices;
     private final long[] townTicks;
     private final float[] townPrices;
+    private final List<OtherTownSeries> otherTowns;
 
     public MarketGraphSeriesPacket(BlockPos townPos, String resourceId, long currentGameTick, boolean append,
             float currentGlobalPrice, float currentTownPrice,
             long[] globalTicks, float[] globalPrices,
             long[] townTicks, float[] townPrices) {
+        this(townPos, resourceId, currentGameTick, append, currentGlobalPrice, currentTownPrice,
+                globalTicks, globalPrices, townTicks, townPrices, List.of());
+    }
+
+    public MarketGraphSeriesPacket(BlockPos townPos, String resourceId, long currentGameTick, boolean append,
+            float currentGlobalPrice, float currentTownPrice,
+            long[] globalTicks, float[] globalPrices,
+            long[] townTicks, float[] townPrices,
+            List<OtherTownSeries> otherTowns) {
         this.townPos = townPos != null ? townPos : BlockPos.ZERO;
         this.resourceId = resourceId != null ? resourceId : "";
         this.currentGameTick = currentGameTick;
@@ -45,6 +89,19 @@ public class MarketGraphSeriesPacket implements BCPacket {
         int tLen = boundedLength(townTicks, townPrices);
         this.townTicks = copyTail(townTicks, tLen);
         this.townPrices = copyTail(townPrices, tLen);
+        if (otherTowns == null || otherTowns.isEmpty()) {
+            this.otherTowns = List.of();
+        } else {
+            int count = Math.min(otherTowns.size(), MAX_OTHER_TOWNS);
+            List<OtherTownSeries> copy = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                OtherTownSeries entry = otherTowns.get(i);
+                if (entry != null) {
+                    copy.add(entry);
+                }
+            }
+            this.otherTowns = Collections.unmodifiableList(copy);
+        }
     }
 
     public MarketGraphSeriesPacket(FriendlyByteBuf buf) {
@@ -62,6 +119,32 @@ public class MarketGraphSeriesPacket implements BCPacket {
         int tLen = readSeriesLength(buf);
         this.townTicks = readDeltaTicks(buf, tLen);
         this.townPrices = readFloats(buf, tLen);
+
+        int otherCount = buf.readVarInt();
+        if (otherCount < 0 || otherCount > MAX_OTHER_TOWNS) {
+            throw new IllegalArgumentException(
+                    "Market graph other towns count " + otherCount + " out of bounds [0, " + MAX_OTHER_TOWNS + "]");
+        }
+        // Each other town needs at least 16 (UUID) + 1 (name len) + 4 (price) + 1 (series len) = 22 bytes
+        if ((long) otherCount * 22L > buf.readableBytes()) {
+            throw new IllegalArgumentException(
+                    "Market graph other towns count " + otherCount + " exceeds readable bytes " + buf.readableBytes());
+        }
+        if (otherCount == 0) {
+            this.otherTowns = List.of();
+        } else {
+            List<OtherTownSeries> list = new ArrayList<>(otherCount);
+            for (int i = 0; i < otherCount; i++) {
+                UUID id = buf.readUUID();
+                String name = buf.readUtf(ServerPacketGuards.MAX_PACKET_STRING_LENGTH);
+                float curPrice = buf.readFloat();
+                int len = readSeriesLength(buf);
+                long[] ticks = readDeltaTicks(buf, len);
+                float[] prices = readFloats(buf, len);
+                list.add(new OtherTownSeries(id, name, curPrice, ticks, prices));
+            }
+            this.otherTowns = Collections.unmodifiableList(list);
+        }
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -75,6 +158,15 @@ public class MarketGraphSeriesPacket implements BCPacket {
 
         writeSeries(buf, globalTicks, globalPrices);
         writeSeries(buf, townTicks, townPrices);
+
+        buf.writeVarInt(otherTowns.size());
+        for (OtherTownSeries other : otherTowns) {
+            buf.writeUUID(other.townId());
+            buf.writeUtf(ServerPacketGuards.sanitizeBoundedText(other.townName(),
+                    ServerPacketGuards.MAX_PACKET_STRING_LENGTH), ServerPacketGuards.MAX_PACKET_STRING_LENGTH);
+            buf.writeFloat(other.currentPrice());
+            writeSeries(buf, other.ticks, other.prices);
+        }
     }
 
     public static void encode(MarketGraphSeriesPacket msg, FriendlyByteBuf buf) {
@@ -199,5 +291,9 @@ public class MarketGraphSeriesPacket implements BCPacket {
 
     public float[] getTownPrices() {
         return townPrices.clone();
+    }
+
+    public List<OtherTownSeries> getOtherTowns() {
+        return otherTowns;
     }
 }

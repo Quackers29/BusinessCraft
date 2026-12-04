@@ -113,6 +113,7 @@ public class BusinessCraftFabric implements ModInitializer {
 
         // Initialize networking (S2C receivers are registered in FabricClientSetup)
         FabricModMessages.register();
+        FabricVersionHandshake.registerServer();
 
         // Initialize common event handlers
         com.quackers29.businesscraft.event.PlayerBoundaryTracker.initialize();

@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.forge.network;
 
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.CommonPackets;
+import com.quackers29.businesscraft.network.NetworkVersion;
 import com.quackers29.businesscraft.network.PacketContext;
 import com.quackers29.businesscraft.network.PacketDescriptor;
 import net.minecraft.core.BlockPos;
@@ -16,13 +17,18 @@ import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraftforge.fml.ModList;
 
 /**
  * Forge adapter that registers every packet from {@link CommonPackets#ALL}
  * on a single {@link SimpleChannel} and dispatches typed {@link PacketContext}s.
  */
 public final class ForgeModMessages {
-    private static final String PROTOCOL_VERSION = "2";
+    /**
+     * Client and server must run the same BusinessCraft version (see {@link NetworkVersion}).
+     * Forge refuses the connection at login when the channel versions differ.
+     */
+    private static final String PROTOCOL_VERSION = NetworkVersion.of(modVersion());
     private static final ResourceLocation CHANNEL_NAME = new ResourceLocation(CommonPackets.MOD_ID, "main");
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -34,6 +40,17 @@ public final class ForgeModMessages {
     private static int nextPacketId = 0;
 
     private ForgeModMessages() {
+    }
+
+    /** The installed BusinessCraft version, or null when the mod list is not available. */
+    private static String modVersion() {
+        ModList modList = ModList.get();
+        if (modList == null) {
+            return null;
+        }
+        return modList.getModContainerById(CommonPackets.MOD_ID)
+                .map(container -> container.getModInfo().getVersion().toString())
+                .orElse(null);
     }
 
     public static void register() {

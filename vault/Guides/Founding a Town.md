@@ -46,7 +46,7 @@ The Trade button is greyed out if the server turns trading off in config.
 - A town needs population 5 to send tourists.
 
 ## Breaking a Town Centre
-In survival it drops only when mined with a diamond-tier pickaxe or better. Breaking it removes the town: its platforms go inactive, their tourists are dismissed and its open contracts are cancelled.
+In survival it drops only when mined with a diamond-tier pickaxe or better. Breaking it removes the town: its platforms go inactive, their tourists are dismissed and its open contracts are cancelled. Items in its input slot and Payment Board buffer drop on the ground; unclaimed Payment Board rewards are lost, so claim them first.
 
 ## Next
 [[Platform Interfaces]]

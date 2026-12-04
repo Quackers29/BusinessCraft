@@ -34,6 +34,36 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Item tooltips and `/bc cleartowns`
+
+#### Added
+- Hover tooltips saying what each item is for: Town Centre, Platform Interface and Conductor's Clipboard (`tooltip.businesscraft.*` lang keys).
+
+#### Changed
+- `/cleartowns` is now `/bc cleartowns`, like the other admin commands. Same permission level and behaviour.
+
+### Town Centre break drops
+
+#### Fixed
+- Breaking a Town Centre drops every item in its 18-slot Payment Board buffer, not just the input slot. Claimed fares, overflow rewards and contract cargo in the buffer used to be deleted with the town. Unclaimed Payment Board rewards are still lost.
+
+### Network version check
+
+#### Changed
+- Client and server must run the same BusinessCraft version. On Forge the network channel version is now the mod version instead of a fixed `"2"`, so Forge refuses a mismatched client at login. Fabric had no check at all: a new login handshake (`businesscraft:version`) disconnects a client on another version, or without BusinessCraft, with a message naming both versions. Before this, a mismatched client could join and then fail on packet decode errors.
+
+#### Fixed
+- The Forge startup log no longer says "Press F3+K in-game to toggle town debug overlay". That overlay is compiled out.
+
+### 0.9.0-alpha31
+
+#### Fixed
+- Opening the Trade screen no longer shows the town boundary. `PlayerExitUIPacket` is only sent when the Town Centre itself closes, not when a nested screen such as Trade opens.
+
+#### Added
+- The Market Graph can toggle other towns' price series onto the chart, alongside the global index and this town's price.
+
+
 ### Market graph view: global and town price history
 
 #### Added
