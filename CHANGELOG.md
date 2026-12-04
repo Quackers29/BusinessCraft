@@ -34,6 +34,14 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Network version check
+
+#### Changed
+- Client and server must run the same BusinessCraft version. On Forge the network channel version is now the mod version instead of a fixed `"2"`, so Forge refuses a mismatched client at login. Fabric had no check at all: a new login handshake (`businesscraft:version`) disconnects a client on another version, or without BusinessCraft, with a message naming both versions. Before this, a mismatched client could join and then fail on packet decode errors.
+
+#### Fixed
+- The Forge startup log no longer says "Press F3+K in-game to toggle town debug overlay". That overlay is compiled out.
+
 ### 0.9.0-alpha31
 
 #### Fixed
