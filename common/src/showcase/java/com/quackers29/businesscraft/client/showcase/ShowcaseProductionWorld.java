@@ -1,27 +1,35 @@
 package com.quackers29.businesscraft.client.showcase;
 
-import com.quackers29.businesscraft.config.ResearchConfig;
-import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
+import com.quackers29.businesscraft.config.ContractConfig;
+import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.ResearchConfig;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
+import com.quackers29.businesscraft.debug.production.ProductionEvents;
+import com.quackers29.businesscraft.debug.production.ProductionTimeScale;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
+import com.quackers29.businesscraft.world.BiomeRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * Builds the towns of {@link ShowcaseProductionLayout} on a server that has {@code [production]} and
- * {@code [research]} switched on, using the same town, upgrade and resource APIs the game does. Stock is
- * set as a share of each town's storage cap, so it tracks the loaded CSVs and config.
+ * Builds the towns of {@link ShowcaseProductionLayout} on a server that has {@code [production]},
+ * {@code [research]} and {@code [contracts]} switched on: each town is placed the way a player places a
+ * Town Centre, with its chosen biome kit, and then left alone. The time scale
+ * ({@link ShowcaseProductionLayout#TIME_SCALE}) is applied in memory at build time; {@code /bc reload}
+ * would put the toml values back.
  */
 final class ShowcaseProductionWorld {
     private static final Logger LOGGER = LoggerFactory.getLogger("BusinessCraft/PlayProduction");
@@ -29,26 +37,40 @@ final class ShowcaseProductionWorld {
     private final List<UUID> ids = new ArrayList<>();
     private final List<BlockPos> positions = new ArrayList<>();
 
-    /** Places and seeds every town at height {@code surface}. Returns the summary for the ready file. */
+    /** Places every town at height {@code surface}. Returns the summary for the ready file. */
     String build(ServerLevel level, int surface) {
-        if (!ProductionConfig.get().enabled || !ResearchConfig.get().enabled) {
-            throw new IllegalStateException("[production] and [research] must be enabled in businesscraft.toml; "
-                    + "start this world with: bash tools/showcase-play.sh start --production");
+        if (!ProductionConfig.get().enabled || !ResearchConfig.get().enabled || !ContractConfig.get().enabled) {
+            throw new IllegalStateException("[production], [research] and [contracts] must be enabled in "
+                    + "businesscraft.toml; start this world with: bash tools/showcase-play.sh start --production");
         }
         ShowcaseTownNames.reset();
+        ProductionTimeScale.apply(ShowcaseProductionLayout.TIME_SCALE);
         for (ShowcaseProductionLayout.TownSpec spec : ShowcaseProductionLayout.TOWNS) {
+            BiomeRegistry.BiomeKit kit = BiomeRegistry.findByName(spec.kit());
+            if (kit == null) {
+                throw new IllegalStateException("biomes.csv has no kit named " + spec.kit());
+            }
             BlockPos pos = new BlockPos(spec.dx(), surface, spec.dz());
             positions.add(pos);
-            ids.add(MultiplayerSmokeServer.placeTown(level, pos, spec.name()));
+            ids.add(MultiplayerSmokeServer.placeTown(level, pos, spec.name(), kit));
         }
-        StringBuilder detail = new StringBuilder("production=on research=on towns=").append(ids.size());
+        Map<String, String> run = new LinkedHashMap<>(ProductionTimeScale.Settings.current().describe());
+        run.put("time_scale", Double.toString(ShowcaseProductionLayout.TIME_SCALE));
+        run.put("spacing", Integer.toString(ShowcaseProductionLayout.SPACING));
+        run.put("source", "live");
+        ProductionEvents.runInfo(run);
+        StringBuilder detail = new StringBuilder("production=on research=on contracts=on towns=").append(ids.size())
+                .append(" time_scale=").append(ShowcaseProductionLayout.TIME_SCALE);
         for (int i = 0; i < ids.size(); i++) {
             ShowcaseProductionLayout.TownSpec spec = ShowcaseProductionLayout.TOWNS.get(i);
             Town town = TownManager.get(level).getTown(ids.get(i));
             if (town == null) {
                 throw new IllegalStateException("town " + spec.name() + " was not registered");
             }
-            ShowcaseProductionSeed.apply(town, spec);
+            if (!spec.kit().equals(town.getBiomeVariant())) {
+                throw new IllegalStateException(spec.name() + " got kit " + town.getBiomeVariant()
+                        + " instead of " + spec.kit());
+            }
             ShowcasePlayServer.placeSign(level, positions.get(i).offset(ShowcaseProductionLayout.SIGN_DX, 0,
                     ShowcaseProductionLayout.SIGN_DZ), 0, spec.sign());
             LOGGER.info("PRODUCTION_TOWN {}", describe(town));
@@ -57,11 +79,13 @@ final class ShowcaseProductionWorld {
             TownInterfaceEntity entity = MultiplayerSmokeServer.townEntity(level, pos);
             entity.setChanged();
         }
+        snapshot(level);
         return detail + " layout=" + ShowcaseProductionLayout.summary();
     }
 
     private static String describe(Town town) {
-        StringBuilder out = new StringBuilder(town.getName()).append(" pop=").append(town.getPopulation())
+        StringBuilder out = new StringBuilder(town.getName()).append(" kit=").append(town.getBiomeVariant())
+                .append(" pop=").append(town.getPopulation())
                 .append(" happiness=").append(Math.round(town.getHappiness()))
                 .append(" border=").append(town.getBoundaryRadius())
                 .append(" wu=").append(town.getWorkUnits()).append(" nodes=")
@@ -73,8 +97,22 @@ final class ShowcaseProductionWorld {
         return out.toString();
     }
 
-    /** One line per town: the numbers that show recipes ticking, happiness moving and research running. */
+    private void snapshot(ServerLevel level) {
+        for (UUID id : ids) {
+            Town town = TownManager.get(level).getTown(id);
+            if (town != null) {
+                ProductionEvents.snapshot(town);
+            }
+        }
+        ProductionEvents.market();
+    }
+
+    /**
+     * Once per in-game hour: a snapshot row per town and the market prices into the event log (the
+     * report's time series), and one {@code PRODUCTION_STATUS} line in the server log.
+     */
     void report(ServerLevel level) {
+        snapshot(level);
         int contracts = 0;
         for (Contract contract : ContractBoard.get(level).getContracts()) {
             if (!contract.isExpired() && !contract.isCompleted()) {

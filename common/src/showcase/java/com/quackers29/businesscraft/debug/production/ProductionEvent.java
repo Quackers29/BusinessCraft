@@ -20,8 +20,14 @@ public final class ProductionEvent {
     public static final String CONTRACT_DELIVERED = "contract_delivered";
     public static final String CONTRACT_EXPIRED = "contract_expired";
     public static final String CONTRACT_CANCELLED = "contract_cancelled";
+    /** The winner's escrowed courier fee was spent; amount is the fee. */
+    public static final String CONTRACT_COURIER_FEE_PAID = "contract_courier_fee_paid";
     public static final String TOWN_CREATED = "town_created";
     public static final String STATE_SNAPSHOT = "state_snapshot";
+    /** Run-level row with no town: time scale and layout. */
+    public static final String RUN_INFO = "run_info";
+    /** Run-level row with no town: global market price per resource. */
+    public static final String MARKET_SNAPSHOT = "market_snapshot";
 
     private final long gameTick;
     private final String townName;

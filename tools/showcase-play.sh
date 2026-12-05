@@ -14,9 +14,10 @@
 # --client (or run 'client' later); join from your own launcher, or with ./gradlew runClient.
 # --production builds a different world: [production], [research] and [contracts] are switched
 # on in this server's own config (<loader>/run-play-server/config), never in your normal config.
-# Four towns 20 blocks apart show the states: Starterton (biome starting kit only), Farmstead
-# (full stores, recipes run), Highmark (many upgrades, research AI active), Hungerford (starving:
-# low happiness, min-stock recipe conditions fail). Each has a sign. It also replaces that
+# Nine towns on a 3x3 grid 26 blocks apart, each placed with one chosen biome kit (all seven
+# bundled kits appear) and then left alone; each has a sign. The world runs 20x faster
+# (ShowcaseProductionLayout.TIME_SCALE). On stop the event log writes production-report-*.md,
+# a per-town time series and one row per auction next to the CSV. It also replaces that
 # server's items.csv, productions.csv, upgrades.csv, biomes.csv and tourist_trades.csv with the bundled copies, and
 # writes the production event CSV into showcase-output/<run>/production/. The game never
 # overwrites an existing CSV; this start does, because a run dir created before the bundled
@@ -176,10 +177,11 @@ write_server_properties() {
 }
 
 # Config of the production world. The server's own config dir is the only place it is written;
-# it is the bundled businesscraft.toml with [production], [research] and [contracts] switched on,
-# general.defaultBorderRadius set to the showcase spacing (ShowcaseProductionLayout.BORDER_RADIUS), and both
-# pace dials raised (ShowcaseProductionLayout.PACE) so the slow bundled timings can be watched.
-# A marker lets a later plain start remove that file. The four CSVs are copied over whatever is
+# it is the bundled businesscraft.toml with [production], [research] and [contracts] switched on and
+# general.defaultBorderRadius pinned to ShowcaseProductionLayout.BORDER_RADIUS. The time scale
+# (ShowcaseProductionLayout.TIME_SCALE: pace dials up, contract timers and the research AI's daily
+# window down by the same factor) is applied in memory when the world is built, so this file keeps
+# the bundled timings. A marker lets a later plain start remove that file. The four CSVs are copied over whatever is
 # already there: CsvConfig.ensureInstalled leaves an existing file alone, so a pre-bundled run dir
 # would otherwise keep feeding the seeder the old ids. Bundled defaults and CSVs are not edited.
 PRODUCTION_CONFIG_MARKER="# showcase-play: production scenario"
@@ -210,10 +212,6 @@ write_server_config() {
                 (section == "[production]" || section == "[research]" || section == "[contracts]") \
                     && /^[ \t]*enabled[ \t]*=/ {
                     sub(/=.*/, "= true")
-                }
-                (section == "[production]" || section == "[research]") \
-                    && /^[ \t]*speedMultiplier[ \t]*=/ {
-                    sub(/=.*/, "= 20.0")
                 }
                 section == "[general]" && /^[ \t]*defaultBorderRadius[ \t]*=/ {
                     sub(/=.*/, "= 10")
@@ -382,6 +380,9 @@ do_start() {
     rm -rf "$SERVER_DIR/world"
     cp -a "$template" "$SERVER_DIR/world"
     rm -f "$SERVER_DIR/world/session.lock" "$SERVER_DIR/showcase-play-ready.json" "$SERVER_DIR/logs/latest.log"
+    # collect_logs joins server logs rolled after this point (a midnight rollover) into server.log.
+    mkdir -p "$RUN_DIR/logs"
+    touch "$RUN_DIR/logs/.session-start"
 
     local fifo="$RUN_DIR/server-stdin"
     mkfifo "$fifo"
@@ -539,10 +540,23 @@ do_status() {
 
 # ---- stop -----------------------------------------------------------------------------------
 
+# The server's whole run: latest.log only holds what came after the last midnight rollover, so the
+# rolled logs written since this session started are joined in front of it, oldest first. The
+# console capture (logs/server-console.log) has everything as well. The client log is copied only
+# when this session started a client; otherwise it would be an old file from another session.
 collect_logs() {
     [[ -n "${RUN_DIR:-}" && -d "$RUN_DIR/logs" ]] || return 0
-    cp -f "$SERVER_DIR/logs/latest.log" "$RUN_DIR/logs/server.log" 2>/dev/null || true
-    cp -f "$CLIENT_DIR/logs/latest.log" "$RUN_DIR/logs/client.log" 2>/dev/null || true
+    local out="$RUN_DIR/logs/server.log" since="$RUN_DIR/logs/.session-start" rolled
+    : >"$out"
+    if [[ -f "$since" ]]; then
+        while IFS= read -r rolled; do
+            gzip -dc "$rolled" >>"$out" 2>/dev/null || true
+        done < <(find "$SERVER_DIR/logs" -maxdepth 1 -name '*.log.gz' -newer "$since" -print 2>/dev/null | sort)
+    fi
+    cat "$SERVER_DIR/logs/latest.log" >>"$out" 2>/dev/null || true
+    if [[ -n "${CLIENT_PID:-}" ]]; then
+        cp -f "$CLIENT_DIR/logs/latest.log" "$RUN_DIR/logs/client.log" 2>/dev/null || true
+    fi
 }
 
 do_stop() {

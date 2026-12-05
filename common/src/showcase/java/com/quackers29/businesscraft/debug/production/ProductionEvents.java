@@ -90,9 +90,14 @@ public final class ProductionEvents {
         if (town == null || !ProductionEventBus.listening()) {
             return;
         }
-        ProductionEventBus.post(() -> event(town, ProductionEvent.RESEARCH_STARTED, nodeId, (double) level,
-                Detail.of(Map.of("cost", Detail.amounts(cost), "level", Integer.toString(level))),
-                stock(town, cost == null ? Set.of() : cost.keySet())));
+        ProductionEventBus.post(() -> {
+            Map<String, String> details = new LinkedHashMap<>();
+            details.put("cost", Detail.amounts(cost));
+            details.put("level", Integer.toString(level));
+            details.putAll(ResearchReason.describe(town, nodeId));
+            return event(town, ProductionEvent.RESEARCH_STARTED, nodeId, (double) level,
+                    Detail.of(details), stock(town, cost == null ? Set.of() : cost.keySet()));
+        });
     }
 
     public static void researchCompleted(Town town, String nodeId, int level) {
@@ -137,17 +142,101 @@ public final class ProductionEvents {
         });
     }
 
+    /**
+     * The whole state of one town: every resource with its cap and escrow, population, work units,
+     * happiness, border, research, upgrade levels and the food ceiling. The report's time series and
+     * hard checks are built from these rows.
+     */
     public static void snapshot(Town town) {
         if (town == null || !ProductionEventBus.listening()) {
             return;
         }
         ProductionEventBus.post(() -> event(town, ProductionEvent.STATE_SNAPSHOT, town.getId().toString(),
-                (double) town.getPopulation(),
-                Detail.of(Map.of(
-                        "border", Integer.toString(town.getBoundaryRadius()),
-                        "pop", Long.toString(town.getPopulation()),
-                        "wu", Long.toString(town.getWorkUnits()))),
-                stock(town, null)));
+                (double) town.getPopulation(), Detail.of(snapshotDetails(town)), stock(town, null)));
+    }
+
+    static Map<String, String> snapshotDetails(Town town) {
+        Map<String, String> details = new LinkedHashMap<>();
+        details.put("border", Integer.toString(town.getBoundaryRadius()));
+        details.put("kit", town.getBiomeVariant() == null ? "" : town.getBiomeVariant());
+        details.put("pop", Long.toString(town.getPopulation()));
+        details.put("pop_cap", Detail.number(town.getStorageCap("pop")));
+        details.put("wu", Long.toString(town.getWorkUnits()));
+        details.put("wu_cap", Long.toString(town.getWorkUnitCap()));
+        details.put("happiness", Detail.number(Math.round(town.getHappiness() * 10.0) / 10.0));
+        details.put("tourists", Long.toString(town.getTouristCount() + town.getPendingTouristSpawns()));
+        details.put("tourist_cap", Long.toString(town.getMaxTourists()));
+        details.put("research", town.getUpgrades().getCurrentResearchNode() == null
+                ? "" : town.getUpgrades().getCurrentResearchNode());
+        details.put("border_can_grow", town.getUpgrades().canGrowBorderBy(1f) ? "yes" : "no");
+        StringBuilder caps = new StringBuilder();
+        StringBuilder escrow = new StringBuilder();
+        for (com.quackers29.businesscraft.economy.ResourceType type : ResourceRegistry.getAll()) {
+            String id = type.getId();
+            if (caps.length() > 0) {
+                caps.append(',');
+            }
+            caps.append(id).append(':').append(Detail.number(Math.round(town.getStorageCap(id))));
+            long held = town.getEscrowResourceCount(id);
+            if (held != 0) {
+                if (escrow.length() > 0) {
+                    escrow.append(',');
+                }
+                escrow.append(id).append(':').append(held);
+            }
+        }
+        details.put("caps", caps.toString());
+        details.put("escrow", escrow.toString());
+        TreeMap<String, Integer> levels = new TreeMap<>(town.getUpgrades().getUpgradeLevels());
+        StringBuilder packed = new StringBuilder();
+        for (Map.Entry<String, Integer> entry : levels.entrySet()) {
+            if (packed.length() > 0) {
+                packed.append(',');
+            }
+            packed.append(entry.getKey()).append(':').append(entry.getValue());
+        }
+        details.put("levels", packed.toString());
+        details.put("food_ceiling", foodCeiling(town));
+        return details;
+    }
+
+    /**
+     * Population the town's food output can feed: population times production rate over consumption
+     * rate, both per minute. Empty when nothing eats.
+     */
+    static String foodCeiling(Town town) {
+        float produced = town.getProductionRate("food");
+        float consumed = town.getConsumptionRate("food");
+        long pop = town.getPopulation();
+        if (consumed <= 0f || pop <= 0) {
+            return "";
+        }
+        return Detail.number(Math.round(pop * (double) produced / consumed));
+    }
+
+    /** One row describing the run (time scale, layout); no town. */
+    public static void runInfo(Map<String, String> details) {
+        if (!ProductionEventBus.listening()) {
+            return;
+        }
+        ProductionEventBus.post(() -> new ProductionEvent(ProductionEventContext.gameTick(), "", "",
+                ProductionEvent.RUN_INFO, "run", null, Detail.of(details), ""));
+    }
+
+    /** Global market price of every resource; no town. */
+    public static void market() {
+        if (!ProductionEventBus.listening()) {
+            return;
+        }
+        ProductionEventBus.post(() -> {
+            Map<String, String> prices = new LinkedHashMap<>();
+            for (com.quackers29.businesscraft.economy.ResourceType type : ResourceRegistry.getAll()) {
+                prices.put(type.getId(), Detail.number(Math.round(
+                        com.quackers29.businesscraft.economy.GlobalMarket.get().getPrice(type.getId()) * 1000.0) / 1000.0));
+            }
+            return new ProductionEvent(ProductionEventContext.gameTick(), "", "",
+                    ProductionEvent.MARKET_SNAPSHOT, "market", null, Detail.of(prices), "");
+        });
     }
 
     private static ProductionEvent event(Town town, String type, String subject, Double amount,

@@ -34,6 +34,21 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Production test: nine towns left alone (#120)
+
+#### Changed
+- The `--production` showcase world and `./gradlew productionSim` now place nine towns on a 3x3 grid 26 blocks apart, one per bundled biome kit (Farming Village and Lumber Camp twice), and leave them alone: no seeded stock, population, upgrades or stalled recipes. The four seeded towns and `ShowcaseProductionSeed` are gone.
+- Both run at one time scale: production and research pace times 20, and the contract timers and the research AI's daily window divided by 20, so towns finish as many production cycles per auction as in a default world. Before, only the pace dials were raised. `productionSim` takes production-hours (`-Dbusinesscraft.productionSim.hours`, default 300), `.timeScale`, `.seed` and `.spacing`.
+- The production event log folds `work_units_changed` to one row per town per in-game hour and drops `output_full` stalls that clear within one cycle, which were about half of a long run's rows. `research_started` rows record the AI score, the next two choices and whether a limit the upgrade raises was holding the town back.
+- `tools/showcase-play.sh stop` keeps the whole server log when it rolled over at midnight, and copies `client.log` only when that session started a client.
+
+#### Added
+- `production-report-*.md`, written when the event log closes (headless and live): hard checks (stock, caps, happiness, finite numbers, contract prices, money reconciliation, and headless escrow) that fail `ProductionSimulationTest`, then population against food, wasted research, recipe stalls, stock-share gates, money flows, contracts, upgrade levels and market prices. A per-town time series and one row per auction are written beside it.
+- `TownManager.registerTown(pos, name, kit)` places a town with a chosen biome kit; `BiomeRegistry.findByName` and `homeBiome`.
+
+#### Fixed
+- The contract event log wrote the seller's asking price on `courier_dispatched` and `delivered` rows instead of the winning bid. The money itself always moved at the winning bid.
+
 ### 0.9.0-alpha32
 
 #### Fixed

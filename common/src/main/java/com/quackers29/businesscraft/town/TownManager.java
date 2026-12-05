@@ -188,6 +188,16 @@ public class TownManager {
     }
 
     public UUID registerTown(BlockPos pos, String name) {
+        return registerTown(pos, name, null);
+    }
+
+    /**
+     * Registers a town like a player placing a Town Centre. {@code startingKit} is applied instead of
+     * rolling one for the biome; {@code null} rolls as usual. The production showcase uses it to give
+     * each town a chosen kit.
+     */
+    public UUID registerTown(BlockPos pos, String name,
+            com.quackers29.businesscraft.world.BiomeRegistry.BiomeKit startingKit) {
         // Check minimum distance between towns
         if (!canPlaceTownAt(pos)) {
             LOGGER.warn("Attempted to place town too close to an existing town at position: {}", pos);
@@ -205,9 +215,14 @@ public class TownManager {
             // Read the block biome before town_created, so the row is not the Town default.
             String biomeIdString = level.getBiome(pos).unwrapKey().map(k -> k.location().toString())
                     .orElse("minecraft:plains");
+            if (startingKit != null && com.quackers29.businesscraft.world.BiomeRegistry.homeBiome(startingKit) != null) {
+                // A chosen kit keeps the biome it belongs to, so rules that look the kit up still find it.
+                biomeIdString = com.quackers29.businesscraft.world.BiomeRegistry.homeBiome(startingKit);
+            }
             town.setBiome(biomeIdString);
 
-            kit = com.quackers29.businesscraft.world.BiomeRegistry.get(biomeIdString);
+            kit = startingKit != null ? startingKit
+                    : com.quackers29.businesscraft.world.BiomeRegistry.get(biomeIdString);
             if (kit == null) {
                 LOGGER.warn("TownManager: No BiomeKit found for '{}'. Defaulting to plains.", biomeIdString);
                 kit = com.quackers29.businesscraft.world.BiomeRegistry.get("minecraft:plains");

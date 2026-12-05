@@ -145,7 +145,7 @@ Use `context.townAPos()`, `context.townBPos()`, `context.townAId()`, and `contex
 ```bash
 bash tools/showcase-play.sh start            # server only, Forge (default); `start fabric` for Fabric
 bash tools/showcase-play.sh start --client   # also open one dev client (or run `client` later)
-bash tools/showcase-play.sh start --production   # production world (Starterton, Farmstead, Highmark, Hungerford) and the event log
+bash tools/showcase-play.sh start --production   # production world (nine towns, one per biome kit, left alone) and the event log
 bash tools/showcase-play.sh client           # open a dev client on the running server (or `./gradlew runClient`, then join the printed address)
 bash tools/showcase-play.sh status           # running? loader, port, join addresses, logs
 bash tools/showcase-play.sh stop             # save the world, stop the server and any dev client it opened
@@ -155,9 +155,9 @@ bash tools/showcase-play.sh stop             # save the world, stop the server a
 
 Join from elsewhere: `localhost:<port>` (WSL2 forwards it to Windows), or the LAN address `status` prints. Port 25565 (Forge) or 25566 (Fabric), the next free one when busy. Minecraft 1.20.1, offline mode, any username, BusinessCraft for that loader installed.
 
-The pid/start-time record lives in `showcase-output/play-session.env`. `stop` signals only those pids (start time must match, so a reused pid is never touched), is safe to repeat, and leaves a client you started yourself alone. Logs: `showcase-output/<timestamp>_play_<loader>/logs`.
+The pid/start-time record lives in `showcase-output/play-session.env`. `stop` signals only those pids (start time must match, so a reused pid is never touched), is safe to repeat, and leaves a client you started yourself alone. Logs: `showcase-output/<timestamp>_play_<loader>/logs`. On `stop`, `server.log` is the whole run (any logs the server rolled over at midnight are joined in front of `latest.log`; `server-console.log` has the console capture too), and `client.log` is copied only when this session opened a client.
 
-`--production` builds the production world described below and turns the event log on for that process only. It sets `-Dbusinesscraft.debug.productionEventLog` and writes the CSV into `showcase-output/<run>/production/`. Start and stop print that path. The dedicated server log line is `Production event log: <path>`. A headless run of the same four towns and the same seed, without a server, is `./gradlew productionSim` (output `common/build/production-sim/`) or the shorter case inside `./gradlew test`. The live world still rolls a biome kit at the platform; the headless run fixes Farming Village and then applies `ShowcaseProductionSeed`.
+`--production` builds the production world described below and turns the event log on for that process only. It sets `-Dbusinesscraft.debug.productionEventLog` and writes the CSV into `showcase-output/<run>/production/`. Start and stop print that path. The dedicated server log line is `Production event log: <path>`. The same nine towns without a server are `./gradlew productionSim` (see [Production test](#production-test-towns-left-alone)).
 
 ### What the world holds
 
@@ -170,19 +170,45 @@ Four towns from `ShowcasePlayLayout`: Oakvale (0,0), Hillcrest (0,-120), Riverto
 
 Code: `ShowcasePlayServer` (build and dispatcher), `ShowcasePlayLayout` (plan, unit tested). It is selected with `-PmpSmoke=play` and hooked from `MultiplayerSmokeServer`. It is not part of targeted showcase selection (`showcase-targets.json` ignores it).
 
-### Production world: `start --production`
+### Production test: towns left alone
 
-`bash tools/showcase-play.sh start --production [forge|fabric]` builds a different world for trying the production and research systems. It writes the bundled `businesscraft.toml` into `<loader>/run-play-server/config/` only (your normal config is not touched) with `[production]`, `[research]` and `[contracts]` enabled, `general.defaultBorderRadius` set to 10, and both `speedMultiplier` pace dials at 20 (the bundled timings take many in-game days), then boots with `-PmpSmoke=play-production`. Contracts only auto-list and auto-bid while `contracts.enabled` is on; the bundled file leaves it off, which is why a production world used to sit with an empty contract board even when a town was over 80% stock. The same start also copies the bundled `items.csv`, `productions.csv`, `upgrades.csv`, `biomes.csv` and `tourist_trades.csv` over whatever is already in that server's `config/businesscraft/` folder. The game itself never replaces an existing CSV, and a folder created by an older build still has the generated defaults: biomes columns in a different order (so `food:140` is read as an upgrade node) and an upgrades file with no `farming_advanced`. A plain `start` removes the production toml again, so the default tour world is unchanged. The copied CSVs stay. A run directory whose CSVs have an older header loads nothing from them; delete those files to get the current defaults. Everything else (server only by default, `--client`, ports, `status`, `stop`) works as above.
+The production test answers one question: what does the default economy do when towns are just placed and left alone? No players, no tourists carried, no trading by hand, nothing seeded. It runs in two ways that share the layout, the time scale and the report.
 
-Four towns on a 20-block square, each with a sign 3 east and 6 south of its Town Centre (inside the 10-block border). Placement requires `defaultBorderRadius` plus the existing town's border bonus. The bundled `defaultBorderRadius` is 10 and this run sets 10 too, so the required gap is 20 and the circles meet without overlapping. Stock is set as a percentage of each town's storage cap and upgrades are unlocked through the normal APIs, so the numbers follow `upgrades.csv` and `[production]` `minStockPercent` / `excessStockPercent`. A town over the excess level lists a sell contract on its own; a town under the minimum bids if it has the emeralds. Open the Resources tab to see stock, rates and happiness, and the contract board for the auctions. The server logs `PRODUCTION_STATUS contracts=<n>` once a minute.
+**Layout** (`ShowcaseProductionLayout`, tested in `ShowcaseProductionLayoutTest`): nine towns on a 3x3 grid 26 blocks apart, at the bundled `defaultBorderRadius` of 10. Placement needs 20 between centres, so each town can grow its border by about 6 before the neighbour check stops it (`border_blocked`). Each town gets one bundled biome kit, chosen instead of rolled, so all seven kits appear and a run repeats exactly. Nothing else is set.
 
-| Town | Position | State | What it shows |
-|---|---|---|---|
-| Starterton | (0, 0) | Biome starting kit only | The kit's upgrades and stock for the biome (random variant), nothing seeded. Food and money tick with the starting recipes; research AI picks cheap upgrades |
-| Farmstead | (20, 0) | Farming plus wood | Food, wood and money stocked at or above the min stock level, work units banked. Farming, woodcutting, sawmill and taxes all run; planks and food climb. Food and wood are over the excess level, so this town lists sell contracts |
-| Highmark | (0, -20) | Mid-game | Many upgrades (higher farming and cap levels, research, tourism, work units), larger storage, high stock. The research AI keeps starting new upgrades (see the research bar) |
-| Hungerford | (20, -20) | Starving | Food about 6% of cap, farming and woodcutting stopped, wood below the min level. Happiness drops to the 50 base, the sawmill (`wood:>min`) never runs, population growth stays blocked. Food is under the minimum, so this town bids when it can pay |
+| Row | Towns (kit) |
+|---|---|
+| South (z 0) | Starterton (Standard Settlement), Granary (Farming Village), Fieldhaven (Farming Village) |
+| Middle (z -26) | Timbermill (Lumber Camp), Highmark (Balanced Hamlet), Sawford (Lumber Camp) |
+| North (z -52) | Gateway (Tourist Gateway), Oasis (Oasis Settlement), Goldport (Rare Exotic Haven) |
 
-The server logs one `PRODUCTION_TOWN` line per town after the build and a `PRODUCTION_STATUS` line each minute (population, happiness, work units, upgrades, stock/cap per resource, current research). Starterton's biome is random, so its kit changes between runs. The build fails (`PLAY_FAILED`) if the config flags are off or a town spec names an unknown node, recipe or resource.
+**Time scale** (`ProductionTimeScale`): runs the economy `T` times faster without changing how its parts relate. Production and research pace are multiplied by `T`; the contract timers (`auctionDurationMinutes`, `courierAcceptanceMinutes`, `courierDeliveryMinutesPerMeter`, `snailMailDeliveryMinutesPerMeter`) and the research AI's daily window (`production.dailyTickInterval`) are divided by `T`. Raising only the pace dials would leave auctions on real minutes, so towns would finish `T` times more production cycles per auction than in a normal world. Two timers are fixed in code and not scaled: the contract check every 500 ticks and market decay every 100 ticks. A `T = 1` run is the reference; at 20 production-hours `T = 1` and `T = 20` give the same populations and research counts and about 20% more auctions at `T = 1`.
 
-Code: `ShowcaseProductionLayout` (plan, unit tested in `ShowcaseProductionLayoutTest`) and `ShowcaseProductionWorld` (seeding), driven from `ShowcasePlayServer`.
+**Headless run** (main test):
+
+```bash
+./gradlew productionSim                                    # 300 production-hours at T = 20, seed 29 (about a minute)
+./gradlew productionSim -Dbusinesscraft.productionSim.hours=20 -Dbusinesscraft.productionSim.timeScale=1
+```
+
+Properties: `.hours` (production-hours: real hours of play at default settings), `.timeScale`, `.seed`, `.spacing` (blocks between towns; 300 or more gives towns room to grow), `.dir` (output, default `common/build/production-sim/`). `./gradlew test` runs a 2-hour version. `ProductionSimulation` ticks the real town, research, contract and market code with no world.
+
+**Live world**: `bash tools/showcase-play.sh start --production [forge|fabric]` writes the bundled `businesscraft.toml` into `<loader>/run-play-server/config/` only (your normal config is not touched) with `[production]`, `[research]` and `[contracts]` enabled and `general.defaultBorderRadius` pinned to 10, copies the bundled `items.csv`, `productions.csv`, `upgrades.csv`, `biomes.csv` and `tourist_trades.csv` over that server's `config/businesscraft/` (the game never replaces an existing CSV, so an older run dir would keep stale files), and boots with `-PmpSmoke=play-production`. `ShowcaseProductionWorld` applies `T = 20` in memory, places each town through `TownManager.registerTown` with its kit, and puts a sign 3 east and 6 south of each Town Centre (name and kit). `/bc reload` would put the toml timings back. You spawn south of the middle column. A plain `start` removes the production toml again.
+
+Every in-game hour the server writes a `state_snapshot` row per town and a `market_snapshot` row into the event log and logs one `PRODUCTION_STATUS` line. The build fails (`PLAY_FAILED`) if the config flags are off or a kit name is not in `biomes.csv`.
+
+**Output** (headless `common/build/production-sim/`, live `showcase-output/<run>/production/`):
+
+| File | Contents |
+|---|---|
+| `production-events-*.csv` | Every completed change. `work_units_changed` is folded to one row per town per in-game hour, and an `output_full` stall that clears within one cycle is dropped with its resume, so those rows can sit slightly after later rows |
+| `production-summary-*.csv` / `.md` | Per-town totals |
+| `production-report-*.md` | The report below |
+| `production-timeseries-*.csv` | Per-town state at each snapshot (every in-game hour at `T = 20`, about 17 production-minutes; headless runs at other scales keep that production spacing): population and cap, food ceiling, happiness, work units, border, research, every resource with cap and escrow |
+| `production-contracts-*.csv` | One row per auction: resource, quantity, seller, asking price, bids, winner, winning bid, carrier, outcome |
+
+**Report** (`ProductionReport`): hard checks that `ProductionSimulationTest` fails on (no negative stock; nothing over its cap unless a contract brought it in or returned it; population, work units and happiness within bounds; no non-finite numbers; dispatch and delivery rows carry the winning bid; each town's money changes by exactly its taxes, recipe inputs, research, sales, purchases and courier fees; and, headless only, every escrowed unit belongs to an open auction). Then behaviour sections, printed and not failed: end state, population against food ceiling and cap, research marked useful or wasted (each `research_started` row records the AI score, the next two alternatives and whether a limit it raises was binding; see `ResearchReason`), recipe cycles and stall shares, stock-share gates such as the sawmill's `wood>20%`, money flows, contracts, upgrade levels, towns at their population floor, market prices, and what a world with no players never does (iron and coal, fares, player couriers).
+
+Workflow: run, read the report, fix one finding in its own PR, run again; a behaviour item becomes a hard check once its expected answer is agreed.
+
+Code: `ShowcaseProductionLayout`, `ShowcaseProductionWorld` (driven from `ShowcasePlayServer`), `ProductionTimeScale`, `ProductionReport`, `ResearchReason`, `ProductionEventLog` (showcase sourceSet) and `ProductionSimulation` (test sourceSet).

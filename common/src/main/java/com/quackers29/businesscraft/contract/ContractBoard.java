@@ -379,6 +379,7 @@ public class ContractBoard {
                                 if (escrowed > 0) {
                                     destTown.removeEscrowResource(Currency.ledgerId(), escrowed);
                                     sc.setEscrowedCourierCost(sc.getEscrowedCourierCost() - escrowed);
+                                    reportCourierFee(destTown, sc, escrowed);
                                 }
                                 destTown.markDirty();
                                 LOGGER.info(
@@ -466,7 +467,7 @@ public class ContractBoard {
         com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                 sellerTown, sellerTown.getName(), sellerTown.getId().toString(),
                 com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.COURIER_DISPATCHED,
-                sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
+                sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), winningBidPerUnit(sc),
                 sc.getWinningTownId() == null ? courierId.toString() : sc.getWinningTownId().toString(),
                 destTown == null ? destTownName : destTown.getName());
 
@@ -602,7 +603,7 @@ public class ContractBoard {
                             seller, seller == null ? sc.getIssuerTownName() : seller.getName(),
                             sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                             com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.COURIER_DISPATCHED,
-                            sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
+                            sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), winningBidPerUnit(sc),
                             SellContract.SNAIL_MAIL_UUID.toString(), "snail_mail");
 
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
@@ -636,7 +637,23 @@ public class ContractBoard {
             winner.removeEscrowResource(Currency.ledgerId(), escrowed);
             sc.setEscrowedCourierCost(0);
             sc.setCourierReward(0);
+            reportCourierFee(winner, sc, escrowed);
         }
+    }
+
+    /** The winning bid per unit, or 0 before the auction closes. */
+    static double winningBidPerUnit(SellContract sc) {
+        return sc.getQuantity() <= 0 ? 0.0 : (double) sc.getAcceptedBid() / sc.getQuantity();
+    }
+
+    /** Telemetry for a courier fee that left the winner's escrow for good. */
+    private static void reportCourierFee(com.quackers29.businesscraft.town.Town winner, SellContract sc, long fee) {
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
+                winner, winner.getName(), winner.getId().toString(),
+                com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.COURIER_FEE_PAID,
+                sc.getId().toString(), Currency.ledgerId(), fee, 1.0,
+                sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
+                sc.getIssuerTownName());
     }
 
     /** Refunds the courier fee still escrowed by the winner when the contract is cancelled. */
@@ -703,7 +720,7 @@ public class ContractBoard {
                 buyerTown, buyerTown == null ? "" : buyerTown.getName(),
                 sc.getWinningTownId().toString(),
                 com.quackers29.businesscraft.api.ProductionTelemetry.ContractStage.DELIVERED,
-                sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), sc.getPricePerUnit(),
+                sc.getId().toString(), sc.getResourceId(), sc.getQuantity(), winningBidPerUnit(sc),
                 sc.getIssuerTownId() == null ? "" : sc.getIssuerTownId().toString(),
                 sellerTown == null ? sc.getIssuerTownName() : sellerTown.getName());
     }

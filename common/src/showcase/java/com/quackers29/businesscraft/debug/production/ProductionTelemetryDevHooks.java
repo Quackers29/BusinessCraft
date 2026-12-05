@@ -96,6 +96,7 @@ public final class ProductionTelemetryDevHooks implements ProductionTelemetry {
             case DELIVERED -> ProductionEvent.CONTRACT_DELIVERED;
             case EXPIRED -> ProductionEvent.CONTRACT_EXPIRED;
             case CANCELLED -> ProductionEvent.CONTRACT_CANCELLED;
+            case COURIER_FEE_PAID -> ProductionEvent.CONTRACT_COURIER_FEE_PAID;
         };
     }
 }

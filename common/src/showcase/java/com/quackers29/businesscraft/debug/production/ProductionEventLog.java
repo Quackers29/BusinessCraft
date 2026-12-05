@@ -24,8 +24,19 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Writes one CSV per run and a per-town summary when the run ends.
+ * Writes one CSV per run and, when the run ends, a per-town summary and the {@link ProductionReport}.
  * Registered as the single {@link ProductionEventListener} while {@link #ENABLED_PROPERTY} is true.
+ *
+ * <p>Two kinds of noise are folded before they reach the file:
+ * <ul>
+ *   <li>{@code work_units_changed} is merged to at most one row per town per in-game hour
+ *       ({@link #TICKS_PER_HOUR}); the row carries the hour's first {@code from}, last {@code to} and the
+ *       number of {@code changes} it stands for.</li>
+ *   <li>An {@code output_full} stall that resumes within one base cycle of its recipe (at the current
+ *       production pace) is dropped together with its resume; {@link #droppedShortStalls()} counts them.</li>
+ * </ul>
+ * Both are held back until they are known, so those rows can sit a little after later rows in the
+ * file; {@code game_tick} is always the tick the change happened. Summary totals are unaffected.
  */
 public final class ProductionEventLog implements ProductionEventListener {
     private static final Logger LOGGER = LoggerFactory.getLogger(ProductionEventLog.class);
@@ -42,6 +53,11 @@ public final class ProductionEventLog implements ProductionEventListener {
     private static final DateTimeFormatter REAL_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
             .withZone(ZoneOffset.UTC);
 
+    /** One in-game hour. */
+    public static final long TICKS_PER_HOUR = 1000L;
+    private static final double TICKS_PER_MINUTE = 1200.0;
+    private static final String OUTPUT_FULL = "output_full";
+
     private static ProductionEventLog openLog;
 
     private final Path directory;
@@ -52,6 +68,10 @@ public final class ProductionEventLog implements ProductionEventListener {
     private java.io.FileOutputStream stream;
     private int rowsSinceSync;
     private boolean closed;
+    private final Map<String, WorkUnitWindow> workUnitWindows = new TreeMap<>();
+    private final Map<String, ProductionEvent> pendingStalls = new LinkedHashMap<>();
+    private long droppedShortStalls;
+    private long mergedWorkUnitChanges;
 
     private ProductionEventLog(Path directory, String stamp) {
         this.directory = directory;
@@ -81,6 +101,28 @@ public final class ProductionEventLog implements ProductionEventListener {
 
     public Path summaryMarkdownPath() {
         return directory.resolve("production-summary-" + stamp + ".md");
+    }
+
+    public Path reportPath() {
+        return directory.resolve("production-report-" + stamp + ".md");
+    }
+
+    public Path directoryPath() {
+        return directory;
+    }
+
+    public String stamp() {
+        return stamp;
+    }
+
+    /** Short {@code output_full} stall/resume pairs left out of the file. */
+    public long droppedShortStalls() {
+        return droppedShortStalls;
+    }
+
+    /** {@code work_units_changed} events folded into the hourly rows. */
+    public long mergedWorkUnitChanges() {
+        return mergedWorkUnitChanges;
     }
 
     /**
@@ -185,6 +227,37 @@ public final class ProductionEventLog implements ProductionEventListener {
         if (closed || event == null) {
             return;
         }
+        flushDueStalls(event.gameTick());
+        String type = event.eventType();
+        if (ProductionEvent.WORK_UNITS_CHANGED.equals(type)) {
+            foldWorkUnits(event);
+            return;
+        }
+        String key = event.townId() + "|" + event.subjectId();
+        if (ProductionEvent.RECIPE_STALLED.equals(type)) {
+            ProductionEvent pending = pendingStalls.remove(key);
+            if (pending != null) {
+                write(pending);
+            }
+            String reason = parseDetails(event.details()).getOrDefault("reason", "");
+            if (reason.startsWith(OUTPUT_FULL) && cycleTicks(event.subjectId()) > 0) {
+                pendingStalls.put(key, event);
+                return;
+            }
+        } else if (ProductionEvent.RECIPE_RESUMED.equals(type)) {
+            ProductionEvent pending = pendingStalls.remove(key);
+            if (pending != null) {
+                if (event.gameTick() - pending.gameTick() < cycleTicks(event.subjectId())) {
+                    droppedShortStalls++;
+                    return;
+                }
+                write(pending);
+            }
+        }
+        write(event);
+    }
+
+    private void write(ProductionEvent event) {
         try {
             writer.write(Csv.row(
                     REAL_TIME.format(Instant.now()),
@@ -209,6 +282,86 @@ public final class ProductionEventLog implements ProductionEventListener {
         }
     }
 
+    /** Base cycle of the recipe in ticks at the current pace, or 0 when the recipe is unknown. */
+    static long cycleTicks(String recipeId) {
+        com.quackers29.businesscraft.production.ProductionRecipe recipe =
+                com.quackers29.businesscraft.production.ProductionRegistry.get(recipeId);
+        if (recipe == null) {
+            return 0L;
+        }
+        double pace = Math.max(1.0e-6, ProductionConfig.get().speedMultiplier);
+        return Math.max(1L, Math.round(recipe.getBaseCycleTimeMinutes() * TICKS_PER_MINUTE / pace));
+    }
+
+    private void flushDueStalls(long tick) {
+        if (pendingStalls.isEmpty()) {
+            return;
+        }
+        var it = pendingStalls.values().iterator();
+        while (it.hasNext()) {
+            ProductionEvent pending = it.next();
+            if (tick - pending.gameTick() >= cycleTicks(pending.subjectId())) {
+                it.remove();
+                write(pending);
+            }
+        }
+    }
+
+    private void foldWorkUnits(ProductionEvent event) {
+        long hour = event.gameTick() / TICKS_PER_HOUR;
+        WorkUnitWindow window = workUnitWindows.get(event.townId());
+        if (window != null && window.hour != hour) {
+            write(window.merged());
+            workUnitWindows.remove(event.townId());
+            window = null;
+        }
+        Map<String, String> details = parseDetails(event.details());
+        if (window == null) {
+            window = new WorkUnitWindow(hour, details.getOrDefault("from", ""));
+            workUnitWindows.put(event.townId(), window);
+        }
+        window.last = event;
+        window.to = details.getOrDefault("to", "");
+        window.changes++;
+        if (window.changes > 1) {
+            mergedWorkUnitChanges++;
+        }
+    }
+
+    private void flushHeld() {
+        for (ProductionEvent pending : pendingStalls.values()) {
+            write(pending);
+        }
+        pendingStalls.clear();
+        for (WorkUnitWindow window : workUnitWindows.values()) {
+            write(window.merged());
+        }
+        workUnitWindows.clear();
+    }
+
+    private static final class WorkUnitWindow {
+        final long hour;
+        final String from;
+        String to = "";
+        ProductionEvent last;
+        int changes;
+
+        WorkUnitWindow(long hour, String from) {
+            this.hour = hour;
+            this.from = from;
+        }
+
+        ProductionEvent merged() {
+            Map<String, String> details = new LinkedHashMap<>();
+            details.put("changes", Integer.toString(changes));
+            details.put("from", from);
+            details.put("to", to);
+            return new ProductionEvent(last.gameTick(), last.townName(), last.townId(),
+                    ProductionEvent.WORK_UNITS_CHANGED, last.subjectId(), last.amount(),
+                    Detail.of(details), last.stock());
+        }
+    }
+
     private void sync() {
         try {
             if (writer != null) {
@@ -227,8 +380,9 @@ public final class ProductionEventLog implements ProductionEventListener {
         if (closed) {
             return;
         }
-        closed = true;
         ProductionEventBus.remove(this);
+        flushHeld();
+        closed = true;
         try {
             writeSummaries();
         } catch (IOException e) {
@@ -244,6 +398,12 @@ public final class ProductionEventLog implements ProductionEventListener {
         }
         writer = null;
         stream = null;
+        try {
+            ProductionReport.write(eventsFile, reportPath(), List.of(), droppedShortStalls, mergedWorkUnitChanges);
+            LOGGER.info("Production report: {}", reportPath().toAbsolutePath());
+        } catch (IOException | RuntimeException e) {
+            LOGGER.error("Failed to write production report", e);
+        }
         LOGGER.info("Production event log closed: {}", eventsFile.toAbsolutePath());
     }
 
@@ -305,6 +465,9 @@ public final class ProductionEventLog implements ProductionEventListener {
     }
 
     private void absorb(ProductionEvent event) {
+        if (event.townId().isEmpty() && event.townName().isEmpty()) {
+            return;
+        }
         String key = event.townId() + "|" + event.townName();
         TownRollup rollup = towns.computeIfAbsent(key, ignored -> new TownRollup(event.townName(), event.townId()));
         rollup.events++;
@@ -332,6 +495,7 @@ public final class ProductionEventLog implements ProductionEventListener {
             case ProductionEvent.CONTRACT_DELIVERED -> rollup.contracts.merge("delivered", 1L, Long::sum);
             case ProductionEvent.CONTRACT_EXPIRED -> rollup.contracts.merge("expired", 1L, Long::sum);
             case ProductionEvent.CONTRACT_CANCELLED -> rollup.contracts.merge("cancelled", 1L, Long::sum);
+            case ProductionEvent.CONTRACT_COURIER_FEE_PAID -> rollup.contracts.merge("courier_fee_paid", 1L, Long::sum);
             default -> {
             }
         }
