@@ -81,6 +81,28 @@ class DataParserTest {
     }
 
     @Test
+    void parseConditions_alternativesPassWhenAnyDoes() {
+        List<Condition> c = DataParser.parseConditions("happiness>60;surplus:food | food>40%;pop<pop_cap");
+
+        assertEquals(3, c.size());
+        Condition either = c.get(1);
+        assertTrue(either.isAnyOf());
+        assertEquals(2, either.getAlternatives().size());
+        assertCondition(either.getAlternatives().get(0), "surplus", "=", "food");
+        assertCondition(either.getAlternatives().get(1), "food", ">", "40%");
+        assertTrue(either.getAlternatives().get(1).isPercentage());
+        assertEquals("surplus:food|food>40%", either.toString());
+        assertFalse(c.get(0).isAnyOf());
+    }
+
+    @Test
+    void parseConditions_brokenAlternativesAreRejected() {
+        for (String bad : List.of("food>1|", "|food>1", "food>1||wood>2", "food>1|mood", "food:1|wood>2")) {
+            assertThrows(IllegalArgumentException.class, () -> DataParser.parseConditions(bad), bad);
+        }
+    }
+
+    @Test
     void parseConditions_oldAndMistypedFormsAreRejected() {
         for (String bad : List.of("happiness:>60", "happiness>60:x", "pop:=5", "pop=:5", "min", "10%",
                 "happiness>abc", "pop>", ">5", "surplus:", "surplus>food", "surplus=food", "pop>=<5")) {
