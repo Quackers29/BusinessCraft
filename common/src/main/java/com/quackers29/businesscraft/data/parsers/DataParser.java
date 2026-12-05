@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
 public class DataParser {
     private static final String EFFECT_FORMS =
             "stat:<name>:<number>, unlock:<recipe>, grant:<node> or speed:<recipe>:<number>";
-    private static final String CONDITION_FORMS = "target>value (also <, >=, <=, =) or surplus:<resource>";
+    private static final String CONDITION_FORMS = "target>value (also <, >=, <=, =) or surplus:<resource>, "
+            + "or alternatives joined by |";
 
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]+");
     private static final Pattern COMPARISON = Pattern.compile("([A-Za-z0-9_]+)\\s*(>=|<=|>|<|=)\\s*([^<>=:\\s]+)");
@@ -87,6 +88,21 @@ public class DataParser {
     }
 
     private static Condition parseCondition(String token) {
+        if (token.contains(Condition.SEPARATOR)) {
+            List<Condition> alternatives = new ArrayList<>();
+            for (String part : token.split("\\|", -1)) {
+                String alternative = part.trim();
+                if (alternative.isEmpty()) {
+                    throw new IllegalArgumentException("condition '" + token + "' has an empty alternative");
+                }
+                alternatives.add(parsePlainCondition(alternative));
+            }
+            return Condition.anyOf(alternatives);
+        }
+        return parsePlainCondition(token);
+    }
+
+    private static Condition parsePlainCondition(String token) {
         if (token.startsWith("surplus:")) {
             String resource = token.substring("surplus:".length()).trim();
             if (NAME.matcher(resource).matches())

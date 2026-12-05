@@ -134,6 +134,12 @@ public final class ConfigValidator {
     }
 
     private static void checkCondition(ValidationReport report, String recipeId, Condition cond) {
+        if (cond.isAnyOf()) {
+            for (Condition alternative : cond.getAlternatives()) {
+                checkCondition(report, recipeId, alternative);
+            }
+            return;
+        }
         String target = cond.getTarget();
         if (target.equals("surplus")) {
             String value = cond.getValue();
