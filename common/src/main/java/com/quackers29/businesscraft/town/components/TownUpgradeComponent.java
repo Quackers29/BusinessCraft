@@ -249,6 +249,8 @@ public class TownUpgradeComponent implements TownComponent {
                 return; // Cannot afford
             }
         }
+        // Before paying, so the log judges the purchase on the stock the town chose it with.
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().researchChosen(town, nodeId);
         // Deduct
         Map<String, Long> paid = new java.util.LinkedHashMap<>();
         for (ResourceAmount ra : costs) {

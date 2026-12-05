@@ -93,6 +93,80 @@ class ProductionReportTest {
         assertFailed(result, "population_within_cap");
     }
 
+    @Test
+    void stockThatDisappearsFails() throws Exception {
+        snapshot(0, "A", "a", "food=100", "food:1000", "");
+        recipe(10, "A", "a", "population_maintenance", "food:10", "");
+        snapshot(1000, "A", "a", "food=80", "food:1000", "");
+
+        assertFailed(write(), "stock_reconciles");
+    }
+
+    @Test
+    void aWonAuctionMovesGoodsFromSellerToBuyer() throws Exception {
+        snapshot(0, "Seller", "s", "food=40;money=0", "food:1000,money:1000", "food:10");
+        snapshot(0, "Buyer", "b", "food=0;money=100", "food:1000,money:1000", "");
+        contract(50, "Buyer", "b", ProductionEvent.CONTRACT_WON, "c1", "food", 10, "2", "s", "Seller");
+        contract(90, "Buyer", "b", ProductionEvent.CONTRACT_DELIVERED, "c1", "food", 10, "2", "s", "Seller");
+        snapshot(1000, "Seller", "s", "food=40;money=20", "food:1000,money:1000", "");
+        snapshot(1000, "Buyer", "b", "food=10;money=80", "food:1000,money:1000", "");
+
+        ProductionReport.Result result = write();
+        assertTrue(result.allPassed(), result.failures().toString());
+
+        rows.clear();
+        snapshot(0, "Seller", "s", "food=40", "food:1000", "food:10");
+        contract(50, "Buyer", "b", ProductionEvent.CONTRACT_WON, "c1", "food", 10, "2", "s", "Seller");
+        snapshot(1000, "Seller", "s", "food=40", "food:1000", "food:10");
+        assertFailed(write(), "stock_reconciles");
+    }
+
+    @Test
+    void aPlayerTradeIsFollowed() throws Exception {
+        snapshot(0, "A", "a", "wood=0;money=100", "wood:1000,money:1000", "");
+        rows.add(row(10, "A", "a", ProductionEvent.PLAYER_TRADE, "wood", "delta=wood:64,money:-30", ""));
+        snapshot(1000, "A", "a", "wood=64;money=70", "wood:1000,money:1000", "");
+
+        ProductionReport.Result result = write();
+        assertTrue(result.allPassed(), result.failures().toString());
+        assertEquals(-30.0, result.metrics().get("town.A.money_end") - 100.0);
+    }
+
+    @Test
+    void theReportNamesWhatHeldARecipeBack() throws Exception {
+        snapshot(0, "A", "a", "food=0", "food:1000", "");
+        rows.add(row(100, "A", "a", ProductionEvent.RECIPE_STALLED, "population_growth",
+                "reason=condition:happiness>60", ""));
+        snapshot(1000, "A", "a", "food=0", "food:1000", "");
+
+        ProductionReport.Result result = write();
+        String report = Files.readString(result.report());
+        assertTrue(report.contains("## What holds each town back"));
+        assertTrue(report.contains("`condition:happiness>60` 90.0%"), report);
+        assertEquals(0.9, result.metrics().get("blocked.population_growth.condition:happiness>60"));
+        assertTrue(result.warnings().stream().anyMatch(w -> w.contains("population growth held back")),
+                result.warnings().toString());
+        assertTrue(Files.exists(result.metricsFile()));
+        assertEquals(result.metrics().get("run.events_rows"),
+                ProductionMetrics.read(result.metricsFile()).get("run.events_rows"));
+    }
+
+    @Test
+    void anAuctionSoldAgainAndAgainWithNoBuyerIsAWarning() throws Exception {
+        for (int i = 0; i < ReportInsights.WARN_UNSOLD_RUN; i++) {
+            String id = "c" + i;
+            contract(10L * i, "A", "a", ProductionEvent.CONTRACT_LISTED, id, "food", 5, "1", "", "");
+            contract(10L * i + 5, "A", "a", ProductionEvent.CONTRACT_EXPIRED, id, "food", 5, "1", "", "");
+        }
+        ProductionReport.Result result = write();
+
+        assertEquals((double) ReportInsights.WARN_UNSOLD_RUN, result.metrics().get("market.food.longest_unsold_run"));
+        assertEquals(1.0, result.metrics().get("market.food.unsold_share"));
+        assertTrue(result.warnings().stream().anyMatch(w -> w.contains("times in a row with no sale")),
+                result.warnings().toString());
+        assertTrue(Files.readString(result.report()).contains("## Market health"));
+    }
+
     private static void assertFailed(ProductionReport.Result result, String check) {
         assertFalse(result.checks().stream().filter(c -> c.name().equals(check)).findFirst().orElseThrow().passed(),
                 check + " should fail");

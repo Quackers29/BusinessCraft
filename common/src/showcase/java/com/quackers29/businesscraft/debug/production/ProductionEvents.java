@@ -86,15 +86,34 @@ public final class ProductionEvents {
                 ""));
     }
 
+    /** Why each town chose its pending purchase, read before the cost was paid. */
+    private static final Map<java.util.UUID, Map<String, String>> CHOSEN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void researchChosen(Town town, String nodeId) {
+        if (town == null || !ProductionEventBus.listening()) {
+            return;
+        }
+        Map<String, String> reason = new LinkedHashMap<>(ResearchReason.describe(town, nodeId));
+        reason.put("node", nodeId);
+        CHOSEN.put(town.getId(), reason);
+    }
+
     public static void researchStarted(Town town, String nodeId, int level, Map<String, Long> cost) {
         if (town == null || !ProductionEventBus.listening()) {
             return;
+        }
+        Map<String, String> chosen = CHOSEN.remove(town.getId());
+        Map<String, String> reason;
+        if (chosen != null && nodeId.equals(chosen.remove("node"))) {
+            reason = chosen;
+        } else {
+            reason = ResearchReason.describe(town, nodeId);
         }
         ProductionEventBus.post(() -> {
             Map<String, String> details = new LinkedHashMap<>();
             details.put("cost", Detail.amounts(cost));
             details.put("level", Integer.toString(level));
-            details.putAll(ResearchReason.describe(town, nodeId));
+            details.putAll(reason);
             return event(town, ProductionEvent.RESEARCH_STARTED, nodeId, (double) level,
                     Detail.of(details), stock(town, cost == null ? Set.of() : cost.keySet()));
         });
@@ -212,6 +231,18 @@ public final class ProductionEvents {
             return "";
         }
         return Detail.number(Math.round(pop * (double) produced / consumed));
+    }
+
+    /**
+     * A simulated player traded with a town. {@code delta} is the town's change per resource (goods in
+     * positive, money paid out negative), so the report's stock ledger can follow it.
+     */
+    public static void playerTrade(Town town, String resource, Map<String, Long> delta) {
+        if (town == null || !ProductionEventBus.listening()) {
+            return;
+        }
+        ProductionEventBus.post(() -> event(town, ProductionEvent.PLAYER_TRADE, resource, null,
+                Detail.of(Map.of("delta", Detail.amounts(delta))), stock(town, delta.keySet())));
     }
 
     /** One row describing the run (time scale, layout); no town. */

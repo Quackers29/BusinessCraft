@@ -66,6 +66,11 @@ public final class ProductionTelemetryDevHooks implements ProductionTelemetry {
     }
 
     @Override
+    public void researchChosen(Town town, String nodeId) {
+        ProductionEvents.researchChosen(town, nodeId);
+    }
+
+    @Override
     public void researchStarted(Town town, String nodeId, int level, Map<String, Long> cost) {
         ProductionEvents.researchStarted(town, nodeId, level, cost);
     }

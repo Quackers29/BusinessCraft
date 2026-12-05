@@ -59,6 +59,13 @@ public final class ProductionSimulation {
     public static final String SPACING_PROPERTY = "businesscraft.productionSim.spacing";
     public static final String DIR_PROPERTY = "businesscraft.productionSim.dir";
     public static final String SEED_PROPERTY = "businesscraft.productionSim.seed";
+    public static final String PROFILE_PROPERTY = "businesscraft.productionSim.profile";
+    /** Production-hour at which every town is saved and read back; 0 or less for none. */
+    public static final String RELOAD_PROPERTY = "businesscraft.productionSim.reloadAt";
+    /** Spacing of the {@code wide} profile: far enough for borders and courier distances to matter. */
+    public static final int WIDE_SPACING = 300;
+    /** Population every town starts with in the {@code starving} profile, with no food. */
+    public static final int STARVING_POPULATION = 40;
     /** Short enough for {@code ./gradlew test}. {@code productionSim} raises it. */
     public static final double DEFAULT_HOURS = 2.0;
     public static final double DEFAULT_TIME_SCALE = ShowcaseProductionLayout.TIME_SCALE;
@@ -82,17 +89,53 @@ public final class ProductionSimulation {
      * @param productionHours real hours of play at default settings to simulate
      * @param timeScale       how many times faster than default the run goes ({@link ProductionTimeScale})
      */
-    public record Request(double productionHours, double timeScale, long seed, int spacing, Path outputDir) {
+    public record Request(double productionHours, double timeScale, long seed, int spacing, Path outputDir,
+            Profile profile, double reloadAtHours, Map<String, String> overrides) {
+        public Request(double productionHours, double timeScale, long seed, int spacing, Path outputDir) {
+            this(productionHours, timeScale, seed, spacing, outputDir, Profile.NATURAL, 0, Map.of());
+        }
+
         public static Request fromProperties() {
             return new Request(doubleProperty(HOURS_PROPERTY, DEFAULT_HOURS),
                     doubleProperty(TIME_SCALE_PROPERTY, DEFAULT_TIME_SCALE),
                     longProperty(SEED_PROPERTY, DEFAULT_SEED),
                     (int) longProperty(SPACING_PROPERTY, ShowcaseProductionLayout.SPACING),
-                    Path.of(System.getProperty(DIR_PROPERTY, Path.of("build", "production-sim").toString())));
+                    Path.of(System.getProperty(DIR_PROPERTY, Path.of("build", "production-sim").toString())),
+                    Profile.parse(System.getProperty(PROFILE_PROPERTY)),
+                    reloadProperty(doubleProperty(HOURS_PROPERTY, DEFAULT_HOURS)), Map.of());
         }
 
         public Request withOutputDir(Path dir) {
-            return new Request(productionHours, timeScale, seed, spacing, dir);
+            return new Request(productionHours, timeScale, seed, spacing, dir, profile, reloadAtHours, overrides);
+        }
+
+        public Request withSeed(long newSeed) {
+            return new Request(productionHours, timeScale, newSeed, spacing, outputDir, profile, reloadAtHours,
+                    overrides);
+        }
+
+        public Request withProfile(Profile newProfile) {
+            return new Request(productionHours, timeScale, seed, spacing, outputDir, newProfile, reloadAtHours,
+                    overrides);
+        }
+
+        public Request withReloadAt(double hours) {
+            return new Request(productionHours, timeScale, seed, spacing, outputDir, profile, hours, overrides);
+        }
+
+        public Request withOverrides(Map<String, String> newOverrides) {
+            return new Request(productionHours, timeScale, seed, spacing, outputDir, profile, reloadAtHours,
+                    Map.copyOf(newOverrides));
+        }
+
+        /** Town spacing after the profile: {@code wide} moves towns at least {@link #WIDE_SPACING} apart. */
+        public int effectiveSpacing() {
+            return profile == Profile.WIDE ? Math.max(spacing, WIDE_SPACING) : spacing;
+        }
+
+        public long reloadTick() {
+            return reloadAtHours > 0 ? Math.max(1L, Math.round(reloadAtHours
+                    * ProductionReport.TICKS_PER_PRODUCTION_HOUR / timeScale)) : -1L;
         }
 
         public long ticks() {
@@ -104,12 +147,38 @@ public final class ProductionSimulation {
             long ticks, long seed) {
     }
 
+    /**
+     * Who the towns are and what happens to them. All keep the bundled CSVs and defaults.
+     * <ul>
+     * <li>{@code natural}: the nine kits of {@link ShowcaseProductionLayout}, left alone</li>
+     * <li>{@code wide}: the same, {@link #WIDE_SPACING} blocks apart</li>
+     * <li>{@code isolated}: the first town alone, with nobody to trade with</li>
+     * <li>{@code starving}: the nine with no food and {@link #STARVING_POPULATION} people each</li>
+     * <li>{@code players}: the nine, visited by {@link SimPlayers} who sell raw goods and buy stock</li>
+     * </ul>
+     */
+    public enum Profile {
+        NATURAL, WIDE, ISOLATED, STARVING, PLAYERS;
+
+        public static Profile parse(String raw) {
+            return raw == null || raw.isBlank() ? NATURAL : valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT));
+        }
+
+        public String id() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        List<ShowcaseProductionLayout.TownSpec> towns() {
+            return this == ISOLATED ? List.of(ShowcaseProductionLayout.TOWNS.get(0)) : ShowcaseProductionLayout.TOWNS;
+        }
+    }
+
     public static Result run(Request request) throws IOException {
         if (request == null || !(request.productionHours() > 0) || !(request.timeScale() > 0)
                 || request.outputDir() == null) {
             throw new IllegalArgumentException("production hours, time scale and output directory are required");
         }
-        if (request.spacing() < 2 * ShowcaseProductionLayout.BORDER_RADIUS) {
+        if (request.effectiveSpacing() < 2 * ShowcaseProductionLayout.BORDER_RADIUS) {
             throw new IllegalArgumentException("towns closer than " + 2 * ShowcaseProductionLayout.BORDER_RADIUS
                     + " blocks cannot be placed");
         }
@@ -117,6 +186,7 @@ public final class ProductionSimulation {
         Files.createDirectories(request.outputDir());
         Path configDir = Files.createTempDirectory("businesscraft-sim-config");
         copyBundledCsvs(configDir.resolve("businesscraft"));
+        SimOverrides.applyCsv(configDir.resolve("businesscraft"), request.overrides());
 
         PlatformHelper previousPlatform = PlatformAccess.platform;
         RegistryHelper previousRegistry = PlatformAccess.registry;
@@ -134,6 +204,7 @@ public final class ProductionSimulation {
         List<?> tagKits = copyTagKits();
 
         ProductionEventLog log = null;
+        Map<String, Object> configBefore = Map.of();
         try {
             PlatformAccess.platform = new SimPlatform(configDir);
             PlatformAccess.registry = new SimRegistry();
@@ -148,6 +219,7 @@ public final class ProductionSimulation {
             ProductionConfig.get().eventLog = true;
             GeneralConfig.get().defaultBorderRadius = ShowcaseProductionLayout.BORDER_RADIUS;
             ProductionTimeScale.apply(request.timeScale());
+            configBefore = SimOverrides.applyConfig(request.overrides());
 
             BcRandom.reseed(request.seed());
             GlobalMarket.get().reset();
@@ -164,11 +236,14 @@ public final class ProductionSimulation {
             ProductionEventContext.setGameTick(0L);
             Map<String, String> run = new LinkedHashMap<>(ProductionTimeScale.Settings.current().describe());
             run.put("time_scale", Double.toString(request.timeScale()));
-            run.put("spacing", Integer.toString(request.spacing()));
+            run.put("spacing", Integer.toString(request.effectiveSpacing()));
             run.put("seed", Long.toString(request.seed()));
             run.put("source", "headless");
+            run.put("profile", request.profile().id());
+            run.put("reload_at_hours", Double.toString(Math.max(0, request.reloadAtHours())));
+            request.overrides().forEach((k, v) -> run.put("override " + k, v));
             ProductionEvents.runInfo(run);
-            for (ShowcaseProductionLayout.TownSpec spec : ShowcaseProductionLayout.TOWNS) {
+            for (ShowcaseProductionLayout.TownSpec spec : request.profile().towns()) {
                 BiomeRegistry.BiomeKit kit = BiomeRegistry.findByName(spec.kit());
                 if (kit == null) {
                     throw new IllegalStateException("Bundled biomes.csv has no " + spec.kit() + " kit");
@@ -176,19 +251,28 @@ public final class ProductionSimulation {
                 String biome = BiomeRegistry.homeBiome(kit) == null ? "minecraft:plains" : BiomeRegistry.homeBiome(kit);
                 UUID id = UUID.nameUUIDFromBytes(("businesscraft:showcase:" + spec.name())
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                Town town = new Town(id, new BlockPos(spec.dx(request.spacing()), 64, spec.dz(request.spacing())),
-                        spec.name());
+                Town town = new Town(id, new BlockPos(spec.dx(request.effectiveSpacing()), 64,
+                        spec.dz(request.effectiveSpacing())), spec.name());
                 manager.addExistingTown(town);
                 town.setBiome(biome);
                 town.setBiomeVariant(kit.variantName);
                 ProductionEvents.townCreated(town);
                 TownManager.applyStartingKit(town, kit);
+                if (request.profile() == Profile.STARVING) {
+                    town.addResource("food", -town.getResourceCount("food"));
+                    town.setPopulation((int) Math.max(town.getPopulation(), STARVING_POPULATION));
+                }
                 towns.add(town);
             }
             snapshot(towns);
 
             long ticks = request.ticks();
             long snapshotTicks = snapshotTicks(request.timeScale());
+            long reloadTick = request.reloadTick();
+            SimPlayers players = request.profile() == Profile.PLAYERS ? new SimPlayers(request.timeScale()) : null;
+            List<ProductionReport.Check> extra = new ArrayList<>();
+            long maxOpen = 0;
+            long started = System.nanoTime();
             for (long tick = 1; tick <= ticks; tick++) {
                 millis[0] = tick * MILLIS_PER_TICK;
                 ProductionEventContext.setGameTick(tick);
@@ -197,18 +281,35 @@ public final class ProductionSimulation {
                     town.tick();
                 }
                 board.tick(null);
+                if (players != null) {
+                    players.tick(tick, towns);
+                }
+                if (tick == reloadTick) {
+                    extra.add(SimReload.saveAndReload(manager, towns));
+                }
                 if (tick % snapshotTicks == 0) {
                     snapshot(towns);
+                    maxOpen = Math.max(maxOpen, openContracts(board));
                 }
             }
             if (ticks % snapshotTicks != 0) {
                 snapshot(towns);
             }
-            ProductionReport.Check escrow = escrowMatchesOpenContracts(towns, board);
+            double seconds = Math.max(1e-9, (System.nanoTime() - started) / 1.0e9);
+            extra.add(0, escrowMatchesOpenContracts(towns, board));
+            Map<String, Double> runMetrics = new TreeMap<>();
+            runMetrics.put("perf.wall_seconds", seconds);
+            runMetrics.put("perf.ticks_per_second", ticks / seconds);
+            runMetrics.put("run.max_open_contracts", (double) maxOpen);
+            runMetrics.put("run.open_contracts_at_end", (double) openContracts(board));
+            if (players != null) {
+                runMetrics.put("run.player_sales", (double) players.sales);
+                runMetrics.put("run.player_purchases", (double) players.purchases);
+            }
 
             ProductionEventLog.close();
             ProductionReport.Result report = ProductionReport.write(log.eventsPath(), log.reportPath(),
-                    List.of(escrow), log.droppedShortStalls(), log.mergedWorkUnitChanges());
+                    extra, log.droppedShortStalls(), log.mergedWorkUnitChanges(), runMetrics);
             Result result = new Result(log.eventsPath(), log.summaryCsvPath(), log.summaryMarkdownPath(), report,
                     ticks, request.seed());
             log = null;
@@ -222,6 +323,7 @@ public final class ProductionSimulation {
             GlobalMarket.get().reset();
             TownManager.clearInstances();
             ContractBoard.clearInstances();
+            SimOverrides.restoreConfig(configBefore);
             ProductionConfig.get().enabled = production;
             ResearchConfig.get().enabled = research;
             ContractConfig.get().enabled = contracts;
@@ -238,6 +340,11 @@ public final class ProductionSimulation {
             PlatformAccess.registry = previousRegistry;
             deleteTree(configDir);
         }
+    }
+
+    /** Auctions and deliveries still on the board. */
+    static long openContracts(ContractBoard board) {
+        return board.getContracts().stream().filter(c -> !c.isCompleted() && !c.isExpired()).count();
     }
 
     private static void snapshot(List<Town> towns) {
@@ -311,6 +418,15 @@ public final class ProductionSimulation {
                 Files.copy(in, directory.resolve(name), StandardCopyOption.REPLACE_EXISTING);
             }
         }
+    }
+
+    /** {@value #RELOAD_PROPERTY}: an hour, or {@code half} for half the run. */
+    static double reloadProperty(double hours) {
+        String raw = System.getProperty(RELOAD_PROPERTY);
+        if (raw != null && raw.trim().equalsIgnoreCase("half")) {
+            return hours / 2;
+        }
+        return doubleProperty(RELOAD_PROPERTY, 0);
     }
 
     private static double doubleProperty(String key, double fallback) {

@@ -46,26 +46,40 @@ test {
     }
 }
 
+// Every -Dbusinesscraft.productionSim.* given to Gradle reaches the simulation (seeds, sweep, profile,
+// before/after, updateBaseline); the defaults below apply when they are not given.
+def productionSimProperties = { Test task, Map defaults ->
+    defaults.each { k, v -> task.systemProperty "businesscraft.productionSim.${k}", System.getProperty("businesscraft.productionSim.${k}", v) }
+    System.properties.each { k, v ->
+        if (k.toString().startsWith('businesscraft.productionSim.')) {
+            task.systemProperty k.toString(), v.toString()
+        }
+    }
+}
+def productionBaselines = file('src/test/resources/production-baselines').absolutePath
+
+test {
+    // The short production run in :common:test is checked against its committed baseline.
+    systemProperty 'businesscraft.productionSim.baselineDir', productionBaselines
+    if (System.getProperty('businesscraft.productionSim.updateBaseline') != null) {
+        systemProperty 'businesscraft.productionSim.updateBaseline', System.getProperty('businesscraft.productionSim.updateBaseline')
+    }
+}
+
 tasks.register('productionSim', Test) {
     group = 'verification'
-    description = 'Headless production run of the nine showcase towns, with report. ' +
-            '-Dbusinesscraft.productionSim.hours, .timeScale, .seed, .spacing and .dir override the defaults.'
+    description = 'Headless production run of the showcase towns, with report, metrics and a baseline check. ' +
+            '-Dbusinesscraft.productionSim.hours, .timeScale, .seed, .spacing, .dir, .profile ' +
+            '(natural, wide, isolated, starving, players, all), .reloadAt (hour or half), .seeds (29,30 or 29..33), ' +
+            '.sweep (key=v1~v2) and .updateBaseline override the defaults.'
     useJUnitPlatform()
     filter {
-        includeTestsMatching 'com.quackers29.businesscraft.debug.production.ProductionSimulationTest.naturalRunPassesTheHardChecks'
+        includeTestsMatching 'com.quackers29.businesscraft.debug.production.ProductionSimTasks.run'
     }
     // Real hours of play at default settings; 300 is where the long live run showed its plateaus.
-    systemProperty 'businesscraft.productionSim.hours',
-            System.getProperty('businesscraft.productionSim.hours', '300')
-    systemProperty 'businesscraft.productionSim.timeScale',
-            System.getProperty('businesscraft.productionSim.timeScale', '20')
-    systemProperty 'businesscraft.productionSim.spacing',
-            System.getProperty('businesscraft.productionSim.spacing', '26')
-    systemProperty 'businesscraft.productionSim.dir',
-            System.getProperty('businesscraft.productionSim.dir',
-                    layout.buildDirectory.dir('production-sim').get().asFile.absolutePath)
-    systemProperty 'businesscraft.productionSim.seed',
-            System.getProperty('businesscraft.productionSim.seed', '29')
+    productionSimProperties(it, [task: 'run', hours: '300', timeScale: '20', spacing: '26', seed: '29',
+            reloadAt: 'half', baselineDir: productionBaselines,
+            dir: layout.buildDirectory.dir('production-sim').get().asFile.absolutePath])
     // Every run is fresh: the inputs are system properties Gradle does not track.
     outputs.upToDateWhen { false }
     // A long run at time scale 1 writes a few hundred MB of events; the report reads them all.
@@ -73,6 +87,24 @@ tasks.register('productionSim', Test) {
     testLogging {
         events "passed", "skipped", "failed"
         showStandardStreams = true
+        exceptionFormat = 'full'
+    }
+}
+
+tasks.register('productionSimCompare', Test) {
+    group = 'verification'
+    description = 'Compares two production runs: -Dbusinesscraft.productionSim.before=<dir or metrics csv> ' +
+            '-Dbusinesscraft.productionSim.after=<dir or metrics csv>. Writes production-compare.md next to after.'
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'com.quackers29.businesscraft.debug.production.ProductionSimTasks.compare'
+    }
+    productionSimProperties(it, [task: 'compare'])
+    outputs.upToDateWhen { false }
+    testLogging {
+        events "passed", "skipped", "failed"
+        showStandardStreams = true
+        exceptionFormat = 'full'
     }
 }
 
