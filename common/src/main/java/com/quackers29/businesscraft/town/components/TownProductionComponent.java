@@ -521,118 +521,131 @@ public class TownProductionComponent implements TownComponent {
     /** The first condition holding this recipe back, or null when they all pass. */
     private Condition firstUnmetCondition(ProductionRecipe recipe) {
         for (Condition cond : recipe.getConditions()) {
-            String target = cond.getTarget(); // "happiness", "pop"
-            String op = cond.getOperator();
-            String valStr = cond.getValue();
-
-            float targetValue = 0f;
-            if (target.equals("happiness"))
-                targetValue = town.getHappiness();
-            else if (target.equals("pop"))
-                targetValue = town.getPopulation();
-            else if (target.equals("crowding"))
-                targetValue = crowdingRatio();
-            else if (target.equals("surplus")) {
-                // General surplus condition: target="surplus", value="resource_id".
-                // A recipe that is locked, missing inputs, or stalled at a full output
-                // is not a surplus. The public rate methods stay theoretical.
-                if (evaluatingSurplus) {
-                    continue;
-                }
-                boolean pass = hasSurplus(valStr);
-                if (!pass)
-                    return cond;
-                continue;
-            } else {
-                if (com.quackers29.businesscraft.economy.ResourceRegistry.get(target) != null) {
-                    targetValue = town.getResourceCount(target);
-                } else {
-                    // Not a known resource/pop/happiness/tourist.
-                    // Check against generic upgrade modifiers (stats like 'border')
-                    targetValue = town.getUpgrades().getModifier(target);
-                }
-            }
-
-            float threshold = 0f;
-            float cap = 0f;
-            boolean useCap = false;
-
-            // Determine if we need cap context
-            if (valStr.equalsIgnoreCase("min") || valStr.equalsIgnoreCase("excess") || valStr.endsWith("%")
-                    || valStr.contains("pop_cap")) {
-                useCap = true;
-                if (target.equals("pop")) {
-                    cap = town.getUpgrades().getModifier("pop_cap");
-                } else if (target.equals("happiness")) {
-                    cap = 100f; // Max happiness
-                } else if (target.equals("wu")) {
-                    cap = town.getUpgrades().getModifier("wu_cap");
-                } else {
-                    // Assume resource
-                    cap = town.getStorageCap(target);
-                }
-            }
-
-            if (valStr.equalsIgnoreCase("min")) {
-                float minPct = ProductionConfig.get().minStockPercent / 100.0f;
-                threshold = cap * minPct;
-            } else if (valStr.equalsIgnoreCase("excess")) {
-                float excessPct = ProductionConfig.get().excessStockPercent / 100.0f;
-                threshold = cap * excessPct;
-            } else if (valStr.endsWith("%")) {
-                // e.g. 10%
-                try {
-                    String pctStr = valStr.replace("%", "").trim();
-                    // If it was "95%pop_cap", old logic handles it. But here we simplify:
-                    // If pure percentage "10%", use derived cap.
-                    // If complex "95%pop_cap", existing logic handles pop_cap key in valStr.
-                    // My check `valStr.endsWith("%")` catches both if they end in %.
-                    // But "95%pop_cap" ends with "cap". "pop_cap" detection handles it.
-                    // Here we handle purely "10%".
-                    float pct = Float.parseFloat(pctStr);
-                    threshold = cap * (pct / 100.0f);
-                } catch (NumberFormatException e) {
-                    LOGGER.warn("Invalid percentage condition: {}", valStr);
-                }
-            } else if (valStr.contains("pop_cap")) {
-                // Legacy explicit "95%pop_cap"
-                // ... (existing logic for explicit reference)
-                float popCap = town.getUpgrades().getModifier("pop_cap");
-                if (valStr.contains("%")) {
-                    String clean = valStr.replace("pop_cap", "").replace("%", "").trim();
-                    try {
-                        float pct = Float.parseFloat(clean);
-                        threshold = (pct / 100f) * popCap;
-                    } catch (NumberFormatException e) {
-                    }
-                } else {
-                    threshold = popCap;
-                }
-            } else {
-                try {
-                    threshold = Float.parseFloat(valStr);
-                } catch (NumberFormatException e) {
-                    continue; // Skip invalid
-                }
-            }
-
-            // Compare
-            boolean pass = false;
-            if (op.equals(">"))
-                pass = targetValue > threshold;
-            else if (op.equals("<"))
-                pass = targetValue < threshold;
-            else if (op.equals(">="))
-                pass = targetValue >= threshold;
-            else if (op.equals("<="))
-                pass = targetValue <= threshold;
-            else if (op.equals("="))
-                pass = Math.abs(targetValue - threshold) < 0.001f;
-
-            if (!pass)
+            if (!holds(cond)) {
                 return cond;
+            }
         }
         return null;
+    }
+
+    /** True when the condition passes; an either-or condition passes when any of its alternatives does. */
+    private boolean holds(Condition cond) {
+        if (cond.isAnyOf()) {
+            for (Condition alternative : cond.getAlternatives()) {
+                if (holds(alternative)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        String target = cond.getTarget(); // "happiness", "pop"
+        String op = cond.getOperator();
+        String valStr = cond.getValue();
+
+        float targetValue = 0f;
+        if (target.equals("happiness"))
+            targetValue = town.getHappiness();
+        else if (target.equals("pop"))
+            targetValue = town.getPopulation();
+        else if (target.equals("crowding"))
+            targetValue = crowdingRatio();
+        else if (target.equals("surplus")) {
+            // General surplus condition: target="surplus", value="resource_id".
+            // A recipe that is locked, missing inputs, or stalled at a full output
+            // is not a surplus. The public rate methods stay theoretical.
+            if (evaluatingSurplus) {
+                return true;
+            }
+            boolean pass = hasSurplus(valStr);
+            if (!pass)
+                return false;
+            return true;
+        } else {
+            if (com.quackers29.businesscraft.economy.ResourceRegistry.get(target) != null) {
+                targetValue = town.getResourceCount(target);
+            } else {
+                // Not a known resource/pop/happiness/tourist.
+                // Check against generic upgrade modifiers (stats like 'border')
+                targetValue = town.getUpgrades().getModifier(target);
+            }
+        }
+
+        float threshold = 0f;
+        float cap = 0f;
+        boolean useCap = false;
+
+        // Determine if we need cap context
+        if (valStr.equalsIgnoreCase("min") || valStr.equalsIgnoreCase("excess") || valStr.endsWith("%")
+                || valStr.contains("pop_cap")) {
+            useCap = true;
+            if (target.equals("pop")) {
+                cap = town.getUpgrades().getModifier("pop_cap");
+            } else if (target.equals("happiness")) {
+                cap = 100f; // Max happiness
+            } else if (target.equals("wu")) {
+                cap = town.getUpgrades().getModifier("wu_cap");
+            } else {
+                // Assume resource
+                cap = town.getStorageCap(target);
+            }
+        }
+
+        if (valStr.equalsIgnoreCase("min")) {
+            float minPct = ProductionConfig.get().minStockPercent / 100.0f;
+            threshold = cap * minPct;
+        } else if (valStr.equalsIgnoreCase("excess")) {
+            float excessPct = ProductionConfig.get().excessStockPercent / 100.0f;
+            threshold = cap * excessPct;
+        } else if (valStr.endsWith("%")) {
+            // e.g. 10%
+            try {
+                String pctStr = valStr.replace("%", "").trim();
+                // If it was "95%pop_cap", old logic handles it. But here we simplify:
+                // If pure percentage "10%", use derived cap.
+                // If complex "95%pop_cap", existing logic handles pop_cap key in valStr.
+                // My check `valStr.endsWith("%")` catches both if they end in %.
+                // But "95%pop_cap" ends with "cap". "pop_cap" detection handles it.
+                // Here we handle purely "10%".
+                float pct = Float.parseFloat(pctStr);
+                threshold = cap * (pct / 100.0f);
+            } catch (NumberFormatException e) {
+                LOGGER.warn("Invalid percentage condition: {}", valStr);
+            }
+        } else if (valStr.contains("pop_cap")) {
+            // Legacy explicit "95%pop_cap"
+            // ... (existing logic for explicit reference)
+            float popCap = town.getUpgrades().getModifier("pop_cap");
+            if (valStr.contains("%")) {
+                String clean = valStr.replace("pop_cap", "").replace("%", "").trim();
+                try {
+                    float pct = Float.parseFloat(clean);
+                    threshold = (pct / 100f) * popCap;
+                } catch (NumberFormatException e) {
+                }
+            } else {
+                threshold = popCap;
+            }
+        } else {
+            try {
+                threshold = Float.parseFloat(valStr);
+            } catch (NumberFormatException e) {
+                return true; // Skip invalid
+            }
+        }
+
+        // Compare
+        boolean pass = false;
+        if (op.equals(">"))
+            pass = targetValue > threshold;
+        else if (op.equals("<"))
+            pass = targetValue < threshold;
+        else if (op.equals(">="))
+            pass = targetValue >= threshold;
+        else if (op.equals("<="))
+            pass = targetValue <= threshold;
+        else if (op.equals("="))
+            pass = Math.abs(targetValue - threshold) < 0.001f;
+        return pass;
     }
 
     public Map<String, Float> getRecipeProgress() {

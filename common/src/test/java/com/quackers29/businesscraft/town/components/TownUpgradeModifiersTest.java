@@ -64,7 +64,11 @@ class TownUpgradeModifiersTest {
     private void nodes(String rows) throws Exception {
         env.writeCsv("items.csv", "item_id,display_name,mc_item_id,equivalents,base_price\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n");
         env.writeCsv("upgrades.csv", HEADER + rows);
+        // A recipe to unlock, so an upgrade naming it scores above the AI's minimum
+        env.writeCsv("productions.csv",
+                "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\nfarming,Farming,1,,,food:1\n");
         env.loadBundledItems();
+        com.quackers29.businesscraft.production.ProductionRegistry.load();
         UpgradeRegistry.load();
         up.addFlatModifier("storage_cap_all", 100000f);
     }
@@ -146,14 +150,31 @@ class TownUpgradeModifiersTest {
         assertEquals(8f, up.getModifier("border"), 1e-4f);
     }
 
+    /** Repeatable upgrades cost emeralds as well as materials: a town short of either waits. */
+    @Test
+    void capUpgrade_needsAndSpendsItsEmeralds() throws Exception {
+        bundled();
+        up.unlockNode("basic_settlement");
+        town.addResource("wood", 1000 - town.getResourceCount("wood"));
+        town.addResource("money", -town.getResourceCount("money"));
+        assertFalse(up.canAffordResearch("cap_upgrade"), "wood alone is not enough");
+
+        town.addResource("money", 500);
+        assertTrue(up.canAffordResearch("cap_upgrade"));
+        up.startResearch("cap_upgrade");
+        assertEquals(100, town.getResourceCount("money"));
+        assertEquals(700, town.getResourceCount("wood"));
+    }
+
     @Test
     void borderExpansion_purchaseStopsAtCsvMax_andBonusStaysAtThatLevel() throws Exception {
         bundled();
         assertEquals(5, UpgradeRegistry.get("border_expansion").getMaxRepeats());
         up.unlockNode("basic_settlement");
         town.addResource("wood", 5000);
+        town.addResource("money", 5000);
 
-        // Costs are 40, 80, 160, 320, 640 wood. Benefit replaces: 2, 4, 8, 16, 32.
+        // Costs are 40, 80, 160, 320, 640 wood (and 100 to 1,600 emeralds). Benefit replaces: 2, 4, 8, 16, 32.
         int[] borderAtLevel = { 2, 4, 8, 16, 32 };
         int wood = 5000;
         for (int level = 1; level <= 5; level++) {

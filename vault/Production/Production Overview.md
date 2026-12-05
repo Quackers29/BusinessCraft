@@ -9,21 +9,22 @@ tags:
 
 ## Systems in this area
 - **CSV Config Data** — Production recipes (`productions.csv`), upgrades (`upgrades.csv`), items (`items.csv`), and biome kits (`biomes.csv`) are installed from the mod jar on first run and validated on load. Recipes keep consumed inputs and conditions in separate columns; upgrade effects start with `stat:`, `unlock:`, `grant:` or `speed:`, and repeats are named (`max=5;cost=1.2`). Format details are in [[Config/Config Overview|Config]].
-- **Default Pace** — The bundled CSVs are slow and meant for towns nobody tends: one in-game day is 20 real minutes, each villager above the upkeep minimum eats 1 food and pays 1 emerald a day, an upgrade takes 1 to 4 days or more at higher levels, and an isolated town takes days to reach woodcutting and months to fill out its tree. Owners and players speed this up with the pace dials.
+- **Default Pace** — The bundled CSVs are slow and meant for towns nobody tends: one in-game day is 20 real minutes, each villager above the upkeep minimum eats 1 food and pays 0.75 emerald a day, an upgrade takes 1 to 4 days or more at higher levels, and an isolated town takes days to reach woodcutting and months to fill out its tree. Owners and players speed this up with the pace dials.
 
 | Recipe | Cycle (minutes) | Per cycle |
 |---|---|---|
 | Food consumption | 20 | eats 1 food per villager |
-| Population growth | 1 | +0.025 villagers (1 per 2 days) while happy, fed and under `pop_cap` |
+| Population growth | 1 | +0.025 villagers (1 per 2 days) while happy (over 60), under `pop_cap`, and either the farms make more food than the town eats or food stock is above 40% of its cap |
 | Tourism | 3 | 1 visitor |
 | Work units | 2 | 0.4 per villager |
 | Farming | 2 | 1 work unit into 8 food (feeds about 80 villagers) |
 | Woodcutting | 4 | 8 wood |
 | Sawmill | 10 | 4 work units, 8 wood, 1 emerald into 8 planks, while wood is above 20% of cap |
-| Taxes | 20 | 1 emerald per villager |
+| Taxes | 20 | 0.75 emerald per villager |
 | Expand border | 60 | +1, only while crowded |
 
 - **No Deadlocks** — `basic_settlement` makes work units as well as granting farming, so a town with empty stores and no trade can always farm again. Population growth uses a one-minute cycle with a fractional output so that a nearly full food store only slows it. Every upgrade cost fits in the base storage of 2000 (the first ten levels of the endless pop cap upgrade included).
+- **Farm Ceiling and Bought Food** — Farming makes a fixed amount whatever the town size, so home farms feed `80 × (1 + 0.5 × farming_advanced level)` villagers: 80 to 280 (`farming_advanced` stops at 5). Past that a town grows on stored food: it eats into its stock, bids for food at auction once stock is under `production.minStockPercent` (60%), and stops growing at 40%. It keeps growing only while it can buy; when food runs out it starves back toward what its farms feed.
 - **Work Units** — `farming` and `sawmill` consume them. A work unit recipe fills up to `wu_cap` and stalls only when the cap is full.
 - **Fractional Amounts** — Recipes with fractional inputs or outputs carry the remainder between cycles (saved with the town), so 0.4 per cycle yields two units every five cycles. A fractional upgrade cost is rounded up to a whole unit; costs in `wu` are paid from work units.
 - **Cadence** — Recipes, tourist generation and research advance once every 20 ticks with the elapsed time credited at once. Time past a completed recipe cycle carries into the next, and a cycle shorter than a step completes several times in it (inputs, conditions and output room are checked for each); cycles that could not run are not banked. A `surplus:` condition is answered once per resource per step. Partial steps are not saved.
@@ -32,6 +33,7 @@ tags:
 - **Stock and Caps** — Recipes and research read and spend the town's stock by resource id, and a recipe stalls while an output would not fit its storage cap ([[Economy/Economy Overview|Economy]]).
 - **Upgrade Registry & Scaling** — Upgrade nodes define research time, resource costs, prerequisites, repeatability, and effects. Repeatable upgrades multiply resource costs and research minutes by their cost multiplier per unlock; effect values scale linearly or compound by level and replace the previous level's value, except `storage_cap_*`, where every level's capacity adds up, and drive both gameplay and UI display.
 - **Production Screen** — The server words everything the client shows. Each recipe gets a live status judged by the same checks a production step makes (locked, not needed, starving, waiting on a condition, missing input, blocked output, or active), its effective cycle in minutes and seconds, amounts resolved for the town's size, and its rate in units per minute (marked "when running" while it is not advancing). The Resources tab quotes the same per-minute rates.
+- **Town Money** — The repeatable upgrades also cost emeralds from the town's own stock, rising with their cost multiplier like the materials: `cap_upgrade` 400, `pop_cap_upgrade` 300, `farming_advanced` 200, `work_unit_upgrade` 200, `border_expansion` 100 at level 1. Taxes pay for them; a town short of emeralds waits for its taxes. Money from auction sales is kept even past the storage cap ([[Economy/Economy Overview|Economy]]).
 - **Upgrade Screen** — Each level is described by what it adds, with the node total from level 2. Cost lines naming population, happiness, tourists or tourism totals are requirements: checked, shown apart from costs, and never spent.
 - **Disabled Subsystems** — The view-models say whether production and research are on. When off, the screen shows one "disabled" row; only tourist generation (owned by the tourist system) and upgrades already held are still listed.
 - **Recipe Pricing** — Resources without a `base_price` are priced from their cheapest recipe ([[Economy/Economy Overview|Economy]]); live Global Market trading then moves the price.
@@ -51,10 +53,11 @@ Town AI scores every available upgrade through a small pipeline in `town/ai/prio
 
 | Adjustment (`ResearchAdjustment`) | Effect |
 |---|---|
+| `BindingLimitsOnly` | 0 when no effect of the upgrade lifts a limit holding the town back (`LimitCheck`): `pop_cap` binds from 80% full; storage when a stored resource is at 90% of its cap; `wu_cap` only when a recipe waits for more work units than the full cap holds, and faster work units only while a recipe waits for them; `border` while it can grow without reaching a neighbour; `tourist_cap` when full; a recipe unlock only when it is not running yet; a recipe speed-up while one of its outputs has room. The production report marks purchases wasted by the same rules |
 | `NeedsBeforeGrowth` | upgrades that only grow open-ended stats score half while an input is short or a stored resource is at 90% of cap **and** an available upgrade could help. With the bundled data this puts food and storage ahead of borders |
 | `CommonResourceWeight` | +3 for raising production or storage of the resource named by the most recipe inputs and upgrade costs (one per row; wood in the bundled files). Only settles close calls; nothing for an upgrade scoring 0 |
 
-- **Waiting** — Only affordable upgrades are started. A town saves up for a higher score, and its threshold falls to 0 over `production.dailyTickInterval` idle ticks, so no adjustment or unaffordable favourite can stall it.
+- **Waiting** — Only affordable upgrades are started. A town saves up for a higher score, and its threshold falls over `production.dailyTickInterval` idle ticks to a floor of 5 points (`TownResearchAI.MIN_SCORE`). An upgrade under the floor is never bought, so a town with nothing worth researching keeps its stock. Ties between close scores break on a ±5% random spread.
 - **Adding a rule** — Implement `ResearchRule` or `ResearchAdjustment` and list it in `ResearchPipeline.standard()`.
 
 ## How it connects

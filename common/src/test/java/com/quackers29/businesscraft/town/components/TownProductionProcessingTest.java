@@ -283,6 +283,28 @@ class TownProductionProcessingTest {
         assertEquals(1, count("wood"), "no surplus once mouths run");
     }
 
+    /** surplus:food|food>40%: a town grows on its farms, or on stored (bought) food while stock lasts. */
+    @Test
+    void eitherOrCondition_passesOnASurplusOrOnStock() throws Exception {
+        recipes("mouths,Mouths,1,food:20,,money:1\n"
+                + "farm,Farm,1,,,food:30\n"
+                + "dep,Dep," + SIX + ",,surplus:food|food>40%,wood:1\n");
+        unlock("mouths", "dep"); // eats 20/min, makes none: no surplus
+        town.addResource("food", 500); // cap 1000: 50%, above the 40% bar
+
+        tick(6);
+        assertEquals(1, count("wood"), "stock above 40% passes without a surplus");
+
+        town.addResource("food", 400 - count("food")); // 40%: not above the bar
+        tick(6);
+        assertEquals(1, count("wood"), "40% or less and no surplus: held back");
+
+        town.addResource("food", -count("food"));
+        unlock("farm"); // makes 30/min against 20/min eaten
+        tick(6);
+        assertEquals(2, count("wood"), "a surplus passes with an empty store");
+    }
+
     // --- output stalls ---
 
     @Test

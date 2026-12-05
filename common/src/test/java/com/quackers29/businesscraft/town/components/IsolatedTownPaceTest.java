@@ -98,7 +98,10 @@ class IsolatedTownPaceTest {
             assertTrue(monthPop > startPop, name + ": grows");
 
             run(town, 30);
-            assertTrue(researchLevels(town) > month, name + ": still researching in the second month");
+            // A town keeps researching while some upgrade is worth its cost; with nothing worth buying it waits
+            assertTrue(researchLevels(town) > month
+                    || com.quackers29.businesscraft.town.ai.TownResearchAI.getBestUpgradeTarget(town) == null,
+                    name + ": still researching in the second month, or nothing is worth buying");
             assertTrue(town.getPopulation() >= monthPop, name + ": does not collapse");
             assertTrue(town.getResourceCount("food") > 0, name + ": still fed");
         }

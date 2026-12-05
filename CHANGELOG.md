@@ -34,6 +34,27 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Repeatable upgrades cost emeralds (#124)
+
+#### Changed
+- The repeatable upgrades now cost emeralds from the town's stock as well as materials, rising per level like the material cost: Cap Upgrade 400, Pop Cap Upgrade 300, Farming Advanced 200, Work Unit Upgrade 200, Border Expansion 100 at level 1. Towns had almost nothing to spend taxes on. Existing worlds keep their old `upgrades.csv` until it is deleted.
+- Taxes are 0.75 emerald per villager per cycle instead of 1. With research costs alone, towns still sat at their money cap about 60% of the time; now about 53%. Existing worlds keep their old `productions.csv` until it is deleted.
+
+### Research AI buys only upgrades that help (#122)
+
+#### Changed
+- Towns no longer research upgrades that raise a limit nothing is pressing against: more population cap while the town is far below it, more storage while nothing is near full, more or faster work units while none are waiting, border growth a neighbour blocks, or a recipe that already runs. Before, a town settled for anything affordable after a day of waiting, and in the production test 82–87% of purchases changed nothing while research spent 99% of the wood towns made.
+- A town with nothing worth researching now waits and keeps its stock. Upgrades scoring under 5 points are never started, and random tie-breaking is a ±5% spread instead of up to 2 extra points.
+- The production report marks research wasted by the same rules the AI scores on (`LimitCheck`).
+
+### Population grows on bought food (#121)
+
+#### Changed
+- A town past what its own farms feed keeps growing while its food stock is above 40% of the storage cap. Before, growth needed the farms alone to out-produce what the town eats, so food bought at auction never let a town grow: every town stopped at 80 villagers (160 or 280 with Farming Advanced) however much food it held. It now eats into its stock, bids for food under 60%, stops growing at 40%, and starves back toward its farm size if food runs out. Farming and Farming Advanced (max 5) are unchanged. Existing worlds keep their old `productions.csv` until it is deleted.
+
+#### Added
+- `productions.csv` conditions take alternatives joined by `|`: `surplus:food|food>40%` passes when either does. The Production screen names both ("needs a surplus of Food or Food > 40% of cap").
+
 ### Production test: nine towns left alone (#120)
 
 #### Changed
