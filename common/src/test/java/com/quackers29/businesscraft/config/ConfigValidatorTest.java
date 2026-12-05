@@ -194,6 +194,15 @@ class ConfigValidatorTest {
     }
 
     @Test
+    void eachAlternativeIsChecked() throws Exception {
+        List<String> w = loadAndValidate(
+                "c,C,1,,surplus:food|mood>5;surplus:gold|food>40%,food:1\n", "", "");
+        assertOneWarningContaining(w, "[c]", "condition target 'mood'");
+        assertOneWarningContaining(w, "[c]", "surplus condition names unknown resource 'gold'");
+        assertEquals(2, w.size());
+    }
+
+    @Test
     void shortRowsAreReportedWithLineNumbers() throws Exception {
         List<String> w = loadAndValidate("ok,Ok,1,,,food:1\nshort,Short,1\n", "n,housing,N\n", "a,b,c\n");
         assertOneWarningContaining(w, "productions.csv line 3", "expected 6 columns");
