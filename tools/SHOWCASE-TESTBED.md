@@ -191,7 +191,34 @@ The production test answers one question: what does the default economy do when 
 ./gradlew productionSim -Dbusinesscraft.productionSim.hours=20 -Dbusinesscraft.productionSim.timeScale=1
 ```
 
-Properties: `.hours` (production-hours: real hours of play at default settings), `.timeScale`, `.seed`, `.spacing` (blocks between towns; 300 or more gives towns room to grow), `.dir` (output, default `common/build/production-sim/`). `./gradlew test` runs a 2-hour version. `ProductionSimulation` ticks the real town, research, contract and market code with no world.
+Properties: `.hours` (production-hours: real hours of play at default settings), `.timeScale`, `.seed`, `.spacing` (blocks between towns; 300 or more gives towns room to grow), `.dir` (output, default `common/build/production-sim/`), `.profile`, `.reloadAt` (production-hour, or `half`, the `productionSim` default), `.seeds`, `.sweep`, `.updateBaseline`. `ProductionSimulation` ticks the real town, research, contract and market code with no world.
+
+**Profiles** (`.profile`): every profile uses the bundled CSVs and defaults.
+
+| Profile | Towns |
+|---|---|
+| `natural` (default) | The nine kits, left alone |
+| `wide` | The same, 300 blocks apart: borders and delivery distances matter |
+| `isolated` | Starterton alone, with nobody to trade with |
+| `starving` | The nine with no food and 40 people each: checks recovery |
+| `players` | The nine, visited every 2 production-hours by a simulated player who sells 64 wood, 16 iron and 16 coal and buys 32 of the town's fullest stock through the trade desk's quote, spread and pricing (`SimPlayers`). Couriers and tourist fares need a world and are not simulated |
+| `all` | Each of the above in `profile-<name>/`, with `production-profiles.md` side by side |
+
+**Save and reload**: at `.reloadAt` every town is written with `TownCodec`, read back into a new town and put in its place, like a server restart. The `save_reload_roundtrip` check fails when a copy differs from the town it was saved from.
+
+**Many runs**:
+
+```bash
+./gradlew productionSim -Dbusinesscraft.productionSim.seeds=29..33        # production-seeds.md: median, min, max, spread
+./gradlew productionSim -Dbusinesscraft.productionSim.profile=all         # production-profiles.md
+./gradlew productionSim "-Dbusinesscraft.productionSim.sweep=csv:productions.csv:taxes:outputs=money:0.5*pop~money:1*pop"
+./gradlew productionSim "-Dbusinesscraft.productionSim.sweep=config:production.minStockPercent=40~60"
+./gradlew productionSimCompare -Dbusinesscraft.productionSim.before=<dir or metrics csv> -Dbusinesscraft.productionSim.after=<dir or metrics csv>
+```
+
+A sweep key is `csv:<file>:<row id>:<column>` (one cell of a bundled CSV) or `config:<section>.<field>` (`production`, `research`, `contracts`, `economy`, `general`, `tourists`); values are separated by `~`. Each value runs in `sweep-<n>/` and `production-sweep.md` lists the metrics that differ. `productionSimCompare` writes `production-compare.md` next to the after run, with the metrics that moved beyond tolerance first.
+
+**Baselines** (`common/src/test/resources/production-baselines/<profile>-<hours>h-t<T>-s<seed>.csv`): the metrics of a run with a tolerance per metric (default 5% or 1, whichever is larger; edit a row to change it, and rewrites keep it). `./gradlew test` runs 2 production-hours of `natural`, saved and reloaded at hour 1, and fails when a metric drifts from `natural-2h-t20-s29.csv`. `productionSim` checks a single run against its baseline when one exists (the default run against `natural-300h-t20-s29.csv`) and writes `production-baseline-compare.md`. After an intended change, rerun with `-Dbusinesscraft.productionSim.updateBaseline=true` (for the short one: `./gradlew :common:test --tests "*theShortRunMatchesItsBaseline" -Dbusinesscraft.productionSim.updateBaseline=true`) and commit the baseline with the change, so the PR diff shows what moved. Metrics under `perf.` (wall time, ticks per second, log size) depend on the machine and are never baselined.
 
 **Live world**: `bash tools/showcase-play.sh start --production [forge|fabric]` writes the bundled `businesscraft.toml` into `<loader>/run-play-server/config/` only (your normal config is not touched) with `[production]`, `[research]` and `[contracts]` enabled and `general.defaultBorderRadius` pinned to 10, copies the bundled `items.csv`, `productions.csv`, `upgrades.csv`, `biomes.csv` and `tourist_trades.csv` over that server's `config/businesscraft/` (the game never replaces an existing CSV, so an older run dir would keep stale files), and boots with `-PmpSmoke=play-production`. `ShowcaseProductionWorld` applies `T = 20` in memory, places each town through `TownManager.registerTown` with its kit, and puts a sign 3 east and 6 south of each Town Centre (name and kit). `/bc reload` would put the toml timings back. You spawn south of the middle column. A plain `start` removes the production toml again.
 
@@ -206,9 +233,10 @@ Every in-game hour the server writes a `state_snapshot` row per town and a `mark
 | `production-report-*.md` | The report below |
 | `production-timeseries-*.csv` | Per-town state at each snapshot (every in-game hour at `T = 20`, about 17 production-minutes; headless runs at other scales keep that production spacing): population and cap, food ceiling, happiness, work units, border, research, every resource with cap and escrow |
 | `production-contracts-*.csv` | One row per auction: resource, quantity, seller, asking price, bids, winner, winning bid, carrier, outcome |
+| `production-metrics-*.csv` | `metric,value` for baselines, comparisons and tables: per-town end state, research bought and wasted, produced, consumed and completions per recipe, stall shares per recipe and reason (`blocked.<recipe>.<reason>`), upgrade levels, contracts, market health and prices, events per type, open contracts on the board, and `perf.*` |
 
-**Report** (`ProductionReport`): hard checks that `ProductionSimulationTest` fails on (no negative stock; nothing over its cap unless a contract brought it in or returned it; population, work units and happiness within bounds; no non-finite numbers; dispatch and delivery rows carry the winning bid; each town's money changes by exactly its taxes, recipe inputs, research, sales, purchases and courier fees; and, headless only, every escrowed unit belongs to an open auction). Then behaviour sections, printed and not failed: end state, population against food ceiling and cap, research marked useful or wasted (each `research_started` row records the AI score, the next two alternatives and whether a limit it raises was binding; see `ResearchReason`), recipe cycles and stall shares, stock-share gates such as the sawmill's `wood>20%`, money flows, contracts, upgrade levels, towns at their population floor, market prices, and what a world with no players never does (iron and coal, fares, player couriers).
+**Report** (`ProductionReport`): hard checks that `ProductionSimulationTest` fails on (no negative stock; nothing over its cap unless a contract brought it in or returned it; population, work units and happiness within bounds; no non-finite numbers; dispatch and delivery rows carry the winning bid; each town's money changes by exactly its taxes, recipe inputs, research, sales, purchases, courier fees and player trades; every resource's held and escrowed stock changes by exactly what recipes, research, contracts and player trades moved (`stock_reconciles`); and, headless only, every escrowed unit belongs to an open auction and towns read back from a save unchanged). Then **warnings**, which never fail a run: over 25% wasted research, money at its cap over half the run, population flat or growth held back over half the run, a town ending at 5 people or fewer, a resource with over 90% of its auctions unsold or one seller relisting it 20 times in a row unsold, a recipe that never completed, and a headless run under 5,000 ticks a second. Then behaviour sections: end state, population against food ceiling and cap, **what held each town back** (share of the run each recipe spent stalled, by reason; a stalled recipe names the condition that failed, such as `condition:happiness>60`), research marked useful or wasted (each `research_started` row records the AI score, the next two alternatives and whether a limit it raises was binding, judged before the cost is paid; see `ResearchReason`), recipe cycles and stall shares, stock-share gates such as the sawmill's `wood>20%`, money flows, contracts, **market health** (per resource: listed, sold, unsold share, longest unsold run by one seller, listings per hour, share of town snapshots over the excess line against under the minimum, and price start, end and range), upgrade levels, towns at their population floor, market prices, and what a world with no players never does (iron and coal, fares, player couriers).
 
-Workflow: run, read the report, fix one finding in its own PR, run again; a behaviour item becomes a hard check once its expected answer is agreed.
+Workflow: run, read the report and its warnings, fix one finding in its own PR, update the baselines and post `production-baseline-compare.md` (or a `productionSimCompare` table) on the PR; a behaviour item becomes a hard check once its expected answer is agreed.
 
-Code: `ShowcaseProductionLayout`, `ShowcaseProductionWorld` (driven from `ShowcasePlayServer`), `ProductionTimeScale`, `ProductionReport`, `ResearchReason`, `ProductionEventLog` (showcase sourceSet) and `ProductionSimulation` (test sourceSet).
+Code: `ShowcaseProductionLayout`, `ShowcaseProductionWorld` (driven from `ShowcasePlayServer`), `ProductionTimeScale`, `ProductionReport`, `ReportInsights`, `ProductionMetrics`, `ResearchReason`, `ProductionEventLog` (showcase sourceSet) and `ProductionSimulation`, `ProductionSimSuite`, `ProductionSimTasks`, `SimPlayers`, `SimReload`, `SimOverrides` (test sourceSet).

@@ -28,6 +28,8 @@ public final class ProductionEvent {
     public static final String RUN_INFO = "run_info";
     /** Run-level row with no town: global market price per resource. */
     public static final String MARKET_SNAPSHOT = "market_snapshot";
+    /** A simulated player sold to or bought from a town; {@code delta} is the town's change per resource. */
+    public static final String PLAYER_TRADE = "player_trade";
 
     private final long gameTick;
     private final String townName;
