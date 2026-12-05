@@ -19,8 +19,12 @@ public interface ProductionTelemetry {
     ProductionTelemetry NO_OP = new ProductionTelemetry() {
     };
 
+    /**
+     * {@code COURIER_FEE_PAID} is reported for the winning town when its escrowed courier fee is
+     * spent (snail mail postage or a player courier's reward); quantity is the fee.
+     */
     enum ContractStage {
-        LISTED, BID, WON, COURIER_DISPATCHED, DELIVERED, EXPIRED, CANCELLED
+        LISTED, BID, WON, COURIER_DISPATCHED, DELIVERED, EXPIRED, CANCELLED, COURIER_FEE_PAID
     }
 
     default void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -65,7 +69,11 @@ public interface ProductionTelemetry {
     default void upgradeLevel(Town town, String nodeId, int level) {
     }
 
-    /** @param town may be {@code null}; {@code townName} and {@code townId} then identify it */
+    /**
+     * @param town may be {@code null}; {@code townName} and {@code townId} then identify it
+     * @param pricePerUnit the seller's asking price for {@code LISTED}, the bid for {@code BID}, and the
+     *                     winning bid from {@code WON} on
+     */
     default void contract(Town town, String townName, String townId, ContractStage stage, String contractId,
             String resource, long quantity, double pricePerUnit, String counterpartId, String counterpartName) {
     }

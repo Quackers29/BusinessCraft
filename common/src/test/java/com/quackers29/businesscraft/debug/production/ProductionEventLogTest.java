@@ -153,6 +153,70 @@ class ProductionEventLogTest {
         }
     }
 
+    /** Work unit changes fold into one row per town per in-game hour, with the hour's first from and last to. */
+    @Test
+    void workUnitChangesFoldIntoOneRowPerHour() throws Exception {
+        Path dir = Files.createTempDirectory("bc-log-wu");
+        ProductionEventLog log = ProductionEventLog.open(dir);
+        for (int i = 0; i < 5; i++) {
+            long tick = 100L + i * 100L;
+            int from = i;
+            ProductionEventBus.post(() -> new ProductionEvent(tick, "Oakvale", "town-1",
+                    ProductionEvent.WORK_UNITS_CHANGED, "wu", (double) from + 1,
+                    "from=" + from + ";to=" + (from + 1), "wu=" + (from + 1)));
+        }
+        ProductionEventBus.post(() -> new ProductionEvent(1500L, "Oakvale", "town-1",
+                ProductionEvent.WORK_UNITS_CHANGED, "wu", 9.0, "from=5;to=9", "wu=9"));
+        Path events = log.eventsPath();
+        ProductionEventLog.close();
+
+        List<List<String>> wu = rows(events).stream()
+                .filter(row -> ProductionEvent.WORK_UNITS_CHANGED.equals(row.get(4))).toList();
+        assertEquals(2, wu.size());
+        assertEquals("changes=5;from=0;to=5", wu.get(0).get(7));
+        assertEquals("500", wu.get(0).get(1));
+        assertEquals("changes=1;from=5;to=9", wu.get(1).get(7));
+        assertEquals(4, log.mergedWorkUnitChanges());
+    }
+
+    /** An output_full stall that clears within one cycle is noise; a long one, or another reason, is kept. */
+    @Test
+    void shortOutputFullStallsAreDropped() throws Exception {
+        Map<String, ProductionRecipe> recipes = recipes();
+        // One minute: 1200 ticks at pace 1.
+        ProductionRecipe recipe = new ProductionRecipe("test_full", "Full", 1f, List.of(), List.of(), List.of());
+        recipes.put(recipe.getId(), recipe);
+        double pace = ProductionConfig.get().speedMultiplier;
+        ProductionConfig.get().speedMultiplier = 1.0;
+        try {
+            Path dir = Files.createTempDirectory("bc-log-stall");
+            ProductionEventLog log = ProductionEventLog.open(dir);
+            post(100, ProductionEvent.RECIPE_STALLED, "reason=output_full:wu");
+            post(120, ProductionEvent.RECIPE_RESUMED, "reason=");
+            post(200, ProductionEvent.RECIPE_STALLED, "reason=output_full:wu");
+            post(5000, ProductionEvent.RECIPE_RESUMED, "reason=");
+            post(6000, ProductionEvent.RECIPE_STALLED, "reason=conditions");
+            post(6010, ProductionEvent.RECIPE_RESUMED, "reason=");
+            Path events = log.eventsPath();
+            Path summary = log.summaryCsvPath();
+            ProductionEventLog.close();
+
+            List<String> ticks = rows(events).stream().map(row -> row.get(1) + ":" + row.get(4)).toList();
+            assertEquals(List.of("200:" + ProductionEvent.RECIPE_STALLED, "5000:" + ProductionEvent.RECIPE_RESUMED,
+                    "6000:" + ProductionEvent.RECIPE_STALLED, "6010:" + ProductionEvent.RECIPE_RESUMED), ticks);
+            assertEquals(1, log.droppedShortStalls());
+            assertEquals("1", total(rows(summary), "stall", "output_full:wu"));
+        } finally {
+            ProductionConfig.get().speedMultiplier = pace;
+            recipes.remove("test_full");
+        }
+    }
+
+    private static void post(long tick, String type, String details) {
+        ProductionEventBus.post(() -> new ProductionEvent(tick, "Oakvale", "town-1", type, "test_full", null,
+                details, ""));
+    }
+
     private static ProductionEvent event(String type, String subject, String details) {
         return new ProductionEvent(1L, "Oakvale", "town-1", type, subject, 1.0, details, "");
     }

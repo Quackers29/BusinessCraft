@@ -68,7 +68,8 @@ public final class ShowcasePlayServer {
     private static final Logger LOGGER = LoggerFactory.getLogger("BusinessCraft/Play");
     private static final boolean PRODUCTION = ShowcaseProductionLayout.MODE.equals(System.getProperty(MultiplayerSmokeServer.PROPERTY));
     private static final boolean ENABLED = PRODUCTION || ShowcasePlayLayout.MODE.equals(System.getProperty(MultiplayerSmokeServer.PROPERTY));
-    private static final int PRODUCTION_REPORT_TICKS = 1200;
+    /** One in-game hour, the production report's time series step. */
+    private static final int PRODUCTION_REPORT_TICKS = 1000;
     private static final int READY_DELAY_TICKS = 100;
     private static final String SEEN_TAG = "bc_play_seen";
     /** Blocks per tick. Vanilla's own limit on plain rail is 0.4. */
@@ -151,9 +152,8 @@ public final class ShowcasePlayServer {
         if (PRODUCTION) {
             productionWorld = new ShowcaseProductionWorld();
             detail = productionWorld.build(level, surface);
-            ShowcaseProductionLayout.TownSpec first = ShowcaseProductionLayout.TOWNS.get(0);
-            viewX = first.dx() + ShowcaseProductionLayout.VIEW_DX + 0.5;
-            viewZ = first.dz() + ShowcaseProductionLayout.VIEW_DZ + 0.5;
+            viewX = ShowcaseProductionLayout.VIEW_DX + 0.5;
+            viewZ = ShowcaseProductionLayout.VIEW_DZ + 0.5;
         } else {
             detail = buildTour(level);
         }

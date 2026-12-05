@@ -179,6 +179,32 @@ public class BiomeRegistry {
         return new ArrayList<>(kits);
     }
 
+    /**
+     * The first plain biome id the kit is listed for, or {@code null} for a global ({@code *}) or
+     * tag-only kit.
+     */
+    public static String homeBiome(BiomeKit kit) {
+        if (kit == null || kit.biomeIds == null) {
+            return null;
+        }
+        for (String id : kit.biomeIds) {
+            if (id != null && !id.isBlank() && !id.equals("*") && !id.startsWith("#")) {
+                return id;
+            }
+        }
+        return null;
+    }
+
+    /** The loaded kit with this variant name, or {@code null}. Never rolls. */
+    public static BiomeKit findByName(String variantName) {
+        for (BiomeKit kit : getAllKits()) {
+            if (kit.variantName != null && kit.variantName.equals(variantName)) {
+                return kit;
+            }
+        }
+        return null;
+    }
+
     /** Every loaded kit once: biome-specific kits first, then tag kits, then the global ones. */
     public static List<BiomeKit> getAllKits() {
         Set<BiomeKit> seen = new LinkedHashSet<>();

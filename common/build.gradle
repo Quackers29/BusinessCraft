@@ -48,18 +48,28 @@ test {
 
 tasks.register('productionSim', Test) {
     group = 'verification'
-    description = 'Headless production simulation. -Dbusinesscraft.productionSim.ticks and .dir override the length and output.'
+    description = 'Headless production run of the nine showcase towns, with report. ' +
+            '-Dbusinesscraft.productionSim.hours, .timeScale, .seed, .spacing and .dir override the defaults.'
     useJUnitPlatform()
     filter {
-        includeTestsMatching 'com.quackers29.businesscraft.debug.production.ProductionSimulationTest'
+        includeTestsMatching 'com.quackers29.businesscraft.debug.production.ProductionSimulationTest.naturalRunPassesTheHardChecks'
     }
-    systemProperty 'businesscraft.productionSim.ticks',
-            System.getProperty('businesscraft.productionSim.ticks', '6000')
+    // Real hours of play at default settings; 300 is where the long live run showed its plateaus.
+    systemProperty 'businesscraft.productionSim.hours',
+            System.getProperty('businesscraft.productionSim.hours', '300')
+    systemProperty 'businesscraft.productionSim.timeScale',
+            System.getProperty('businesscraft.productionSim.timeScale', '20')
+    systemProperty 'businesscraft.productionSim.spacing',
+            System.getProperty('businesscraft.productionSim.spacing', '26')
     systemProperty 'businesscraft.productionSim.dir',
             System.getProperty('businesscraft.productionSim.dir',
                     layout.buildDirectory.dir('production-sim').get().asFile.absolutePath)
     systemProperty 'businesscraft.productionSim.seed',
             System.getProperty('businesscraft.productionSim.seed', '29')
+    // Every run is fresh: the inputs are system properties Gradle does not track.
+    outputs.upToDateWhen { false }
+    // A long run at time scale 1 writes a few hundred MB of events; the report reads them all.
+    maxHeapSize = '2g'
     testLogging {
         events "passed", "skipped", "failed"
         showStandardStreams = true

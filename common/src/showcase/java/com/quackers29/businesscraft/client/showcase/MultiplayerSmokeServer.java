@@ -156,12 +156,18 @@ public final class MultiplayerSmokeServer {
     }
 
     static UUID placeTown(ServerLevel level, BlockPos placeAt, String name) {
+        return placeTown(level, placeAt, name, null);
+    }
+
+    /** Places a Town Centre and registers it with {@code kit}, or a rolled kit when it is {@code null}. */
+    static UUID placeTown(ServerLevel level, BlockPos placeAt, String name,
+            com.quackers29.businesscraft.world.BiomeRegistry.BiomeKit kit) {
         ShowcaseWorldBuild.preparePad(level, placeAt);
         level.setBlock(placeAt, CommonModBlocks.TOWN_INTERFACE_BLOCK.get().defaultBlockState(), 3);
         if (!(level.getBlockEntity(placeAt) instanceof TownInterfaceEntity townEntity)) {
             throw new IllegalStateException("no town block entity at " + placeAt);
         }
-        UUID id = TownManager.get(level).registerTown(placeAt, name);
+        UUID id = TownManager.get(level).registerTown(placeAt, name, kit);
         if (id == null) {
             String error = TownManager.get(level).getTownPlacementError(placeAt);
             throw new IllegalStateException("town " + name + " refused at " + placeAt + ": " + error);

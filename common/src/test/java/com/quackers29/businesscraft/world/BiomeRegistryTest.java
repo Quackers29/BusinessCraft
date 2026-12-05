@@ -57,6 +57,18 @@ class BiomeRegistryTest {
         assertNull(BiomeRegistry.get("minecraft:desert"));
     }
 
+    /** A chosen kit is found by name alone and keeps the first plain biome it is listed for. */
+    @Test
+    void kitsAreFoundByNameWithTheirHomeBiome() throws Exception {
+        load("#minecraft:is_forest;minecraft:desert,o,Oasis,d,10,,\n*,s,Standard,d,10,,\n"
+                + "#minecraft:is_forest,l,Lumber,d,10,,\n");
+
+        assertEquals("minecraft:desert", BiomeRegistry.homeBiome(BiomeRegistry.findByName("Oasis")));
+        assertNull(BiomeRegistry.homeBiome(BiomeRegistry.findByName("Standard")));
+        assertNull(BiomeRegistry.homeBiome(BiomeRegistry.findByName("Lumber")));
+        assertNull(BiomeRegistry.findByName("Missing"));
+    }
+
     @Test
     void tagKitsAreFoundByNameForTheirBiomes() throws Exception {
         load("minecraft:plains,a,Camp,d,10,,pop:3\n#minecraft:is_forest,b,Camp,d,10,,pop:8\n");

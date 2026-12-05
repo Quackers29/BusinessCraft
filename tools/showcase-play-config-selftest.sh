@@ -41,8 +41,11 @@ expect production enabled true
 expect research enabled true
 expect trading enabled true
 expect general defaultBorderRadius 10
-expect production speedMultiplier 20.0
-expect research speedMultiplier 20.0
+# The time scale is applied in Java when the world is built; the file keeps the bundled timings.
+expect production speedMultiplier 1.0
+expect research speedMultiplier 1.0
+expect production dailyTickInterval 24000
+expect contracts auctionDurationMinutes 1.0
 
 [[ "$FAILED" -eq 0 ]] || exit 1
 echo "showcase-play production config self-test passed"

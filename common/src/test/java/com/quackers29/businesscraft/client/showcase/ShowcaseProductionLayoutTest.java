@@ -1,129 +1,117 @@
 package com.quackers29.businesscraft.client.showcase;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.BufferedReader;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ShowcaseProductionLayoutTest {
-    @Test
-    void townsAreAShortWalkApartAndDoNotOverlap() {
-        assertEquals(20, ShowcaseProductionLayout.minDistance());
-        assertTrue(ShowcaseProductionLayout.minDistance() >= ShowcaseProductionLayout.MIN_TOWN_DISTANCE);
-        int radius = ShowcaseProductionLayout.BORDER_RADIUS;
-        assertEquals(10, radius);
-        assertTrue(ShowcaseProductionLayout.minDistance() >= radius * 2,
-                "two showcase borders would overlap");
-        var farm = ShowcaseProductionLayout.TOWNS.get(ShowcaseProductionLayout.FARM);
-        var high = ShowcaseProductionLayout.TOWNS.get(ShowcaseProductionLayout.MIDGAME);
-        var hungry = ShowcaseProductionLayout.TOWNS.get(ShowcaseProductionLayout.STARVING);
-        assertEquals(20, farm.dx());
-        assertEquals(0, farm.dz());
-        assertEquals(0, high.dx());
-        assertEquals(-20, high.dz());
-        assertEquals(20, hungry.dx());
-        assertEquals(-20, hungry.dz());
-    }
 
     @Test
-    void signsStayInsideTheirOwnBorder() {
-        int radius = ShowcaseProductionLayout.BORDER_RADIUS;
-        int signDx = ShowcaseProductionLayout.SIGN_DX;
-        int signDz = ShowcaseProductionLayout.SIGN_DZ;
-        assertTrue(signDx * signDx + signDz * signDz <= radius * radius, "sign is outside its town");
-        for (var town : ShowcaseProductionLayout.TOWNS) {
-            int sx = town.dx() + signDx;
-            int sz = town.dz() + signDz;
-            for (var other : ShowcaseProductionLayout.TOWNS) {
-                if (other == town) {
-                    continue;
-                }
-                int dx = sx - other.dx();
-                int dz = sz - other.dz();
-                assertTrue(dx * dx + dz * dz > radius * radius,
-                        town.name() + " sign sits inside " + other.name());
-            }
-        }
-    }
-
-    @Test
-    void fourUniquelyNamedTownsInTheFourStates() {
+    void nineUniquelyNamedTownsOnAThreeByThreeGrid() {
+        assertEquals(9, ShowcaseProductionLayout.TOWNS.size());
         Set<String> names = new HashSet<>();
-        ShowcaseProductionLayout.TOWNS.forEach(town -> assertTrue(names.add(town.name()), town.name()));
-        assertEquals(4, ShowcaseProductionLayout.TOWNS.size());
-        var starter = ShowcaseProductionLayout.TOWNS.get(ShowcaseProductionLayout.STARTER);
-        assertTrue(starter.unlocks().isEmpty() && starter.stock().isEmpty(), "starter keeps its biome kit");
-        var starving = ShowcaseProductionLayout.TOWNS.get(ShowcaseProductionLayout.STARVING);
-        assertTrue(starving.stock().stream().filter(s -> s.resource().equals("food"))
-                .allMatch(s -> s.percentOfCap() < 20), "starving town is short of food");
-        assertTrue(ShowcaseProductionLayout.TOWNS.get(ShowcaseProductionLayout.MIDGAME).unlocks().size()
-                > ShowcaseProductionLayout.TOWNS.get(ShowcaseProductionLayout.FARM).unlocks().size());
-    }
-
-    @Test
-    void stockIsAPercentageOfTheCap() {
-        for (var town : ShowcaseProductionLayout.TOWNS) {
-            town.stock().forEach(s -> assertTrue(s.percentOfCap() >= 0 && s.percentOfCap() <= 100, town.name()));
-            assertTrue(town.workUnitPercent() <= 100, town.name());
-            town.unlocks().forEach(u -> assertTrue(u.level() >= 1, town.name()));
+        Set<String> cells = new HashSet<>();
+        for (ShowcaseProductionLayout.TownSpec town : ShowcaseProductionLayout.TOWNS) {
+            assertTrue(names.add(town.name()), "duplicate name " + town.name());
+            assertTrue(cells.add(town.column() + "," + town.row()), "two towns on one cell");
+            assertTrue(town.column() >= 0 && town.column() < 3 && town.row() >= 0 && town.row() < 3, town.name());
         }
     }
 
+    /** Placement needs the two border radii between centres; the gap leaves room to grow before blocking. */
     @Test
-    void seedNodesExistInBundledUpgrades() throws Exception {
-        Set<String> ids = bundledUpgradeIds();
-        assertTrue(ids.contains("farming_advanced"), "bundled upgrades.csv should name farming_advanced");
-        for (var town : ShowcaseProductionLayout.TOWNS) {
-            for (var unlock : town.unlocks()) {
-                assertTrue(ids.contains(unlock.node()),
-                        town.name() + " seeds unknown upgrade node " + unlock.node());
+    void townsCanBePlacedAndStillHaveRoomToGrow() {
+        int min = ShowcaseProductionLayout.minDistance(ShowcaseProductionLayout.SPACING);
+        assertEquals(ShowcaseProductionLayout.SPACING, min);
+        assertTrue(min >= 2 * ShowcaseProductionLayout.BORDER_RADIUS, "placement would be refused");
+        assertTrue(min > 2 * ShowcaseProductionLayout.BORDER_RADIUS, "borders could never grow");
+        assertEquals(10 * 26, ShowcaseProductionLayout.minDistance(10 * 26));
+    }
+
+    /** Every active kit in the bundled biomes.csv is used, and every kit named here exists. */
+    @Test
+    void everyBundledKitIsUsedOnce() throws Exception {
+        Set<String> bundled = new LinkedHashSet<>();
+        for (String line : bundledResource("/assets/businesscraft/config/biomes.csv").split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("biome_ids")) {
+                continue;
             }
+            bundled.add(columns(trimmed).get(2));
         }
+        Set<String> used = new LinkedHashSet<>();
+        for (ShowcaseProductionLayout.TownSpec town : ShowcaseProductionLayout.TOWNS) {
+            assertTrue(bundled.contains(town.kit()), town.name() + " uses unknown kit " + town.kit());
+            used.add(town.kit());
+        }
+        assertEquals(bundled, used, "every active bundled kit is used");
     }
 
-    /** First column of the shipped upgrades.csv. This is the file a fresh install copies. */
-    private static Set<String> bundledUpgradeIds() throws Exception {
-        try (InputStream in = ShowcaseProductionLayoutTest.class
-                .getResourceAsStream("/assets/businesscraft/config/upgrades.csv")) {
-            assertNotNull(in, "bundled upgrades.csv is missing from the test classpath");
-            Set<String> ids = new HashSet<>();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-                reader.readLine();
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    String trimmed = line.trim();
-                    if (trimmed.isEmpty() || trimmed.startsWith("#")) {
-                        continue;
-                    }
-                    String id = trimmed.split(",", 2)[0].trim();
-                    if (!id.isEmpty()) {
-                        ids.add(id);
-                    }
-                }
-            }
-            return ids;
-        }
-    }
-
-    /** What the production showcase script overrides starts from these shipped defaults. */
     @Test
-    void bundledConfigShipsBetaSubsystemsAndTheShowcaseBorder() throws Exception {
+    void signsFitAndStayInsideTheirOwnBorder() {
+        for (ShowcaseProductionLayout.TownSpec town : ShowcaseProductionLayout.TOWNS) {
+            List<String> sign = town.sign();
+            assertTrue(sign.size() <= 4, town.name());
+            sign.forEach(line -> assertTrue(line.length() <= ShowcaseProductionLayout.SIGN_LINE_MAX, line));
+            assertEquals(town.name().toUpperCase(java.util.Locale.ROOT), sign.get(0));
+        }
+        double offset = Math.sqrt((double) ShowcaseProductionLayout.SIGN_DX * ShowcaseProductionLayout.SIGN_DX
+                + (double) ShowcaseProductionLayout.SIGN_DZ * ShowcaseProductionLayout.SIGN_DZ);
+        assertTrue(offset < ShowcaseProductionLayout.BORDER_RADIUS);
+    }
+
+    @Test
+    void wrapKeepsWordsWhole() {
+        assertEquals(List.of("Rare Exotic", "Haven"), ShowcaseProductionLayout.wrap("Rare Exotic Haven", 15, 2));
+        assertEquals(List.of("Farming Village"), ShowcaseProductionLayout.wrap("Farming Village", 15, 2));
+    }
+
+    /** The layout plans around the bundled border, and the production world needs these switched on. */
+    @Test
+    void bundledConfigMatchesTheLayout() throws Exception {
         String bundled = bundledResource("/assets/businesscraft/config/businesscraft.toml");
         assertEquals("true", sectionValue(bundled, "production", "enabled"));
         assertEquals("true", sectionValue(bundled, "research", "enabled"));
         assertEquals("true", sectionValue(bundled, "contracts", "enabled"));
-        assertEquals("true", sectionValue(bundled, "trading", "enabled"));
         assertEquals(Integer.toString(ShowcaseProductionLayout.BORDER_RADIUS),
                 sectionValue(bundled, "general", "defaultBorderRadius"));
+    }
+
+    /** The time scale is applied in Java; the script must not also raise the pace dials. */
+    @Test
+    void productionRunScriptLeavesThePaceToTheTimeScale() throws Exception {
+        String script = Files.readString(Path.of("..", "tools", "showcase-play.sh"));
+        assertFalse(script.contains("speedMultiplier[ \\t]*="), "tools/showcase-play.sh still rewrites speedMultiplier");
+    }
+
+    private static List<String> columns(String line) {
+        List<String> out = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        boolean quoted = false;
+        for (char c : line.toCharArray()) {
+            if (c == '"') {
+                quoted = !quoted;
+            } else if (c == ',' && !quoted) {
+                out.add(cell.toString());
+                cell.setLength(0);
+            } else {
+                cell.append(c);
+            }
+        }
+        out.add(cell.toString());
+        return out;
     }
 
     private static String bundledResource(String path) throws Exception {
@@ -140,8 +128,7 @@ class ShowcaseProductionLayoutTest {
             if (trimmed.startsWith("[") && trimmed.endsWith("]") && !trimmed.startsWith("[[")) {
                 current = trimmed.substring(1, trimmed.length() - 1);
             }
-            if (current.equals(section) && trimmed.startsWith(key + " ") || current.equals(section)
-                    && trimmed.startsWith(key + "=")) {
+            if (current.equals(section) && (trimmed.startsWith(key + " ") || trimmed.startsWith(key + "="))) {
                 int eq = trimmed.indexOf('=');
                 if (eq > 0) {
                     return trimmed.substring(eq + 1).trim();
@@ -149,28 +136,5 @@ class ShowcaseProductionLayoutTest {
             }
         }
         return "";
-    }
-
-    @Test
-    void productionRunScriptUsesTheShowcasePace() throws Exception {
-        Path script = Path.of("..", "tools", "showcase-play.sh");
-        assertTrue(Files.readString(script).contains("sub(/=.*/, \"= " + ShowcaseProductionLayout.PACE + ".0\")"),
-                "tools/showcase-play.sh must write ShowcaseProductionLayout.PACE");
-    }
-
-    @Test
-    void starvingTownIsBelowTheSawmillWoodThreshold() throws Exception {
-        var starving = ShowcaseProductionLayout.TOWNS.get(ShowcaseProductionLayout.STARVING);
-        assertTrue(bundledResource("/assets/businesscraft/config/productions.csv").contains("wood>20%"));
-        assertTrue(starving.stock().stream().filter(s -> s.resource().equals("wood"))
-                .allMatch(s -> s.percentOfCap() < 20), "its sign says it has no sawmill");
-    }
-
-    @Test
-    void signsFitTheSign() {
-        for (var town : ShowcaseProductionLayout.TOWNS) {
-            assertTrue(town.sign().size() <= 4, town.name());
-            town.sign().forEach(line -> assertTrue(line.length() <= ShowcaseProductionLayout.SIGN_LINE_MAX, line));
-        }
     }
 }
