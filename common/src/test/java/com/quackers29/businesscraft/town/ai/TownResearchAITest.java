@@ -108,10 +108,13 @@ class TownResearchAITest {
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         assertEquals(0.0, score("cap"), 1e-6);
 
-        town.addResource("food", 500); // 50% full
-        assertEquals(25.0, score("cap"), 1e-3);
+        town.addResource("food", 500); // 50% full: room to spare, nothing to raise
+        assertEquals(0.0, score("cap"), 1e-6);
 
-        town.addResource("food", 500); // 100% full
+        town.addResource("food", 400); // 90% full: binding, 100 * 0.9^2
+        assertEquals(81.0, score("cap"), 1e-3);
+
+        town.addResource("food", 100); // 100% full
         assertEquals(100.0, score("cap"), 1e-3);
     }
 
@@ -120,7 +123,9 @@ class TownResearchAITest {
         load("", "pc,c,PC,,,d,1,,stat:pop_cap:10\n");
         town.getUpgrades().addFlatModifier("pop_cap", 100f);
         town.setPopulation(50);
-        assertEquals(25.0, score("pc"), 1e-3);
+        assertEquals(0.0, score("pc"), 1e-6, "half full: the cap is not holding growth back");
+        town.setPopulation(80);
+        assertEquals(64.0, score("pc"), 1e-3);
         town.setPopulation(100);
         assertEquals(100.0, score("pc"), 1e-3);
     }
@@ -130,7 +135,9 @@ class TownResearchAITest {
         load("", "tc,c,TC,,,d,1,,stat:tourist_cap:2\n");
         town.getUpgrades().addFlatModifier("tourist_cap", 4f);
         town.addPendingTouristSpawns(2);
-        assertEquals(25.0, score("tc"), 1e-3);
+        assertEquals(0.0, score("tc"), 1e-6, "room for two more");
+        town.addPendingTouristSpawns(2);
+        assertEquals(100.0, score("tc"), 1e-3);
     }
 
     @Test
@@ -140,7 +147,9 @@ class TownResearchAITest {
         town.addResource("food", 1000); // food full, wood empty
         assertEquals(0.0, score("wc"), 1e-6);
         town.addResource("wood", 500);
-        assertEquals(25.0, score("wc"), 1e-3);
+        assertEquals(0.0, score("wc"), 1e-6);
+        town.addResource("wood", 450);
+        assertEquals(90.25, score("wc"), 1e-3);
     }
 
     // --- production speed scores ---
@@ -159,7 +168,7 @@ class TownResearchAITest {
     @Test
     void recipeSpeedScore_fallsAsProductionCatchesConsumption() throws Exception {
         load("farm,Farm,1,,,food:10\neat,Eat,1,food:10,,\n",
-                "farm_up,c,Farm up,,,d,1,,unlock:farm\n");
+                "farm_up,c,Farm up,,,d,1,,speed:farm:0.5\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.getUpgrades().addFlatModifier("eat", 1f);
         town.addResource("food", 100);
@@ -256,7 +265,8 @@ class TownResearchAITest {
 
     @Test
     void selectBest_waitsForTheBestNodeUntilPatienceRunsOut() throws Exception {
-        load("", "low,c,Low,,,d,1,,stat:pop_cap:1\nhigh,c,High,,,d,1,wood:1000,stat:storage_cap_all:1\n");
+        // low unlocks a recipe making something nobody makes yet (50 points); high relieves full storage
+        load("mk,Mk,1,,,wood:1\n", "low,c,Low,,,d,1,,unlock:mk\nhigh,c,High,,,d,1,wood:1000,stat:storage_cap_all:1\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.addResource("food", 1000);
         town.setPopulation(0);
@@ -267,8 +277,21 @@ class TownResearchAITest {
         assertNull(TownResearchAI.selectBestResearch(town, scores, 0));
         assertNull(TownResearchAI.selectBestResearch(town, scores, 100));
 
-        // after a full day the threshold has decayed to 0 and the affordable node is taken
+        // after a full day the threshold has decayed to the minimum and the affordable node is taken
         assertEquals("low", TownResearchAI.selectBestResearch(town, scores, ProductionConfig.get().dailyTickInterval));
+    }
+
+    /** However long a town waits, it never buys an upgrade scoring under the minimum. */
+    @Test
+    void selectBest_neverTakesAnUpgradeBelowTheMinimumScore() throws Exception {
+        load("", "idle,c,Idle,,,d,1,,stat:pop_cap:1\n");
+        town.getUpgrades().addFlatModifier("pop_cap", 100f);
+        town.setPopulation(10);
+        Map<String, Float> scores = TownResearchAI.calculatePriorities(town);
+        assertTrue(scores.get("idle") < TownResearchAI.MIN_SCORE);
+
+        assertNull(TownResearchAI.selectBestResearch(town, scores, 100L * ProductionConfig.get().dailyTickInterval));
+        assertNull(TownResearchAI.getBestUpgradeTarget(town), "nothing to want either");
     }
 
     @Test
@@ -283,7 +306,7 @@ class TownResearchAITest {
 
     @Test
     void selectBest_patienceDependsOnDailyTickInterval() throws Exception {
-        load("", "low,c,Low,,,d,1,,stat:pop_cap:1\nhigh,c,High,,,d,1,wood:1000,stat:storage_cap_all:1\n");
+        load("mk,Mk,1,,,wood:1\n", "low,c,Low,,,d,1,,unlock:mk\nhigh,c,High,,,d,1,wood:1000,stat:storage_cap_all:1\n");
         town.getUpgrades().addFlatModifier("storage_cap_all", 1000f);
         town.addResource("food", 1000);
         Map<String, Float> scores = TownResearchAI.calculatePriorities(town);

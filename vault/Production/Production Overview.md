@@ -52,10 +52,11 @@ Town AI scores every available upgrade through a small pipeline in `town/ai/prio
 
 | Adjustment (`ResearchAdjustment`) | Effect |
 |---|---|
+| `BindingLimitsOnly` | 0 when no effect of the upgrade lifts a limit holding the town back (`LimitCheck`): `pop_cap` binds from 80% full; storage when a stored resource is at 90% of its cap; `wu_cap` only when a recipe waits for more work units than the full cap holds, and faster work units only while a recipe waits for them; `border` while it can grow without reaching a neighbour; `tourist_cap` when full; a recipe unlock only when it is not running yet; a recipe speed-up while one of its outputs has room. The production report marks purchases wasted by the same rules |
 | `NeedsBeforeGrowth` | upgrades that only grow open-ended stats score half while an input is short or a stored resource is at 90% of cap **and** an available upgrade could help. With the bundled data this puts food and storage ahead of borders |
 | `CommonResourceWeight` | +3 for raising production or storage of the resource named by the most recipe inputs and upgrade costs (one per row; wood in the bundled files). Only settles close calls; nothing for an upgrade scoring 0 |
 
-- **Waiting** — Only affordable upgrades are started. A town saves up for a higher score, and its threshold falls to 0 over `production.dailyTickInterval` idle ticks, so no adjustment or unaffordable favourite can stall it.
+- **Waiting** — Only affordable upgrades are started. A town saves up for a higher score, and its threshold falls over `production.dailyTickInterval` idle ticks to a floor of 5 points (`TownResearchAI.MIN_SCORE`). An upgrade under the floor is never bought, so a town with nothing worth researching keeps its stock. Ties between close scores break on a ±5% random spread.
 - **Adding a rule** — Implement `ResearchRule` or `ResearchAdjustment` and list it in `ResearchPipeline.standard()`.
 
 ## How it connects

@@ -147,14 +147,14 @@ class ResearchPriorityRulesTest {
         // alpha is the most used resource; the two stores are otherwise equal in kind
         load("", "common,c,Common,,,d,1,alpha:1,stat:storage_cap_alpha:100\n"
                 + "other,c,Other,,,d,1,alpha:1,stat:storage_cap_beta:100\n");
-        town.addResource("alpha", 500);
-        town.addResource("beta", 500);
+        town.addResource("alpha", 900);
+        town.addResource("beta", 900);
         assertEquals(CommonResourceWeight.BONUS, score("common") - score("other"), 1e-3);
 
-        town.addResource("beta", 10); // other: 26.0 against common: 25 + bonus
+        town.addResource("beta", 10); // other: 82.81 against common: 81 + bonus
         assertTrue(score("common") > score("other"), "close call tipped");
 
-        town.addResource("beta", 90); // other: 36 against common: 28
+        town.addResource("beta", 90); // other: 100 against common: 84
         assertTrue(score("other") > score("common"), "a clear need still wins");
     }
 
@@ -165,13 +165,13 @@ class ResearchPriorityRulesTest {
     }
 
     @Test
-    void anyCappedStat_isScoredByItsFullness() throws Exception {
+    void anyCappedStat_scoresOnlyWhileItBinds() throws Exception {
         load("", "wider,c,Wider,,,d,1,,stat:gizmo_cap:5\n");
         assertEquals(0.0, score("wider"), 1e-6, "no cap yet");
         town.getUpgrades().addFlatModifier("wu_cap", 100f);
         load("", "wider,c,Wider,,,d,1,,stat:wu_cap:5\n");
-        town.setWorkUnits(50);
-        assertEquals(25.0, score("wider"), 1e-3);
+        town.setWorkUnits(100);
+        assertEquals(0.0, score("wider"), 1e-6, "full work units nobody is waiting for: no reason to raise the cap");
     }
 
     @Test
