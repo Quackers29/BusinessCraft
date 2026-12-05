@@ -9,8 +9,6 @@ import com.quackers29.businesscraft.network.packets.ResourceViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.TownInterfaceViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.TradingViewModelSyncPacket;
 import com.quackers29.businesscraft.network.packets.UpgradeViewModelSyncPacket;
-import com.quackers29.businesscraft.network.packets.debug.RequestTownDataPacket;
-import com.quackers29.businesscraft.network.packets.debug.TownDataResponsePacket;
 import com.quackers29.businesscraft.network.packets.platform.ClearPlatformLearnedRoutesPacket;
 import com.quackers29.businesscraft.network.packets.platform.RefreshPlatformsPacket;
 import com.quackers29.businesscraft.network.packets.platform.ResetPlatformPathPacket;
@@ -28,7 +26,6 @@ import com.quackers29.businesscraft.network.packets.storage.PaymentBoardResponse
 import com.quackers29.businesscraft.network.packets.storage.TradeResourcePacket;
 import com.quackers29.businesscraft.network.packets.town.SetTownNamePacket;
 import com.quackers29.businesscraft.network.packets.ui.AcceptCourierContractPacket;
-import com.quackers29.businesscraft.network.packets.ui.BidContractPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncRequestPacket;
 import com.quackers29.businesscraft.network.packets.ui.BoundarySyncResponsePacket;
 import com.quackers29.businesscraft.network.packets.ui.ContractDetailSyncPacket;
@@ -132,9 +129,6 @@ public final class CommonPackets {
                     BufferStoragePacket::encode, BufferStoragePacket::decode,
                     BufferStoragePacket::handle),
 
-            c2s("request_town_data", RequestTownDataPacket.class,
-                    RequestTownDataPacket::encode, RequestTownDataPacket::decode,
-                    RequestTownDataPacket::handle),
 
             c2s("open_payment_board", OpenPaymentBoardPacket.class,
                     OpenPaymentBoardPacket::encode, OpenPaymentBoardPacket::decode,
@@ -145,9 +139,6 @@ public final class CommonPackets {
             c2s("open_town_interface", OpenTownInterfacePacket.class,
                     OpenTownInterfacePacket::encode, OpenTownInterfacePacket::decode,
                     OpenTownInterfacePacket::handle),
-            c2s("bid_contract", BidContractPacket.class,
-                    BidContractPacket::encode, BidContractPacket::decode,
-                    BidContractPacket::handle),
             c2s("accept_courier_contract", AcceptCourierContractPacket.class,
                     AcceptCourierContractPacket::encode, AcceptCourierContractPacket::decode,
                     AcceptCourierContractPacket::handle),
@@ -193,9 +184,6 @@ public final class CommonPackets {
             s2c("buffer_slot_storage_response", BufferSlotStorageResponsePacket.class,
                     BufferSlotStorageResponsePacket::encode, BufferSlotStorageResponsePacket::decode,
                     BufferSlotStorageResponsePacket::handle),
-            s2c("town_data_response", TownDataResponsePacket.class,
-                    TownDataResponsePacket::encode, TownDataResponsePacket::decode,
-                    TownDataResponsePacket::handle),
 
             s2c("resource_view_model_sync", ResourceViewModelSyncPacket.class,
                     ResourceViewModelSyncPacket::encode, ResourceViewModelSyncPacket::decode,

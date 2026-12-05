@@ -59,7 +59,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - Still to retire (master plan MA.15): the frozen retained widgets used by the town tabs (`BCTabPanel`, `BCPanel`, `StandardTabContent`, `BCFlowLayout`/`BCLayout`), `BCPopupScreen` and `BCModalGridScreen` (`BCLabel`, `BCButton`); unreachable branches inside them (`BCPanel` scrolling and clipping, `BCButton` icons) and the unused `ITEM_WITH_QUANTITY` grid cell type
 - Trade screen: `BCModalInventoryScreen` with `TradeSellPanel`, `TradeBuyPanel` and `TradeOffers` (previews; unit tested), drawn from the per-player `TradingViewModel`, plus a header **Market** button opening `MarketGraphScreen` (backed by pure `MarketGraphMath`). `TradeResourcePacket` (sell) and `BuyResourcePacket` share the server checks in `TradeDesk`; prices come from `GlobalMarket` (global index with player offsets and hourly history, advanced from the overworld tick) and `TownMarket`/`MarketQuote` (town price; shared with the client preview), with `TradeSpread` and `TradePricing`; per-town hourly mid-price history lives in `MarketPriceHistory` (`PriceHistoryBuffer`, `MarketHistorySampler`, `MarketHistoryService`, persisted via `MarketCodec` `"townHistory"`) and streams on demand to active viewers via `MarketGraphRequestPacket`/`MarketGraphCatalogPacket`/`MarketGraphSeriesPacket` (`MarketGraphSessionManager`, `ClientMarketGraphCache`); daily emerald budgets are `TradeBudget` and `TradeBudgetLedger` in `TradeBudgetSavedData` (overworld)
 - Town map: `TownMapModal` wires `TownMapState` (layout, camera, selection, projection, hit tests; unit tested), `TownMapRenderer` and `TownMapInputHandler`
-- Network layer (platform/town/storage/UI packets), debug system (`DebugConfig`), data helpers
+- Network layer (platform/town/storage/UI packets), debug system (`DebugConfig`), data helpers. Client and server must run the same mod version (`NetworkVersion`): Forge uses it as the channel protocol version; Fabric checks it in a login handshake (`FabricVersionHandshake`, `FabricClientVersionHandshake`)
 
 ### Domain model and Minecraft boundary
 - `core/ResourceId` and `core/BlockCoord` are plain Java. `town`, `economy`, `contract` and `production` name items by `ResourceId`; ledger ids (items.csv `item_id`) stay strings
@@ -76,7 +76,7 @@ Most transport in Minecraft feels pointless — Create trains run empty around s
 - Common-first (all logic in `common/`)
 - Component and Provider patterns for clean separation
 - Living documentation (this file is the single source of truth for architecture intent)
-- Observability-first (town debug overlay on F4, `DebugConfig` flags)
+- Observability-first (`DebugConfig` flags, `/bc debug dump`)
 
 ## Roadmap pointers
 - **0.9**: `tasks/ROADMAP_v0.9.md`, checklist `tasks/todo.md`

@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.ui.screens.town;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.economy.TradeBudgetLedger;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -332,12 +333,30 @@ public final class MarketGraphMath {
      */
     public static HoverPoint hoverAt(float mouseX, int plotX, int plotW, long xMin, long xMax,
             ClippedSeries global, ClippedSeries town) {
+        return hoverAt(mouseX, plotX, plotW, xMin, xMax, global, town, List.of());
+    }
+
+    /**
+     * Computes the snapped hover sample at {@code mouseX} across global, current town, and any
+     * additional visible town series. Returns {@code null} when no series has points or {@code plotW <= 0}.
+     */
+    public static HoverPoint hoverAt(float mouseX, int plotX, int plotW, long xMin, long xMax,
+            ClippedSeries global, ClippedSeries town, List<ClippedSeries> extras) {
         if (plotW <= 0) {
             return null;
         }
         boolean hasG = global != null && !global.isEmpty();
         boolean hasT = town != null && !town.isEmpty();
-        if (!hasG && !hasT) {
+        boolean hasExtra = false;
+        if (extras != null) {
+            for (ClippedSeries extra : extras) {
+                if (extra != null && !extra.isEmpty()) {
+                    hasExtra = true;
+                    break;
+                }
+            }
+        }
+        if (!hasG && !hasT && !hasExtra) {
             return null;
         }
         double frac = Math.max(0.0, Math.min(1.0, (mouseX - plotX) / (double) plotW));
@@ -346,21 +365,51 @@ public final class MarketGraphMath {
         int gIdx = hasG ? findNearestIndex(global.ticks(), targetTick) : -1;
         int tIdx = hasT ? findNearestIndex(town.ticks(), targetTick) : -1;
 
-        long snappedTick;
-        if (gIdx >= 0 && tIdx >= 0) {
-            long gDist = Math.abs(global.ticks()[gIdx] - targetTick);
-            long tDist = Math.abs(town.ticks()[tIdx] - targetTick);
-            snappedTick = gDist <= tDist ? global.ticks()[gIdx] : town.ticks()[tIdx];
-        } else if (gIdx >= 0) {
-            snappedTick = global.ticks()[gIdx];
-        } else {
-            snappedTick = town.ticks()[tIdx];
+        long bestDist = Long.MAX_VALUE;
+        long snappedTick = targetTick;
+        if (gIdx >= 0) {
+            long d = Math.abs(global.ticks()[gIdx] - targetTick);
+            if (d < bestDist) {
+                bestDist = d;
+                snappedTick = global.ticks()[gIdx];
+            }
+        }
+        if (tIdx >= 0) {
+            long d = Math.abs(town.ticks()[tIdx] - targetTick);
+            if (d < bestDist) {
+                bestDist = d;
+                snappedTick = town.ticks()[tIdx];
+            }
+        }
+        if (extras != null) {
+            for (ClippedSeries extra : extras) {
+                if (extra == null || extra.isEmpty()) {
+                    continue;
+                }
+                int idx = findNearestIndex(extra.ticks(), targetTick);
+                if (idx >= 0) {
+                    long d = Math.abs(extra.ticks()[idx] - targetTick);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        snappedTick = extra.ticks()[idx];
+                    }
+                }
+            }
         }
 
         int guideX = Math.round(xForTick(snappedTick, xMin, xMax, plotX, plotW));
         float gPrice = gIdx >= 0 ? global.prices()[gIdx] : Float.NaN;
         float tPrice = tIdx >= 0 ? town.prices()[tIdx] : Float.NaN;
         return new HoverPoint(snappedTick, guideX, gIdx, gPrice, tIdx, tPrice);
+    }
+
+    /** Returns the price at the sample nearest to {@code tick}, or {@code Float.NaN} if {@code series} is empty. */
+    public static float priceNearTick(ClippedSeries series, long tick) {
+        if (series == null || series.isEmpty()) {
+            return Float.NaN;
+        }
+        int idx = findNearestIndex(series.ticks(), tick);
+        return idx >= 0 ? series.prices()[idx] : Float.NaN;
     }
 
     /**

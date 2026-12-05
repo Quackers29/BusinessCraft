@@ -161,4 +161,99 @@ class MarketGraphPacketAndSessionTest {
         MarketGraphSessionManager.clearAll();
         assertEquals(0, MarketGraphSessionManager.activeViewerCount());
     }
+
+    @Test
+    void seriesPacketRoundTripsOtherTownsAndRejectsOversizedOtherCount() {
+        UUID townB = UUID.randomUUID();
+        UUID townC = UUID.randomUUID();
+        MarketGraphSeriesPacket packet = new MarketGraphSeriesPacket(
+                POS, "iron", 5000L, false, 1.0f, 1.1f,
+                new long[] { 4000L, 5000L }, new float[] { 0.95f, 1.0f },
+                new long[] { 4000L, 5000L }, new float[] { 1.05f, 1.1f },
+                List.of(
+                        new MarketGraphSeriesPacket.OtherTownSeries(
+                                townB, "Birchton", 0.9f,
+                                new long[] { 4000L, 5000L }, new float[] { 0.88f, 0.9f }),
+                        new MarketGraphSeriesPacket.OtherTownSeries(
+                                townC, "Cedarport", 1.25f,
+                                new long[0], new float[0])));
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            MarketGraphSeriesPacket.encode(packet, buf);
+            MarketGraphSeriesPacket decoded = MarketGraphSeriesPacket.decode(buf);
+            assertEquals(0, buf.readableBytes());
+            assertEquals(2, decoded.getOtherTowns().size());
+            assertEquals(townB, decoded.getOtherTowns().get(0).townId());
+            assertEquals("Birchton", decoded.getOtherTowns().get(0).townName());
+            assertEquals(0.9f, decoded.getOtherTowns().get(0).currentPrice(), 0.0f);
+            assertArrayEquals(new long[] { 4000L, 5000L }, decoded.getOtherTowns().get(0).ticks());
+            assertArrayEquals(new float[] { 0.88f, 0.9f }, decoded.getOtherTowns().get(0).prices(), 0.0f);
+            assertEquals(townC, decoded.getOtherTowns().get(1).townId());
+            assertEquals("Cedarport", decoded.getOtherTowns().get(1).townName());
+            assertEquals(0, decoded.getOtherTowns().get(1).ticks().length);
+        } finally {
+            buf.release();
+        }
+
+        FriendlyByteBuf badBuf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            badBuf.writeBlockPos(POS);
+            badBuf.writeUtf("iron");
+            badBuf.writeLong(1000L);
+            badBuf.writeBoolean(false);
+            badBuf.writeFloat(1.0f);
+            badBuf.writeFloat(1.0f);
+            badBuf.writeVarInt(0); // global
+            badBuf.writeVarInt(0); // town
+            badBuf.writeVarInt(MarketGraphSeriesPacket.MAX_OTHER_TOWNS + 1);
+            assertThrows(IllegalArgumentException.class, () -> MarketGraphSeriesPacket.decode(badBuf));
+        } finally {
+            badBuf.release();
+        }
+    }
+
+    @Test
+    void clientCacheReplacesAndAppendsOtherTownsCleanly() {
+        ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
+        cache.applyCatalog(new MarketGraphCatalogPacket(
+                POS, "Oakville", "Emerald", 2000L,
+                List.of(new MarketGraphCatalogPacket.ItemSummary("wood", "minecraft:oak_log", "Oak Log", 0.25f, 0.28f))));
+
+        UUID townB = UUID.randomUUID();
+        UUID townC = UUID.randomUUID();
+        cache.applySeries(new MarketGraphSeriesPacket(
+                POS, "wood", 2000L, false, 0.25f, 0.28f,
+                new long[] { 1000L, 2000L }, new float[] { 0.24f, 0.25f },
+                new long[] { 1000L, 2000L }, new float[] { 0.26f, 0.28f },
+                List.of(new MarketGraphSeriesPacket.OtherTownSeries(
+                        townB, "Birchton", 0.22f,
+                        new long[] { 1000L, 2000L }, new float[] { 0.20f, 0.22f }))));
+
+        // Append new sample for townB (plus duplicate tick ignored) and newly founded townC
+        cache.applySeries(new MarketGraphSeriesPacket(
+                POS, "wood", 3000L, true, 0.30f, 0.32f,
+                new long[] { 3000L }, new float[] { 0.30f },
+                new long[] { 3000L }, new float[] { 0.32f },
+                List.of(
+                        new MarketGraphSeriesPacket.OtherTownSeries(
+                                townB, "Birchton", 0.24f,
+                                new long[] { 2000L, 3000L }, new float[] { 0.99f, 0.24f }),
+                        new MarketGraphSeriesPacket.OtherTownSeries(
+                                townC, "Cedarport", 0.35f,
+                                new long[] { 3000L }, new float[] { 0.35f }))));
+
+        ClientMarketGraphCache.SeriesData series = cache.getSeries("wood");
+        assertNotNull(series);
+        List<ClientMarketGraphCache.OtherTownSnapshot> others = series.otherTowns();
+        assertEquals(2, others.size());
+        assertEquals(townB, others.get(0).townId());
+        assertArrayEquals(new long[] { 1000L, 2000L, 3000L }, others.get(0).ticks());
+        assertArrayEquals(new float[] { 0.20f, 0.22f, 0.24f }, others.get(0).prices(), 1e-6f);
+        assertEquals(0.24f, others.get(0).currentPrice(), 1e-6f);
+
+        assertEquals(townC, others.get(1).townId());
+        assertEquals("Cedarport", others.get(1).townName());
+        assertArrayEquals(new long[] { 3000L }, others.get(1).ticks());
+        assertArrayEquals(new float[] { 0.35f }, others.get(1).prices(), 1e-6f);
+    }
 }

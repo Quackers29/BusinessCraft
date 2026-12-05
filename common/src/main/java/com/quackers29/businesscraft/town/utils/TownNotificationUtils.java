@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.utils;
 
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.config.GeneralConfig;
 import com.quackers29.businesscraft.entity.TouristDisplayFormat;
 import com.quackers29.businesscraft.entity.TouristEntity;
@@ -131,7 +132,7 @@ public class TownNotificationUtils {
         if (count == 1) {
             if (payment > 0) {
                 message = Component.literal("A tourist from " + originTownName + " has arrived at " + destinationName +
-                        ", paying " + payment + " emeralds!")
+                        ", paying " + Currency.amount(String.valueOf(payment), payment) + "!")
                         .withStyle(ChatFormatting.GREEN);
             } else {
                 message = Component
@@ -141,7 +142,7 @@ public class TownNotificationUtils {
         } else {
             if (payment > 0) {
                 message = Component.literal(count + " tourists from " + originTownName + " have arrived at " +
-                        destinationName + ", paying " + payment + " emeralds!")
+                        destinationName + ", paying " + Currency.amount(String.valueOf(payment), payment) + "!")
                         .withStyle(ChatFormatting.GREEN);
             } else {
                 message = Component
@@ -219,7 +220,7 @@ public class TownNotificationUtils {
                         .append(Component
                                 .literal(originTownName + " → " + destinationName + " (" + distanceLabel + ") | +")
                                 .withStyle(ChatFormatting.WHITE))
-                        .append(Component.literal(payment + " emeralds")
+                        .append(Component.literal(Currency.amount(String.valueOf(payment), payment))
                                 .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             } else {
                 message = Component.literal("🚶 Tourist Arrival | ")
@@ -234,7 +235,7 @@ public class TownNotificationUtils {
                         .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
                         .append(Component.literal(count + " from " + originTownName + " (" + distanceLabel + ") | +")
                                 .withStyle(ChatFormatting.WHITE))
-                        .append(Component.literal(payment + " emeralds")
+                        .append(Component.literal(Currency.amount(String.valueOf(payment), payment))
                                 .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             } else {
                 message = Component.literal("🚶 Tourist Arrival | ")

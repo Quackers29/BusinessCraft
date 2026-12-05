@@ -143,6 +143,7 @@ public final class ClientPacketHandler {
             if (currentScreen instanceof PaymentBoardScreen paymentScreen) {
                 // The screen reads its rewards from the menu, so the menu has to be current first.
                 paymentScreen.getMenu().updateCachedRewards(packet.getRewards());
+                paymentScreen.setServerCurrency(packet.getCurrencyItemId());
                 paymentScreen.updateRewardData(packet.getRewards());
             }
         });

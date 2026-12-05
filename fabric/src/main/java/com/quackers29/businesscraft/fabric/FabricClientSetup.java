@@ -63,6 +63,7 @@ public class FabricClientSetup implements ClientModInitializer {
     private void registerClientPackets() {
         try {
             FabricClientModMessages.register();
+            FabricClientVersionHandshake.register();
             LOGGER.info("Client packet handlers registered");
         } catch (Exception e) {
             LOGGER.warn("Could not register client packet handlers", e);

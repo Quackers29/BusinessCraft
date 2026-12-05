@@ -47,7 +47,6 @@ public class DebugConfig {
     // Client Systems
     public static final boolean CLIENT_HANDLERS = false;
     public static final boolean KEY_HANDLERS = false;
-    public static final boolean DEBUG_OVERLAY = false; // F4 key town overlay (disabled)
 
     // Storage Systems
     public static final boolean STORAGE_OPERATIONS = false;
@@ -171,10 +170,6 @@ public class DebugConfig {
             enabledSystems.append("  - KEY_HANDLERS\n");
             anyEnabled = true;
         }
-        if (DEBUG_OVERLAY) {
-            enabledSystems.append("  - DEBUG_OVERLAY\n");
-            anyEnabled = true;
-        }
         if (STORAGE_OPERATIONS) {
             enabledSystems.append("  - STORAGE_OPERATIONS\n");
             anyEnabled = true;
@@ -250,8 +245,6 @@ public class DebugConfig {
         if (CLIENT_HANDLERS)
             count++;
         if (KEY_HANDLERS)
-            count++;
-        if (DEBUG_OVERLAY)
             count++;
         if (STORAGE_OPERATIONS)
             count++;

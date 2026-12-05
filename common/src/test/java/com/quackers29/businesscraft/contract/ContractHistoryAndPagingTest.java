@@ -4,6 +4,8 @@ import com.quackers29.businesscraft.data.codec.ContractCodec;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder.ContractListResult;
 import com.quackers29.businesscraft.contract.viewmodel.ContractSummaryViewModelBuilder.Tab;
+import com.quackers29.businesscraft.testutil.McBootstrap;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -14,6 +16,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Phase 2 Group B regression tests for history retention / scoped sync (B4) and list paging (B5). */
 class ContractHistoryAndPagingTest {
+
+    @BeforeAll
+    static void boot() {
+        McBootstrap.init(); // contract labels name the currency item
+    }
 
     private static final UUID ISSUER = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.town.viewmodel;
 
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.economy.GlobalMarket;
 import com.quackers29.businesscraft.core.ResourceId;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
@@ -39,7 +40,7 @@ class TradingViewModelBuilderTest extends ViewModelBuilderFixture {
         assertFalse(broke.canSell());
         assertEquals("Town Broke", broke.statusText());
 
-        town.addResource(TownStockService.emeraldId(), 100);
+        town.addResource(Currency.ledgerId(), 100);
         TradingViewModel.TradingResourceInfo funded = TradingViewModelBuilder.build(town).getResourceInfo().get("wood");
         assertTrue(funded.canSell());
         assertEquals("Available", funded.statusText());
@@ -49,7 +50,7 @@ class TradingViewModelBuilderTest extends ViewModelBuilderFixture {
     void theTownOffersItsStockWithBothPricesButNeverItsCurrency() {
         town.getUpgrades().unlockNode("basic_settlement");
         town.addResource("wood", 12);
-        town.addResource(TownStockService.emeraldId(), 30);
+        town.addResource(Currency.ledgerId(), 30);
         GlobalMarket.get().setPrice("wood", 1f);
 
         TradingViewModel vm = TradingViewModelBuilder.build(town);

@@ -12,7 +12,7 @@ tags:
 - **Interval:** 1 in-game hour = `GlobalMarket.SAMPLE_INTERVAL_TICKS` (`1,000` server game ticks, derived from 24,000 ticks per in-game day). Because it uses server game time, sleeping and `/time` do not shift or skip samples.
 - **Retention:** 7 in-game days = `GlobalMarket.MAX_SAMPLES` (`168` samples per series).
 - **Single tick hook:** `GlobalMarket.advanceTo(gameTime)` runs once per overworld tick from `TownManager.tick()`. Whenever it crosses an hourly bucket and appends a global `PriceSample`, it returns `true` and `MarketHistoryService.onGlobalSample(overworld, gameTime)` immediately records the matching per-town samples at the exact same timestamp. There is no second timer.
-- **Listed items only:** Only resources where `GlobalMarket.isListed(resourceId)` is true (present in `items.csv` with a market or reference price, excluding the configured currency item) are sampled and shown in the catalog.
+- **Listed items only:** Only resources where `GlobalMarket.isListed(resourceId)` is true (present in `items.csv` with a market or reference price, excluding the currency, the `money` resource) are sampled and shown in the catalog.
 
 ## What "town price index" means
 Each town's series records `TownMarket.unitPrice(town, resourceId)` — the town's **mid price** for one unit of that resource **before** the player buy/sell spread (125% buy / 75% sell). That reflects the global price adjusted by where the town's current stock (including escrow) sits relative to its target range (`production.minStockPercent` to `production.excessStockPercent` of storage cap: 1.5x when empty, 1.0x inside range, 0.5x when full).

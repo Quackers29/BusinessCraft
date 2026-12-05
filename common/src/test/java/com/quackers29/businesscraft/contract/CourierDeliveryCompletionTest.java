@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.contract;
 
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.service.TownStockService;
@@ -42,7 +43,7 @@ class CourierDeliveryCompletionTest {
         seller = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Seller");
         buyer = new Town(UUID.randomUUID(), new BlockPos(20, 64, 0), "Buyer");
         seller.addResource("wood", LOT_SIZE);
-        buyer.addResource(TownStockService.emeraldId(), 100);
+        buyer.addResource(Currency.ledgerId(), 100);
 
         Map<UUID, Town> towns = Map.of(seller.getId(), seller, buyer.getId(), buyer);
         board = ContractBoard.headless(towns::get);
@@ -78,7 +79,7 @@ class CourierDeliveryCompletionTest {
         assertTrue(sc.isCompleted());
         assertFalse(sc.isSnailMail());
         assertEquals(LOT_SIZE, buyer.getResourceCount("wood"));
-        assertEquals(0, buyer.getEscrowResourceCount(TownStockService.emeraldId()));
+        assertEquals(0, buyer.getEscrowResourceCount(Currency.ledgerId()));
         assertEquals(1, buyer.getPaymentBoard().getUnclaimedRewards().size());
 
         board.tick(null);

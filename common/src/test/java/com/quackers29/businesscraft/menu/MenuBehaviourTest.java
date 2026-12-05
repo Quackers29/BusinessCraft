@@ -101,7 +101,7 @@ class MenuBehaviourTest {
                     "Claims", "Plains", "Standard", "many", "some", "fine", "lots",
                     new TownInterfaceViewModel.Figures(1200, 1500, 7, 9, 61f, 33, 40),
                     TownInterfaceViewModel.Status.NORMAL, TownInterfaceViewModel.Status.NORMAL,
-                    TownInterfaceViewModel.Status.NORMAL, true, false, 0, 0.0, 50f, "—", "", "", ""));
+                    TownInterfaceViewModel.Status.NORMAL, true, 0, 0.0, 50f, "—", "", "", ""));
 
             assertEquals(1200, menu.getTownPopulation());
             assertEquals(7, menu.getCurrentTourists());

@@ -129,18 +129,6 @@ class ClientStateResetTest {
     }
 
     @Test
-    void clearAllHidesAndEmptiesTownDebugOverlay() {
-        TownDebugOverlay.show();
-        TownDebugOverlay.setTownData(new java.util.ArrayList<>(List.of(new TownDebugOverlay.TownDebugData(
-                "id", "Old World", "0, 64, 0", 5, true, true, 0))));
-
-        ClientStateReset.clearAll();
-
-        assertFalse(TownDebugOverlay.isVisible());
-        assertEquals(0, TownDebugOverlay.townCount());
-    }
-
-    @Test
     void clearLevelStateEndsPlatformPathEditing() {
         PlatformPathKeyHandler.setActivePlatform(BlockPos.ZERO, UUID.randomUUID());
 
