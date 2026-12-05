@@ -135,6 +135,10 @@ public class ProductionStatusViewModelBuilder {
     }
 
     private static String formatCondition(Condition condition) {
+        if (condition.isAnyOf()) {
+            return condition.getAlternatives().stream().map(ProductionStatusViewModelBuilder::formatCondition)
+                    .collect(java.util.stream.Collectors.joining(" or "));
+        }
         String target = condition.getTarget();
         String value = condition.getValue();
         if ("surplus".equals(target)) {

@@ -668,9 +668,9 @@ public final class ProductionReport {
         private void research(StringBuilder md) {
             md.append("## Research: useful or wasted?\n\n");
             md.append("A purchase is *wasted* when none of the limits it raises was holding the town back when it ")
-                    .append("was bought (see `ResearchReason`): pop_cap below 80% full, work units above half their ")
-                    .append("cap, no stored resource at 90% of its cap, border growth blocked, or an unlock of a ")
-                    .append("recipe that already runs.\n\n");
+                    .append("was bought, by the same rules the research AI uses (`LimitCheck`): pop_cap below 80% ")
+                    .append("full, no recipe waiting for work units, no stored resource at 90% of its cap, border ")
+                    .append("growth blocked, or an unlock of a recipe that already runs.\n\n");
             md.append("| Town | Bought | Wasted | Wasted share | Spent (all) | Spent on wasted | Wood spent / wood made |\n");
             md.append("|---|---|---|---|---|---|---|\n");
             Map<String, long[]> byNode = new TreeMap<>();

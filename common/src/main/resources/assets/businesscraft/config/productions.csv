@@ -1,6 +1,6 @@
 prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs
 population_maintenance,Food Consumption,20,food:1*pop,,
-population_growth,Natural Population Growth,1,,happiness>60;surplus:food;pop<pop_cap,pop:0.025
+population_growth,Natural Population Growth,1,,happiness>60;surplus:food|food>40%;pop<pop_cap,pop:0.025
 tourism,Tourist Generation,3,,,tourist:1
 work_unit_production,Work Units,2,,,wu:0.4*pop
 farming,Basic Wheat Farming,2,wu:1,,food:8

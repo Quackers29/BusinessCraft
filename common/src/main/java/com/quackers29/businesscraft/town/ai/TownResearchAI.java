@@ -16,6 +16,14 @@ import java.util.*;
  */
 public class TownResearchAI {
     /**
+     * Below this score an upgrade is not worth its cost and the town keeps its stock instead. Rule
+     * points run up to 100 per effect.
+     */
+    public static final float MIN_SCORE = 5.0f;
+    /** Random spread on each candidate's score, so near-equal upgrades take turns. */
+    static final double NOISE = 0.05;
+
+    /**
      * Calculates priorities for all relevant upgrades.
      * Returns a map of NodeID -> Score.
      * Includes all upgrades that are not maxed out.
@@ -56,10 +64,10 @@ public class TownResearchAI {
         // So let's just pick the highest score that isn't maxed.
 
         String bestNode = null;
-        float maxScore = -1.0f;
+        float maxScore = MIN_SCORE;
 
         for (Map.Entry<String, Float> entry : scores.entrySet()) {
-            if (entry.getValue() > maxScore) {
+            if (entry.getValue() >= maxScore) {
                 maxScore = entry.getValue();
                 bestNode = entry.getKey();
             }
@@ -83,7 +91,8 @@ public class TownResearchAI {
         if (waitProgress > 1.0f)
             waitProgress = 1.0f;
 
-        float threshold = maxPossibleScore * (1.0f - waitProgress);
+        // The bar never drops under MIN_SCORE: with nothing worth buying, the town waits
+        float threshold = Math.max(MIN_SCORE, maxPossibleScore * (1.0f - waitProgress));
 
         String bestNode = null;
         double bestBiasedScore = -1.0;
@@ -99,7 +108,7 @@ public class TownResearchAI {
 
             if (town.getUpgrades().canAffordResearch(id)) {
                 // Bias
-                double biased = rawScore + (BcRandom.nextDouble() * 2.0);
+                double biased = rawScore * (1.0 + (BcRandom.nextDouble() * 2.0 - 1.0) * NOISE);
                 if (biased > bestBiasedScore) {
                     bestBiasedScore = biased;
                     bestNode = id;

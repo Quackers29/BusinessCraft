@@ -1,14 +1,10 @@
 package com.quackers29.businesscraft.debug.production;
 
-import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.data.parsers.Effect;
-import com.quackers29.businesscraft.economy.ResourceRegistry;
-import com.quackers29.businesscraft.economy.ResourceType;
-import com.quackers29.businesscraft.production.ProductionRecipe;
-import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeNode;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.ai.priority.LimitCheck;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,22 +17,9 @@ import java.util.Set;
  * Why a town started a research: the chosen node's AI score, the next best alternatives, which limits
  * the node raises, and whether any of those limits was holding the town back when it was bought.
  *
- * <p>A limit "binds" when raising it can change what the town does next:
- * <ul>
- *   <li>{@code pop_cap}: population is at 80% of the cap or more;</li>
- *   <li>{@code wu_cap} and the work unit recipe: work units are below half their cap (scarce);</li>
- *   <li>{@code storage_cap_all} / {@code storage_cap_<id>}: some stored resource is at 90% of its cap;</li>
- *   <li>{@code border}: the border can grow without reaching a neighbour;</li>
- *   <li>{@code tourist_cap}: tourists are at the cap;</li>
- *   <li>{@code speed:<recipe>}: something the recipe makes is below 90% of its cap;</li>
- *   <li>{@code unlock:<recipe>}: the recipe is not already running;</li>
- *   <li>anything else: counted as binding.</li>
- * </ul>
+ * <p>Whether a limit binds is {@link LimitCheck}, the same answer the research AI scores on.
  */
 public final class ResearchReason {
-    static final double POP_NEAR_CAP = 0.8;
-    static final double WU_SCARCE = 0.5;
-    static final double STORAGE_NEAR_CAP = 0.9;
     private static final int ALTERNATIVES = 2;
 
     private ResearchReason() {
@@ -90,75 +73,7 @@ public final class ResearchReason {
     }
 
     static boolean binds(Town town, Effect effect) {
-        String target = effect.getTarget();
-        switch (effect.getVerb()) {
-            case STAT:
-                return statBinds(town, target);
-            case SPEED:
-                if ("work_unit_production".equals(target)) {
-                    return workUnitsScarce(town);
-                }
-                return recipeOutputsHaveRoom(town, target);
-            case UNLOCK:
-                return town.getUpgrades().getModifier(target) <= 0f;
-            default:
-                return true;
-        }
-    }
-
-    private static boolean statBinds(Town town, String target) {
-        if ("pop_cap".equals(target)) {
-            double cap = town.getStorageCap("pop");
-            return cap <= 0 || town.getPopulation() >= POP_NEAR_CAP * cap;
-        }
-        if ("wu_cap".equals(target)) {
-            return workUnitsScarce(town);
-        }
-        if ("storage_cap_all".equals(target)) {
-            for (ResourceType type : ResourceRegistry.getAll()) {
-                if (nearCap(town, type.getId())) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        if (target.startsWith("storage_cap_")) {
-            return nearCap(town, target.substring("storage_cap_".length()));
-        }
-        if ("border".equals(target)) {
-            return town.getUpgrades().canGrowBorderBy(1f);
-        }
-        if ("tourist_cap".equals(target)) {
-            return town.getTouristCount() + town.getPendingTouristSpawns() >= town.getMaxTourists();
-        }
-        return true;
-    }
-
-    private static boolean workUnitsScarce(Town town) {
-        long cap = town.getWorkUnitCap();
-        return cap <= 0 || town.getWorkUnits() < WU_SCARCE * cap;
-    }
-
-    private static boolean nearCap(Town town, String resourceId) {
-        float cap = town.getStorageCap(resourceId);
-        return cap > 0 && town.getResourceCount(resourceId) >= STORAGE_NEAR_CAP * cap;
-    }
-
-    private static boolean recipeOutputsHaveRoom(Town town, String recipeId) {
-        ProductionRecipe recipe = ProductionRegistry.get(recipeId);
-        if (recipe == null) {
-            return true;
-        }
-        for (ResourceAmount output : recipe.getOutputs()) {
-            String id = output.resourceId;
-            if (ResourceRegistry.get(id) == null) {
-                return true;
-            }
-            if (!nearCap(town, id)) {
-                return true;
-            }
-        }
-        return false;
+        return LimitCheck.binds(town, effect);
     }
 
     private static double round(float value) {
