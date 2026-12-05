@@ -38,6 +38,7 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 #### Changed
 - The repeatable upgrades now cost emeralds from the town's stock as well as materials, rising per level like the material cost: Cap Upgrade 400, Pop Cap Upgrade 300, Farming Advanced 200, Work Unit Upgrade 200, Border Expansion 100 at level 1. Towns had almost nothing to spend taxes on. Existing worlds keep their old `upgrades.csv` until it is deleted.
+- Taxes are 0.75 emerald per villager per cycle instead of 1. With research costs alone, towns still sat at their money cap about 60% of the time; now about 53%. Existing worlds keep their old `productions.csv` until it is deleted.
 
 ### Research AI buys only upgrades that help (#122)
 

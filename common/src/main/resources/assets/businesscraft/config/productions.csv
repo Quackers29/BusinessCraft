@@ -6,5 +6,5 @@ work_unit_production,Work Units,2,,,wu:0.4*pop
 farming,Basic Wheat Farming,2,wu:1,,food:8
 woodcutting,Woodcutting,4,,,wood:8
 sawmill,Sawmill,10,wu:4;wood:8;money:1,wood>20%,planks:8
-taxes,Taxes,20,,,money:1*pop
+taxes,Taxes,20,,,money:0.75*pop
 border_expansion_production,Expand Border,60,,pop>80%pop_cap;crowding>1,border:1
