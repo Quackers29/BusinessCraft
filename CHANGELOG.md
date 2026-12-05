@@ -34,6 +34,11 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Repeatable upgrades cost emeralds (#124)
+
+#### Changed
+- The repeatable upgrades now cost emeralds from the town's stock as well as materials, rising per level like the material cost: Cap Upgrade 400, Pop Cap Upgrade 300, Farming Advanced 200, Work Unit Upgrade 200, Border Expansion 100 at level 1. Towns had almost nothing to spend taxes on. Existing worlds keep their old `upgrades.csv` until it is deleted.
+
 ### Research AI buys only upgrades that help (#122)
 
 #### Changed

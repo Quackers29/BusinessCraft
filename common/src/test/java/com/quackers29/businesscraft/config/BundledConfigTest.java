@@ -90,7 +90,7 @@ class BundledConfigTest {
     void popCapUpgrade_needsNoTouristArrivals() {
         env.loadBundledRegistries();
 
-        assertEquals(java.util.List.of("wood"), UpgradeRegistry.get("pop_cap_upgrade").getCosts().stream()
+        assertEquals(java.util.List.of("wood", "money"), UpgradeRegistry.get("pop_cap_upgrade").getCosts().stream()
                 .map(cost -> cost.resourceId).toList());
     }
 
