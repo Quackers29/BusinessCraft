@@ -64,7 +64,11 @@ class TownUpgradeModifiersTest {
     private void nodes(String rows) throws Exception {
         env.writeCsv("items.csv", "item_id,display_name,mc_item_id,equivalents,base_price\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n");
         env.writeCsv("upgrades.csv", HEADER + rows);
+        // A recipe to unlock, so an upgrade naming it scores above the AI's minimum
+        env.writeCsv("productions.csv",
+                "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\nfarming,Farming,1,,,food:1\n");
         env.loadBundledItems();
+        com.quackers29.businesscraft.production.ProductionRegistry.load();
         UpgradeRegistry.load();
         up.addFlatModifier("storage_cap_all", 100000f);
     }

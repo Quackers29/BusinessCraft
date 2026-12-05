@@ -9,7 +9,7 @@ public record ResearchPipeline(List<ResearchRule> rules, List<ResearchAdjustment
 
     private static final ResearchPipeline STANDARD = new ResearchPipeline(
             List.of(new StorageCapRule(), new ProductionNeedRule(), new ShortInputRule(), new ResearchSpeedRule()),
-            List.of(new NeedsBeforeGrowth(), new CommonResourceWeight()));
+            List.of(new BindingLimitsOnly(), new NeedsBeforeGrowth(), new CommonResourceWeight()));
 
     public ResearchPipeline {
         rules = List.copyOf(rules);
