@@ -179,10 +179,10 @@ class LabourAllocationTest {
     @Test
     void foodForUpkeepGoesFirstAndMayUseTheReserve() throws Exception {
         ProductionConfig.get().labourReservePercent = 100;
-        recipes("population_maintenance,Eat,20,food:1*pop,,,upkeep,\n"
-                + "rich,Rich,"  + SIX + ",wu:1,,wood:50,woodcutting,10\n"
+        env.writeNeeds("diet,Eat,,20,food:1*pop=50,starve\n");
+        recipes("rich,Rich,"  + SIX + ",wu:1,,wood:50,woodcutting,10\n"
                 + "farm,Farm," + SIX + ",wu:1,,food:2,farming,10\n");
-        unlock("population_maintenance", "rich", "farm");
+        unlock("rich", "farm");
         town.setPopulation(10);
         town.addWorkUnits(10);
 
@@ -222,6 +222,7 @@ class LabourAllocationTest {
     @Test
     void taxesCostHappinessWhileCollected() throws Exception {
         recipes("taxes,Taxes,20,,,money:1*pop,civic,\n");
+        env.writeNeeds("diet,Food,1000,20,food:1*pop=50,starve\n");
         town.addResource("food", 1000);
         tick(1);
         float untaxed = town.getHappiness();

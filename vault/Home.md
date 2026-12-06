@@ -13,7 +13,7 @@ Starter wiki pages for players:
 - [[Guides/Payment Board Payouts|Payment Board Payouts]]
 
 ## Areas
-- **[[Economy/Economy Overview|Economy]]** — tourist payments, milestones, global market, resources (history: [[Economy/Market Price History|Market Price History]]; reserves: [[Economy/Reserves|Reserves]]; biomes: [[Economy/Biomes and Kits|Biomes and Kits]]; labour: [[Economy/Labour|Labour]]; prices: [[Economy/Make or Buy|Make or Buy]])
+- **[[Economy/Economy Overview|Economy]]** — tourist payments, milestones, global market, resources (history: [[Economy/Market Price History|Market Price History]]; reserves: [[Economy/Reserves|Reserves]]; biomes: [[Economy/Biomes and Kits|Biomes and Kits]]; labour: [[Economy/Labour|Labour]]; prices: [[Economy/Make or Buy|Make or Buy]]; needs: [[Economy/Needs|Needs]])
 - **[[Trade/Trade Overview|Trade]]** — sell contracts, bidding, courier/snail-mail delivery, global market
 - **[[Town/Town Overview|Town]]** — town lifecycle, population, resources, boundaries, platforms, payment board, visit history (decisions: [[Town/Decisions/Town Centre and Platform Decisions]])
 - **[[Tourists/Tourists Overview|Tourists]]** — spawning, allocation, capacity, ride mechanics, expiry (ideas: [[Tourists/Future Tourism Ideas]])

@@ -218,6 +218,7 @@ public class ConfigLoader {
         // Load registries for both integrated servers and display mapping
         com.quackers29.businesscraft.economy.ResourceRegistry.load();
         com.quackers29.businesscraft.production.ProductionRegistry.load();
+        com.quackers29.businesscraft.production.NeedsRegistry.load();
         com.quackers29.businesscraft.production.UpgradeRegistry.load();
         com.quackers29.businesscraft.world.BiomeRegistry.load();
         com.quackers29.businesscraft.world.BiomeEffects.load();

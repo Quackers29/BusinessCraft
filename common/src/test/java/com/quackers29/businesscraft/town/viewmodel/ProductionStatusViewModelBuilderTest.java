@@ -103,19 +103,19 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
     void upkeepIsIdleInASmallTownAndStarvingInAHungryOne() {
         town.getUpgrades().unlockNode("basic_settlement");
 
-        assertEquals("Not needed in a town this small", recipe("population_maintenance").getStatusText());
+        assertEquals("Not needed in a town this small", recipe("diet").getStatusText());
 
         town.setPopulation(10);
-        assertEquals("Starving - not enough food", recipe("population_maintenance").getStatusText());
-        assertTrue(recipe("population_maintenance").isActive());
+        assertEquals("Starving - not enough food", recipe("diet").getStatusText());
+        assertTrue(recipe("diet").isActive());
     }
 
     @Test
     void expressionAmountsAreResolvedForTheTown() {
         town.setPopulation(10);
 
-        assertEquals("Food: 10", recipe("population_maintenance").getInputsText());
-        assertEquals("-0.5 Food/min when running", recipe("population_maintenance").getProductionRateText());
+        assertEquals("Food: 10", recipe("diet").getInputsText());
+        assertEquals("-0.5 Food/min", recipe("diet").getProductionRateText(), "a need runs without research");
         assertEquals("Work Units: 4", recipe("work_unit_production").getOutputsText());
         assertEquals("Population: 0.025", recipe("population_growth").getOutputsText());
     }

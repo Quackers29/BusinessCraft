@@ -210,6 +210,7 @@ public final class ProductionSimulation {
             PlatformAccess.registry = new SimRegistry();
             ResourceRegistry.load();
             ProductionRegistry.load();
+            com.quackers29.businesscraft.production.NeedsRegistry.load();
             UpgradeRegistry.load();
             BiomeRegistry.load();
             com.quackers29.businesscraft.world.BiomeEffects.load();
@@ -414,7 +415,7 @@ public final class ProductionSimulation {
 
     private static void copyBundledCsvs(Path directory) throws IOException {
         Files.createDirectories(directory);
-        for (String name : List.of("items.csv", "productions.csv", "upgrades.csv", "biomes.csv", "kits.csv")) {
+        for (String name : List.of("items.csv", "productions.csv", "needs.csv", "upgrades.csv", "biomes.csv", "kits.csv")) {
             String resource = "/assets/businesscraft/config/" + name;
             try (InputStream in = ProductionSimulation.class.getResourceAsStream(resource)) {
                 if (in == null) {

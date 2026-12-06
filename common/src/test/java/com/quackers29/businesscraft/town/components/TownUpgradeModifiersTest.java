@@ -91,7 +91,7 @@ class TownUpgradeModifiersTest {
         assertEquals(5f, up.getModifier("tourist_cap"));
         assertEquals(2000f, up.getModifier("storage_cap_all"));
         assertEquals(50f, up.getModifier("happiness"));
-        for (String recipe : new String[] { "tourism", "population_maintenance", "population_growth", "taxes" }) {
+        for (String recipe : new String[] { "tourism", "diet", "population_growth", "taxes" }) {
             assertEquals(1f, up.getModifier(recipe), recipe);
             assertNotNull(ProductionRegistry.get(recipe), recipe);
         }

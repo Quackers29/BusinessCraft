@@ -23,7 +23,6 @@ public final class ProductionConfig implements ConfigDomain {
     public int starvationPopulationLoss = 1;
     public int dailyTickInterval = 24000;
     /** Happiness a town gets from food once its food reserve reaches the buy target. */
-    public double foodHappiness = 50.0;
     /** Batchable recipes share the town's labour by value per work unit; off runs one batch each, in file order. */
     public boolean labourAllocation = true;
     /** Percent of the work unit cap batchable recipes leave for upkeep, taxes and research. */
@@ -44,7 +43,6 @@ public final class ProductionConfig implements ConfigDomain {
         minPopForUpkeep = in.nonNegativeInt("production.minPopForUpkeep", minPopForUpkeep);
         starvationPopulationLoss = in.nonNegativeInt("production.starvationPopulationLoss", starvationPopulationLoss);
         dailyTickInterval = in.positiveInt("production.dailyTickInterval", dailyTickInterval);
-        foodHappiness = in.positiveDecimal("production.foodHappiness", foodHappiness);
         labourAllocation = in.bool("production.labourAllocation", labourAllocation);
         labourReservePercent = Math.min(100, in.nonNegativeInt("production.labourReservePercent",
                 labourReservePercent));
@@ -66,8 +64,6 @@ public final class ProductionConfig implements ConfigDomain {
                 " Villagers a town loses each time it cannot pay a food cycle. Starvation stops at minPopForUpkeep. 0 turns deaths off");
         out.set("production.dailyTickInterval", dailyTickInterval,
                 " Ticks that count as one day. Sets how long the research AI waits for resources before settling for a cheaper upgrade");
-        out.set("production.foodHappiness", foodHappiness,
-                " Happiness a town gets from food once its food reserve reaches the buy target (economy.reserveBuyHours); less food gives proportionally less");
         out.set("production.labourAllocation", labourAllocation,
                 " Recipes with max_batches above 1 share the town's work units: each step they are ranked by value per work unit at the town's own prices and get batches in that order. A recipe whose outputs are all above the sell target gets none unless the town is selling them. false runs one batch of every recipe, in file order");
         out.set("production.labourReservePercent", labourReservePercent,

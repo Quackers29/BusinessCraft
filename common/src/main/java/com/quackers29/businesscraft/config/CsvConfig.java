@@ -25,7 +25,8 @@ public final class CsvConfig {
 
     /** Every editable CSV file. Each one is watched for hot-reload. */
     public static final List<String> FILE_NAMES = List.of(
-            "items.csv", "productions.csv", "upgrades.csv", "biomes.csv", "kits.csv", "tourist_trades.csv");
+            "items.csv", "productions.csv", "needs.csv", "upgrades.csv", "biomes.csv", "kits.csv",
+            "tourist_trades.csv");
 
     /** Classpath folder holding the bundled default config files. */
     public static final String BUNDLED_CONFIG_DIR = "/assets/businesscraft/config/";

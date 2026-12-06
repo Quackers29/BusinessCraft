@@ -10,9 +10,9 @@ blocked.tourism.output_full:tourist,0.885,5,1
 blocked.woodcutting.missing_input:wu,0.006,5,1
 blocked.woodcutting.stocked,0.226,5,1
 checks.failed,0,5,1
+completions.diet,46,5,1
 completions.farming,32,5,1
 completions.population_growth,1080,5,1
-completions.population_maintenance,46,5,1
 completions.sawmill,23,5,1
 completions.taxes,45,5,1
 completions.tourism,51,5,1

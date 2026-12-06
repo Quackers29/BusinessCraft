@@ -25,11 +25,8 @@ public class TownProductionComponent implements TownComponent {
      * (Option C): ticked via {@link #tickTourismRecipe()}, never by {@link #tick()}.
      */
     public static final String TOURISM_RECIPE_ID = "tourism";
-    /**
-     * Food upkeep recipe id in productions.csv. A town that cannot pay it starves, and towns at or
-     * below {@code production.minPopForUpkeep} do not run it.
-     */
-    public static final String UPKEEP_RECIPE_ID = "population_maintenance";
+    /** The need of needs.csv the bundled config names for food, for code that still asks for "the" food need. */
+    public static final String DIET_NEED_ID = "diet";
     /** The tax recipe: collecting it costs {@code production.taxHappinessPenalty} happiness. */
     public static final String TAX_RECIPE_ID = "taxes";
     /** Stall reason of a batchable recipe left without labour because its outputs are stocked. */
@@ -287,16 +284,18 @@ public class TownProductionComponent implements TownComponent {
         shadowWage = wage;
     }
 
-    /** Makes an input of food upkeep while the town holds less of it than its buy target. */
+    /** Makes something a need ({@code needs.csv}) uses while the town holds less of it than its buy target. */
     private boolean feedsShortUpkeep(ProductionRecipe recipe) {
-        ProductionRecipe upkeep = ProductionRegistry.get(UPKEEP_RECIPE_ID);
-        if (upkeep == null || isUpkeepExempt(upkeep)) {
-            return false;
-        }
-        for (ResourceAmount input : upkeep.getInputs()) {
-            String id = input.parsed.resourceId();
-            if (makes(recipe, id) && town.getResourceCount(id) < town.getReserves().buyTarget(id)) {
-                return true;
+        for (com.quackers29.businesscraft.production.NeedsRegistry.Need need
+                : com.quackers29.businesscraft.production.NeedsRegistry.getAll()) {
+            if (isUpkeepExempt(need.recipe())) {
+                continue;
+            }
+            for (ResourceAmount input : need.recipe().getInputs()) {
+                String id = input.parsed.resourceId();
+                if (makes(recipe, id) && town.getResourceCount(id) < town.getReserves().buyTarget(id)) {
+                    return true;
+                }
             }
         }
         return false;
@@ -425,10 +424,34 @@ public class TownProductionComponent implements TownComponent {
                 town, recipeId, previous, reason);
     }
 
-    /** True for the food upkeep recipe in a town too small to owe any. */
+    /** True for a need ({@code needs.csv}) in a town too small to owe it. */
     private boolean isUpkeepExempt(ProductionRecipe recipe) {
-        return UPKEEP_RECIPE_ID.equals(recipe.getId())
-                && town.getPopulation() <= ProductionConfig.get().minPopForUpkeep;
+        com.quackers29.businesscraft.production.NeedsRegistry.Need need =
+                com.quackers29.businesscraft.production.NeedsRegistry.get(recipe.getId());
+        return need != null && town.getPopulation() <= minPop(need);
+    }
+
+    /**
+     * For a need, the recipe of its first tier the town holds enough of for a cycle (the first tier when it
+     * can pay none, so the cycle goes unmet on it); any other recipe as it is.
+     */
+    private ProductionRecipe activeTier(ProductionRecipe recipe) {
+        com.quackers29.businesscraft.production.NeedsRegistry.Need need =
+                com.quackers29.businesscraft.production.NeedsRegistry.get(recipe.getId());
+        if (need == null || need.tierRecipes().size() == 1) {
+            return recipe;
+        }
+        for (ProductionRecipe tier : need.tierRecipes()) {
+            if (findMissingInput(tier, 1, 0L) == null) {
+                return tier;
+            }
+        }
+        return need.recipe();
+    }
+
+    /** A need's {@code min_pop}, or {@code production.minPopForUpkeep} when the CSV leaves it blank. */
+    private static int minPop(com.quackers29.businesscraft.production.NeedsRegistry.Need need) {
+        return need.minPop() != null ? need.minPop() : ProductionConfig.get().minPopForUpkeep;
     }
 
     /**
@@ -438,6 +461,7 @@ public class TownProductionComponent implements TownComponent {
      * @param heldWorkUnits work units extra batches must leave unspent; the first batch may use any
      */
     private int processRecipe(ProductionRecipe recipe, int maxBatches, long heldWorkUnits) {
+        recipe = activeTier(recipe);
         if (isUpkeepExempt(recipe)) {
             recipeProgress.put(recipe.getId(), 0f);
             transitionStall(recipe.getId(), null);
@@ -454,7 +478,10 @@ public class TownProductionComponent implements TownComponent {
         }
 
         float effectiveTime = getEffectiveCycleTime(recipe);
-        boolean upkeep = UPKEEP_RECIPE_ID.equals(recipe.getId());
+        // A need advances even when the town cannot pay it, and goes unmet when the cycle ends
+        com.quackers29.businesscraft.production.NeedsRegistry.Need need =
+                com.quackers29.businesscraft.production.NeedsRegistry.get(recipe.getId());
+        boolean upkeep = need != null;
         boolean allocated = ProductionConfig.get().labourAllocation && recipe.isBatchable();
         String missingInput = findMissingInput(recipe, 1, 0L);
 
@@ -510,7 +537,7 @@ public class TownProductionComponent implements TownComponent {
                 }
             }
             if (missingInput != null) {
-                starve(recipe, totals);
+                starve(recipe, totals, need.starves());
             } else {
                 DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Recipe {} COMPLETED for town {}",
                         recipe.getId(), town.getName());
@@ -556,7 +583,8 @@ public class TownProductionComponent implements TownComponent {
         }
         String missingInput = findMissingInput(recipe);
         if (missingInput != null) {
-            return UPKEEP_RECIPE_ID.equals(recipe.getId()) ? RecipeStatus.of(RecipeState.STARVING)
+            return com.quackers29.businesscraft.production.NeedsRegistry.isNeed(recipe.getId())
+                    ? RecipeStatus.of(RecipeState.STARVING)
                     : new RecipeStatus(RecipeState.MISSING_INPUT, missingInput, null);
         }
         String blocked = outputBlockReason(recipe);
@@ -632,8 +660,11 @@ public class TownProductionComponent implements TownComponent {
         return null;
     }
 
-    /** One upkeep cycle the town could not pay: it loses villagers and eats whatever is left. */
-    private void starve(ProductionRecipe recipe, StepTotals totals) {
+    /**
+     * One need cycle the town could not pay: it uses whatever is left, and loses villagers when the need
+     * starves ({@code unmet = starve}).
+     */
+    private void starve(ProductionRecipe recipe, StepTotals totals, boolean losesVillagers) {
         DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                 "STARVATION: Town {} missed {} cycle. No food available.", town.getName(), recipe.getId());
 
@@ -648,7 +679,7 @@ public class TownProductionComponent implements TownComponent {
             }
         }
 
-        int lost = starvationLoss();
+        int lost = losesVillagers ? starvationLoss(recipe) : 0;
         if (lost > 0) {
             town.setPopulation((int) town.getPopulation() - lost);
             totals.produced.merge("pop", (long) -lost, Long::sum);
@@ -667,9 +698,12 @@ public class TownProductionComponent implements TownComponent {
         }
     }
 
-    /** Villagers a missed food cycle costs; never takes the town below the upkeep threshold. */
-    private int starvationLoss() {
-        int aboveThreshold = (int) town.getPopulation() - ProductionConfig.get().minPopForUpkeep;
+    /** Villagers a missed need cycle costs; never takes the town below the need's {@code min_pop}. */
+    private int starvationLoss(ProductionRecipe recipe) {
+        com.quackers29.businesscraft.production.NeedsRegistry.Need need =
+                com.quackers29.businesscraft.production.NeedsRegistry.get(recipe.getId());
+        int floor = need != null ? minPop(need) : ProductionConfig.get().minPopForUpkeep;
+        int aboveThreshold = (int) town.getPopulation() - floor;
         return Math.max(0, Math.min(ProductionConfig.get().starvationPopulationLoss, aboveThreshold));
     }
 
@@ -1123,16 +1157,27 @@ public class TownProductionComponent implements TownComponent {
         return percentages;
     }
 
+    /**
+     * Happiness from needs ({@code needs.csv}): each need gives its best tier's happiness, scaled by how much of
+     * that tier's resource the town holds against its buy target (full at the buy target). Taxes cost
+     * {@code production.taxHappinessPenalty}. Upgrades and visitors add on top ({@link Town#getHappiness}).
+     */
     private void updateHappiness() {
-        String foodId = "food";
-        if (com.quackers29.businesscraft.economy.ResourceRegistry.get(foodId) == null) {
-            return;
+        if (com.quackers29.businesscraft.production.NeedsRegistry.getAll().isEmpty()) {
+            return; // nothing to judge it by
         }
-        float current = town.getResourceCount(foodId);
-        // Full food happiness once the food reserve reaches the buy target
-        float target = (float) Math.max(1.0, town.getReserves().buyTarget(foodId));
-        float maxBase = (float) ProductionConfig.get().foodHappiness;
-        float baseHappiness = Math.min(maxBase, current / target * maxBase);
+        float baseHappiness = 0f;
+        for (com.quackers29.businesscraft.production.NeedsRegistry.Need need
+                : com.quackers29.businesscraft.production.NeedsRegistry.getAll()) {
+            float best = 0f;
+            for (com.quackers29.businesscraft.production.NeedsRegistry.Tier tier : need.tiers()) {
+                String id = tier.resourceId();
+                float current = town.getResourceCount(id);
+                float target = (float) Math.max(1.0, town.getReserves().buyTarget(id));
+                best = Math.max(best, Math.min(tier.happiness(), current / target * tier.happiness()));
+            }
+            baseHappiness += best;
+        }
         // Tax collectors are not welcome
         ProductionRecipe taxes = ProductionRegistry.get(TAX_RECIPE_ID);
         if (taxes != null && town.getUpgrades().getModifier(TAX_RECIPE_ID) > 0f) {

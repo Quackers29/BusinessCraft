@@ -96,7 +96,7 @@ class ProductionReportTest {
     @Test
     void stockThatDisappearsFails() throws Exception {
         snapshot(0, "A", "a", "food=100", "food:1000", "");
-        recipe(10, "A", "a", "population_maintenance", "food:10", "");
+        recipe(10, "A", "a", "diet", "food:10", "");
         snapshot(1000, "A", "a", "food=80", "food:1000", "");
 
         assertFailed(write(), "stock_reconciles");

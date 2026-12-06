@@ -134,7 +134,7 @@ class ProductionOvershootTest {
 
     @Test
     void starvationCarriesOvershootToo() throws Exception {
-        recipe(TownProductionComponent.UPKEEP_RECIPE_ID, STEP_AND_HALF + ",food:1*pop,,");
+        env.writeNeeds("diet,Food,," + STEP_AND_HALF + ",food:1*pop=50,starve\n");
         town.setPopulation(10);
 
         tick(3);

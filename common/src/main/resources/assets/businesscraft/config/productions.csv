@@ -1,5 +1,4 @@
 prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches
-population_maintenance,Food Consumption,20,food:1*pop,,,upkeep,
 population_growth,Natural Population Growth,1,,happiness>60;surplus:food|reserve:food>24h;pop<pop_cap,pop:0.025,growth,
 tourism,Tourist Generation,3,,,tourist:1,tourism,
 work_unit_production,Work Units,2,,,wu:0.4*pop,labour,

@@ -34,6 +34,11 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Villager needs in needs.csv (economy step 5a)
+- New config file `needs.csv`: what villagers use up. Each need lists tiers best first (`resource:amount=happiness`); a cycle pays the first tier the town holds enough of, and a `starve` need costs villagers when it goes unpaid. Needs run before every recipe, need no research, and take `input:`/`speed:` effects by their id.
+- The bundled `diet` need (1 food per villager every 20 minutes, 50 happiness) replaces the `population_maintenance` recipe and the `production.foodHappiness` setting; food happiness now comes from the need's tier. Basic Settlement no longer unlocks food upkeep. Delete old `productions.csv` and `upgrades.csv` to get the new defaults.
+- The production screen lists the need as "Food"; its rate no longer says "when running" before Basic Settlement, since villagers always eat.
+
 ### Towns buy what their stalled recipes lack (economy step 4)
 - A material a stalled recipe lacks, and that the town cannot make faster than it uses, joins its wanted resources, so it bids for it at once (fully urgent, up to its market budget), even above its buy target. Labour shortages and goods its own production out-makes are left out. `production.wantStalledInputs` (true) switches it off.
 - Production test: new metric `stalls.material_share` (time recipes spent short of a material).

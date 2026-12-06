@@ -34,7 +34,8 @@ import java.util.function.Supplier;
  */
 public final class ProductionTestEnv implements AutoCloseable {
     private static final Class<?>[] REGISTRIES = {
-            ProductionRegistry.class, UpgradeRegistry.class, ResourceRegistry.class, BiomeRegistry.class,
+            ProductionRegistry.class, com.quackers29.businesscraft.production.NeedsRegistry.class,
+            UpgradeRegistry.class, ResourceRegistry.class, BiomeRegistry.class,
             TouristTradeCatalog.class };
 
     private final Path configRoot;
@@ -42,7 +43,6 @@ public final class ProductionTestEnv implements AutoCloseable {
     private final RegistryHelper savedRegistry;
     private final boolean savedProductionEnabled;
     private final boolean savedResearchEnabled;
-    private final double savedFoodHappiness;
     private final boolean savedLabourAllocation;
     private final int savedLabourReserve;
     private final double savedTaxPenalty;
@@ -63,7 +63,6 @@ public final class ProductionTestEnv implements AutoCloseable {
         this.savedRegistry = PlatformAccess.registry;
         this.savedProductionEnabled = ProductionConfig.get().enabled;
         this.savedResearchEnabled = ResearchConfig.get().enabled;
-        this.savedFoodHappiness = ProductionConfig.get().foodHappiness;
         this.savedLabourAllocation = ProductionConfig.get().labourAllocation;
         this.savedLabourReserve = ProductionConfig.get().labourReservePercent;
         this.savedTaxPenalty = ProductionConfig.get().taxHappinessPenalty;
@@ -82,6 +81,8 @@ public final class ProductionTestEnv implements AutoCloseable {
         this.savedStarvationLoss = ProductionConfig.get().starvationPopulationLoss;
         this.savedResearchPace = ResearchConfig.get().speedMultiplier;
         snapshotRegistries();
+        // Every test starts without needs (needs.csv) unless it loads them
+        com.quackers29.businesscraft.production.NeedsRegistry.use(List.of());
         PlatformAccess.platform = new TempPlatform(configRoot);
         PlatformAccess.registry = new VanillaItemRegistry();
         ValidationReport.reset();
@@ -102,11 +103,18 @@ public final class ProductionTestEnv implements AutoCloseable {
         Files.writeString(businesscraftDir().resolve(fileName), content);
     }
 
+    /** Writes {@code needs.csv} (header added) and loads it. */
+    public void writeNeeds(String rows) throws IOException {
+        writeCsv("needs.csv", "need_id,display_name,min_pop,cycle_minutes,tiers,unmet\n" + rows);
+        com.quackers29.businesscraft.production.NeedsRegistry.load();
+    }
+
     /** Loads items, productions, upgrades, biomes and tourist trades the way a fresh install does (bundled CSVs). */
     public void loadBundledRegistries() {
         ValidationReport.reset();
         ResourceRegistry.load();
         ProductionRegistry.load();
+        com.quackers29.businesscraft.production.NeedsRegistry.load();
         UpgradeRegistry.load();
         BiomeRegistry.load();
         com.quackers29.businesscraft.world.BiomeEffects.load();
@@ -190,7 +198,6 @@ public final class ProductionTestEnv implements AutoCloseable {
         PlatformAccess.registry = savedRegistry;
         ProductionConfig.get().enabled = savedProductionEnabled;
         ResearchConfig.get().enabled = savedResearchEnabled;
-        ProductionConfig.get().foodHappiness = savedFoodHappiness;
         ProductionConfig.get().labourAllocation = savedLabourAllocation;
         ProductionConfig.get().labourReservePercent = savedLabourReserve;
         ProductionConfig.get().taxHappinessPenalty = savedTaxPenalty;

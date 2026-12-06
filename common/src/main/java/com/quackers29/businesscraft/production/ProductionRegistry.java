@@ -19,6 +19,12 @@ public class ProductionRegistry {
     private static final Logger LOGGER = LoggerFactory.getLogger(ProductionRegistry.class);
     // Immutable snapshot; a reload publishes a new map, so readers never see a partial one.
     private static volatile Map<String, ProductionRecipe> RECIPES = Map.of();
+    /** Needs' recipes first ({@code needs.csv}), then this file's; rebuilt when either changes. */
+    private static volatile Combined combined = new Combined(null, -1, null, List.of());
+
+    private record Combined(Map<String, ProductionRecipe> recipes, int size, Object needs,
+            List<ProductionRecipe> all) {
+    }
     private static final String CONFIG_FILE_NAME = "productions.csv";
     private static final String HEADER =
             "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches";
@@ -87,13 +93,43 @@ public class ProductionRegistry {
         }
 
         RECIPES = Collections.unmodifiableMap(loaded);
+        rebuild();
     }
 
+    /** Drops the combined list so the next read rebuilds it. */
+    static void rebuild() {
+        combined = new Combined(null, -1, null, List.of());
+    }
+
+    /** A recipe of productions.csv, or the recipe a need of needs.csv runs as (the need wins a clash). */
     public static ProductionRecipe get(String id) {
-        return RECIPES.get(id);
+        NeedsRegistry.Need need = NeedsRegistry.get(id);
+        return need != null ? need.recipe() : RECIPES.get(id);
     }
 
+    /** Needs' recipes, then productions.csv's in file order: the order they run in. */
     public static Collection<ProductionRecipe> getAll() {
+        Object needs = NeedsRegistry.snapshot();
+        if (NeedsRegistry.getAll().isEmpty()) {
+            return RECIPES.values();
+        }
+        Map<String, ProductionRecipe> recipes = RECIPES;
+        Combined c = combined;
+        if (c.recipes() != recipes || c.size() != recipes.size() || c.needs() != needs) {
+            List<ProductionRecipe> all = new java.util.ArrayList<>(NeedsRegistry.recipes());
+            for (ProductionRecipe recipe : recipes.values()) {
+                if (!NeedsRegistry.isNeed(recipe.getId())) {
+                    all.add(recipe);
+                }
+            }
+            c = new Combined(recipes, recipes.size(), needs, List.copyOf(all));
+            combined = c;
+        }
+        return c.all();
+    }
+
+    /** The recipes of productions.csv only. */
+    public static Collection<ProductionRecipe> getFileRecipes() {
         return RECIPES.values();
     }
 }
