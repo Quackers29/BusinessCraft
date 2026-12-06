@@ -147,11 +147,15 @@ public final class TownCodec {
     public static void writeProduction(TownProductionComponent production, CompoundTag tag) {
         tag.put("recipeProgress", writeFloats(production.getRecipeProgress()));
         tag.put("recipeCarry", writeDoubles(production.getRecipeCarry()));
+        CompoundTag batches = new CompoundTag();
+        production.getLastBatches().forEach(batches::putInt);
+        tag.put("recipeBatches", batches);
     }
 
     public static void readProduction(TownProductionComponent production, CompoundTag tag) {
         production.restore(readFloats(tag.getCompound("recipeProgress")),
-                readDoubles(tag.getCompound("recipeCarry")));
+                readDoubles(tag.getCompound("recipeCarry")),
+                readValues(tag.getCompound("recipeBatches"), CompoundTag::getInt));
     }
 
     public static void writeUpgrades(TownUpgradeComponent upgrades, CompoundTag tag) {

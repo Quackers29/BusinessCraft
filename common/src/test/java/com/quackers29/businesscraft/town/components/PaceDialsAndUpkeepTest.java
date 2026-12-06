@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** M2.9: global pace dials, the starvation penalty, and the minimum population that owes food (E4). */
 class PaceDialsAndUpkeepTest {
 
-    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n";
+    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches\n";
     /** 6 steps. */
     private static final String SIX = "0.1";
 

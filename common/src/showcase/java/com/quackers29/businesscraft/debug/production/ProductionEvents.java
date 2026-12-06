@@ -238,11 +238,11 @@ public final class ProductionEvents {
     }
 
     /**
-     * Population the town's food output can feed: population times production rate over consumption
-     * rate, both per minute. Empty when nothing eats.
+     * Population the town's food output can feed: population times production capacity (every farm at
+     * {@code max_batches}) over consumption rate, both per minute. Empty when nothing eats.
      */
     static String foodCeiling(Town town) {
-        float produced = town.getProductionRate("food");
+        float produced = town.getProduction().getProductionCapacity("food");
         float consumed = town.getConsumptionRate("food");
         long pop = town.getPopulation();
         if (consumed <= 0f || pop <= 0) {

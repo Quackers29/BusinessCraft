@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** M2.10: time past a completed cycle counts towards the next one. A step is 1/60 of a minute. */
 class ProductionOvershootTest {
 
-    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n";
+    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches\n";
     /** A step and a half. */
     private static final String STEP_AND_HALF = "0.025";
     /** Three fifths of a step. */

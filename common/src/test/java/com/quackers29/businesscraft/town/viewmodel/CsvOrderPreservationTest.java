@@ -23,7 +23,7 @@ class CsvOrderPreservationTest extends ViewModelBuilderFixture {
 
     @Test
     void recipesKeepRowOrderThroughTheViewModel() throws Exception {
-        StringBuilder csv = new StringBuilder("prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n");
+        StringBuilder csv = new StringBuilder("prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches\n");
         IDS.forEach(id -> csv.append(id).append(',').append(id).append(",1,,,food:1\n"));
         env.writeCsv("productions.csv", csv.toString());
         ProductionRegistry.load();
