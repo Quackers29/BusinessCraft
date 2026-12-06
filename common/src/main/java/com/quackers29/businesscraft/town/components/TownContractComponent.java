@@ -39,14 +39,17 @@ public class TownContractComponent implements TownComponent {
         return board != null && isSellingResource(resourceId, board);
     }
 
-    /** Whether another town has an open auction for this resource: the town could buy it now. */
+    /**
+     * Whether another town has an open auction for this resource: the town could buy it now. A won auction waiting
+     * for its courier is not open, even though its expiry was pushed back for the courier.
+     */
     public boolean isOnSaleElsewhere(String resourceId) {
         ContractBoard board = board();
         return board != null && board.getContracts().stream()
                 .anyMatch(c -> c instanceof SellContract sc &&
                         !sc.getIssuerTownId().equals(town.getId()) &&
                         resourceId.equals(sc.getResourceId()) &&
-                        !sc.isExpired() && !sc.isCompleted());
+                        !sc.isAuctionClosed() && !sc.isExpired() && !sc.isCompleted());
     }
 
     private boolean isSellingResource(String resourceId, ContractBoard board) {
@@ -54,7 +57,7 @@ public class TownContractComponent implements TownComponent {
                 .anyMatch(c -> c instanceof SellContract sc &&
                         sc.getIssuerTownId().equals(town.getId()) &&
                         resourceId.equals(sc.getResourceId()) &&
-                        !sc.isExpired() && !sc.isCompleted());
+                        !sc.isAuctionClosed() && !sc.isExpired() && !sc.isCompleted());
     }
 
     // Helper to check if we are currently buying a resource (Highest Bidder)

@@ -40,7 +40,9 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 - **Upkeep first only in an emergency.** A need's input is made ahead of everything else only under `economy.upkeepEmergencyHours` (12) of reserve, not under the whole buy target.
 - **Wider land differences:** plains farm at x0.4 (wood x2.5, mining x3), forests cut wood at x0.4 (farming and mining x2.5), mountains mine at x0.4 (farming x3), and dry lands now craft at x0.5 (farming and wood x3).
 - **Less labour, gentler taxes:** work units are `wu:0.2*pop` (was 0.4); taxes are `money:0.5*pop` (was 1) and only collected while money is under 75% of its cap.
-- In the 300-hour production test: 1,469 auctions won (694 before), 10 of 12 towns make more of their land's cheapest recipe than the others, desert and mountain towns buy 14-21% of what they use, work units sit at their cap 23% of the time (42%) and money 7% (59%).
+- A won auction waiting for its courier no longer counts as on sale, for the town that might buy it or for the seller deciding whether to keep producing.
+- Faster production steps: a town works out its use of every resource once per step instead of on every price check (the 300-hour test runs about twice as fast).
+- In the 300-hour production test: 2,049 auctions won (694 before), 10 of 12 towns make more of their land's cheapest recipe than the others, towns buy 11% of what they use on average (1%), work units sit at their cap 24% of the time (42%) and money 17% (59%).
 - Delete the old `productions.csv` and `biomes.csv` to get the new defaults.
 
 ### Production test: twelve towns over four lands (economy step 6)

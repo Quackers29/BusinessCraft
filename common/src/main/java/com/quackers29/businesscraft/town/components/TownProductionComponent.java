@@ -161,6 +161,13 @@ public class TownProductionComponent implements TownComponent {
     private boolean evaluatingSurplus = false;
     /** Surplus answers by resource id for the step in progress; null between steps. */
     private Map<String, Boolean> surplusCache;
+    /**
+     * Use and fallback rates by resource, worked out once for every resource while a step is running and dropped
+     * whenever the step changes the town (a recipe runs, a batch count changes). Outside a step there is no cache.
+     */
+    private boolean cachingRates = false;
+    private Map<String, Float> consumptionCache;
+    private Map<String, Float> fallbackCache;
 
     /** Call once per game tick. Recipes advance once per {@link CoarseStep#TICKS}. */
     @Override
@@ -173,6 +180,8 @@ public class TownProductionComponent implements TownComponent {
     private void step() {
         shouldLog = (++stepCount % LOG_INTERVAL_STEPS == 0);
         surplusCache = new HashMap<>();
+        cachingRates = true;
+        clearRates();
 
         if (shouldLog)
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
@@ -180,6 +189,7 @@ public class TownProductionComponent implements TownComponent {
                     town.getName(), town.getUpgrades().getUnlockedNodes());
 
         updateHappiness();
+        clearRates();
 
         boolean allocate = ProductionConfig.get().labourAllocation;
         java.util.List<ProductionRecipe> batchable = new java.util.ArrayList<>();
@@ -201,12 +211,20 @@ public class TownProductionComponent implements TownComponent {
                 batchable.add(recipe); // gets labour below, once everything else has run
             } else {
                 processRecipe(recipe, 1, 0L);
+                clearRates();
             }
         }
         if (!batchable.isEmpty()) {
             allocateLabour(batchable);
         }
         surplusCache = null;
+        cachingRates = false;
+        clearRates();
+    }
+
+    private void clearRates() {
+        consumptionCache = null;
+        fallbackCache = null;
     }
 
     /**
@@ -235,9 +253,11 @@ public class TownProductionComponent implements TownComponent {
                 upkeepFirst.add(recipe);
             } else if (isStocked(recipe)) {
                 lastBatches.put(recipe.getId(), 0);
+                clearRates();
                 transitionStall(recipe.getId(), STOCKED_REASON);
             } else if (isCheaperToBuy(recipe)) {
                 lastBatches.put(recipe.getId(), 0);
+                clearRates();
                 transitionStall(recipe.getId(), CHEAPER_TO_BUY_REASON);
             } else {
                 value.put(recipe.getId(), valuePerWorkUnit(recipe));
@@ -248,12 +268,16 @@ public class TownProductionComponent implements TownComponent {
         ranked.sort((a, b) -> Double.compare(value.get(b.getId()), value.get(a.getId())));
         double marginal = Double.NaN;
         for (ProductionRecipe recipe : upkeepFirst) {
-            if (processRecipe(recipe, recipe.getMaxBatches(), 0L) > 0) {
+            int ran = processRecipe(recipe, recipe.getMaxBatches(), 0L);
+            clearRates();
+            if (ran > 0) {
                 marginal = valuePerWorkUnit(recipe);
             }
         }
         for (ProductionRecipe recipe : ranked) {
-            if (processRecipe(recipe, recipe.getMaxBatches(), held) > 0) {
+            int ran = processRecipe(recipe, recipe.getMaxBatches(), held);
+            clearRates();
+            if (ran > 0) {
                 marginal = value.get(recipe.getId()); // ranked order: the last one funded is the margin
             }
         }
@@ -557,7 +581,18 @@ public class TownProductionComponent implements TownComponent {
      * {@code economy.needFallbackShare} of what the first obtainable tier below its planned one would use.
      */
     public float getNeedFallbackRate(String resourceId) {
-        float perMinute = 0f;
+        if (cachingRates) {
+            if (fallbackCache == null) {
+                fallbackCache = needFallbackRates();
+            }
+            return fallbackCache.getOrDefault(resourceId, 0f);
+        }
+        return needFallbackRates().getOrDefault(resourceId, 0f);
+    }
+
+    /** {@link #getNeedFallbackRate} for every resource, in one pass. */
+    private Map<String, Float> needFallbackRates() {
+        Map<String, Float> perMinute = new HashMap<>();
         for (com.quackers29.businesscraft.production.NeedsRegistry.Need need
                 : com.quackers29.businesscraft.production.NeedsRegistry.getAll()) {
             java.util.List<ProductionRecipe> tiers = need.tierRecipes();
@@ -577,9 +612,9 @@ public class TownProductionComponent implements TownComponent {
             }
             ResolvedResource r = resolveInput(fallback, fallback.getInputs().get(0));
             float cycle = getEffectiveCycleTime(fallback);
-            if (r.id().equals(resourceId) && cycle > 0) {
-                perMinute += (float) (r.amount() / cycle
-                        * com.quackers29.businesscraft.config.EconomyConfig.get().needFallbackShare);
+            if (cycle > 0) {
+                perMinute.merge(r.id(), (float) (r.amount() / cycle
+                        * com.quackers29.businesscraft.config.EconomyConfig.get().needFallbackShare), Float::sum);
             }
         }
         return perMinute;
@@ -686,6 +721,7 @@ public class TownProductionComponent implements TownComponent {
             }
             totals.completed = true;
             progress = Math.max(0f, progress - cycleTime);
+            clearRates(); // stock and batches changed: the next cycle's conditions see them
         }
         // Whole cycles that could not run are not banked
         if (CoarseStep.reached(progress, cycleTime)) {
@@ -1254,28 +1290,29 @@ public class TownProductionComponent implements TownComponent {
 
     /** Units per minute the unlocked recipes would use if none of them stalled. */
     public float getConsumptionRate(String resourceId) {
-        float perMinute = 0f;
+        if (cachingRates) {
+            if (consumptionCache == null) {
+                consumptionCache = consumptionRates();
+            }
+            return consumptionCache.getOrDefault(resourceId, 0f);
+        }
+        return consumptionRates().getOrDefault(resourceId, 0f);
+    }
+
+    /** Use per minute of every resource the unlocked recipes take, in one pass. */
+    private Map<String, Float> consumptionRates() {
+        Map<String, Float> perMinute = new HashMap<>();
         for (ProductionRecipe listed : ProductionRegistry.getAll()) {
-            // Check if unlocked
             if (town.getUpgrades().getModifier(listed.getId()) <= 0 || isUpkeepExempt(listed))
                 continue;
             ProductionRecipe recipe = plannedRecipe(listed);
-
-            // Check inputs for resource
             for (ResourceAmount input : recipe.getInputs()) {
-                float amount = 0f;
-                // Resolve dynamic input
                 ResolvedResource resolved = resolveInput(recipe, input);
-
-                // Check direct match
-                if (resolved.id().equals(resourceId)) {
-                    amount = resolved.amount();
-                }
-
+                float amount = resolved.amount();
                 if (amount > 0) {
                     float cycleTime = getEffectiveCycleTime(recipe);
                     if (cycleTime > 0) {
-                        perMinute += (amount * rateBatches(recipe) / cycleTime);
+                        perMinute.merge(resolved.id(), amount * rateBatches(recipe) / cycleTime, Float::sum);
                     }
                 }
             }

@@ -292,4 +292,22 @@ class TownContractComponentTest {
             ContractConfig.get().relistMaxFailures = saved;
         }
     }
+
+    @Test
+    void aWonAuctionWaitingForItsCourierIsNoLongerOnSale(@TempDir Path dir) {
+        try (Market market = new Market(dir)) {
+            SellContract sc = new SellContract(market.seller.getId(), "Seller", 60_000L, "wood", 10, 1.0f);
+            market.board.addContract(sc);
+            assertTrue(market.buyer.getContracts().isOnSaleElsewhere("wood"));
+            assertFalse(market.seller.getContracts().isOnSaleElsewhere("wood"), "its own auction");
+            assertTrue(market.seller.getContracts().isListingForSale("wood"));
+
+            // Won: the expiry moves on for courier acceptance, but nobody can buy it any more
+            sc.setWinningTown(market.buyer.getId(), "Buyer");
+            sc.extendExpiry(600_000L);
+            assertFalse(sc.isExpired());
+            assertFalse(market.buyer.getContracts().isOnSaleElsewhere("wood"));
+            assertFalse(market.seller.getContracts().isListingForSale("wood"));
+        }
+    }
 }
