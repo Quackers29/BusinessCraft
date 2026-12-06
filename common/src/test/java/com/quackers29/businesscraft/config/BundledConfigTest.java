@@ -52,6 +52,20 @@ class BundledConfigTest {
     }
 
     @Test
+    void aBiomeOnTwoRowsIsWarned() throws Exception {
+        env.loadBundledRegistries();
+        Files.writeString(env.businesscraftDir().resolve("biomes.csv"), "biome_ids,display_name,effects\n"
+                + "#minecraft:is_forest,Forest,input:farming:wu:1.25\n"
+                + "minecraft:plains,Plains,\n"
+                + "#minecraft:is_forest,Forest again,input:farming:wu:1.5\n");
+        ValidationReport.reset();
+        com.quackers29.businesscraft.world.BiomeEffects.load();
+
+        assertTrue(ValidationReport.current().lines().stream().anyMatch(l -> l.contains("is also on line 2")),
+                ValidationReport.current().lines().toString());
+    }
+
+    @Test
     void freshInstall_writesEveryCsvFromTheJar() {
         env.loadBundledRegistries();
 
