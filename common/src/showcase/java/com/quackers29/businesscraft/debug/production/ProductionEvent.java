@@ -32,6 +32,8 @@ public final class ProductionEvent {
     public static final String PLAYER_TRADE = "player_trade";
     /** A town stopped listing a resource after unsold auctions in a row; {@code unsold} is how many. */
     public static final String RELIST_PAUSED = "relist_paused";
+    /** A town's asking price or bid against its own cost of making the goods (economy step 3). */
+    public static final String PRICE_LIMIT = "price_limit";
 
     private final long gameTick;
     private final String townName;

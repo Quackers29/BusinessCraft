@@ -245,6 +245,9 @@ final class ReportInsights {
         double wastedAll = 0;
         double boughtAll = 0;
         double atCapSum = 0;
+        double wuAtCapSum = 0;
+        double wageSum = 0;
+        long wageSnaps = 0;
         Map<String, Double> levels = new TreeMap<>();
         Map<String, Double> blocked = new TreeMap<>();
         for (ProductionReport.TownData town : m.towns.values()) {
@@ -282,6 +285,18 @@ final class ReportInsights {
             double share = (double) atCap / town.snaps.size();
             atCapSum += share;
             out.put(t + "money_at_cap_share", round(share));
+            int wuAtCap = 0;
+            for (ProductionReport.Snap s : town.snaps) {
+                if (s.wuCap() > 0 && s.wu() >= s.wuCap()) {
+                    wuAtCap++;
+                }
+                wageSum += s.wage();
+                wageSnaps++;
+            }
+            double wuShare = (double) wuAtCap / town.snaps.size();
+            wuAtCapSum += wuShare;
+            out.put(t + "wu_at_cap_share", round(wuShare));
+            out.put(t + "wage_end", round(last.wage()));
             last.levels().forEach((k, v) -> levels.merge("levels." + k, (double) v, Double::sum));
         }
         int n = Math.max(1, m.towns.size());
@@ -291,6 +306,11 @@ final class ReportInsights {
         out.put("research.wasted", wastedAll);
         out.put("research.wasted_share", boughtAll == 0 ? 0 : round(wastedAll / boughtAll));
         out.put("money.at_cap_share_mean", round(atCapSum / n));
+        out.put("labour.wu_at_cap_share_mean", round(wuAtCapSum / n));
+        out.put("labour.wage_mean", wageSnaps == 0 ? 0 : round(wageSum / wageSnaps));
+        out.put("contracts.price_limit_rows", (double) m.priceLimitRows);
+        out.put("contracts.distress_sales", (double) m.distressSales);
+        out.put("contracts.urgent_bids", (double) m.urgentBids);
         if (!pops.isEmpty()) {
             out.put("pop.end_total", pops.stream().mapToDouble(Double::doubleValue).sum());
             out.put("pop.end_min", pops.stream().mapToDouble(Double::doubleValue).min().getAsDouble());
