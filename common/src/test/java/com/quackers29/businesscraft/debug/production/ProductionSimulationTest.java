@@ -25,6 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ProductionSimulationTest {
     /** Long enough for every town to tick and an auction to start, short enough to run twice. */
     private static final double REPEAT_HOURS = 0.5;
+    /** Long enough for research, auctions and deliveries; the baseline is for this length. */
+    private static final double BASELINE_HOURS = 2.0;
 
     @TempDir
     Path temp;
@@ -58,6 +60,78 @@ class ProductionSimulationTest {
         assertTrue(Files.exists(result.report().contracts()));
         System.out.println("Production report: " + result.report().report().toAbsolutePath());
         assertTrue(result.report().allPassed(), () -> "hard checks failed: " + result.report().failures());
+    }
+
+    /**
+     * The regression gate: two production-hours of the natural profile, saved and reloaded half way, must
+     * match the committed baseline. After an intended economy change, rerun with
+     * {@code -Dbusinesscraft.productionSim.updateBaseline=true} and commit the new baseline.
+     */
+    @Test
+    void theShortRunMatchesItsBaseline() throws Exception {
+        ProductionSimulation.Request request = new ProductionSimulation.Request(BASELINE_HOURS,
+                ProductionSimulation.DEFAULT_TIME_SCALE, ProductionSimulation.DEFAULT_SEED,
+                ShowcaseProductionLayout.SPACING, temp.resolve("baseline")).withReloadAt(BASELINE_HOURS / 2);
+        String dir = System.getProperty(ProductionSimSuite.BASELINE_DIR_PROPERTY,
+                Path.of("src", "test", "resources", "production-baselines").toString());
+
+        ProductionSimSuite.Outcome outcome = ProductionSimSuite.runWithBaseline(request, Path.of(dir),
+                Boolean.getBoolean(ProductionSimSuite.UPDATE_BASELINE_PROPERTY), true);
+
+        assertTrue(outcome.passed(), () -> String.join("\n", outcome.failures()));
+    }
+
+    @Test
+    void everyProfilePassesTheHardChecks() throws Exception {
+        ProductionSimSuite.Outcome outcome = ProductionSimSuite.profiles(new ProductionSimulation.Request(
+                REPEAT_HOURS, ProductionSimulation.DEFAULT_TIME_SCALE, seed(), ShowcaseProductionLayout.SPACING,
+                temp.resolve("profiles")).withReloadAt(REPEAT_HOURS / 2));
+
+        assertTrue(outcome.passed(), () -> String.join("\n", outcome.failures()));
+        String table = Files.readString(outcome.tables().get(0));
+        for (ProductionSimulation.Profile profile : ProductionSimulation.Profile.values()) {
+            assertTrue(table.contains("| " + profile.id() + " |") || table.contains(" " + profile.id() + " |"),
+                    profile.id() + " column");
+        }
+        assertTrue(ProductionMetrics.read(ProductionMetrics.find(temp.resolve("profiles").resolve("profile-players")))
+                .getOrDefault("run.player_sales", 0.0) > 0, "players trade");
+    }
+
+    @Test
+    void aSweepChangesOneSettingPerRun() throws Exception {
+        ProductionSimSuite.Outcome outcome = ProductionSimSuite.sweep(new ProductionSimulation.Request(
+                REPEAT_HOURS, ProductionSimulation.DEFAULT_TIME_SCALE, seed(), ShowcaseProductionLayout.SPACING,
+                temp.resolve("sweep")), "csv:productions.csv:taxes:outputs", List.of("money:0.5*pop", "money:2*pop"));
+
+        assertTrue(outcome.passed(), () -> String.join("\n", outcome.failures()));
+        String table = Files.readString(outcome.tables().get(0));
+        assertTrue(table.contains("`produced.money`"), table);
+        Map<String, Double> low = ProductionMetrics.read(ProductionMetrics.find(temp.resolve("sweep").resolve("sweep-1")));
+        Map<String, Double> high = ProductionMetrics.read(ProductionMetrics.find(temp.resolve("sweep").resolve("sweep-2")));
+        // Four times the tax per villager; richer towns also research a little faster and grow.
+        assertTrue(high.get("produced.money") > 3.5 * low.get("produced.money"), high + " vs " + low);
+    }
+
+    @Test
+    void seedsRunSideBySideAndCompareFindsTheirDifferences() throws Exception {
+        ProductionSimulation.Request request = new ProductionSimulation.Request(REPEAT_HOURS,
+                ProductionSimulation.DEFAULT_TIME_SCALE, seed(), ShowcaseProductionLayout.SPACING, temp.resolve("seeds"));
+        ProductionSimSuite.Outcome outcome = ProductionSimSuite.seeds(request, List.of(1L, 2L));
+
+        assertTrue(outcome.passed(), () -> String.join("\n", outcome.failures()));
+        assertTrue(Files.readString(outcome.tables().get(0)).contains("| Median | Min | Max | Spread |"));
+        Path compare = ProductionSimSuite.compare(temp.resolve("seeds").resolve("seed-1"),
+                temp.resolve("seeds").resolve("seed-2"));
+        assertTrue(Files.readString(compare).contains("# Production comparison"));
+    }
+
+    @Test
+    void configOverridesApplyAndAreRestored() throws Exception {
+        int before = com.quackers29.businesscraft.config.ProductionConfig.get().minStockPercent;
+        Map<String, Object> saved = SimOverrides.applyConfig(Map.of("config:production.minStockPercent", "40"));
+        assertEquals(40, com.quackers29.businesscraft.config.ProductionConfig.get().minStockPercent);
+        SimOverrides.restoreConfig(saved);
+        assertEquals(before, com.quackers29.businesscraft.config.ProductionConfig.get().minStockPercent);
     }
 
     @Test

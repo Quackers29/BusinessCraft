@@ -36,7 +36,7 @@ tags:
 - **Upgrade Screen** — Each level is described by what it adds, with the node total from level 2. Cost lines naming population, happiness, tourists or tourism totals are requirements: checked, shown apart from costs, and never spent.
 - **Disabled Subsystems** — The view-models say whether production and research are on. When off, the screen shows one "disabled" row; only tourist generation (owned by the tourist system) and upgrades already held are still listed.
 - **Recipe Pricing** — Resources without a `base_price` are priced from their cheapest recipe ([[Economy/Economy Overview|Economy]]); live Global Market trading then moves the price.
-- **Production Event Log** — Development-only CSV log of completed production (one row per recipe per step), research, and contract events, enabled with the `-Dbusinesscraft.debug.productionEventLog=true` JVM property or `tools/showcase-play.sh start --production`. It is not part of release JARs.
+- **Production Event Log** — Development-only CSV log of completed production (one row per recipe per step), research, and contract events, enabled with the `-Dbusinesscraft.debug.productionEventLog=true` JVM property or `tools/showcase-play.sh start --production`. It is not part of release JARs. A stalled recipe's row names the reason, down to the condition that failed (`condition:happiness>60`). The headless `productionSim` run, its profiles, baselines, seed and sweep tables are described in `tools/SHOWCASE-TESTBED.md`.
 
 - **Chained upgrades** — An upgrade with a `grant:` effect raises the named upgrade too; a cycle in `upgrades.csv` stops when it returns to a node already being raised.
 

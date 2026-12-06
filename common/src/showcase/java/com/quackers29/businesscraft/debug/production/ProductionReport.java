@@ -39,6 +39,8 @@ public final class ProductionReport {
     /** A town at this share of a cap or more counts as "at" it. */
     private static final double AT_CAP = 0.95;
     private static final double MONEY_TOLERANCE = 1.0;
+    /** Fractional recipe amounts are carried between cycles, so stock can trail the logged flows by under 1. */
+    private static final double STOCK_TOLERANCE = 1.0;
     private static final int MAX_VIOLATIONS_SHOWN = 5;
     private static final int TIMELINE_MAX = 40;
 
@@ -65,7 +67,8 @@ public final class ProductionReport {
         }
     }
 
-    public record Result(Path report, Path timeSeries, Path contracts, List<Check> checks) {
+    public record Result(Path report, Path timeSeries, Path contracts, List<Check> checks, Path metricsFile,
+            Map<String, Double> metrics, List<String> warnings) {
         public boolean allPassed() {
             return checks.stream().allMatch(Check::passed);
         }
@@ -81,17 +84,33 @@ public final class ProductionReport {
      */
     public static Result write(Path events, Path report, List<Check> extraChecks, long droppedShortStalls,
             long mergedWorkUnitChanges) throws IOException {
+        return write(events, report, extraChecks, droppedShortStalls, mergedWorkUnitChanges, Map.of());
+    }
+
+    /**
+     * @param runMetrics numbers only the caller knows (wall time, contract board size), added to the
+     *                   metrics file and the warnings
+     */
+    public static Result write(Path events, Path report, List<Check> extraChecks, long droppedShortStalls,
+            long mergedWorkUnitChanges, Map<String, Double> runMetrics) throws IOException {
         Model model = Model.read(events);
+        model.runMetrics.putAll(runMetrics);
+        model.eventsBytes = Files.size(events);
         List<Check> checks = new ArrayList<>(model.checks());
         checks.addAll(extraChecks);
         String base = report.getFileName().toString().replace("production-report-", "").replace(".md", "");
         Path series = report.resolveSibling("production-timeseries-" + base + ".csv");
         Path contracts = report.resolveSibling("production-contracts-" + base + ".csv");
+        Path metricsFile = report.resolveSibling("production-metrics-" + base + ".csv");
         Files.writeString(series, model.timeSeriesCsv(), StandardCharsets.UTF_8);
         Files.writeString(contracts, model.contractsCsv(), StandardCharsets.UTF_8);
+        Map<String, Double> metrics = ReportInsights.metrics(model, checks);
+        List<String> warnings = ReportInsights.warnings(model, metrics);
+        metrics.put("warnings.count", (double) warnings.size());
+        ProductionMetrics.write(metricsFile, metrics);
         Files.writeString(report, model.markdown(events, checks, droppedShortStalls, mergedWorkUnitChanges,
-                series, contracts), StandardCharsets.UTF_8);
-        return new Result(report, series, contracts, checks);
+                series, contracts, warnings), StandardCharsets.UTF_8);
+        return new Result(report, series, contracts, checks, metricsFile, metrics, warnings);
     }
 
     // ---- model -----------------------------------------------------------------------------------
@@ -128,6 +147,11 @@ public final class ProductionReport {
         double contractIncome;
         double contractSpent;
         double courierFees;
+        double playerMoney;
+        /** running sum of every resource's flows (recipes, research, contracts, player trades) in file order */
+        final Map<String, Double> flow = new TreeMap<>();
+        Map<String, Double> flowAtFirstSnap;
+        Map<String, Double> flowAtLastSnap = Map.of();
         /** first tick this town could legitimately hold more of a resource than its cap */
         final Map<String, Long> overCapAllowedFrom = new TreeMap<>();
 
@@ -138,6 +162,12 @@ public final class ProductionReport {
 
         void allowOverCap(String resource, long tick) {
             overCapAllowedFrom.merge(resource, tick, Math::min);
+        }
+
+        void flow(String resource, double amount) {
+            if (resource != null && !resource.isEmpty() && amount != 0) {
+                flow.merge(resource, amount, Double::sum);
+            }
         }
     }
 
@@ -170,6 +200,9 @@ public final class ProductionReport {
         long firstTick = Long.MAX_VALUE;
         long lastTick;
         long rows;
+        long eventsBytes;
+        final Map<String, Double> runMetrics = new TreeMap<>();
+        final Map<String, Long> rowsByType = new TreeMap<>();
 
         static Model read(Path events) throws IOException {
             Model model = new Model();
@@ -215,6 +248,7 @@ public final class ProductionReport {
             String stock = row.get(8);
             firstTick = Math.min(firstTick, tick);
             lastTick = Math.max(lastTick, tick);
+            rowsByType.merge(type, 1L, Long::sum);
             for (String field : List.of(row.get(6), row.get(7), stock)) {
                 if (field.contains("NaN") || field.contains("Infinity")) {
                     nonFinite.add(townName + " " + type + " @" + tick + ": " + field);
@@ -246,8 +280,10 @@ public final class ProductionReport {
                     town.snaps.add(snap(tick, details, stock));
                     if (Double.isNaN(town.moneyAtFirstSnap)) {
                         town.moneyAtFirstSnap = town.moneyRunning;
+                        town.flowAtFirstSnap = new TreeMap<>(town.flow);
                     }
                     town.moneyAtLastSnap = town.moneyRunning;
+                    town.flowAtLastSnap = new TreeMap<>(town.flow);
                 }
                 case ProductionEvent.RECIPE_COMPLETED -> {
                     town.completions.merge(subject, 1L, Long::sum);
@@ -255,6 +291,8 @@ public final class ProductionReport {
                     Map<String, Double> out = numbers(details.get("outputs"), ',', ':');
                     in.forEach((k, v) -> town.consumed.merge(k, v, Double::sum));
                     out.forEach((k, v) -> town.produced.merge(k, v, Double::sum));
+                    in.forEach((k, v) -> town.flow(k, -v));
+                    out.forEach(town::flow);
                     double moneyIn = out.getOrDefault(CURRENCY, 0.0);
                     double moneyOut = in.getOrDefault(CURRENCY, 0.0);
                     town.taxes += moneyIn;
@@ -267,11 +305,21 @@ public final class ProductionReport {
                     town.openStallReason.put(subject, details.getOrDefault("reason", ""));
                 }
                 case ProductionEvent.RECIPE_RESUMED -> endStall(town, subject, tick);
+                case ProductionEvent.PLAYER_TRADE -> {
+                    Map<String, Double> delta = numbers(details.get("delta"), ',', ':');
+                    delta.forEach(town::flow);
+                    double money = delta.getOrDefault(CURRENCY, 0.0);
+                    town.playerMoney += money;
+                    town.moneyRunning += money;
+                    // A player's sale is kept even past the cap, like any deposit.
+                    delta.keySet().forEach(r -> town.allowOverCap(r, tick));
+                }
                 case ProductionEvent.RESEARCH_STARTED -> {
                     Map<String, Double> cost = numbers(details.get("cost"), ',', ':');
                     town.buys.add(new Buy(tick, subject, (int) parseLong(details.getOrDefault("level", "0")), cost,
                             details.getOrDefault("score", ""), details.getOrDefault("alt", ""),
                             details.getOrDefault("raises", ""), details.getOrDefault("binding", "")));
+                    cost.forEach((k, v) -> town.flow(k, -v));
                     double money = cost.getOrDefault(CURRENCY, 0.0);
                     if (money != 0) {
                         town.researchMoney += money;
@@ -320,13 +368,19 @@ public final class ProductionReport {
                     a.winner = town.name;
                     a.winningBid = perUnit;
                     a.wonTick = tick;
+                    TownData seller = towns.get(counterpartId);
+                    if (seller != null) {
+                        // The goods leave the seller's escrow when the auction is won.
+                        seller.flow(resource, -quantity);
+                    }
                     if (!Double.isNaN(total)) {
                         town.contractSpent += total;
                         town.moneyRunning -= total;
-                        TownData seller = towns.get(counterpartId);
+                        town.flow(CURRENCY, -total);
                         if (seller != null) {
                             seller.contractIncome += total;
                             seller.moneyRunning += total;
+                            seller.flow(CURRENCY, total);
                             seller.allowOverCap(CURRENCY, tick);
                         }
                     }
@@ -339,6 +393,7 @@ public final class ProductionReport {
                     a.deliveredTick = tick;
                     a.deliveredPrice = perUnit;
                     a.end = "delivered";
+                    town.flow(resource, quantity);
                     town.allowOverCap(resource, tick);
                 }
                 case ProductionEvent.CONTRACT_EXPIRED -> a.end = a.end.isEmpty() ? "expired" : a.end;
@@ -347,6 +402,7 @@ public final class ProductionReport {
                     a.courierFee += quantity;
                     town.courierFees += quantity;
                     town.moneyRunning -= quantity;
+                    town.flow(CURRENCY, -quantity);
                 }
                 default -> {
                 }
@@ -434,9 +490,12 @@ public final class ProductionReport {
             }
             checks.add(Check.of("contract_prices_agree", prices,
                     "dispatch and delivery rows carry the winning bid"));
+            checks.add(Check.of("stock_reconciles", stockMismatches(),
+                    "every resource's held + escrowed stock changed by exactly what recipes, research, contracts"
+                            + " and player trades moved"));
             checks.add(Check.of("money_reconciles", moneyMismatches(),
                     "each town's money (held + escrowed) changed by exactly taxes - recipe inputs - research"
-                            + " + sales - purchases - courier fees"));
+                            + " + sales - purchases - courier fees + player trades"));
             return checks;
         }
 
@@ -461,6 +520,34 @@ public final class ProductionReport {
                 }
             }
             return out;
+        }
+
+        /** Same as {@link #moneyMismatches()} for every resource. */
+        List<String> stockMismatches() {
+            List<String> out = new ArrayList<>();
+            for (TownData town : towns.values()) {
+                if (town.snaps.size() < 2 || town.flowAtFirstSnap == null) {
+                    continue;
+                }
+                Snap first = town.snaps.get(0);
+                Snap last = town.snaps.get(town.snaps.size() - 1);
+                Set<String> resources = new TreeSet<>(first.caps().keySet());
+                resources.addAll(last.caps().keySet());
+                for (String r : resources) {
+                    double actual = held(last, r) - held(first, r);
+                    double expected = town.flowAtLastSnap.getOrDefault(r, 0.0)
+                            - town.flowAtFirstSnap.getOrDefault(r, 0.0);
+                    if (Math.abs(actual - expected) > STOCK_TOLERANCE) {
+                        out.add(town.name + " " + r + " changed by " + Detail.number(round(actual))
+                                + ", flows add up to " + Detail.number(round(expected)));
+                    }
+                }
+            }
+            return out;
+        }
+
+        static double held(Snap s, String resource) {
+            return s.stock().getOrDefault(resource, 0.0) + s.escrow().getOrDefault(resource, 0.0);
         }
 
         private static double totalMoney(Snap s) {
@@ -541,7 +628,7 @@ public final class ProductionReport {
         }
 
         String markdown(Path events, List<Check> checks, long droppedShortStalls, long mergedWorkUnitChanges,
-                Path series, Path contracts) {
+                Path series, Path contracts, List<String> warnings) {
             StringBuilder md = new StringBuilder("# Production report\n\n");
             md.append("Built from `").append(events.getFileName()).append("` (").append(rows).append(" rows). ")
                     .append("Time series: `").append(series.getFileName()).append("`. Auctions: `")
@@ -561,7 +648,12 @@ public final class ProductionReport {
                 }
             }
             md.append("| Short `output_full` stalls left out of the log | ").append(droppedShortStalls).append(" |\n");
-            md.append("| `work_units_changed` folded into hourly rows | ").append(mergedWorkUnitChanges).append(" |\n\n");
+            md.append("| `work_units_changed` folded into hourly rows | ").append(mergedWorkUnitChanges).append(" |\n");
+            for (Map.Entry<String, Double> entry : runMetrics.entrySet()) {
+                md.append("| ").append(entry.getKey()).append(" | ").append(Detail.number(round(entry.getValue())))
+                        .append(" |\n");
+            }
+            md.append('\n');
 
             md.append("## Hard checks\n\n| Check | Result | Detail |\n|---|---|---|\n");
             for (Check check : checks) {
@@ -570,13 +662,16 @@ public final class ProductionReport {
             }
             md.append('\n');
 
+            ReportInsights.warningsSection(md, warnings);
             endState(md);
             population(md);
+            ReportInsights.blockers(this, md);
             research(md);
             recipes(md);
             gates(md);
             money(md);
             contractsSection(md);
+            ReportInsights.marketHealth(this, md);
             upgrades(md);
             survival(md);
             marketSection(md);
@@ -668,9 +763,9 @@ public final class ProductionReport {
         private void research(StringBuilder md) {
             md.append("## Research: useful or wasted?\n\n");
             md.append("A purchase is *wasted* when none of the limits it raises was holding the town back when it ")
-                    .append("was bought, by the same rules the research AI uses (`LimitCheck`): pop_cap below 80% ")
-                    .append("full, no recipe waiting for work units, no stored resource at 90% of its cap, border ")
-                    .append("growth blocked, or an unlock of a recipe that already runs.\n\n");
+                    .append("was chosen, before its cost was paid, by the same rules the research AI uses (`LimitCheck`): ")
+                    .append("pop_cap below 80% full, no recipe waiting for work units, no stored resource at 90% of its cap, ")
+                    .append("border growth blocked, or an unlock of a recipe that already runs.\n\n");
             md.append("| Town | Bought | Wasted | Wasted share | Spent (all) | Spent on wasted | Wood spent / wood made |\n");
             md.append("|---|---|---|---|---|---|---|\n");
             Map<String, long[]> byNode = new TreeMap<>();
@@ -828,8 +923,8 @@ public final class ProductionReport {
 
         private void money(StringBuilder md) {
             md.append("## Money\n\n");
-            md.append("| Town | Start | End (held + escrow) | Cap | Taxes | Recipe inputs | Research | Sales | Purchases | Courier fees | At cap | Peak over cap |\n");
-            md.append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+            md.append("| Town | Start | End (held + escrow) | Cap | Taxes | Recipe inputs | Research | Sales | Purchases | Courier fees | Player trades | At cap | Peak over cap |\n");
+            md.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
             for (TownData town : towns.values()) {
                 if (town.snaps.isEmpty()) {
                     continue;
@@ -855,6 +950,7 @@ public final class ProductionReport {
                         .append(Detail.number(round(town.contractIncome))).append(" | ")
                         .append(Detail.number(round(town.contractSpent))).append(" | ")
                         .append(Detail.number(round(town.courierFees))).append(" | ")
+                        .append(Detail.number(round(town.playerMoney))).append(" | ")
                         .append(pct((double) atCap / town.snaps.size())).append(" | ")
                         .append(peakOver > 0 ? Detail.number(round(peakOver)) : "-").append(" |\n");
             }

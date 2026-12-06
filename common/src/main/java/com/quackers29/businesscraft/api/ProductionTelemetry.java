@@ -60,6 +60,10 @@ public interface ProductionTelemetry {
     default void recipeStall(Town town, String recipeId, String previous, String reason) {
     }
 
+    /** A town has chosen {@code nodeId} and can afford it; its cost is not paid yet. */
+    default void researchChosen(Town town, String nodeId) {
+    }
+
     default void researchStarted(Town town, String nodeId, int level, Map<String, Long> cost) {
     }
 

@@ -237,9 +237,11 @@ public class TownProductionComponent implements TownComponent {
         }
 
         // Check conditions
-        if (!checkConditions(recipe)) {
+        Condition unmet = firstUnmetCondition(recipe);
+        if (unmet != null) {
             recipeProgress.put(recipe.getId(), 0f);
-            transitionStall(recipe.getId(), "conditions");
+            // Names the condition, so a log can tell which one held the recipe back.
+            transitionStall(recipe.getId(), "condition:" + unmet);
             return;
         }
 
