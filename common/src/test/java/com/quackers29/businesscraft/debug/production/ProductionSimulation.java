@@ -212,6 +212,7 @@ public final class ProductionSimulation {
             ProductionRegistry.load();
             UpgradeRegistry.load();
             BiomeRegistry.load();
+            com.quackers29.businesscraft.world.BiomeEffects.load();
             BiomeRegistry.useTagTable(SimBiomeTags.VANILLA);
 
             ProductionConfig.get().enabled = true;
@@ -247,7 +248,7 @@ public final class ProductionSimulation {
             for (ShowcaseProductionLayout.TownSpec spec : request.profile().towns()) {
                 BiomeRegistry.BiomeKit kit = BiomeRegistry.findByName(spec.kit());
                 if (kit == null) {
-                    throw new IllegalStateException("Bundled biomes.csv has no " + spec.kit() + " kit");
+                    throw new IllegalStateException("Bundled kits.csv has no " + spec.kit() + " kit");
                 }
                 String biome = BiomeRegistry.homeBiome(kit) == null ? "minecraft:plains" : BiomeRegistry.homeBiome(kit);
                 UUID id = UUID.nameUUIDFromBytes(("businesscraft:showcase:" + spec.name())
@@ -413,7 +414,7 @@ public final class ProductionSimulation {
 
     private static void copyBundledCsvs(Path directory) throws IOException {
         Files.createDirectories(directory);
-        for (String name : List.of("items.csv", "productions.csv", "upgrades.csv", "biomes.csv")) {
+        for (String name : List.of("items.csv", "productions.csv", "upgrades.csv", "biomes.csv", "kits.csv")) {
             String resource = "/assets/businesscraft/config/" + name;
             try (InputStream in = ProductionSimulation.class.getResourceAsStream(resource)) {
                 if (in == null) {

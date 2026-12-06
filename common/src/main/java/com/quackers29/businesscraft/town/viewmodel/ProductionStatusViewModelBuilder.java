@@ -80,8 +80,8 @@ public class ProductionStatusViewModelBuilder {
         return new ProductionStatusViewModel.ProductionRecipeInfo(
                 recipe.getId(), recipe.getDisplayName(), formatStatusText(status), formatListText(status, progress),
                 formatProgressText(progress), ViewModelText.duration(cycleMinutes),
-                formatResourceAmounts(production, recipe.getInputs()),
-                formatResourceAmounts(production, recipe.getOutputs()),
+                formatResourceAmounts(production, recipe, recipe.getInputs(), true),
+                formatResourceAmounts(production, recipe, recipe.getOutputs(), false),
                 formatRate(production, recipe, cycleMinutes, status), status.isAdvancing(), hasRequirements,
                 progress);
     }
@@ -176,14 +176,17 @@ public class ProductionStatusViewModelBuilder {
         return percent(progress) + "% Complete";
     }
 
-    private static String formatResourceAmounts(TownProductionComponent production, List<ResourceAmount> amounts) {
+    /** Amounts after every biome and research factor, as the town pays and receives them. */
+    private static String formatResourceAmounts(TownProductionComponent production, ProductionRecipe recipe,
+            List<ResourceAmount> amounts, boolean inputs) {
         if (amounts == null || amounts.isEmpty()) {
             return "None";
         }
 
         return amounts.stream()
                 .map(amount -> ViewModelText.name(amount.parsed.resourceId()) + ": "
-                        + ViewModelText.amount(production.resolveAmount(amount)))
+                        + ViewModelText.amount(inputs ? production.resolveInputAmount(recipe, amount)
+                                : production.resolveOutputAmount(recipe, amount)))
                 .collect(Collectors.joining(", "));
     }
 
@@ -197,7 +200,8 @@ public class ProductionStatusViewModelBuilder {
         }
         String rate = amounts.stream()
                 .map(amount -> (makes ? "+" : "-")
-                        + ViewModelText.amount(production.resolveAmount(amount) / cycleMinutes) + " "
+                        + ViewModelText.amount((makes ? production.resolveOutputAmount(recipe, amount)
+                                : production.resolveInputAmount(recipe, amount)) / cycleMinutes) + " "
                         + ViewModelText.name(amount.parsed.resourceId()) + "/min")
                 .collect(Collectors.joining(", "));
         return status.isAdvancing() ? rate : rate + " when running";

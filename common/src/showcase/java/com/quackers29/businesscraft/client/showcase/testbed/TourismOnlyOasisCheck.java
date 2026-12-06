@@ -133,7 +133,7 @@ public final class TourismOnlyOasisCheck implements ShowcaseTestbedCheck {
         ServerPlayer player = minecraft.getSingleplayerServer().getPlayerList().getPlayer(playerId);
         BiomeRegistry.BiomeKit kit = BiomeRegistry.findExactKit(BIOME, VARIANT);
         if (player == null || kit == null) {
-            error = player == null ? "player missing" : "biomes.csv has no " + VARIANT + " for " + BIOME;
+            error = player == null ? "player missing" : "kits.csv has no " + VARIANT + " for " + BIOME;
             return;
         }
         yawBefore = player.getYRot();

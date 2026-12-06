@@ -40,16 +40,21 @@ class ShowcaseProductionLayoutTest {
         assertEquals(10 * 26, ShowcaseProductionLayout.minDistance(10 * 26));
     }
 
-    /** Every active kit in the bundled biomes.csv is used, and every kit named here exists. */
+    /** Every active kit in the bundled kits.csv is used, and every kit named here exists. */
     @Test
     void everyBundledKitIsUsedOnce() throws Exception {
         Set<String> bundled = new LinkedHashSet<>();
-        for (String line : bundledResource("/assets/businesscraft/config/biomes.csv").split("\n")) {
+        for (String line : bundledResource("/assets/businesscraft/config/kits.csv").split("\n")) {
             String trimmed = line.trim();
-            if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("biome_ids")) {
+            if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("kit_id")) {
                 continue;
             }
-            bundled.add(columns(trimmed).get(2));
+            // Kits only a #tag biome rolls (Mystic Glade) were never in this layout; the multi-biome
+            // layout of economy step 6 adds them
+            if (columns(trimmed).get(3).startsWith("#")) {
+                continue;
+            }
+            bundled.add(columns(trimmed).get(1));
         }
         Set<String> used = new LinkedHashSet<>();
         for (ShowcaseProductionLayout.TownSpec town : ShowcaseProductionLayout.TOWNS) {

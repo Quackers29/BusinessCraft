@@ -113,6 +113,23 @@ public class TownProductionComponent implements TownComponent {
         return new ResolvedResource(amount.parsed.resourceId(), amount.parsed.evaluate(variables));
     }
 
+    /** One input of a recipe for this town: the amount times every {@code input:} factor covering it. */
+    private ResolvedResource resolveInput(ProductionRecipe recipe, ResourceAmount amount) {
+        return scaled(recipe, amount, com.quackers29.businesscraft.data.parsers.Effect.Verb.INPUT);
+    }
+
+    /** One output of a recipe for this town: the amount times every {@code output:} factor covering it. */
+    private ResolvedResource resolveOutput(ProductionRecipe recipe, ResourceAmount amount) {
+        return scaled(recipe, amount, com.quackers29.businesscraft.data.parsers.Effect.Verb.OUTPUT);
+    }
+
+    private ResolvedResource scaled(ProductionRecipe recipe, ResourceAmount amount,
+            com.quackers29.businesscraft.data.parsers.Effect.Verb verb) {
+        ResolvedResource base = resolveDynamicAmount(amount);
+        float factor = town.getUpgrades().recipeFactor(verb, recipe.getId(), recipe.getGroup(), base.id());
+        return factor == 1f ? base : new ResolvedResource(base.id(), base.amount() * factor);
+    }
+
     private final CoarseStep productionStep = new CoarseStep();
     private final CoarseStep tourismStep = new CoarseStep();
     private int stepCount = 0;
@@ -352,15 +369,25 @@ public class TownProductionComponent implements TownComponent {
         return Math.max(minutes, CoarseStep.MINUTES / MAX_CYCLES_PER_STEP);
     }
 
-    /** An amount from {@code productions.csv} worked out for this town as it is now. */
+    /** An amount from {@code productions.csv} worked out for this town as it is now, before recipe factors. */
     public float resolveAmount(ResourceAmount amount) {
         return resolveDynamicAmount(amount).amount();
+    }
+
+    /** One input of the recipe for this town now, after every {@code input:} factor (biome and research). */
+    public float resolveInputAmount(ProductionRecipe recipe, ResourceAmount amount) {
+        return resolveInput(recipe, amount).amount();
+    }
+
+    /** One output of the recipe for this town now, after every {@code output:} factor. */
+    public float resolveOutputAmount(ProductionRecipe recipe, ResourceAmount amount) {
+        return resolveOutput(recipe, amount).amount();
     }
 
     /** The first input the town cannot pay for one cycle, or null when it can pay them all. */
     private String findMissingInput(ProductionRecipe recipe) {
         for (ResourceAmount input : recipe.getInputs()) {
-            ResolvedResource resolved = resolveDynamicAmount(input);
+            ResolvedResource resolved = resolveInput(recipe, input);
             String resourceId = resolved.id();
             float required = resolved.amount();
             long available;
@@ -432,7 +459,7 @@ public class TownProductionComponent implements TownComponent {
     private void consumeAndProduce(ProductionRecipe recipe, StepTotals totals) {
         // Consume Inputs
         for (ResourceAmount input : recipe.getInputs()) {
-            ResolvedResource resolved = resolveDynamicAmount(input);
+            ResolvedResource resolved = resolveInput(recipe, input);
             String resourceId = resolved.id();
             float amount = resolved.amount();
 
@@ -462,7 +489,7 @@ public class TownProductionComponent implements TownComponent {
 
         // Produce Outputs
         for (ResourceAmount output : recipe.getOutputs()) {
-            ResolvedResource resolved = resolveDynamicAmount(output);
+            ResolvedResource resolved = resolveOutput(recipe, output);
             String resId = resolved.id();
             float amount = resolved.amount();
             boolean stat = !resId.equals("pop") && !resId.equals("tourist") && !resId.equals("wu")
@@ -690,7 +717,7 @@ public class TownProductionComponent implements TownComponent {
                 if (output.parsed.resourceId().equals(resourceId)) {
                     float cycleTime = getEffectiveCycleTime(recipe);
                     if (cycleTime > 0) {
-                        ResolvedResource resolvedAmt = resolveDynamicAmount(output);
+                        ResolvedResource resolvedAmt = resolveOutput(recipe, output);
                         perMinute += (resolvedAmt.amount() / cycleTime);
                     }
                 }
@@ -711,7 +738,7 @@ public class TownProductionComponent implements TownComponent {
             for (ResourceAmount input : recipe.getInputs()) {
                 float amount = 0f;
                 // Resolve dynamic input
-                ResolvedResource resolved = resolveDynamicAmount(input);
+                ResolvedResource resolved = resolveInput(recipe, input);
 
                 // Check direct match
                 if (resolved.id().equals(resourceId)) {
@@ -820,7 +847,7 @@ public class TownProductionComponent implements TownComponent {
      */
     private String outputBlockReason(ProductionRecipe recipe) {
         for (ResourceAmount output : recipe.getOutputs()) {
-            ResolvedResource resolved = resolveDynamicAmount(output);
+            ResolvedResource resolved = resolveOutput(recipe, output);
             String resId = resolved.id();
             float amount = resolved.amount();
 
@@ -910,7 +937,7 @@ public class TownProductionComponent implements TownComponent {
                     ? recipe.getOutputs()
                     : recipe.getInputs();
             for (com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount amount : amounts) {
-                ResolvedResource resolved = resolveDynamicAmount(amount);
+                ResolvedResource resolved = production ? resolveOutput(recipe, amount) : resolveInput(recipe, amount);
                 if (!resolved.id().equals(resourceId) || resolved.amount() <= 0f) {
                     continue;
                 }

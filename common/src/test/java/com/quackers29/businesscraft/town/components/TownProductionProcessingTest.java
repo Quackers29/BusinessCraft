@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class TownProductionProcessingTest {
 
-    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
+    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n";
     /** 6 steps. */
     private static final String SIX = "0.1";
 
@@ -638,9 +638,9 @@ class TownProductionProcessingTest {
     void expandBorder_runsWhileCrowded_andStopsWhenTheTownHasRoom() throws Exception {
         GeneralConfig.get().defaultBorderRadius = 10;
         recipes("border_expansion_production,Expand," + SIX + ",,pop>80%pop_cap;crowding>1,border:1\n");
-        env.writeCsv("biomes.csv",
-                "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n"
-                        + "minecraft:plains,test,Test Town,d,10,,pop:10\n");
+        env.writeCsv("kits.csv",
+                "kit_id,kit_name,description,biome_ids,weight,starting_nodes,starting_values\n"
+                        + "test,Test Town,d,minecraft:plains,10,,pop:10\n");
         com.quackers29.businesscraft.world.BiomeRegistry.load();
         unlock("border_expansion_production");
         town.setBiome("minecraft:plains");
@@ -662,9 +662,9 @@ class TownProductionProcessingTest {
     void expandBorder_doesNotRunAtOrBelowEightyPercentOfPopCap() throws Exception {
         GeneralConfig.get().defaultBorderRadius = 10;
         recipes("border_expansion_production,Expand," + SIX + ",,pop>80%pop_cap;crowding>1,border:1\n");
-        env.writeCsv("biomes.csv",
-                "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n"
-                        + "minecraft:plains,test,Test Town,d,10,,pop:10\n");
+        env.writeCsv("kits.csv",
+                "kit_id,kit_name,description,biome_ids,weight,starting_nodes,starting_values\n"
+                        + "test,Test Town,d,minecraft:plains,10,,pop:10\n");
         com.quackers29.businesscraft.world.BiomeRegistry.load();
         unlock("border_expansion_production");
         town.setBiome("minecraft:plains");

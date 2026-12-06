@@ -24,6 +24,15 @@ public class TownUpgradeComponent implements TownComponent {
     private final Set<String> unlockedNodes = new HashSet<>();
     private final Map<String, Integer> upgradeLevels = new HashMap<>(); // node -> level
     private final Map<String, Float> activeModifiers = new HashMap<>(); // target -> value
+    /**
+     * {@code input:} and {@code output:} factors from research and the town's biome. Kept apart from the
+     * additive modifiers: these multiply (identity 1), so they are never summed into a stat or recipe id.
+     */
+    private List<RecipeFactor> recipeFactors = List.of();
+
+    /** One multiplying recipe effect in force: its patterns and its factor at the current level. */
+    public record RecipeFactor(Effect.Verb verb, String recipePattern, String resourcePattern, float factor) {
+    }
     private final Map<String, Float> aiScores = new HashMap<>();
     private static final String BORDER = "border";
     private final TownBoundaryService boundaryService = new TownBoundaryService();
@@ -419,12 +428,68 @@ public class TownUpgradeComponent implements TownComponent {
         Map<String, Float> computed = computeModifiers();
         activeModifiers.clear();
         activeModifiers.putAll(computed);
+        recipeFactors = computeRecipeFactors();
         publishBorder();
+    }
+
+    /** The town's biome effects ({@code biomes.csv}); empty when no row matches. */
+    private List<Effect> biomeEffects() {
+        return com.quackers29.businesscraft.world.BiomeEffects.effectsFor(town.getBiome());
+    }
+
+    private List<RecipeFactor> computeRecipeFactors() {
+        List<RecipeFactor> factors = new ArrayList<>();
+        for (Effect effect : biomeEffects()) {
+            if (effect.isRecipeFactor()) {
+                factors.add(new RecipeFactor(effect.getVerb(), effect.getTarget(), effect.getResource(),
+                        effect.getValue()));
+            }
+        }
+        for (Map.Entry<String, Integer> entry : upgradeLevels.entrySet()) {
+            UpgradeNode node = UpgradeRegistry.get(entry.getKey());
+            if (node == null || entry.getValue() <= 0) {
+                continue;
+            }
+            for (Effect effect : node.getEffects()) {
+                if (effect.isRecipeFactor()) {
+                    factors.add(new RecipeFactor(effect.getVerb(), effect.getTarget(), effect.getResource(),
+                            node.calculateEffectValue(effect, entry.getValue())));
+                }
+            }
+        }
+        return List.copyOf(factors);
+    }
+
+    /**
+     * The product of every {@code input:} (or {@code output:}) factor covering this recipe and resource: 1
+     * when none does.
+     */
+    public float recipeFactor(Effect.Verb verb, String recipeId, String group, String resourceId) {
+        float product = 1f;
+        for (RecipeFactor factor : recipeFactors) {
+            if (factor.verb() == verb && Effect.recipeMatches(factor.recipePattern(), recipeId, group)
+                    && Effect.resourceMatches(factor.resourcePattern(), resourceId)) {
+                product *= factor.factor();
+            }
+        }
+        return product;
+    }
+
+    /** Every multiplying recipe effect in force. */
+    public List<RecipeFactor> getRecipeFactors() {
+        return recipeFactors;
     }
 
     private Map<String, Float> computeModifiers() {
         // Add flat modifiers first
         Map<String, Float> modifiers = new HashMap<>(flatModifiers);
+
+        // The land: stat and speed effects of the town's biome, once
+        for (Effect effect : biomeEffects()) {
+            if (!effect.isRecipeFactor() && !effect.isUnlock()) {
+                modifiers.merge(effect.getTarget(), effect.getValue(), Float::sum);
+            }
+        }
 
         for (Map.Entry<String, Integer> entry : upgradeLevels.entrySet()) {
             String nodeId = entry.getKey();
@@ -437,6 +502,10 @@ public class TownUpgradeComponent implements TownComponent {
             for (Effect effect : node.getEffects()) {
                 // A grant only raises a node. A mistyped grant:<recipe> must not unlock that recipe.
                 if (effect.getVerb() == Effect.Verb.GRANT && UpgradeRegistry.get(effect.getTarget()) == null) {
+                    continue;
+                }
+                // input: and output: multiply; they live in recipeFactors
+                if (effect.isRecipeFactor()) {
                     continue;
                 }
                 float value = node.calculateEffectValue(effect, level);
@@ -472,7 +541,11 @@ public class TownUpgradeComponent implements TownComponent {
         return activeModifiers.getOrDefault(target, 0f);
     }
 
+    /** Whether a node is researched, or for a {@code biome:} requirement whether the town is in that biome. */
     public boolean isUnlocked(String nodeId) {
+        if (UpgradeNode.isBiomePrereq(nodeId)) {
+            return UpgradeNode.biomeAllows(nodeId, town.getBiome());
+        }
         return upgradeLevels.getOrDefault(nodeId, 0) > 0;
     }
 

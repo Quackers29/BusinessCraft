@@ -354,6 +354,9 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     @Override
     public boolean isUnlocked(String nodeId) {
+        if (com.quackers29.businesscraft.production.UpgradeNode.isBiomePrereq(nodeId)) {
+            return com.quackers29.businesscraft.production.UpgradeNode.biomeAllows(nodeId, getBiome());
+        }
         return upgrades.getUnlockedNodes().contains(nodeId);
     }
 
@@ -617,6 +620,10 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     public void setBiome(String biome) {
         this.biome = biome;
+        // The biome's effects (biomes.csv) change with it
+        if (upgrades != null) {
+            upgrades.refreshModifiers();
+        }
         markDirty();
     }
 

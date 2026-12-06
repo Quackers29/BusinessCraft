@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 
 /**
  * Shared helpers for the editable CSV config files ({@code items.csv}, {@code productions.csv},
- * {@code upgrades.csv}, {@code biomes.csv}, {@code tourist_trades.csv}): installing the bundled copy on a fresh install and
+ * {@code upgrades.csv}, {@code biomes.csv}, {@code kits.csv}, {@code tourist_trades.csv}): installing the bundled copy on a fresh install and
  * splitting rows with the same rules everywhere.
  */
 public final class CsvConfig {
@@ -25,7 +25,7 @@ public final class CsvConfig {
 
     /** Every editable CSV file. Each one is watched for hot-reload. */
     public static final List<String> FILE_NAMES = List.of(
-            "items.csv", "productions.csv", "upgrades.csv", "biomes.csv", "tourist_trades.csv");
+            "items.csv", "productions.csv", "upgrades.csv", "biomes.csv", "kits.csv", "tourist_trades.csv");
 
     /** Classpath folder holding the bundled default config files. */
     public static final String BUNDLED_CONFIG_DIR = "/assets/businesscraft/config/";

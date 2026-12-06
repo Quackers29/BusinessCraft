@@ -34,6 +34,18 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Biome effects, starting kits in their own file, recipe multipliers (economy step 2a)
+
+#### Changed
+- **`biomes.csv` now describes what the land does to a town** (`biome_ids,display_name,effects`), and the starting kits moved to a new **`kits.csv`** (`kit_id,kit_name,description,biome_ids,weight,starting_nodes,starting_values`). Delete your old `biomes.csv` so both bundled files are written. The bundled `biomes.csv` has no effects yet, so towns behave as before.
+- `productions.csv` has an optional seventh column, `group` (upkeep, growth, tourism, labour, farming, woodcutting, crafting, civic in the bundled file).
+
+#### Added
+- New effects `input:<recipe|#group|*>:<resource|*>:<factor>` and `output:...` multiply how much a recipe uses or makes. They work in `biomes.csv` and `upgrades.csv`; on a repeatable upgrade the factor compounds per level. Factors from the biome and research multiply together, and the production screen shows the result.
+- Biome rows may also carry `stat:` and `speed:` effects.
+- `prereq_nodes` in `upgrades.csv` accepts `biome:<biome id or #tag>`, so a node can be researched only in that biome.
+- `/bc validate` checks the new effects (the recipe or group exists and uses that resource) and `biome:` requirements. See `vault/Economy/Biomes and Kits.md`.
+
 ### Towns measure stock in hours of use; unsold auctions pause relisting (economy step 1)
 
 #### Changed
