@@ -124,10 +124,12 @@ public class TownContractComponent implements TownComponent {
             if (board.getContract(entry.getKey()) instanceof SellContract sc) {
                 // Random variation of up to 5% either way
                 float jitter = (float) (com.quackers29.businesscraft.util.BcRandom.nextDouble() * 0.10f) - 0.05f;
-                int bid = bidFor(sc, manager, board, jitter);
+                ContractPricing.Bid quote = bidFor(sc, manager, board, jitter);
+                int bid = quote.amount();
                 if (bid > 0) {
-                    com.quackers29.businesscraft.api.ProductionTelemetry.get().bidLimit(town, sc.getId().toString(),
-                            sc.getResourceId(), bid, bidCeiling(sc.getResourceId(), sc.getQuantity()));
+                    com.quackers29.businesscraft.api.ProductionTelemetry.get().priceLimit(town, "bid",
+                            sc.getId().toString(), sc.getResourceId(), bid, quote.limit().limit(),
+                            ownCostOf(sc.getResourceId(), sc.getQuantity()), quote.limit().reason());
                     board.addBid(sc.getId(), town.getId(), bid, level);
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                             "Town {} bid {} on contract {} (after delay)",
@@ -146,47 +148,67 @@ public class TownContractComponent implements TownComponent {
 
         for (Contract contract : board.getContracts()) {
             if (contract instanceof SellContract sc && !pendingBids.containsKey(sc.getId())
-                    && bidFor(sc, manager, board, 0f) > 0) {
+                    && bidFor(sc, manager, board, 0f).amount() > 0) {
                 // Schedule bid with 1s delay
                 pendingBids.put(sc.getId(), currentTime + BID_DELAY_MILLIS);
             }
         }
     }
 
-    /** What this town would bid on an auction right now, or 0 if it should not or cannot bid. */
-    private int bidFor(SellContract sc, com.quackers29.businesscraft.town.TownManager manager, ContractBoard board,
-            float jitter) {
+    private static final ContractPricing.Bid NO_BID = new ContractPricing.Bid(0,
+            new com.quackers29.businesscraft.contract.PriceLimit(0, com.quackers29.businesscraft.contract.PriceLimit.COST));
+
+    /** What this town would bid on an auction right now (amount 0 if it should not or cannot), with its limit. */
+    private ContractPricing.Bid bidFor(SellContract sc, com.quackers29.businesscraft.town.TownManager manager,
+            ContractBoard board, float jitter) {
         if (sc.getIssuerTownId().equals(town.getId()) || sc.isExpired() || sc.isAuctionClosed()
                 || town.getId().equals(sc.getHighestBidder())) {
-            return 0;
+            return NO_BID;
         }
         String resourceId = sc.getResourceId();
         // Never buy what we are selling, or what would not fit in storage
         if (ResourceRegistry.get(resourceId) == null || isSellingResource(resourceId, board)
                 || !hasRoomFor(resourceId, sc.getQuantity())) {
-            return 0;
+            return NO_BID;
         }
 
         long stock = town.getResourceCount(resourceId);
         float threshold = (float) town.getReserves().buyTarget(resourceId);
         boolean wanted = town.getWantedResources().containsKey(resourceId);
         double askTotal = (double) sc.getPricePerUnit() * sc.getQuantity();
-        double ceiling = bidCeiling(resourceId, sc.getQuantity());
+        double ownCost = ownCostOf(resourceId, sc.getQuantity());
         boolean need = stock < threshold || wanted;
         // Make or buy: below the sell target, a lot cheaper than making it here is worth buying
-        boolean cheaper = stock < town.getReserves().sellTarget(resourceId) && askTotal < ceiling;
+        boolean cheaper = stock < town.getReserves().sellTarget(resourceId) && askTotal < ownCost;
         if (!need && !cheaper) {
-            return 0;
+            return NO_BID;
         }
 
-        return ContractPricing.bid(
+        return ContractPricing.quote(
                 board.getMarketPrice(resourceId) * sc.getQuantity(),
                 ContractPricing.needRatio(stock, threshold, wanted),
                 wanted,
                 sc.getHighestBid(),
                 ContractBoard.calculateCourierCost(town, manager.getTown(sc.getIssuerTownId())),
                 town.getResourceCount(Currency.ledgerId()),
-                jitter, askTotal, ceiling);
+                jitter, askTotal, ownCost, urgency(resourceId, wanted));
+    }
+
+    /**
+     * How urgently this town needs a resource it may buy, 0 to 1: 1 when wanted for research, otherwise from how
+     * long its own production takes to refill the shortfall ({@code economy.refillHours}). 0 when
+     * {@code economy.urgencyBuying} is off.
+     */
+    public double urgency(String resourceId, boolean wanted) {
+        if (!com.quackers29.businesscraft.config.EconomyConfig.get().urgencyBuying) {
+            return 0;
+        }
+        return wanted ? 1.0 : town.getReserves().urgency(resourceId);
+    }
+
+    /** This town's own cost of making {@code quantity} units, NaN when it cannot make the resource. */
+    public double ownCostOf(String resourceId, long quantity) {
+        return town.getCosts().unitCost(resourceId) * quantity;
     }
 
     /**
@@ -318,11 +340,13 @@ public class TownContractComponent implements TownComponent {
 
             // Random variation of up to 5% either way
             float jitter = (float) (com.quackers29.businesscraft.util.BcRandom.nextDouble() * 0.10f) - 0.05f;
+            // A town short of money cuts its opening ask the way a full store does
+            float discount = Math.max(excessRatio, (float) cashPressure());
             float pricePerUnit = askingPrice(resourceId,
-                    ContractPricing.sellUnitPrice(board.getMarketPrice(resourceId), excessRatio, jitter));
-
-            com.quackers29.businesscraft.api.ProductionTelemetry.get().askLimit(town, resourceId, pricePerUnit,
-                    sellerFloor(resourceId));
+                    ContractPricing.sellUnitPrice(board.getMarketPrice(resourceId), discount, jitter));
+            com.quackers29.businesscraft.contract.PriceLimit floor = askLimit(resourceId);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().priceLimit(town, "ask", null, resourceId,
+                    pricePerUnit, floor.limit(), sellerFloor(resourceId), floor.reason());
             SellContract contract = new SellContract(
                     town.getId(),
                     town.getName(),
@@ -418,20 +442,74 @@ public class TownContractComponent implements TownComponent {
 
     /**
      * Asking price per unit: {@code base} lowered by {@code contracts.relistPriceDrop} for each unsold auction
-     * since the last sale, never below this town's own cost of making the resource (its seller floor) or
-     * {@code contracts.minSellPrice}.
+     * since the last sale, never below this town's selling floor ({@link #askLimit}).
      */
     public float askingPrice(String resourceId, float base) {
         int unsold = unsoldSinceSale.getOrDefault(resourceId, 0);
         double ask = base * Math.pow(1.0 - ContractConfig.get().relistPriceDrop, unsold);
-        double floor = sellerFloor(resourceId);
-        return (float) Math.max(Math.max(ask, floor), ContractConfig.get().minSellPrice);
+        return (float) Math.max(ask, askLimit(resourceId).limit());
     }
 
-    /** The least this town takes per unit: its own cost of making the resource, 0 when it cannot make it. */
+    /**
+     * The least this town takes per unit: its own cost of making the resource (0 when it cannot make it), lowered
+     * by its selling pressure ({@link #sellingPressure}), never below {@code contracts.minSellPrice}.
+     */
+    public com.quackers29.businesscraft.contract.PriceLimit askLimit(String resourceId) {
+        double cost = sellerFloor(resourceId);
+        double storage = storagePressure(resourceId);
+        double cash = cashPressure();
+        double pressure = Math.max(storage, cash);
+        double floor = Math.max(cost * (1 - pressure), ContractConfig.get().minSellPrice);
+        String reason = pressure <= 0 ? com.quackers29.businesscraft.contract.PriceLimit.COST
+                : storage >= cash ? com.quackers29.businesscraft.contract.PriceLimit.STORAGE
+                        : com.quackers29.businesscraft.contract.PriceLimit.CASH;
+        return new com.quackers29.businesscraft.contract.PriceLimit(floor, reason);
+    }
+
+    /** This town's own cost of making one unit, 0 when it cannot make it. */
     public double sellerFloor(String resourceId) {
         double cost = town.getCosts().unitCost(resourceId);
         return Double.isNaN(cost) ? 0.0 : cost;
+    }
+
+    /** The larger of storage and cash pressure, 0 to 1. */
+    public double sellingPressure(String resourceId) {
+        return Math.max(storagePressure(resourceId), cashPressure());
+    }
+
+    /**
+     * 0 until the stock (held and escrowed) reaches the higher of the sell target and
+     * {@code contracts.distressStoragePercent} of the storage cap, then rising to 1 at the cap. 0 when
+     * {@code economy.distressSelling} is off.
+     */
+    public double storagePressure(String resourceId) {
+        if (!com.quackers29.businesscraft.config.EconomyConfig.get().distressSelling) {
+            return 0;
+        }
+        double cap = town.getStorageCap(resourceId);
+        if (!(cap > 0) || cap >= Float.MAX_VALUE) {
+            return 0;
+        }
+        double start = Math.max(town.getReserves().sellTarget(resourceId),
+                cap * ContractConfig.get().distressStoragePercent / 100.0);
+        if (start >= cap) {
+            return 0;
+        }
+        double stock = town.getTotalResourceCount(resourceId);
+        return Math.max(0, Math.min(1, (stock - start) / (cap - start)));
+    }
+
+    /**
+     * How short of money this town is, 0 to 1: 1 when it wants money for research, otherwise 0 at its money buy
+     * target rising to 1 with none. 0 when {@code economy.distressSelling} is off.
+     */
+    public double cashPressure() {
+        if (!com.quackers29.businesscraft.config.EconomyConfig.get().distressSelling) {
+            return 0;
+        }
+        String money = Currency.ledgerId();
+        return ContractPricing.needRatio(town.getResourceCount(money), (float) town.getReserves().buyTarget(money),
+                town.getWantedResources().containsKey(money));
     }
 
     public long getLastContractCheckTime() {

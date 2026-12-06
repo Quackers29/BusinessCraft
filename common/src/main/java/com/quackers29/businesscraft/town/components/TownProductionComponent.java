@@ -964,6 +964,62 @@ public class TownProductionComponent implements TownComponent {
         return perMinute;
     }
 
+    /**
+     * Units per minute the town could make of a resource if it put its labour into it: every unlocked recipe that
+     * makes it, at the batches the work units the town makes per cycle can pay for (up to {@code max_batches}).
+     * A recipe that is locked, fails a condition or lacks a material other than work units counts nothing.
+     */
+    public double getRefillCapacity(String resourceId) {
+        double wuPerMinute = getProductionRate("wu");
+        double perMinute = 0;
+        for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
+            float cycleTime = getEffectiveCycleTime(recipe);
+            if (cycleTime <= 0 || !makesResource(recipe, resourceId)) {
+                continue;
+            }
+            RecipeStatus status = getRecipeStatus(recipe);
+            RecipeState state = status.state();
+            if (state == RecipeState.LOCKED || state == RecipeState.SWITCHED_OFF
+                    || state == RecipeState.UNMET_CONDITION) {
+                continue;
+            }
+            double wuPerBatch = 0;
+            boolean stuck = false;
+            for (ResourceAmount input : recipe.getInputs()) {
+                ResolvedResource r = resolveInput(recipe, input);
+                if (r.id().equals("wu")) {
+                    wuPerBatch += r.amount();
+                } else if (com.quackers29.businesscraft.economy.ResourceRegistry.get(r.id()) != null
+                        && town.getResourceCount(r.id()) < r.amount()) {
+                    stuck = true; // short of a material: labour alone cannot refill
+                }
+            }
+            if (stuck) {
+                continue;
+            }
+            double batches = 1;
+            if (ProductionConfig.get().labourAllocation && recipe.isBatchable()) {
+                batches = wuPerBatch <= 0 ? recipe.getMaxBatches()
+                        : Math.min(recipe.getMaxBatches(), wuPerMinute * cycleTime / wuPerBatch);
+            }
+            for (ResourceAmount output : recipe.getOutputs()) {
+                if (output.parsed.resourceId().equals(resourceId)) {
+                    perMinute += resolveOutput(recipe, output).amount() * batches / cycleTime;
+                }
+            }
+        }
+        return perMinute;
+    }
+
+    private static boolean makesResource(ProductionRecipe recipe, String resourceId) {
+        for (ResourceAmount output : recipe.getOutputs()) {
+            if (output.parsed.resourceId().equals(resourceId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Units per minute the unlocked recipes would make if none of them stalled. */
     public float getProductionRate(String resourceId) {
         float perMinute = 0f;

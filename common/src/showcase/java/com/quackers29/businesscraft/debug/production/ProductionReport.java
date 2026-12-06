@@ -198,9 +198,13 @@ public final class ProductionReport {
         final List<Object[]> market = new ArrayList<>();
         /** Times a town stopped listing a resource after unsold auctions in a row, by resource. */
         final Map<String, Long> relistPauses = new TreeMap<>();
-        /** Asks below the seller's own cost and bids above the buyer's (economy step 3). */
+        /** Asks below the seller's own floor and bids above the buyer's own limit (economy step 3). */
         final List<String> priceLimitBreaks = new ArrayList<>();
         long priceLimitRows;
+        /** Asks below the seller's own cost: storage or cash pressure let it sell cheaper. */
+        long distressSales;
+        /** Bids above the buyer's own cost: a shortfall it could not refill fast enough. */
+        long urgentBids;
         final List<String> negativeStock = new ArrayList<>();
         final List<String> nonFinite = new ArrayList<>();
         long firstTick = Long.MAX_VALUE;
@@ -315,16 +319,25 @@ public final class ProductionReport {
                 case ProductionEvent.PRICE_LIMIT -> {
                     priceLimitRows++;
                     String limitText = details.getOrDefault("limit", "inf");
+                    String ownText = details.getOrDefault("own", "none");
                     double price = parseDouble(row.get(6));
+                    boolean ask = "ask".equals(details.get("kind"));
                     if (!"inf".equals(limitText)) {
                         double limit = parseDouble(limitText);
-                        boolean ask = "ask".equals(details.get("kind"));
                         // An ask is a float, a bid a whole number of emeralds: allow their rounding
                         boolean broken = ask ? price < limit * (1 - 1e-5) - 1e-6 : price > limit + 1e-6;
                         if (broken) {
                             priceLimitBreaks.add(town.name + " " + details.get("kind") + " " + subject + " "
-                                    + Detail.number(price) + (ask ? " below cost " : " above cost ")
-                                    + Detail.number(limit) + " @" + tick);
+                                    + Detail.number(price) + (ask ? " below its floor " : " above its limit ")
+                                    + Detail.number(limit) + " (" + details.get("reason") + ") @" + tick);
+                        }
+                    }
+                    if (!"none".equals(ownText)) {
+                        double own = parseDouble(ownText);
+                        if (ask && price < own * (1 - 1e-5) - 1e-6) {
+                            distressSales++;
+                        } else if (!ask && price > own + 1e-6) {
+                            urgentBids++;
                         }
                     }
                 }
@@ -515,8 +528,8 @@ public final class ProductionReport {
             }
             checks.add(Check.of("contract_prices_agree", prices,
                     "dispatch and delivery rows carry the winning bid"));
-            checks.add(Check.of("prices_within_own_cost", priceLimitBreaks,
-                    "no town asked less than its own cost of making the goods or bid more than its own cost"));
+            checks.add(Check.of("prices_within_limits", priceLimitBreaks,
+                    "no town asked less than its own selling floor or bid more than its own limit"));
             List<String> underAsk = new ArrayList<>();
             for (Auction a : auctions.values()) {
                 // Bids are whole emeralds, rounded up from the asking total

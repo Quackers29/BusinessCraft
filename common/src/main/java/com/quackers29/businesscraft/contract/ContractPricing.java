@@ -66,30 +66,58 @@ public final class ContractPricing {
      */
     public static int bid(float lotValue, float needRatio, boolean wanted, float currentHighest, int courierCost,
             long emeralds, float jitter, double minTotal, double maxTotal) {
+        double ownCost = maxTotal < Double.POSITIVE_INFINITY ? maxTotal : Double.NaN;
+        return quote(lotValue, needRatio, wanted, currentHighest, courierCost, emeralds, jitter, minTotal, ownCost, 0)
+                .amount();
+    }
+
+    /** A bid and the most the town would have paid. {@code amount} 0 means no bid. */
+    public record Bid(int amount, PriceLimit limit) {
+    }
+
+    /**
+     * The bid for a lot between the seller's asking total and the most the town pays. That most is its market
+     * budget (the lot's value times {@code contracts.maxBidMultiplier}, or {@code wantedBidMultiplier}, and at
+     * most half its emeralds, after the courier fee) when it cannot make the good ({@code ownCostTotal} NaN);
+     * otherwise its own cost of making the lot, raised towards the market budget by {@code urgency} (0 to 1),
+     * and never more than it can spend.
+     *
+     * @param askTotal     the seller's asking price for the whole lot: the least a bid may be
+     * @param ownCostTotal the bidder's own cost of making the whole lot, NaN when it cannot make it
+     */
+    public static Bid quote(float lotValue, float needRatio, boolean wanted, float currentHighest, int courierCost,
+            long emeralds, float jitter, double askTotal, double ownCostTotal, double urgency) {
         ContractConfig config = ContractConfig.get();
         double smallestTotal = 1.0 + courierCost;
         double budget = Math.max(lotValue * (wanted ? config.wantedBidMultiplier : config.maxBidMultiplier),
                 smallestTotal);
         double spendable = Math.min(emeralds, Math.max(emeralds * MAX_SPEND_SHARE, smallestTotal));
-        long ceiling = (long) Math.floor(Math.min(budget, spendable) - courierCost);
-        if (maxTotal < Double.POSITIVE_INFINITY) {
-            ceiling = Math.min(ceiling, (long) Math.floor(maxTotal + ROUNDING_TOLERANCE));
+        double market = Math.min(budget, spendable) - courierCost;
+        PriceLimit limit;
+        if (Double.isNaN(ownCostTotal)) {
+            limit = new PriceLimit(market, PriceLimit.MARKET);
+        } else {
+            double u = Math.max(0, Math.min(1, urgency));
+            double most = Math.max(ownCostTotal, ownCostTotal + (market - ownCostTotal) * u);
+            limit = new PriceLimit(Math.min(market, most),
+                    most > ownCostTotal + ROUNDING_TOLERANCE ? PriceLimit.URGENT : PriceLimit.COST);
         }
+        long ceiling = (long) Math.floor(limit.limit() + ROUNDING_TOLERANCE);
         ceiling = Math.min(ceiling, Integer.MAX_VALUE);
-        long floor = (long) Math.max(1, Math.ceil(minTotal - ROUNDING_TOLERANCE));
+        long floor = (long) Math.max(1, Math.ceil(askTotal - ROUNDING_TOLERANCE));
         if (ceiling < 1 || ceiling < floor) {
-            return 0;
+            return new Bid(0, limit);
         }
         if (currentHighest > 0) {
             double increment = Math.max(MIN_BID_INCREMENT, currentHighest * MIN_BID_INCREMENT_SHARE);
             double raise = Math.max(Math.ceil(currentHighest + increment), floor);
-            return raise > ceiling ? 0 : (int) raise;
+            return new Bid(raise > ceiling ? 0 : (int) raise, limit);
         }
         float modifier = 0.80f + clamp01(needRatio) * 0.40f + jitter;
         float wealth = (float) Math.min(1.0, emeralds / (COMFORTABLE_WEALTH_FACTOR * (lotValue + courierCost)));
         // The tolerance keeps float noise from rounding a whole amount up
         double opening = Math.ceil(lotValue * modifier * wealth - ROUNDING_TOLERANCE);
-        return (int) Math.max(floor, Math.min(opening, ceiling));
+        return new Bid((int) Math.max(floor, Math.min(opening, ceiling)), limit);
     }
 
     private static float clamp01(float value) {

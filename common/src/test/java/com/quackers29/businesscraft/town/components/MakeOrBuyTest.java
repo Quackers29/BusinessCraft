@@ -40,7 +40,9 @@ class MakeOrBuyTest {
     private static final String SIX = "0.1";
     private static final String RECIPES = "farm,Farm," + SIX + ",wu:1,,food:8,farming,5\n"
             + "cut,Cut," + SIX + ",wu:1,,wood:8,woodcutting,5\n"
-            + "mill,Mill," + SIX + ",wu:2;wood:4;money:1,,planks:4,crafting,5\n";
+            + "mill,Mill," + SIX + ",wu:2;wood:4;money:1,,planks:4,crafting,5\n"
+            + "work,Work," + SIX + ",,,wu:50,labour,\n"
+            + "slowcut,Slow Cut,600,wu:1,,wood:1,woodcutting,1\n";
 
     @TempDir
     Path tempDir;
@@ -68,6 +70,10 @@ class MakeOrBuyTest {
         EconomyConfig.get().maxWage = 10.0;
         EconomyConfig.get().wageSmoothing = 1.0;
         ContractConfig.get().relistPriceDrop = 0.1;
+        ContractConfig.get().distressStoragePercent = 80;
+        EconomyConfig.get().refillHours = 6.0;
+        EconomyConfig.get().urgencyBuying = true;
+        EconomyConfig.get().distressSelling = true;
         recipes(RECIPES);
         town = new Town(UUID.fromString("77777777-7777-7777-7777-777777777777"), new BlockPos(0, 64, 0), "Maker");
         comp = town.getProduction();
@@ -228,6 +234,7 @@ class MakeOrBuyTest {
     @Test
     void theAskingPriceDropsWithEachUnsoldAuctionDownToTheSellersCost() {
         unlock(town, "cut");
+        town.addResource("money", 1000); // not short of money
         comp.restoreShadowWage(4.0); // wood costs 0.5 a unit to make here
         TownContractComponent contracts = town.getContracts();
 
@@ -282,6 +289,10 @@ class MakeOrBuyTest {
         final Town buyer;
 
         Market() {
+            this(2000, 0);
+        }
+
+        Market(long sellerWood, long sellerMoney) {
             GameClock.set(() -> now[0]);
             TownManager.clearInstances();
             TownManager manager = TownManager.createHeadless();
@@ -293,7 +304,8 @@ class MakeOrBuyTest {
                 t.getUpgrades().addFlatModifier("storage_cap_all", 2000f);
                 manager.addExistingTown(t);
             }
-            seller.addResource("wood", 2000);
+            seller.addResource("wood", sellerWood);
+            seller.addResource("money", sellerMoney);
             seller.getContracts().tick();
             buyer.addResource("money", 500);
         }
@@ -336,9 +348,10 @@ class MakeOrBuyTest {
     }
 
     @Test
-    void aTownThatMakesItCheaplyDoesNotBuyEvenWhenShort() {
+    void aTownThatMakesItCheaplyAndFastDoesNotBuyEvenWhenShort() {
         try (Market market = new Market()) {
-            unlock(market.buyer, "cut"); // wood costs 0.0125 a unit at the wage floor
+            unlock(market.buyer, "cut", "work"); // wood costs 0.0125 a unit and refills in well under an hour
+            assertTrue(market.buyer.getContracts().urgency("wood", false) < 0.1);
 
             market.buyerBids();
 
@@ -366,5 +379,155 @@ class MakeOrBuyTest {
 
             assertTrue(market.listing().getBids().isEmpty());
         }
+    }
+
+    // --- urgency: short and slow to refill ---
+
+    @Test
+    void urgencyIsZeroAtTheBuyTargetSmallWhenFastAndOneWhenSlow() {
+        unlock(town, "cut", "work");
+        town.addResource("wood", 100); // at the buy target
+        assertEquals(0.0, town.getReserves().urgency("wood"), 1e-9);
+
+        town.addResource("wood", -100);
+        double fast = town.getReserves().urgency("wood");
+        assertTrue(fast > 0 && fast < 0.1, "short but quick to refill " + fast);
+
+        Town slow = new Town(UUID.randomUUID(), new BlockPos(0, 64, 0), "Slow");
+        slow.getUpgrades().addFlatModifier("storage_cap_all", 5000f);
+        unlock(slow, "slowcut", "work");
+        assertEquals(1.0, slow.getReserves().urgency("wood"), 1e-9, "1 wood a cycle of 600 minutes");
+    }
+
+    @Test
+    void refillCountsLabourUseAndStuckMaterials() {
+        unlock(town, "cut");
+        assertEquals(0.0, comp.getRefillCapacity("wood"), 1e-9, "no work units made: no labour to refill with");
+        assertEquals(Double.POSITIVE_INFINITY, town.getReserves().refillHours("wood"));
+
+        unlock(town, "work");
+        assertTrue(comp.getRefillCapacity("wood") > 0);
+
+        unlock(town, "mill");
+        assertEquals(0.0, comp.getRefillCapacity("planks"), 1e-9, "the mill has no wood: it cannot refill planks");
+    }
+
+    @Test
+    void aWantedGoodIsFullyUrgentAndUrgencyCanBeSwitchedOff() {
+        unlock(town, "cut", "work");
+        assertEquals(1.0, town.getContracts().urgency("wood", true));
+        EconomyConfig.get().urgencyBuying = false;
+        assertEquals(0.0, town.getContracts().urgency("wood", true));
+    }
+
+    @Test
+    void urgencyRaisesTheMostATownPaysFromOwnCostTowardsItsBudget() {
+        // Lot value 100, budget 150 (maxBidMultiplier), plenty of emeralds, no courier fee; own cost 20
+        double market = ContractPricing.quote(100f, 1f, false, 0f, 0, 100_000, 0f, 0, Double.NaN, 0).limit().limit();
+        ContractPricing.Bid calm = ContractPricing.quote(100f, 1f, false, 0f, 0, 100_000, 0f, 0, 20, 0);
+        ContractPricing.Bid half = ContractPricing.quote(100f, 1f, false, 0f, 0, 100_000, 0f, 0, 20, 0.5);
+        ContractPricing.Bid full = ContractPricing.quote(100f, 1f, false, 0f, 0, 100_000, 0f, 0, 20, 1);
+
+        assertEquals(20, calm.limit().limit(), 1e-9);
+        assertEquals("cost", calm.limit().reason());
+        assertEquals(20 + (market - 20) * 0.5, half.limit().limit(), 1e-9);
+        assertEquals("urgent", half.limit().reason());
+        assertEquals(market, full.limit().limit(), 1e-9);
+        assertTrue(full.amount() <= full.limit().limit());
+    }
+
+    @Test
+    void anOwnCostAboveTheBudgetIsCappedByTheBudgetAndNeverFallsWithUrgency() {
+        double market = ContractPricing.quote(100f, 1f, false, 0f, 0, 100_000, 0f, 0, Double.NaN, 0).limit().limit();
+        double calm = ContractPricing.quote(100f, 1f, false, 0f, 0, 100_000, 0f, 0, 10_000, 0).limit().limit();
+        double urgent = ContractPricing.quote(100f, 1f, false, 0f, 0, 100_000, 0f, 0, 10_000, 1).limit().limit();
+
+        assertEquals(market, calm, 1e-9);
+        assertEquals(market, urgent, 1e-9);
+    }
+
+    @Test
+    void aShortTownThatRefillsSlowlyBuysAboveItsOwnCost() {
+        try (Market market = new Market()) {
+            unlock(market.buyer, "slowcut", "work"); // wood costs 0.1 a unit at the wage floor, refills in days
+
+            market.buyerBids();
+
+            SellContract sc = market.listing();
+            assertEquals(market.buyer.getId(), sc.getHighestBidder());
+            assertTrue(sc.getHighestBid() > 0.1 * sc.getQuantity(), "urgent: above its own cost");
+        }
+    }
+
+    @Test
+    void withUrgencyOffAShortTownStillNeverPaysAboveItsOwnCost() {
+        EconomyConfig.get().urgencyBuying = false;
+        try (Market market = new Market()) {
+            unlock(market.buyer, "slowcut", "work");
+
+            market.buyerBids();
+
+            assertTrue(market.listing().getBids().isEmpty());
+        }
+    }
+
+    // --- selling pressure ---
+
+    @Test
+    void storagePressureStartsAtEightyPercentOfTheCap() {
+        unlock(town, "cut");
+        comp.restoreShadowWage(4.0); // own cost 0.5
+        town.addResource("money", 1000);
+        TownContractComponent contracts = town.getContracts();
+
+        town.addResource("wood", 3000); // above the sell target (300) but under 80% of 5000
+        assertEquals(0.0, contracts.storagePressure("wood"), 1e-9);
+        assertEquals(0.5, contracts.askLimit("wood").limit(), 1e-9);
+        assertEquals("cost", contracts.askLimit("wood").reason());
+
+        town.addResource("wood", 1500); // 4500: half way from 4000 to 5000
+        assertEquals(0.5, contracts.storagePressure("wood"), 1e-9);
+        assertEquals(0.25, contracts.askLimit("wood").limit(), 1e-9);
+        assertEquals("storage", contracts.askLimit("wood").reason());
+    }
+
+    @Test
+    void aTownShortOfMoneyLowersItsFloor() {
+        unlock(town, "cut");
+        comp.restoreShadowWage(4.0);
+        TownContractComponent contracts = town.getContracts();
+
+        town.addResource("money", 50); // half its money buy target of 100
+        assertEquals(0.5, contracts.cashPressure(), 1e-9);
+        assertEquals(0.25, contracts.askLimit("wood").limit(), 1e-9);
+        assertEquals("cash", contracts.askLimit("wood").reason());
+
+        town.addResource("money", -50);
+        assertEquals(0.1, contracts.askLimit("wood").limit(), 1e-9, "broke: down to contracts.minSellPrice");
+    }
+
+    @Test
+    void withDistressSellingOffTheFloorStaysAtOwnCost() {
+        EconomyConfig.get().distressSelling = false;
+        unlock(town, "cut");
+        comp.restoreShadowWage(4.0);
+        town.addResource("wood", 5000);
+
+        assertEquals(0.5, town.getContracts().askLimit("wood").limit(), 1e-9);
+    }
+
+    @Test
+    void aSellerShortOfMoneyOpensLower() {
+        float rich;
+        try (Market market = new Market(400, 1000)) {
+            rich = market.listing().getPricePerUnit();
+        }
+        float broke;
+        try (Market market = new Market(400, 0)) {
+            broke = market.listing().getPricePerUnit();
+        }
+        float price = GlobalMarket.get().getPrice("wood");
+        assertTrue(rich > 0.9f * price, "rich " + rich);
+        assertTrue(broke < 0.7f * price, "broke " + broke);
     }
 }

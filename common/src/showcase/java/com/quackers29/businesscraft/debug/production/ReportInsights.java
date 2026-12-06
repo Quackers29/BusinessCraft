@@ -309,6 +309,8 @@ final class ReportInsights {
         out.put("labour.wu_at_cap_share_mean", round(wuAtCapSum / n));
         out.put("labour.wage_mean", wageSnaps == 0 ? 0 : round(wageSum / wageSnaps));
         out.put("contracts.price_limit_rows", (double) m.priceLimitRows);
+        out.put("contracts.distress_sales", (double) m.distressSales);
+        out.put("contracts.urgent_bids", (double) m.urgentBids);
         if (!pops.isEmpty()) {
             out.put("pop.end_total", pops.stream().mapToDouble(Double::doubleValue).sum());
             out.put("pop.end_min", pops.stream().mapToDouble(Double::doubleValue).min().getAsDouble());

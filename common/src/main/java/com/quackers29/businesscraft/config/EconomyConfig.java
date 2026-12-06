@@ -48,6 +48,12 @@ public final class EconomyConfig implements ConfigDomain {
     public double maxWage = 10.0;
     /** Share of the gap to the latest marginal value the shadow wage closes each update (0 to 1). */
     public double wageSmoothing = 0.1;
+    /** In-game hours of refill at which a shortfall counts as fully urgent. */
+    public double refillHours = 6.0;
+    /** Whether urgency lifts a short town's bid above its own cost. */
+    public boolean urgencyBuying = true;
+    /** Whether a full store or a lack of money lets a town sell below its own cost. */
+    public boolean distressSelling = true;
     public boolean milestonesEnabled = true;
     public boolean tradingEnabled = true;
     public int tradingMaxPaymentPerTrade = 2304;
@@ -76,6 +82,9 @@ public final class EconomyConfig implements ConfigDomain {
         wage = in.nonNegativeDecimal("economy.wage", wage);
         maxWage = Math.max(wage, in.nonNegativeDecimal("economy.maxWage", maxWage));
         wageSmoothing = in.share("economy.wageSmoothing", wageSmoothing);
+        refillHours = in.positiveDecimal("economy.refillHours", refillHours);
+        urgencyBuying = in.bool("economy.urgencyBuying", urgencyBuying);
+        distressSelling = in.bool("economy.distressSelling", distressSelling);
         milestonesEnabled = in.bool("milestones.enabled", milestonesEnabled);
         tradingEnabled = in.bool("trading.enabled", tradingEnabled);
         tradingMaxPaymentPerTrade = in.positiveInt("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade);
@@ -119,6 +128,12 @@ public final class EconomyConfig implements ConfigDomain {
                 " Highest shadow wage, in emeralds per work unit (at least wage)");
         out.set("economy.wageSmoothing", wageSmoothing,
                 " Share (0 to 1) of the gap to the value added per work unit of the last recipe a town gave labour to that its shadow wage closes each time it is updated");
+        out.set("economy.refillHours", refillHours,
+                " In-game hours to refill a shortfall (its gap to the buy target at its net rate) at which the town treats it as fully urgent and bids up to its market budget instead of its own cost");
+        out.set("economy.urgencyBuying", urgencyBuying,
+                " A town short of a good it cannot make fast enough bids above its own cost of making it. false keeps own cost as a hard limit");
+        out.set("economy.distressSelling", distressSelling,
+                " A town with a nearly full store or short of money sells below its own cost. false keeps own cost as a hard floor");
         out.set("milestones.enabled", milestonesEnabled,
                 " Enable distance milestone rewards");
         out.set("trading.enabled", tradingEnabled,

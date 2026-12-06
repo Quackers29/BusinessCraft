@@ -274,18 +274,20 @@ public final class ProductionEvents {
     }
 
     /**
-     * A town priced against its own cost: {@code kind} "ask" (asking {@code price} per unit, {@code limit} its
-     * cost of making a unit, the seller floor) or "bid" (bid {@code price} for the lot, {@code limit} its cost
-     * of making the lot, the buyer ceiling; infinite when it cannot make it).
+     * A town priced against its limit: {@code kind} "ask" (asking {@code price} per unit, {@code limit} its
+     * selling floor) or "bid" (bid {@code price} for the lot, {@code limit} the most it would pay), with its own
+     * cost of making the same amount ({@code own}, "none" when it cannot) and the limit's reason.
      */
     public static void priceLimit(Town town, String kind, String contractId, String resource, double price,
-            double limit) {
+            double limit, double ownCost, String reason) {
         if (town == null || !ProductionEventBus.listening()) {
             return;
         }
         ProductionEventBus.post(() -> event(town, ProductionEvent.PRICE_LIMIT, resource, price,
                 Detail.of(Map.of("kind", kind, "contract", contractId == null ? "" : contractId,
-                        "limit", Double.isInfinite(limit) ? "inf" : Detail.number(limit))), ""));
+                        "limit", Double.isInfinite(limit) ? "inf" : Detail.number(limit),
+                        "own", Double.isNaN(ownCost) ? "none" : Detail.number(ownCost),
+                        "reason", reason == null ? "" : reason)), ""));
     }
 
     /** One row describing the run (time scale, layout); no town. */
