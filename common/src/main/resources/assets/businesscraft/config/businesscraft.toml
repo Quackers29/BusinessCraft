@@ -91,6 +91,21 @@
     marketFailedAuctionDropRate = 0.05
     # Weight of a trade's price when the market price moves toward it (0-1)
     marketPriceLearningRate = 0.1
+    # A town's reserve of a resource is its stock divided by what it uses per in-game hour at
+    # the default pace. Below this many hours it bids for more, and food below it gives less
+    # happiness
+    reserveBuyHours = 48.0
+    # Above this many hours of reserve, and while stock is not falling, a town lists the rest
+    # for sale (at least reserveBuyHours)
+    reserveSellHours = 120.0
+    # Buy target (units) for a resource the town has no steady use for
+    reserveFloorLow = 100
+    # Sell target (units) for a resource the town has no steady use for (at least
+    # reserveFloorLow)
+    reserveFloorHigh = 300
+    # Most of its storage cap (percent) a buy or sell target may reach, so a town with a small
+    # store still trades
+    reserveMaxCapPercent = 90
 
 [milestones]
     # Enable distance milestone rewards
@@ -130,6 +145,12 @@
     maxSellQuantity = 10000
     # Lowest unit price a town sets on an automatic sell contract
     minSellPrice = 0.1
+    # Unsold auctions in a row (no bids) before a town stops listing that resource for
+    # relistPauseMinutes. 0 never pauses
+    relistMaxFailures = 3
+    # Minutes a town waits before listing a resource again after relistMaxFailures unsold
+    # auctions in a row
+    relistPauseMinutes = 20.0
 
 [production]
     # Run the production recipes in productions.csv for every town
@@ -146,15 +167,9 @@
     # Ticks that count as one day. Sets how long the research AI waits for resources before
     # settling for a cheaper upgrade, and the per-hour rates shown in the Resources tab
     dailyTickInterval = 24000
-    # Stock level (percent of storage cap) a town tries to keep. Food at this level gives full
-    # base happiness, the min recipe condition tests against it, and contracts treat stock below
-    # it as a need
-    minStockPercent = 60
-    # Stock level (percent of storage cap) above which stock counts as excess. Used by the excess
-    # recipe condition and when contracts decide what a town can sell
-    excessStockPercent = 80
-    # Base happiness a town gets from food once stock reaches minStockPercent
-    baseHappinessAtMinStock = 50.0
+    # Happiness a town gets from food once its food reserve reaches the buy target
+    # (economy.reserveBuyHours); less food gives proportionally less
+    foodHappiness = 50.0
 
 [trading]
     # Enable trading system

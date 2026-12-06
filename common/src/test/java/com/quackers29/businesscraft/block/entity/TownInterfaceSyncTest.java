@@ -264,7 +264,8 @@ class TownInterfaceSyncTest {
         fundTown(2000);
         listIronEquivalents();
         EconomyConfig.get().tradingEnabled = true;
-        town.addResource("iron", 1300); // inside the target range
+        long stock = midTarget("iron"); // inside the target range
+        town.addResource("iron", stock);
         BareWorld.BarePlayer player = player();
         TradeMenu menu = new TradeMenu(1, player.getInventory(), POS);
         menu.getInputSlot().set(new ItemStack(Items.IRON_BLOCK, 2));
@@ -273,11 +274,17 @@ class TownInterfaceSyncTest {
 
         run(new TradeResourcePacket(POS, new ItemStack(Items.IRON_BLOCK, 2), TradeMenu.SLOT_INPUT), player);
 
-        assertEquals(1318, town.getResourceCount("iron"));
+        assertEquals(stock + 18, town.getResourceCount("iron"));
         // 18 units at 0.75 of the price, less the drop the sale causes: 26.7, rounded down
         assertEquals(2f, unitPrice);
         assertEquals(1974, town.getResourceCount("money"));
         assertTrue(GlobalMarket.get().getPrice("iron") < unitPrice, "the sale lowers the global price");
+    }
+
+    /** Halfway between the town's buy and sell targets, where its price factor is 1. */
+    private long midTarget(String resourceId) {
+        double[] targets = town.getReserves().targets(resourceId);
+        return Math.round((targets[0] + targets[1]) / 2);
     }
 
     private BareWorld.BarePlayer trader(int emeralds) {
@@ -291,13 +298,14 @@ class TownInterfaceSyncTest {
     @Test
     void aPurchaseMovesStockAndCurrencyAtTheMarketPrice() {
         fundTown(2000);
-        town.addResource("food", 1300 - town.getResourceCount("food")); // inside the target range
+        long stock = midTarget("food"); // inside the target range
+        town.addResource("food", stock - town.getResourceCount("food"));
         GlobalMarket.get().setPrice("food", 0.5f);
         BareWorld.BarePlayer player = trader(64);
 
         run(new BuyResourcePacket(POS, "minecraft:bread", 15), player);
 
-        assertEquals(1285, town.getResourceCount("food"));
+        assertEquals(stock - 15, town.getResourceCount("food"));
         assertEquals(2010, town.getResourceCount("money"), "7.5 at 1.25 of the price rounds up");
         assertEquals(54, player.getInventory().countItem(Items.EMERALD));
         assertTrue(GlobalMarket.get().getPrice("food") > 0.5f, "the purchase raises the global price");

@@ -66,6 +66,11 @@ public final class ProductionTelemetryDevHooks implements ProductionTelemetry {
     }
 
     @Override
+    public void relistPaused(Town town, String resourceId, int unsold) {
+        ProductionEvents.relistPaused(town, resourceId, unsold);
+    }
+
+    @Override
     public void researchChosen(Town town, String nodeId) {
         ProductionEvents.researchChosen(town, nodeId);
     }

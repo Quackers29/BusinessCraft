@@ -13,8 +13,10 @@ import java.util.regex.Pattern;
 public class DataParser {
     private static final String EFFECT_FORMS =
             "stat:<name>:<number>, unlock:<recipe>, grant:<node> or speed:<recipe>:<number>";
-    private static final String CONDITION_FORMS = "target>value (also <, >=, <=, =) or surplus:<resource>, "
-            + "or alternatives joined by |";
+    private static final String CONDITION_FORMS = "target>value (also <, >=, <=, =), surplus:<resource>, "
+            + "reserve:<resource>>Nh, or alternatives joined by |";
+    private static final Pattern RESERVE = Pattern.compile(
+            "reserve:([A-Za-z0-9_]+)\\s*(>=|<=|>|<|=)\\s*([0-9]+(?:\\.[0-9]+)?)h");
 
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]+");
     private static final Pattern COMPARISON = Pattern.compile("([A-Za-z0-9_]+)\\s*(>=|<=|>|<|=)\\s*([^<>=:\\s]+)");
@@ -107,6 +109,15 @@ public class DataParser {
             String resource = token.substring("surplus:".length()).trim();
             if (NAME.matcher(resource).matches())
                 return new Condition("surplus", "=", resource, false);
+        }
+        if (token.startsWith(Condition.RESERVE_PREFIX)) {
+            Matcher r = RESERVE.matcher(token);
+            if (!r.matches()) {
+                throw new IllegalArgumentException("condition '" + token + "' is not reserve:<resource>>Nh "
+                        + "(also <, >=, <=, =; N in in-game hours)");
+            }
+            return new Condition(Condition.RESERVE_PREFIX + r.group(1), r.group(2), r.group(3) + Condition.HOURS_SUFFIX,
+                    false);
         }
         Matcher m = COMPARISON.matcher(token);
         if (!m.matches() || m.group(1).equals("surplus")) {

@@ -18,6 +18,7 @@ tags:
 - **Resource Type Expansion and Lookup** — `items.csv` maps game items to resource categories (wood, iron, food, etc.). The optional `equivalents` column adds item ids and `#namespace:path` item tags worth one unit each; the bundled file lists `#minecraft:logs` for wood and `#minecraft:planks` for planks, so modded logs and planks count too. Food is still matched by saturation, and iron and coal by item name.
 
 - **Town Stock** — A town keeps stock, auction escrow and wants by resource id (`items.csv` `item_id`), not by item, so every equivalent shares one balance: spruce logs and oak logs are both `wood`. Items are converted only where they physically enter or leave: the Town Centre input slot and manual sales credit each item's unit value (an iron block is 9 iron, a nugget a ninth, foods by saturation), carrying fractions until they make a whole unit; goods handed out are the resource's own item (`mc_item_id`), worth one unit. An item no resource covers is kept under its registry name.
+- **Reserves** — A town measures stock in hours of its own use and buys, sells, prices and feels happy about food by that ([[Economy/Reserves|Reserves]]).
 - **Storage Caps** — `storage_cap_all` plus `storage_cap_<resourceId>` upgrades set a resource's cap. A town never produces or bids at auction for more than fits, counting held, escrowed and incoming stock. Player deposits and sales, paid-for deliveries and refunds are always kept, even over the cap.
 
 

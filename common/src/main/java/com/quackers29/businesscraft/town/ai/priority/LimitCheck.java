@@ -74,7 +74,7 @@ public final class LimitCheck {
         }
         if (STORAGE_CAP_ALL.equals(target)) {
             for (ResourceType type : ResourceRegistry.getAll()) {
-                if (nearCap(town, type.getId())) {
+                if (ResearchContext.inSharedStore(type.getId()) && nearCap(town, type.getId())) {
                     return true;
                 }
             }

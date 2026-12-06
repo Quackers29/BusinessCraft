@@ -189,10 +189,27 @@ public final class TownCodec {
 
     public static void writeContracts(TownContractComponent contracts, CompoundTag tag) {
         tag.putLong("lastContractCheckTime", contracts.getLastContractCheckTime());
+        CompoundTag unsold = new CompoundTag();
+        contracts.getUnsoldInRow().forEach(unsold::putInt);
+        tag.put("unsoldInRow", unsold);
+        CompoundTag paused = new CompoundTag();
+        contracts.getRelistPausedUntil().forEach(paused::putLong);
+        tag.put("relistPausedUntil", paused);
     }
 
     public static void readContracts(TownContractComponent contracts, CompoundTag tag) {
         contracts.restoreLastContractCheckTime(tag.getLong("lastContractCheckTime"));
+        java.util.Map<String, Integer> unsold = new java.util.TreeMap<>();
+        CompoundTag unsoldTag = tag.getCompound("unsoldInRow");
+        for (String key : unsoldTag.getAllKeys()) {
+            unsold.put(key, unsoldTag.getInt(key));
+        }
+        java.util.Map<String, Long> paused = new java.util.TreeMap<>();
+        CompoundTag pausedTag = tag.getCompound("relistPausedUntil");
+        for (String key : pausedTag.getAllKeys()) {
+            paused.put(key, pausedTag.getLong(key));
+        }
+        contracts.restoreRelist(unsold, paused);
     }
 
     // ===== Values =====

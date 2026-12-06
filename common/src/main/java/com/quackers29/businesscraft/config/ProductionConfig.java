@@ -22,9 +22,8 @@ public final class ProductionConfig implements ConfigDomain {
     /** Villagers lost for each food cycle a town cannot pay. */
     public int starvationPopulationLoss = 1;
     public int dailyTickInterval = 24000;
-    public int minStockPercent = 60;
-    public int excessStockPercent = 80;
-    public double baseHappinessAtMinStock = 50.0;
+    /** Happiness a town gets from food once its food reserve reaches the buy target. */
+    public double foodHappiness = 50.0;
     /** Writes the production event CSV. Off unless the toml key or a run override turns it on. */
     public boolean eventLog = false;
     /** Empty uses {@code <server run dir>/businesscraft-debug}. */
@@ -37,9 +36,7 @@ public final class ProductionConfig implements ConfigDomain {
         minPopForUpkeep = in.nonNegativeInt("production.minPopForUpkeep", minPopForUpkeep);
         starvationPopulationLoss = in.nonNegativeInt("production.starvationPopulationLoss", starvationPopulationLoss);
         dailyTickInterval = in.positiveInt("production.dailyTickInterval", dailyTickInterval);
-        minStockPercent = in.integer("production.minStockPercent", minStockPercent);
-        excessStockPercent = in.integer("production.excessStockPercent", excessStockPercent);
-        baseHappinessAtMinStock = in.positiveDecimal("production.baseHappinessAtMinStock", baseHappinessAtMinStock);
+        foodHappiness = in.positiveDecimal("production.foodHappiness", foodHappiness);
         eventLog = in.bool("debug.productionEventLog", eventLog);
         eventLogDir = in.string("debug.productionEventLogDir", eventLogDir);
     }
@@ -56,12 +53,8 @@ public final class ProductionConfig implements ConfigDomain {
                 " Villagers a town loses each time it cannot pay a food cycle. Starvation stops at minPopForUpkeep. 0 turns deaths off");
         out.set("production.dailyTickInterval", dailyTickInterval,
                 " Ticks that count as one day. Sets how long the research AI waits for resources before settling for a cheaper upgrade");
-        out.set("production.minStockPercent", minStockPercent,
-                " Stock level (percent of storage cap) a town tries to keep. Food at this level gives full base happiness, the min recipe condition tests against it, and contracts treat stock below it as a need");
-        out.set("production.excessStockPercent", excessStockPercent,
-                " Stock level (percent of storage cap) above which stock counts as excess. Used by the excess recipe condition and when contracts decide what a town can sell");
-        out.set("production.baseHappinessAtMinStock", baseHappinessAtMinStock,
-                " Base happiness a town gets from food once stock reaches minStockPercent.");
+        out.set("production.foodHappiness", foodHappiness,
+                " Happiness a town gets from food once its food reserve reaches the buy target (economy.reserveBuyHours); less food gives proportionally less");
         out.set("debug.productionEventLog", eventLog,
                 " Write a CSV of production, research, and contract stage changes");
         out.set("debug.productionEventLogDir", eventLogDir,

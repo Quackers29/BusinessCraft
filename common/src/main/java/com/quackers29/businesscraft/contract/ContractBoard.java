@@ -562,6 +562,7 @@ public class ContractBoard {
                                     (long) (ContractConfig.get().courierAcceptanceMinutes
                                             * 60000L));
 
+                            sellerTown.getContracts().recordAuctionResult(sc.getResourceId(), true);
                             markDirty();
                             com.quackers29.businesscraft.api.ProductionTelemetry.get().contract(
                                     winnerTown, winnerTown.getName(),
@@ -577,6 +578,7 @@ public class ContractBoard {
                         if (sellerTown != null) {
                             // Apply supply pressure: failed auction drops price slightly
                             com.quackers29.businesscraft.economy.GlobalMarket.get().recordFailedAuction(sc.getResourceId());
+                            sellerTown.getContracts().recordAuctionResult(sc.getResourceId(), false);
                             DebugConfig.debug(LOGGER, DebugConfig.GLOBAL_MARKET,
                                     "Auction {} had no bids: returning {} {} to town {}",
                                     sc.getId(), sc.getQuantity(), sc.getResourceId(), sellerTown.getName());

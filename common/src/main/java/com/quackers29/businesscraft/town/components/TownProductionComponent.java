@@ -551,6 +551,19 @@ public class TownProductionComponent implements TownComponent {
             targetValue = town.getPopulation();
         else if (target.equals("crowding"))
             targetValue = crowdingRatio();
+        else if (target.startsWith(Condition.RESERVE_PREFIX)) {
+            // Hours of stock at the current use, against a number of hours
+            String resource = target.substring(Condition.RESERVE_PREFIX.length());
+            double hours = town.getReserves().reserveHours(resource);
+            double wanted = Condition.reserveHours(valStr);
+            return switch (op) {
+                case ">" -> hours > wanted;
+                case "<" -> hours < wanted;
+                case ">=" -> hours >= wanted;
+                case "<=" -> hours <= wanted;
+                default -> Math.abs(hours - wanted) < 0.001;
+            };
+        }
         else if (target.equals("surplus")) {
             // General surplus condition: target="surplus", value="resource_id".
             // A recipe that is locked, missing inputs, or stalled at a full output
@@ -593,11 +606,9 @@ public class TownProductionComponent implements TownComponent {
         }
 
         if (valStr.equalsIgnoreCase("min")) {
-            float minPct = ProductionConfig.get().minStockPercent / 100.0f;
-            threshold = cap * minPct;
+            threshold = (float) town.getReserves().buyTarget(target);
         } else if (valStr.equalsIgnoreCase("excess")) {
-            float excessPct = ProductionConfig.get().excessStockPercent / 100.0f;
-            threshold = cap * excessPct;
+            threshold = (float) town.getReserves().sellTarget(target);
         } else if (valStr.endsWith("%")) {
             // e.g. 10%
             try {
@@ -740,27 +751,10 @@ public class TownProductionComponent implements TownComponent {
             return;
         }
         float current = town.getResourceCount(foodId);
-        float cap = town.getStorageCap(foodId);
-
-        // If cap is 0 or very small, handle gracefully
-        if (cap < 1.0f)
-            cap = 1.0f;
-
-        // User logic: 100% base happiness at "min stock level" (e.g. 60% of cap)
-        float minStockPct = ProductionConfig.get().minStockPercent / 100.0f;
-        // Safety clamp to avoid divide by zero if user sets 0%
-        if (minStockPct < 0.01f)
-            minStockPct = 0.01f;
-
-        float minStockLevel = cap * minStockPct;
-
-        float ratio = current / minStockLevel;
-        float maxBase = (float) ProductionConfig.get().baseHappinessAtMinStock;
-        float baseHappiness = ratio * maxBase;
-
-        // Clamp to the configured base (reached at minStockLevel)
-        if (baseHappiness > maxBase)
-            baseHappiness = maxBase;
+        // Full food happiness once the food reserve reaches the buy target
+        float target = (float) Math.max(1.0, town.getReserves().buyTarget(foodId));
+        float maxBase = (float) ProductionConfig.get().foodHappiness;
+        float baseHappiness = Math.min(maxBase, current / target * maxBase);
 
         town.setHappiness(baseHappiness);
     }

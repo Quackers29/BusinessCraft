@@ -11,6 +11,9 @@ import java.util.stream.Collectors;
 public class Condition {
     public static final String ANY_OF = "any";
     public static final String SEPARATOR = "|";
+    /** Target prefix of {@code reserve:<resource>>Nh}: hours of stock at the town's current use. */
+    public static final String RESERVE_PREFIX = "reserve:";
+    public static final String HOURS_SUFFIX = "h";
 
     private final String target;
     private final String operator;
@@ -56,6 +59,22 @@ public class Condition {
 
     public boolean isPercentage() {
         return isPercentage;
+    }
+
+    /** True for {@code reserve:<resource>>Nh}. */
+    public boolean isReserve() {
+        return target.startsWith(RESERVE_PREFIX);
+    }
+
+    /** The resource of a reserve condition. */
+    public String reserveResource() {
+        return isReserve() ? target.substring(RESERVE_PREFIX.length()) : "";
+    }
+
+    /** Hours named by a reserve condition's value ({@code 24h} or {@code 24}). */
+    public static double reserveHours(String value) {
+        String digits = value.endsWith(HOURS_SUFFIX) ? value.substring(0, value.length() - 1) : value;
+        return Double.parseDouble(digits.trim());
     }
 
     /** True for {@code a|b}: it passes when any alternative passes. */

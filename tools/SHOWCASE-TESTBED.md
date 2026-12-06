@@ -214,7 +214,7 @@ Properties: `.hours` (production-hours: real hours of play at default settings),
 ./gradlew productionSim -Dbusinesscraft.productionSim.seeds=29..33        # production-seeds.md: median, min, max, spread
 ./gradlew productionSim -Dbusinesscraft.productionSim.profile=all         # production-profiles.md
 ./gradlew productionSim "-Dbusinesscraft.productionSim.sweep=csv:productions.csv:taxes:outputs=money:0.5*pop~money:1*pop"
-./gradlew productionSim "-Dbusinesscraft.productionSim.sweep=config:production.minStockPercent=40~60"
+./gradlew productionSim "-Dbusinesscraft.productionSim.sweep=config:economy.reserveBuyHours=24~72"
 ./gradlew productionSimCompare -Dbusinesscraft.productionSim.before=<dir or metrics csv> -Dbusinesscraft.productionSim.after=<dir or metrics csv>
 ```
 
