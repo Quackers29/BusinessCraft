@@ -16,11 +16,15 @@ import java.util.stream.Stream;
 /**
  * The flat {@code metric,value} file every production report writes, and what is built from it: the
  * saved baseline a run is checked against, a before/after comparison, the seed table (median and range)
- * and the sweep table (one column per setting). Metrics under {@code perf.} depend on the machine and are
- * shown but never baselined or flagged.
+ * and the sweep table (one column per setting). Metrics under {@code perf.} depend on the machine, and
+ * the diagnostic counts ({@code warnings.count}, {@code run.events_rows}, {@code run.rows.*}) follow the
+ * report's own wording and logging; both are shown but never baselined or flagged.
  */
 public final class ProductionMetrics {
     public static final String PERF_PREFIX = "perf.";
+    /** Diagnostic counts: shown in reports and comparisons, never baselined. */
+    static final java.util.List<String> DIAGNOSTIC_EXACT = java.util.List.of("warnings.count", "run.events_rows");
+    static final String DIAGNOSTIC_ROWS_PREFIX = "run.rows.";
     /** A change counts when it is beyond both of these. */
     public static final double DEFAULT_TOLERANCE_PCT = 5.0;
     public static final double DEFAULT_TOLERANCE_ABS = 1.0;
@@ -34,6 +38,11 @@ public final class ProductionMetrics {
         boolean accepts(double actual) {
             return withinTolerance(value, actual, pct, abs);
         }
+    }
+
+    /** Whether a metric is left out of baselines and never counted as drift. */
+    public static boolean ungated(String key) {
+        return key.startsWith(PERF_PREFIX) || key.startsWith(DIAGNOSTIC_ROWS_PREFIX) || DIAGNOSTIC_EXACT.contains(key);
     }
 
     static boolean withinTolerance(double expected, double actual, double pct, double abs) {
@@ -120,7 +129,7 @@ public final class ProductionMetrics {
         out.append("# Edit tolerance_pct / tolerance_abs per metric to loosen or tighten it; they are kept.\n");
         out.append(BASELINE_HEADER).append('\n');
         for (Map.Entry<String, Double> entry : new TreeMap<>(metrics).entrySet()) {
-            if (entry.getKey().startsWith(PERF_PREFIX)) {
+            if (ungated(entry.getKey())) {
                 continue;
             }
             Tolerance kept = previous.get(entry.getKey());
@@ -136,6 +145,9 @@ public final class ProductionMetrics {
     public static List<String> drift(Map<String, Double> metrics, Map<String, Tolerance> baseline) {
         List<String> out = new ArrayList<>();
         for (Map.Entry<String, Tolerance> entry : baseline.entrySet()) {
+            if (ungated(entry.getKey())) {
+                continue;
+            }
             Double actual = metrics.get(entry.getKey());
             if (actual == null) {
                 out.add(entry.getKey() + ": in the baseline (" + Detail.number(entry.getValue().value())
@@ -146,7 +158,7 @@ public final class ProductionMetrics {
             }
         }
         for (Map.Entry<String, Double> entry : metrics.entrySet()) {
-            if (!entry.getKey().startsWith(PERF_PREFIX) && !baseline.containsKey(entry.getKey())
+            if (!ungated(entry.getKey()) && !baseline.containsKey(entry.getKey())
                     && entry.getValue() != 0) {
                 out.add(entry.getKey() + ": new in this run (" + Detail.number(entry.getValue()) + ")");
             }
@@ -171,7 +183,7 @@ public final class ProductionMetrics {
                 same++;
                 continue;
             }
-            boolean beyond = !key.startsWith(PERF_PREFIX) && (a == null || b == null
+            boolean beyond = !ungated(key) && (a == null || b == null
                     || !withinTolerance(a, b, DEFAULT_TOLERANCE_PCT, DEFAULT_TOLERANCE_ABS));
             String[] row = {key, a == null ? "-" : Detail.number(a), b == null ? "-" : Detail.number(b),
                     a == null || b == null ? "-" : signed(b - a), a == null || b == null ? "-" : percent(a, b),

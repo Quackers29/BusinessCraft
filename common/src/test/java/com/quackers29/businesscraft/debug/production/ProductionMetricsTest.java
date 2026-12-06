@@ -37,6 +37,24 @@ class ProductionMetricsTest {
     }
 
     @Test
+    void diagnosticCountsAreShownButNeverGated() throws Exception {
+        Path file = temp.resolve("d.csv");
+        ProductionMetrics.writeBaseline(file, Map.of("pop.end_total", 100.0, "warnings.count", 2.0,
+                "run.events_rows", 500.0, "run.rows.recipe_completed", 400.0, "run.max_open_contracts", 5.0), "test");
+        Map<String, ProductionMetrics.Tolerance> baseline = ProductionMetrics.readBaseline(file);
+
+        assertTrue(baseline.containsKey("run.max_open_contracts"), "other run metrics stay baselined");
+        assertTrue(!baseline.containsKey("warnings.count") && !baseline.containsKey("run.events_rows")
+                && !baseline.containsKey("run.rows.recipe_completed"), baseline.keySet().toString());
+        assertEquals(List.of(), ProductionMetrics.drift(Map.of("pop.end_total", 100.0, "run.max_open_contracts", 5.0,
+                "warnings.count", 9.0, "run.events_rows", 9000.0, "run.rows.recipe_completed", 1.0), baseline));
+
+        String md = ProductionMetrics.compareMarkdown("a", Map.of("warnings.count", 1.0),
+                "b", Map.of("warnings.count", 5.0));
+        assertTrue(md.contains("`warnings.count`") && md.contains("0 metrics moved beyond"), md);
+    }
+
+    @Test
     void rewritingABaselineKeepsHandEditedTolerances() throws Exception {
         Path file = temp.resolve("b.csv");
         Files.writeString(file, "metric,value,tolerance_pct,tolerance_abs\npop.end_total,1000,50,0\n");

@@ -167,6 +167,19 @@ class ProductionReportTest {
         assertTrue(Files.readString(result.report()).contains("## Market health"));
     }
 
+    @Test
+    void anUnsoldRunFollowsListingTimeNotLogOrder() throws Exception {
+        // Named in the log late, early, middle: by time it is unsold, sold, unsold, a longest run of 1
+        contract(30, "A", "a", ProductionEvent.CONTRACT_LISTED, "late", "food", 5, "1", "", "");
+        contract(35, "A", "a", ProductionEvent.CONTRACT_EXPIRED, "late", "food", 5, "1", "", "");
+        contract(10, "A", "a", ProductionEvent.CONTRACT_LISTED, "early", "food", 5, "1", "", "");
+        contract(15, "A", "a", ProductionEvent.CONTRACT_EXPIRED, "early", "food", 5, "1", "", "");
+        contract(20, "A", "a", ProductionEvent.CONTRACT_LISTED, "middle", "food", 5, "1", "", "");
+        contract(25, "B", "b", ProductionEvent.CONTRACT_WON, "middle", "food", 5, "1", "a", "A");
+
+        assertEquals(1.0, write().metrics().get("market.food.longest_unsold_run"));
+    }
+
     private static void assertFailed(ProductionReport.Result result, String check) {
         assertFalse(result.checks().stream().filter(c -> c.name().equals(check)).findFirst().orElseThrow().passed(),
                 check + " should fail");

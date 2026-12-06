@@ -212,6 +212,7 @@ public final class ProductionSimulation {
             ProductionRegistry.load();
             UpgradeRegistry.load();
             BiomeRegistry.load();
+            BiomeRegistry.useTagTable(SimBiomeTags.VANILLA);
 
             ProductionConfig.get().enabled = true;
             ResearchConfig.get().enabled = true;
@@ -285,7 +286,9 @@ public final class ProductionSimulation {
                     players.tick(tick, towns);
                 }
                 if (tick == reloadTick) {
-                    extra.add(SimReload.saveAndReload(manager, towns));
+                    SimReload.Reloaded reloaded = SimReload.saveAndReload(manager, towns, board);
+                    extra.add(reloaded.check());
+                    board = reloaded.board();
                 }
                 if (tick % snapshotTicks == 0) {
                     snapshot(towns);
@@ -323,6 +326,7 @@ public final class ProductionSimulation {
             GlobalMarket.get().reset();
             TownManager.clearInstances();
             ContractBoard.clearInstances();
+            BiomeRegistry.useTagTable(null);
             SimOverrides.restoreConfig(configBefore);
             ProductionConfig.get().enabled = production;
             ResearchConfig.get().enabled = research;
