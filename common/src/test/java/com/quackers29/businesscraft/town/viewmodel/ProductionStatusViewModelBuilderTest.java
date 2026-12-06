@@ -50,7 +50,7 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         assertTrue(vm.isProductionEnabled());
 
         ProductionStatusViewModel.ProductionRecipeInfo farming = vm.getRecipeInfo("farming");
-        assertEquals("Basic Wheat Farming", farming.getDisplayName());
+        assertEquals("Farming", farming.getDisplayName());
         assertEquals("Locked - needs an upgrade", farming.getStatusText());
         assertEquals("Locked", farming.getListText());
         assertEquals("Not Started", farming.getProgressText());
@@ -89,11 +89,13 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
     }
 
     @Test
-    void anUnmetEitherOrConditionNamesBothWays() {
-        town.getUpgrades().unlockNode("basic_settlement");
-        town.setHappiness(100f);
+    void anUnmetEitherOrConditionNamesBothWays() throws Exception {
+        env.writeCsv("productions.csv", "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,"
+                + "max_batches\npopulation_growth,Growth,1,,surplus:food|reserve:food>24h,pop:1,growth,\n");
+        ProductionRegistry.load();
+        town.getUpgrades().addFlatModifier("population_growth", 1f);
         town.addResource("food", -town.getResourceCount("food"));
-        town.setPopulation(90); // eats 4.5 food a minute; the granted farm makes 4
+        town.setPopulation(90); // eats food; nothing makes any
 
         assertEquals("Waiting - needs a surplus of Food or Food reserve > 24 hours",
                 recipe("population_growth").getStatusText());
@@ -117,7 +119,8 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         assertEquals("Food: 10", recipe("diet").getInputsText());
         assertEquals("-0.5 Food/min", recipe("diet").getProductionRateText(), "a need runs without research");
         assertEquals("Work Units: 4", recipe("work_unit_production").getOutputsText());
-        assertEquals("Population: 0.025", recipe("population_growth").getOutputsText());
+        town.setHappiness(62.5f);
+        assertEquals("Population: 0.025", recipe("population_growth").getOutputsText(), "0.0004 x happiness");
     }
 
     @Test

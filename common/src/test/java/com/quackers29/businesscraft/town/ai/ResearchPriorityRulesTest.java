@@ -205,7 +205,7 @@ class ResearchPriorityRulesTest {
         Map<String, Float> scores = TownResearchAI.calculatePriorities(town);
         assertFalse(scores.isEmpty());
         scores.values().forEach(value -> assertTrue(Float.isFinite(value) && value >= 0));
-        assertEquals("wood", context().mostUsedResource());
+        assertEquals("money", context().mostUsedResource(), "emeralds appear in most upgrade costs");
     }
 
     @Test

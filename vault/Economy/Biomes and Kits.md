@@ -6,7 +6,19 @@ tags:
 ---
 # Biomes and Kits
 
-**TL;DR**: Two files describe where a town is founded. `biomes.csv` says what the land does to the town for its whole life: how much labour or material its recipes take, what they yield, and any stat it adds. `kits.csv` holds the starting kits a new town rolls from its biome. Every biome can make everything; a biome changes costs, it does not lock recipes. The bundled `biomes.csv` has no effects yet (economy step 2a ships the engine; the numbers come in a later step).
+**TL;DR**: Two files describe where a town is founded. `biomes.csv` says what the land does to the town for its whole life: how much labour or material its recipes take, what they yield, and any stat it adds. `kits.csv` holds the starting kits a new town rolls from its biome. Every biome can make everything; a biome changes costs, it does not lock recipes.
+
+## Bundled labour by land
+1 is normal; below 1 is cheaper, above 1 dearer. Every land is good at something and poor at something.
+
+| Land | Cheaper | Dearer |
+|---|---|---|
+| Plains | farming x0.75 | woodcutting x1.5, mining x2 |
+| Forest (`#minecraft:is_forest`) | woodcutting and charcoal kiln x0.5 | farming x1.25, mining x1.5 |
+| Mountains (`#minecraft:is_mountain`) | mining x0.5 (quarry, coal, iron) | farming x2 |
+| Dry lands (desert, badlands) | – | farming x2, woodcutting x2, every diet tier x1.25 |
+
+The Mining Outpost kit (mountains) starts with a quarry.
 
 ## `biomes.csv`: biome effects
 - **Columns** — `biome_ids,display_name,effects`. `biome_ids` is a `;` list of biome ids, `#biome_tags` or `*`. A line starting with a `#namespace:path` tag is data; other lines starting with `#` are comments.
@@ -22,7 +34,7 @@ tags:
 |---|---|
 | `input:#mining:wu:0.5` | Mining takes half the labour |
 | `input:farming:wu:2` | Farming takes twice the labour |
-| `input:#upkeep:food:1.5` | Villagers eat 1.5x food |
+| `input:diet:*:1.25` | Villagers eat 1.25x whatever diet tier they are on |
 | `output:#mining:*:1.2` | Every mine yields 20% more |
 
 ## Research uses the same effects

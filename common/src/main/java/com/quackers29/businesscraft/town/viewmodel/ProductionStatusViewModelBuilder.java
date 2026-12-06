@@ -80,9 +80,9 @@ public class ProductionStatusViewModelBuilder {
         return new ProductionStatusViewModel.ProductionRecipeInfo(
                 recipe.getId(), recipe.getDisplayName(), formatStatusText(status), formatListText(status, progress),
                 formatProgressText(progress), ViewModelText.duration(cycleMinutes),
-                formatResourceAmounts(production, recipe, recipe.getInputs(), true),
+                formatResourceAmounts(production, recipe, production.activeTier(recipe).getInputs(), true),
                 formatResourceAmounts(production, recipe, recipe.getOutputs(), false),
-                formatRate(production, recipe, cycleMinutes, status), status.isAdvancing(), hasRequirements,
+                formatRate(production, production.activeTier(recipe), cycleMinutes, status), status.isAdvancing(), hasRequirements,
                 progress);
     }
 

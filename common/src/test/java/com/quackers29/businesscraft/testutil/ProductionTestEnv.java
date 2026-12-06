@@ -47,6 +47,7 @@ public final class ProductionTestEnv implements AutoCloseable {
     private final int savedLabourReserve;
     private final double savedTaxPenalty;
     private final boolean savedWantStalled;
+    private final double savedFallbackShare;
     private final double[] savedReserve;
     private final int savedRelistFailures;
     private final double savedRelistPause;
@@ -67,6 +68,7 @@ public final class ProductionTestEnv implements AutoCloseable {
         this.savedLabourReserve = ProductionConfig.get().labourReservePercent;
         this.savedTaxPenalty = ProductionConfig.get().taxHappinessPenalty;
         this.savedWantStalled = ProductionConfig.get().wantStalledInputs;
+        this.savedFallbackShare = com.quackers29.businesscraft.config.EconomyConfig.get().needFallbackShare;
         com.quackers29.businesscraft.config.EconomyConfig eco = com.quackers29.businesscraft.config.EconomyConfig.get();
         this.savedReserve = new double[] {eco.reserveBuyHours, eco.reserveSellHours, eco.reserveFloorLow,
                 eco.reserveFloorHigh, eco.reserveMaxCapPercent, eco.wage, eco.maxWage, eco.wageSmoothing,
@@ -105,7 +107,7 @@ public final class ProductionTestEnv implements AutoCloseable {
 
     /** Writes {@code needs.csv} (header added) and loads it. */
     public void writeNeeds(String rows) throws IOException {
-        writeCsv("needs.csv", "need_id,display_name,min_pop,cycle_minutes,tiers,unmet\n" + rows);
+        writeCsv("needs.csv", "need_id,display_name,min_pop,cycle_minutes,tiers,unmet,unmet_happiness\n" + rows);
         com.quackers29.businesscraft.production.NeedsRegistry.load();
     }
 
@@ -202,6 +204,7 @@ public final class ProductionTestEnv implements AutoCloseable {
         ProductionConfig.get().labourReservePercent = savedLabourReserve;
         ProductionConfig.get().taxHappinessPenalty = savedTaxPenalty;
         ProductionConfig.get().wantStalledInputs = savedWantStalled;
+        com.quackers29.businesscraft.config.EconomyConfig.get().needFallbackShare = savedFallbackShare;
         com.quackers29.businesscraft.config.EconomyConfig eco = com.quackers29.businesscraft.config.EconomyConfig.get();
         eco.reserveBuyHours = savedReserve[0];
         eco.reserveSellHours = savedReserve[1];

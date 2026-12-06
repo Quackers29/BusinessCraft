@@ -164,7 +164,7 @@ class UpgradeRegistryTest {
         Files.createDirectories(bcDir);
         UpgradeRegistry.load();
         Collection<UpgradeNode> all = UpgradeRegistry.getAll();
-        assertEquals(12, all.size());
+        assertEquals(23, all.size());
         Set<String> ids = new HashSet<>();
         for (UpgradeNode n : all) ids.add(n.getId());
         assertTrue(ids.contains("basic_settlement"));

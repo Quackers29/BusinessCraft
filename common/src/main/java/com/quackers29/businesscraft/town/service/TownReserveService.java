@@ -38,7 +38,8 @@ public final class TownReserveService {
 
     /** Units the town's unlocked recipes use per in-game hour. */
     public double usePerHour(String resourceId) {
-        return town.getProduction().getConsumptionRate(resourceId) * minutesPerHour();
+        return (town.getProduction().getConsumptionRate(resourceId)
+                + town.getProduction().getNeedFallbackRate(resourceId)) * minutesPerHour();
     }
 
     /** Units the town's unlocked recipes make per in-game hour. */

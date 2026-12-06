@@ -47,6 +47,7 @@ public final class BiomeEffects {
     public static void load() {
         List<Row> rows = new ArrayList<>();
         ValidationReport report = ValidationReport.current();
+        java.util.Map<String, Integer> firstLine = new java.util.HashMap<>();
         for (CsvConfig.Row row : CsvConfig.readTable(PlatformAccess.platform.getConfigDirectory(), CONFIG_FILE_NAME,
                 HEADER, 2)) {
             String[] parts = row.columns();
@@ -62,6 +63,13 @@ public final class BiomeEffects {
             if (biomeIds.isEmpty()) {
                 report.error(CONFIG_FILE_NAME, row.lineNumber(), "no valid biome; row skipped");
                 continue;
+            }
+            for (String b : biomeIds) {
+                Integer earlier = firstLine.putIfAbsent(b, row.lineNumber());
+                if (earlier != null && !b.equals("*")) {
+                    report.warning(CONFIG_FILE_NAME, row.lineNumber(), "'" + b + "' is also on line " + earlier
+                            + "; every matching row applies, so their factors multiply");
+                }
             }
             List<Effect> effects;
             try {
