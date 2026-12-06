@@ -785,4 +785,14 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     public boolean meetsConditions(com.quackers29.businesscraft.production.ProductionRecipe recipe) {
         return production.meetsConditions(recipe);
     }
+
+    @Override
+    public boolean canGrowBorderBy(float growth) {
+        return upgrades.canGrowBorderBy(growth);
+    }
+
+    @Override
+    public boolean isRecipeRunning(String recipeId) {
+        return upgrades.getModifier(recipeId) > 0f;
+    }
 }

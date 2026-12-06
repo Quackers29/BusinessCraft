@@ -14,7 +14,7 @@ tags:
 | Recipe | Cycle (minutes) | Per cycle |
 |---|---|---|
 | Food consumption | 20 | eats 1 food per villager |
-| Population growth | 1 | +0.025 villagers (1 per 2 days) while happy, fed and under `pop_cap` |
+| Population growth | 1 | +0.025 villagers (1 per 2 days) while happy (over 60), under `pop_cap`, and either the farms make more food than the town eats or food stock is above 40% of its cap |
 | Tourism | 3 | 1 visitor |
 | Work units | 2 | 0.4 per villager |
 | Farming | 2 | 1 work unit into 8 food (feeds about 80 villagers) |
@@ -24,6 +24,7 @@ tags:
 | Expand border | 60 | +1, only while crowded |
 
 - **No Deadlocks** — `basic_settlement` makes work units as well as granting farming, so a town with empty stores and no trade can always farm again. Population growth uses a one-minute cycle with a fractional output so that a nearly full food store only slows it. Every upgrade cost fits in the base storage of 2000 (the first ten levels of the endless pop cap upgrade included).
+- **Farm Ceiling and Bought Food** — Farming makes a fixed amount whatever the town size, so home farms feed `80 × (1 + 0.5 × farming_advanced level)` villagers: 80 to 280 (`farming_advanced` stops at 5). Past that a town grows on stored food: it eats into its stock, bids for food at auction once stock is under `production.minStockPercent` (60%), and stops growing at 40%. It keeps growing only while it can buy; when food runs out it starves back toward what its farms feed.
 - **Work Units** — `farming` and `sawmill` consume them. A work unit recipe fills up to `wu_cap` and stalls only when the cap is full.
 - **Fractional Amounts** — Recipes with fractional inputs or outputs carry the remainder between cycles (saved with the town), so 0.4 per cycle yields two units every five cycles. A fractional upgrade cost is rounded up to a whole unit; costs in `wu` are paid from work units.
 - **Cadence** — Recipes, tourist generation and research advance once every 20 ticks with the elapsed time credited at once. Time past a completed recipe cycle carries into the next, and a cycle shorter than a step completes several times in it (inputs, conditions and output room are checked for each); cycles that could not run are not banked. A `surplus:` condition is answered once per resource per step. Partial steps are not saved.
@@ -51,10 +52,11 @@ Town AI scores every available upgrade through a small pipeline in `town/ai/prio
 
 | Adjustment (`ResearchAdjustment`) | Effect |
 |---|---|
+| `BindingLimitsOnly` | 0 when no effect of the upgrade lifts a limit holding the town back (`LimitCheck`): `pop_cap` binds from 80% full; storage when a stored resource is at 90% of its cap; `wu_cap` only when a recipe waits for more work units than the full cap holds, and faster work units only while a recipe waits for them; `border` while it can grow without reaching a neighbour; `tourist_cap` when full; a recipe unlock only when it is not running yet; a recipe speed-up while one of its outputs has room. The production report marks purchases wasted by the same rules |
 | `NeedsBeforeGrowth` | upgrades that only grow open-ended stats score half while an input is short or a stored resource is at 90% of cap **and** an available upgrade could help. With the bundled data this puts food and storage ahead of borders |
 | `CommonResourceWeight` | +3 for raising production or storage of the resource named by the most recipe inputs and upgrade costs (one per row; wood in the bundled files). Only settles close calls; nothing for an upgrade scoring 0 |
 
-- **Waiting** — Only affordable upgrades are started. A town saves up for a higher score, and its threshold falls to 0 over `production.dailyTickInterval` idle ticks, so no adjustment or unaffordable favourite can stall it.
+- **Waiting** — Only affordable upgrades are started. A town saves up for a higher score, and its threshold falls over `production.dailyTickInterval` idle ticks to a floor of 5 points (`TownResearchAI.MIN_SCORE`). An upgrade under the floor is never bought, so a town with nothing worth researching keeps its stock. Ties between close scores break on a ±5% random spread.
 - **Adding a rule** — Implement `ResearchRule` or `ResearchAdjustment` and list it in `ResearchPipeline.standard()`.
 
 ## How it connects

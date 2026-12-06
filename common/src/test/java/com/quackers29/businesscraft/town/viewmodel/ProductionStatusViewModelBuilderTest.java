@@ -89,6 +89,17 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
     }
 
     @Test
+    void anUnmetEitherOrConditionNamesBothWays() {
+        town.getUpgrades().unlockNode("basic_settlement");
+        town.setHappiness(100f);
+        town.addResource("food", -town.getResourceCount("food"));
+        town.setPopulation(90); // eats 4.5 food a minute; the granted farm makes 4
+
+        assertEquals("Waiting - needs a surplus of Food or Food > 40% of cap",
+                recipe("population_growth").getStatusText());
+    }
+
+    @Test
     void upkeepIsIdleInASmallTownAndStarvingInAHungryOne() {
         town.getUpgrades().unlockNode("basic_settlement");
 
