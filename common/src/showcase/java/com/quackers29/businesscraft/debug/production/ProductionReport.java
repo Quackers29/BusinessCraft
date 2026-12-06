@@ -105,7 +105,9 @@ public final class ProductionReport {
         Files.writeString(series, model.timeSeriesCsv(), StandardCharsets.UTF_8);
         Files.writeString(contracts, model.contractsCsv(), StandardCharsets.UTF_8);
         Map<String, Double> metrics = ReportInsights.metrics(model, checks);
-        List<String> warnings = ReportInsights.warnings(model, metrics);
+        EconomyInsights.metrics(model, metrics);
+        List<String> warnings = new ArrayList<>(ReportInsights.warnings(model, metrics));
+        EconomyInsights.warnings(model, metrics, warnings);
         metrics.put("warnings.count", (double) warnings.size());
         ProductionMetrics.write(metricsFile, metrics);
         Files.writeString(report, model.markdown(events, checks, droppedShortStalls, mergedWorkUnitChanges,
@@ -129,7 +131,12 @@ public final class ProductionReport {
         final String id;
         String name;
         String kit = "";
+        String biome = "";
         final List<Snap> snaps = new ArrayList<>();
+        /** recipe -> {work units used, goods made} */
+        final Map<String, double[]> recipeLabour = new TreeMap<>();
+        /** need -> tier resource -> cycles paid with it */
+        final Map<String, Map<String, Long>> needTierCycles = new TreeMap<>();
         final Map<String, Long> completions = new TreeMap<>();
         final Map<String, Double> produced = new TreeMap<>();
         final Map<String, Double> consumed = new TreeMap<>();
@@ -286,7 +293,11 @@ public final class ProductionReport {
                 }
             }
             switch (type) {
+                case ProductionEvent.TOWN_CREATED -> town.biome = details.getOrDefault("biome", "");
                 case ProductionEvent.STATE_SNAPSHOT -> {
+                    if (!details.getOrDefault("biome", "").isEmpty()) {
+                        town.biome = details.get("biome");
+                    }
                     town.snaps.add(snap(tick, details, stock));
                     if (Double.isNaN(town.moneyAtFirstSnap)) {
                         town.moneyAtFirstSnap = town.moneyRunning;
@@ -301,6 +312,17 @@ public final class ProductionReport {
                     Map<String, Double> out = numbers(details.get("outputs"), ',', ':');
                     in.forEach((k, v) -> town.consumed.merge(k, v, Double::sum));
                     out.forEach((k, v) -> town.produced.merge(k, v, Double::sum));
+                    double[] labour = town.recipeLabour.computeIfAbsent(subject, k -> new double[2]);
+                    labour[0] += in.getOrDefault("wu", 0.0);
+                    labour[1] += EconomyInsights.goods(out);
+                    if (com.quackers29.businesscraft.production.NeedsRegistry.isNeed(subject)) {
+                        for (String resource : in.keySet()) {
+                            if (!"wu".equals(resource)) {
+                                town.needTierCycles.computeIfAbsent(subject, k -> new TreeMap<>())
+                                        .merge(resource, 1L, Long::sum);
+                            }
+                        }
+                    }
                     in.forEach((k, v) -> town.flow(k, -v));
                     out.forEach(town::flow);
                     double moneyIn = out.getOrDefault(CURRENCY, 0.0);
@@ -722,6 +744,7 @@ public final class ProductionReport {
             money(md);
             contractsSection(md);
             ReportInsights.marketHealth(this, md);
+            EconomyInsights.section(this, md);
             upgrades(md);
             survival(md);
             marketSection(md);

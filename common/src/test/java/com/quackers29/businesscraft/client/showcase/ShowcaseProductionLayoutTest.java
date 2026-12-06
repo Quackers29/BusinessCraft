@@ -19,15 +19,28 @@ import org.junit.jupiter.api.Test;
 class ShowcaseProductionLayoutTest {
 
     @Test
-    void nineUniquelyNamedTownsOnAThreeByThreeGrid() {
-        assertEquals(9, ShowcaseProductionLayout.TOWNS.size());
+    void twelveUniquelyNamedTownsOnAFourByThreeGrid() {
+        assertEquals(12, ShowcaseProductionLayout.TOWNS.size());
         Set<String> names = new HashSet<>();
         Set<String> cells = new HashSet<>();
         for (ShowcaseProductionLayout.TownSpec town : ShowcaseProductionLayout.TOWNS) {
             assertTrue(names.add(town.name()), "duplicate name " + town.name());
             assertTrue(cells.add(town.column() + "," + town.row()), "two towns on one cell");
-            assertTrue(town.column() >= 0 && town.column() < 3 && town.row() >= 0 && town.row() < 3, town.name());
+            assertTrue(town.column() >= 0 && town.column() < 4 && town.row() >= 0 && town.row() < 3, town.name());
         }
+    }
+
+    /** Every land of the bundled biomes.csv has a town: plains, forest, mountains and dry lands. */
+    @Test
+    void everyLandHasATown() {
+        Set<String> biomes = new HashSet<>();
+        for (ShowcaseProductionLayout.TownSpec town : ShowcaseProductionLayout.TOWNS) {
+            biomes.add(town.biome());
+        }
+        assertTrue(biomes.contains("minecraft:plains"));
+        assertTrue(biomes.contains("minecraft:forest"));
+        assertTrue(biomes.stream().anyMatch(b -> b.endsWith("_peaks")), "a mountain town");
+        assertTrue(biomes.contains("minecraft:desert"));
     }
 
     /** Placement needs the two border radii between centres; the gap leaves room to grow before blocking. */
@@ -42,16 +55,11 @@ class ShowcaseProductionLayoutTest {
 
     /** Every active kit in the bundled kits.csv is used, and every kit named here exists. */
     @Test
-    void everyBundledKitIsUsedOnce() throws Exception {
+    void everyBundledKitIsUsed() throws Exception {
         Set<String> bundled = new LinkedHashSet<>();
         for (String line : bundledResource("/assets/businesscraft/config/kits.csv").split("\n")) {
             String trimmed = line.trim();
             if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("kit_id")) {
-                continue;
-            }
-            // Kits only a #tag biome rolls (Mystic Glade) were never in this layout; the multi-biome
-            // layout of economy step 6 adds them
-            if (columns(trimmed).get(3).startsWith("#")) {
                 continue;
             }
             bundled.add(columns(trimmed).get(1));
