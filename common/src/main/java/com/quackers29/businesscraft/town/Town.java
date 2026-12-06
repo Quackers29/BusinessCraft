@@ -233,6 +233,10 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     public void calculateWants() {
         wantedResources.clear();
+        // Materials stalled recipes lack and the town cannot make fast enough (economy step 4)
+        if (ProductionConfig.get().enabled && ProductionConfig.get().wantStalledInputs) {
+            wantedResources.putAll(production.stalledMaterialWants());
+        }
         if (!ResearchConfig.get().enabled) {
             return;
         }
@@ -262,7 +266,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
                 if (stored < needed) {
                     // Store as negative value representing the deficit (Want: -100 means we need
                     // 100 more)
-                    wantedResources.put(ra.resourceId, stored - needed);
+                    wantedResources.merge(ra.resourceId, stored - needed, Math::min);
                 }
             }
         }

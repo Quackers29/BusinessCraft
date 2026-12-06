@@ -301,6 +301,14 @@ final class ReportInsights {
         }
         int n = Math.max(1, m.towns.size());
         blocked.forEach((k, v) -> out.put(k, round(v / n)));
+        // Time recipes spent short of a material (not labour), summed over recipes: what buying should shorten
+        double material = 0;
+        for (Map.Entry<String, Double> e : blocked.entrySet()) {
+            if (e.getKey().contains(".missing_input:") && !e.getKey().endsWith(".missing_input:wu")) {
+                material += e.getValue() / n;
+            }
+        }
+        out.put("stalls.material_share", round(material));
         out.putAll(levels);
         out.put("research.bought", boughtAll);
         out.put("research.wasted", wastedAll);

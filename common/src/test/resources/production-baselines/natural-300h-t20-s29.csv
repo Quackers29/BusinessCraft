@@ -101,6 +101,7 @@ run.max_open_contracts,6,5,1
 run.open_contracts_at_end,0,5,1
 run.production_hours,300,5,1
 run.towns,9,5,1
+stalls.material_share,0,5,1
 town.Fieldhaven.happiness_end,97,5,1
 town.Fieldhaven.money_at_cap_share,0.868,5,1
 town.Fieldhaven.money_end,10400,5,1
