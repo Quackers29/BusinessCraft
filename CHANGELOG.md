@@ -34,6 +34,16 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Towns price their own costs: make or buy (economy step 3)
+- Each town has a **shadow wage**: what one work unit is worth to it, from the value added per work unit of the last recipe its labour went to (smoothed). Idle labour pulls it to the `economy.wage` floor (0.1); `economy.maxWage` (10) caps it; `economy.wageSmoothing` (0.1) sets how fast it moves. It is saved with the town.
+- A town's **own cost** of a good is its labour at the shadow wage plus the money and materials its cheapest recipe uses, with materials it can make priced at its own cost through the recipe chain and the rest at the market. Biome and research factors count.
+- While comfortable, towns never list below their own cost and never bid above their own cost of making the lot. A bid is never below the seller's asking total (it used to be possible to win under the asking price).
+- **Make or buy:** a town below its sell target bids on a lot that costs less than making it, even when it is not short.
+- Each unsold auction of a resource since its last sale lowers the next asking price by `contracts.relistPriceDrop` (10%), down to the seller's cost. A sale resets it.
+- **Urgency:** a town short of a good it cannot make fast enough bids above its own cost, up to its market budget. Urgency is the hours its own production needs to refill the shortfall (within the labour it has, minus what it uses) over `economy.refillHours` (6); a good wanted for research is fully urgent. `economy.urgencyBuying` (true) switches it off.
+- **Pressure:** a town whose store is past `contracts.distressStoragePercent` (80%) of its cap, or that is short of money, lowers its selling floor below its own cost (down to `contracts.minSellPrice` at a full store or with no money); a town short of money also opens its ask lower. `economy.distressSelling` (true) switches it off.
+- Production test: new hard checks `prices_within_limits` and `winning_bids_meet_ask`; new metrics `labour.wage_mean`, `labour.wu_at_cap_share_mean`, `contracts.distress_sales` and `contracts.urgent_bids`.
+
 ### Labour on every recipe, batches and a labour allocator (economy step 2b)
 
 #### Changed

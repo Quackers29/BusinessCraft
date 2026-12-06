@@ -42,6 +42,18 @@ public final class EconomyConfig implements ConfigDomain {
     public int reserveFloorHigh = 300;
     /** Most of its storage cap a reserve target may reach, in percent. */
     public int reserveMaxCapPercent = 90;
+    /** Emeralds a work unit is worth while the town's labour is idle: the shadow wage floor. */
+    public double wage = 0.1;
+    /** Highest shadow wage, in emeralds per work unit. */
+    public double maxWage = 10.0;
+    /** Share of the gap to the latest marginal value the shadow wage closes each update (0 to 1). */
+    public double wageSmoothing = 0.1;
+    /** In-game hours of refill at which a shortfall counts as fully urgent. */
+    public double refillHours = 6.0;
+    /** Whether urgency lifts a short town's bid above its own cost. */
+    public boolean urgencyBuying = true;
+    /** Whether a full store or a lack of money lets a town sell below its own cost. */
+    public boolean distressSelling = true;
     public boolean milestonesEnabled = true;
     public boolean tradingEnabled = true;
     public int tradingMaxPaymentPerTrade = 2304;
@@ -67,6 +79,12 @@ public final class EconomyConfig implements ConfigDomain {
         reserveFloorHigh = Math.max(reserveFloorLow, in.nonNegativeInt("economy.reserveFloorHigh", reserveFloorHigh));
         reserveMaxCapPercent = Math.max(1, Math.min(100,
                 in.positiveInt("economy.reserveMaxCapPercent", reserveMaxCapPercent)));
+        wage = in.nonNegativeDecimal("economy.wage", wage);
+        maxWage = Math.max(wage, in.nonNegativeDecimal("economy.maxWage", maxWage));
+        wageSmoothing = in.share("economy.wageSmoothing", wageSmoothing);
+        refillHours = in.positiveDecimal("economy.refillHours", refillHours);
+        urgencyBuying = in.bool("economy.urgencyBuying", urgencyBuying);
+        distressSelling = in.bool("economy.distressSelling", distressSelling);
         milestonesEnabled = in.bool("milestones.enabled", milestonesEnabled);
         tradingEnabled = in.bool("trading.enabled", tradingEnabled);
         tradingMaxPaymentPerTrade = in.positiveInt("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade);
@@ -104,6 +122,18 @@ public final class EconomyConfig implements ConfigDomain {
                 " Sell target (units) for a resource the town has no steady use for (at least reserveFloorLow)");
         out.set("economy.reserveMaxCapPercent", reserveMaxCapPercent,
                 " Most of its storage cap (percent) a buy or sell target may reach, so a town with a small store still trades");
+        out.set("economy.wage", wage,
+                " Emeralds one work unit is worth while a town's labour is idle (the shadow wage floor). Labour prices a town's own cost of making a good: it never sells below that cost and never bids above it");
+        out.set("economy.maxWage", maxWage,
+                " Highest shadow wage, in emeralds per work unit (at least wage)");
+        out.set("economy.wageSmoothing", wageSmoothing,
+                " Share (0 to 1) of the gap to the value added per work unit of the last recipe a town gave labour to that its shadow wage closes each time it is updated");
+        out.set("economy.refillHours", refillHours,
+                " In-game hours to refill a shortfall (its gap to the buy target at its net rate) at which the town treats it as fully urgent and bids up to its market budget instead of its own cost");
+        out.set("economy.urgencyBuying", urgencyBuying,
+                " A town short of a good it cannot make fast enough bids above its own cost of making it. false keeps own cost as a hard limit");
+        out.set("economy.distressSelling", distressSelling,
+                " A town with a nearly full store or short of money sells below its own cost. false keeps own cost as a hard floor");
         out.set("milestones.enabled", milestonesEnabled,
                 " Enable distance milestone rewards");
         out.set("trading.enabled", tradingEnabled,

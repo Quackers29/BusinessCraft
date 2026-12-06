@@ -46,6 +46,29 @@ public final class TownReserveService {
         return town.getProduction().getProductionRate(resourceId) * minutesPerHour();
     }
 
+    /**
+     * In-game hours the town needs to make up its shortfall of a resource (its gap to the buy target) at its net
+     * refill rate: what it can make per hour within its labour minus what it uses. 0 at or above the buy target,
+     * infinite when it can never refill.
+     */
+    public double refillHours(String resourceId) {
+        double gap = buyTarget(resourceId) - town.getResourceCount(resourceId);
+        if (gap <= 0) {
+            return 0;
+        }
+        double net = town.getProduction().getRefillCapacity(resourceId) * minutesPerHour() - usePerHour(resourceId);
+        return net <= 0 ? Double.POSITIVE_INFINITY : gap / net;
+    }
+
+    /**
+     * How urgently the town needs a resource, 0 to 1: its refill hours over {@code economy.refillHours}. 0 at
+     * the buy target, small when short but quick to refill, 1 when slow or unable to refill.
+     */
+    public double urgency(String resourceId) {
+        double hours = refillHours(resourceId);
+        return hours <= 0 ? 0 : Math.min(1.0, hours / EconomyConfig.get().refillHours);
+    }
+
     /** Made minus used per in-game hour. */
     public double netPerHour(String resourceId) {
         return madePerHour(resourceId) - usePerHour(resourceId);

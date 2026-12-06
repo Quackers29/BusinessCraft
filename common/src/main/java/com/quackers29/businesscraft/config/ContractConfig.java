@@ -29,6 +29,10 @@ public final class ContractConfig implements ConfigDomain {
     public int relistMaxFailures = 3;
     /** How long a town waits before listing a resource again after relistMaxFailures unsold auctions. */
     public double relistPauseMinutes = 20.0;
+    /** Share the asking price falls with each unsold auction of a resource in a row, down to the seller's cost. */
+    public double relistPriceDrop = 0.1;
+    /** Percent of its storage cap above which a seller's floor falls towards nothing at a full store. */
+    public int distressStoragePercent = 80;
 
     @Override
     public void read(ConfigReader in) {
@@ -45,6 +49,9 @@ public final class ContractConfig implements ConfigDomain {
         minSellPrice = in.positiveDecimal("contracts.minSellPrice", minSellPrice);
         relistMaxFailures = in.nonNegativeInt("contracts.relistMaxFailures", relistMaxFailures);
         relistPauseMinutes = in.decimal("contracts.relistPauseMinutes", relistPauseMinutes);
+        relistPriceDrop = in.share("contracts.relistPriceDrop", relistPriceDrop);
+        distressStoragePercent = Math.min(100, in.nonNegativeInt("contracts.distressStoragePercent",
+                distressStoragePercent));
     }
 
     @Override
@@ -75,5 +82,9 @@ public final class ContractConfig implements ConfigDomain {
                 " Unsold auctions in a row (no bids) before a town stops listing that resource for relistPauseMinutes. 0 never pauses");
         out.set("contracts.relistPauseMinutes", relistPauseMinutes,
                 " Minutes a town waits before listing a resource again after relistMaxFailures unsold auctions in a row");
+        out.set("contracts.relistPriceDrop", relistPriceDrop,
+                " Share (0 to 1) a town lowers its asking price with each unsold auction of a resource since its last sale. It never asks less than its floor (its own cost of making the good, lowered by a full store or a lack of money)");
+        out.set("contracts.distressStoragePercent", distressStoragePercent,
+                " Percent of its storage cap (or its sell target, if higher) above which a town's selling floor falls from its own cost to nothing at a full store");
     }
 }

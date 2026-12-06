@@ -150,12 +150,16 @@ public final class TownCodec {
         CompoundTag batches = new CompoundTag();
         production.getLastBatches().forEach(batches::putInt);
         tag.put("recipeBatches", batches);
+        if (!Double.isNaN(production.getStoredShadowWage())) {
+            tag.putDouble("shadowWage", production.getStoredShadowWage());
+        }
     }
 
     public static void readProduction(TownProductionComponent production, CompoundTag tag) {
         production.restore(readFloats(tag.getCompound("recipeProgress")),
                 readDoubles(tag.getCompound("recipeCarry")),
                 readValues(tag.getCompound("recipeBatches"), CompoundTag::getInt));
+        production.restoreShadowWage(tag.contains("shadowWage") ? tag.getDouble("shadowWage") : Double.NaN);
     }
 
     public static void writeUpgrades(TownUpgradeComponent upgrades, CompoundTag tag) {
@@ -199,6 +203,9 @@ public final class TownCodec {
         CompoundTag paused = new CompoundTag();
         contracts.getRelistPausedUntil().forEach(paused::putLong);
         tag.put("relistPausedUntil", paused);
+        CompoundTag sinceSale = new CompoundTag();
+        contracts.getUnsoldSinceSale().forEach(sinceSale::putInt);
+        tag.put("unsoldSinceSale", sinceSale);
     }
 
     public static void readContracts(TownContractComponent contracts, CompoundTag tag) {
@@ -213,7 +220,7 @@ public final class TownCodec {
         for (String key : pausedTag.getAllKeys()) {
             paused.put(key, pausedTag.getLong(key));
         }
-        contracts.restoreRelist(unsold, paused);
+        contracts.restoreRelist(unsold, paused, readValues(tag.getCompound("unsoldSinceSale"), CompoundTag::getInt));
     }
 
     // ===== Values =====

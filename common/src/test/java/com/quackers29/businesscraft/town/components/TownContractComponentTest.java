@@ -181,9 +181,9 @@ class TownContractComponentTest {
     }
 
     @Test
-    void aBuyerShortOfEmeraldsStillBidsWhatItCanAfford(@TempDir Path dir) {
+    void aBuyerThatCannotMeetTheAskingPriceDoesNotBid(@TempDir Path dir) {
         try (Market market = new Market(dir)) {
-            // 64 wood is worth 16 emeralds and the courier fee over 100 blocks is 10
+            // 64 wood is worth 16 emeralds and the courier fee over 100 blocks is 10: 14 emeralds pay at most 4
             market.seller.addResource("wood", 2000);
             market.seller.getContracts().tick();
             market.buyer.addResource("money", 14);
@@ -191,8 +191,8 @@ class TownContractComponentTest {
             market.buyerBids();
 
             SellContract sc = market.onlyListing();
-            assertEquals(market.buyer.getId(), sc.getHighestBidder());
-            assertTrue(sc.getHighestBid() >= 1f && sc.getHighestBid() <= 4f, "bid " + sc.getHighestBid());
+            assertTrue(sc.getBids().isEmpty(), "economy step 3: the asking price is the least a bid may be");
+            assertEquals(14, market.buyer.getResourceCount("money"));
         }
     }
 
