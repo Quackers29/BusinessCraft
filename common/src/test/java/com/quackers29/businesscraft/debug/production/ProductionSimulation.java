@@ -46,7 +46,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 /**
- * Ticks the live production, research and contract code with no world: the nine towns of
+ * Ticks the live production, research and contract code with no world: the twelve towns of
  * {@link ShowcaseProductionLayout}, each with its chosen biome kit and nothing else, left alone for a number
  * of production-hours. The same layout and {@link ProductionTimeScale} back the live
  * {@code --production} world. Events go through {@link ProductionEvents} into {@link ProductionEventLog},
@@ -150,11 +150,11 @@ public final class ProductionSimulation {
     /**
      * Who the towns are and what happens to them. All keep the bundled CSVs and defaults.
      * <ul>
-     * <li>{@code natural}: the nine kits of {@link ShowcaseProductionLayout}, left alone</li>
+     * <li>{@code natural}: the twelve towns of {@link ShowcaseProductionLayout}, left alone</li>
      * <li>{@code wide}: the same, {@link #WIDE_SPACING} blocks apart</li>
      * <li>{@code isolated}: the first town alone, with nobody to trade with</li>
-     * <li>{@code starving}: the nine with no food and {@link #STARVING_POPULATION} people each</li>
-     * <li>{@code players}: the nine, visited by {@link SimPlayers} who sell raw goods and buy stock</li>
+     * <li>{@code starving}: the twelve with no food and {@link #STARVING_POPULATION} people each</li>
+     * <li>{@code players}: the twelve, visited by {@link SimPlayers} who sell raw goods and buy stock</li>
      * </ul>
      */
     public enum Profile {
@@ -247,11 +247,11 @@ public final class ProductionSimulation {
             request.overrides().forEach((k, v) -> run.put("override " + k, v));
             ProductionEvents.runInfo(run);
             for (ShowcaseProductionLayout.TownSpec spec : request.profile().towns()) {
-                BiomeRegistry.BiomeKit kit = BiomeRegistry.findByName(spec.kit());
+                String biome = spec.biome();
+                BiomeRegistry.BiomeKit kit = BiomeRegistry.findExactKit(biome, spec.kit());
                 if (kit == null) {
-                    throw new IllegalStateException("Bundled kits.csv has no " + spec.kit() + " kit");
+                    throw new IllegalStateException("Bundled kits.csv has no " + spec.kit() + " kit for " + biome);
                 }
-                String biome = BiomeRegistry.homeBiome(kit) == null ? "minecraft:plains" : BiomeRegistry.homeBiome(kit);
                 UUID id = UUID.nameUUIDFromBytes(("businesscraft:showcase:" + spec.name())
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 Town town = new Town(id, new BlockPos(spec.dx(request.effectiveSpacing()), 64,

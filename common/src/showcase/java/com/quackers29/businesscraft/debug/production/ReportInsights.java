@@ -16,8 +16,9 @@ import java.util.TreeSet;
 final class ReportInsights {
     /** A stall shorter than this share of the run is left out of the blocker tables. */
     static final double MIN_BLOCKER_SHARE = 0.01;
-    static final double WARN_WASTED_RESEARCH = 0.25;
-    static final double WARN_MONEY_AT_CAP = 0.5;
+    /** Plan #127 targets: wasted research under 15%, money at its cap under 20% of the run. */
+    static final double WARN_WASTED_RESEARCH = 0.15;
+    static final double WARN_MONEY_AT_CAP = 0.2;
     static final double WARN_UNSOLD_SHARE = 0.9;
     static final int WARN_UNSOLD_MIN_LISTINGS = 20;
     static final int WARN_UNSOLD_RUN = 20;
