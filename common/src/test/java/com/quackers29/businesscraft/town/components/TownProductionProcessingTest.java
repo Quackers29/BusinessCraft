@@ -54,8 +54,6 @@ class TownProductionProcessingTest {
     void setUp() {
         env = ProductionTestEnv.install(tempDir);
         env.loadBundledItems(); // wood, food, money, planks, ...
-        ProductionConfig.get().minStockPercent = 60;
-        ProductionConfig.get().excessStockPercent = 80;
         ProductionConfig.get().minPopForUpkeep = 0;
         town = new Town(UUID.fromString("44444444-4444-4444-4444-444444444444"), new BlockPos(0, 64, 0), "ProcTown");
         comp = town.getProduction();
@@ -256,10 +254,13 @@ class TownProductionProcessingTest {
     }
 
     @Test
-    void minCondition_usesConfigPercentOfStorageCap() throws Exception {
+    void minCondition_isTheBuyTarget() throws Exception {
         recipes("mill,Mill," + SIX + ",wood:1,wood>min,planks:1\n");
         unlock("mill");
-        town.addResource("wood", 599); // cap 1000, min 60% -> needs > 600
+        // The mill's own use sets the buy target: reserveBuyHours of wood
+        long target = (long) Math.floor(town.getReserves().buyTarget("wood"));
+        assertTrue(target > 0 && target < 900, "target " + target);
+        town.addResource("wood", target);
 
         tick(6);
         assertEquals(0, count("planks"));
@@ -303,6 +304,25 @@ class TownProductionProcessingTest {
         unlock("farm"); // makes 30/min against 20/min eaten
         tick(6);
         assertEquals(2, count("wood"), "a surplus passes with an empty store");
+    }
+
+    /** reserve:food>Nh: passes while stock lasts more than N in-game hours at the town's use. */
+    @Test
+    void reserveCondition_comparesHoursOfStockAtTheCurrentUse() throws Exception {
+        recipes("mouths,Mouths,1,food:20,,money:1\n"
+                + "dep,Dep," + SIX + ",,reserve:food>24h,wood:1\n");
+        unlock("mouths", "dep"); // eats 20 a minute
+        double perHour = 20 * com.quackers29.businesscraft.town.service.TownReserveService.minutesPerHour();
+        long day = (long) Math.ceil(24 * perHour);
+
+        town.addResource("food", day + 100 - count("food"));
+        assertTrue(town.getReserves().reserveHours("food") > 24.0);
+        tick(6);
+        assertEquals(1, count("wood"), "more than a day of food passes");
+
+        town.addResource("food", day / 2 - count("food"));
+        tick(6);
+        assertEquals(1, count("wood"), "half a day of food is held back");
     }
 
     // --- output stalls ---
@@ -478,9 +498,10 @@ class TownProductionProcessingTest {
     // --- happiness ---
 
     @Test
-    void happiness_followsFoodStockAgainstMinStockLevel() throws Exception {
+    void happiness_followsFoodStockAgainstTheBuyTarget() throws Exception {
         recipes("noop,Noop,1,,,food:1\n");
-        // cap 1000, min 60% -> 600 food = full base 50
+        // Nothing eats: the buy target is the floor. 600 food = full base 50
+        com.quackers29.businesscraft.config.EconomyConfig.get().reserveFloorLow = 600;
         town.addResource("food", 600);
         tick(20);
         assertEquals(50f, town.getHappiness(), 1e-3f);
@@ -497,6 +518,7 @@ class TownProductionProcessingTest {
     @Test
     void happiness_modifierFromUpgradesIsAdded() throws Exception {
         recipes("noop,Noop,1,,,food:1\n");
+        com.quackers29.businesscraft.config.EconomyConfig.get().reserveFloorLow = 600;
         town.getUpgrades().addFlatModifier("happiness", 50f);
         town.addResource("food", 600);
         tick(20);

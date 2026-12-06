@@ -32,6 +32,16 @@ public final class EconomyConfig implements ConfigDomain {
     public int[] notorietyDistances = JourneyProgress.DEFAULT_TOWN_TIERS.clone();
     public double marketFailedAuctionDropRate = 0.05;
     public double marketPriceLearningRate = 0.1;
+    /** A town buys a resource while its reserve (stock / use per hour) is under this many hours. */
+    public double reserveBuyHours = 48.0;
+    /** A town sells a resource while its reserve is over this many hours and stock is not falling. */
+    public double reserveSellHours = 120.0;
+    /** Buy target for a resource the town does not use. */
+    public int reserveFloorLow = 100;
+    /** Sell target for a resource the town does not use. */
+    public int reserveFloorHigh = 300;
+    /** Most of its storage cap a reserve target may reach, in percent. */
+    public int reserveMaxCapPercent = 90;
     public boolean milestonesEnabled = true;
     public boolean tradingEnabled = true;
     public int tradingMaxPaymentPerTrade = 2304;
@@ -51,6 +61,12 @@ public final class EconomyConfig implements ConfigDomain {
         notorietyDistances = in.risingInts("economy.notorietyDistances", notorietyDistances);
         marketFailedAuctionDropRate = in.share("economy.marketFailedAuctionDropRate", marketFailedAuctionDropRate);
         marketPriceLearningRate = in.share("economy.marketPriceLearningRate", marketPriceLearningRate);
+        reserveBuyHours = in.positiveDecimal("economy.reserveBuyHours", reserveBuyHours);
+        reserveSellHours = Math.max(reserveBuyHours, in.positiveDecimal("economy.reserveSellHours", reserveSellHours));
+        reserveFloorLow = in.nonNegativeInt("economy.reserveFloorLow", reserveFloorLow);
+        reserveFloorHigh = Math.max(reserveFloorLow, in.nonNegativeInt("economy.reserveFloorHigh", reserveFloorHigh));
+        reserveMaxCapPercent = Math.max(1, Math.min(100,
+                in.positiveInt("economy.reserveMaxCapPercent", reserveMaxCapPercent)));
         milestonesEnabled = in.bool("milestones.enabled", milestonesEnabled);
         tradingEnabled = in.bool("trading.enabled", tradingEnabled);
         tradingMaxPaymentPerTrade = in.positiveInt("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade);
@@ -78,6 +94,16 @@ public final class EconomyConfig implements ConfigDomain {
                 " Fraction the market price drops when an auction ends without bids (0-1).");
         out.set("economy.marketPriceLearningRate", marketPriceLearningRate,
                 " Weight of a trade's price when the market price moves toward it (0-1).");
+        out.set("economy.reserveBuyHours", reserveBuyHours,
+                " A town's reserve of a resource is its stock divided by what it uses per in-game hour at the default pace. Below this many hours it bids for more, and food below it gives less happiness");
+        out.set("economy.reserveSellHours", reserveSellHours,
+                " Above this many hours of reserve, and while stock is not falling, a town lists the rest for sale (at least reserveBuyHours)");
+        out.set("economy.reserveFloorLow", reserveFloorLow,
+                " Buy target (units) for a resource the town has no steady use for");
+        out.set("economy.reserveFloorHigh", reserveFloorHigh,
+                " Sell target (units) for a resource the town has no steady use for (at least reserveFloorLow)");
+        out.set("economy.reserveMaxCapPercent", reserveMaxCapPercent,
+                " Most of its storage cap (percent) a buy or sell target may reach, so a town with a small store still trades");
         out.set("milestones.enabled", milestonesEnabled,
                 " Enable distance milestone rewards");
         out.set("trading.enabled", tradingEnabled,

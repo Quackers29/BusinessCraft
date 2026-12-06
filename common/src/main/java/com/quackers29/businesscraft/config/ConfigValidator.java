@@ -148,6 +148,13 @@ public final class ConfigValidator {
             }
             return;
         }
+        if (cond.isReserve()) {
+            String resource = cond.reserveResource();
+            if (!isItem(resource)) {
+                report.error(PRODUCTIONS, recipeId, "reserve condition names unknown resource '" + resource + "'");
+            }
+            return;
+        }
         boolean knownTarget = target.equals("happiness") || target.equals("pop") || target.equals("wu")
                 || target.equals("crowding") || isItem(target) || isModifierTarget(target);
         if (!knownTarget) {

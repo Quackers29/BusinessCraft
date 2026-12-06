@@ -119,10 +119,20 @@ public final class ResearchContext {
         return outputs;
     }
 
+    /**
+     * True for a resource whose room the shared {@code storage_cap_all} store answers for. The currency is
+     * not: a full treasury is raised only by {@code storage_cap_<currency>}, so it never makes a town buy
+     * general storage.
+     */
+    public static boolean inSharedStore(String resourceId) {
+        return !com.quackers29.businesscraft.mc.Currency.ledgerId().equals(resourceId);
+    }
+
     /** True when the upgrade adds storage room for the resource. */
     public static boolean raisesStorage(UpgradeNode node, String resourceId) {
         for (Effect effect : node.getEffects()) {
-            if (effect.getVerb() == Effect.Verb.STAT && (effect.getTarget().equals(STORAGE_CAP_ALL)
+            if (effect.getVerb() == Effect.Verb.STAT
+                    && ((effect.getTarget().equals(STORAGE_CAP_ALL) && inSharedStore(resourceId))
                     || effect.getTarget().equals(STORAGE_CAP_PREFIX + resourceId))) {
                 return true;
             }

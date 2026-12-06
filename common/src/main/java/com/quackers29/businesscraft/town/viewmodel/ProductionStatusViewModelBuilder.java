@@ -144,11 +144,15 @@ public class ProductionStatusViewModelBuilder {
         if ("surplus".equals(target)) {
             return "a surplus of " + ViewModelText.name(value);
         }
+        if (condition.isReserve()) {
+            return ViewModelText.name(condition.reserveResource()) + " reserve " + condition.getOperator() + " "
+                    + value.substring(0, value.length() - 1) + " hours";
+        }
         String threshold;
         if (value.equalsIgnoreCase("min")) {
-            threshold = "minimum stock";
+            threshold = "its buy target";
         } else if (value.equalsIgnoreCase("excess")) {
-            threshold = "excess stock";
+            threshold = "its sell target";
         } else if (value.endsWith("pop_cap")) {
             String share = value.substring(0, value.length() - "pop_cap".length()).trim();
             threshold = share.isEmpty() ? "Population Cap" : share + " of Population Cap";

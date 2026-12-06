@@ -117,7 +117,8 @@ public final class ProductionReport {
 
     record Snap(long tick, long pop, double popCap, long wu, long wuCap, double happiness, int border,
             boolean borderCanGrow, Double foodCeiling, String research, Map<String, Integer> levels,
-            Map<String, Double> stock, Map<String, Double> caps, Map<String, Double> escrow, String kit) {
+            Map<String, Double> stock, Map<String, Double> caps, Map<String, Double> escrow, String kit,
+            Map<String, Double> buyAt, Map<String, Double> sellAt, Map<String, Double> usePerHour) {
     }
 
     record Buy(long tick, String node, int level, Map<String, Double> cost, String score, String alt,
@@ -195,6 +196,8 @@ public final class ProductionReport {
         final Map<String, TownData> towns = new LinkedHashMap<>();
         final Map<String, Auction> auctions = new LinkedHashMap<>();
         final List<Object[]> market = new ArrayList<>();
+        /** Times a town stopped listing a resource after unsold auctions in a row, by resource. */
+        final Map<String, Long> relistPauses = new TreeMap<>();
         final List<String> negativeStock = new ArrayList<>();
         final List<String> nonFinite = new ArrayList<>();
         long firstTick = Long.MAX_VALUE;
@@ -305,6 +308,7 @@ public final class ProductionReport {
                     town.openStallReason.put(subject, details.getOrDefault("reason", ""));
                 }
                 case ProductionEvent.RECIPE_RESUMED -> endStall(town, subject, tick);
+                case ProductionEvent.RELIST_PAUSED -> relistPauses.merge(subject, 1L, Long::sum);
                 case ProductionEvent.PLAYER_TRADE -> {
                     Map<String, Double> delta = numbers(details.get("delta"), ',', ':');
                     delta.forEach(town::flow);
@@ -435,7 +439,9 @@ public final class ProductionReport {
                     parseDouble(d.getOrDefault("happiness", "0")), (int) parseLong(d.getOrDefault("border", "0")),
                     "yes".equals(d.get("border_can_grow")), ceiling.isEmpty() ? null : parseDouble(ceiling),
                     d.getOrDefault("research", ""), levels, numbers(stock, ';', '='),
-                    numbers(d.get("caps"), ',', ':'), numbers(d.get("escrow"), ',', ':'), d.getOrDefault("kit", ""));
+                    numbers(d.get("caps"), ',', ':'), numbers(d.get("escrow"), ',', ':'), d.getOrDefault("kit", ""),
+                    numbers(d.get("buy_at"), ',', ':'), numbers(d.get("sell_at"), ',', ':'),
+                    numbers(d.get("use_h"), ',', ':'));
         }
 
         // ---- checks ------------------------------------------------------------------------------
@@ -874,51 +880,81 @@ public final class ProductionReport {
         }
 
         /**
-         * Recipes gated on a stock share ({@code wood>20%}): the bar at the end of the run, the stock, and
-         * how often the stock was over the bar. Read from the loaded {@code productions.csv}.
+         * Recipes gated on stock: a share of the cap ({@code wood>20%}) or hours of reserve ({@code
+         * reserve:wood>24h}). For each: the bar at the end of the run, the stock, how often the stock was over
+         * the bar, and the cycles run. Read from the loaded {@code productions.csv}.
          */
         private void gates(StringBuilder md) {
             List<String[]> gates = new ArrayList<>();
             for (com.quackers29.businesscraft.production.ProductionRecipe recipe
                     : com.quackers29.businesscraft.production.ProductionRegistry.getAll()) {
-                for (com.quackers29.businesscraft.data.parsers.Condition condition : recipe.getConditions()) {
+                for (com.quackers29.businesscraft.data.parsers.Condition condition : allConditions(recipe)) {
                     String value = condition.getValue();
-                    if (condition.isPercentage() && value.endsWith("%") && condition.getOperator().startsWith(">")
+                    if (!condition.getOperator().startsWith(">")) {
+                        continue;
+                    }
+                    if (condition.isReserve()) {
+                        gates.add(new String[] {recipe.getId(), condition.reserveResource(),
+                                value.substring(0, value.length() - 1), "h"});
+                    } else if (condition.isPercentage() && value.endsWith("%")
                             && !Double.isNaN(parseDouble(value.substring(0, value.length() - 1)))) {
                         gates.add(new String[] {recipe.getId(), condition.getTarget(),
-                                value.substring(0, value.length() - 1)});
+                                value.substring(0, value.length() - 1), "%"});
                     }
                 }
             }
             if (gates.isEmpty()) {
                 return;
             }
-            md.append("## Stock-share gates\n\n");
-            md.append("Recipes that only run while a stock is above a share of its cap. A bigger cap raises the bar.\n\n");
+            md.append("## Stock gates\n\n");
+            md.append("Recipes that only run while a stock is above a bar: a share of its cap (`%`) or hours of ")
+                    .append("reserve at the town's use (`h`).\n\n");
             md.append("| Recipe | Gate | Town | Bar at end | Stock at end | Snapshots over the bar | Cycles run |\n");
             md.append("|---|---|---|---|---|---|---|\n");
             for (String[] gate : gates) {
-                double share = parseDouble(gate[2]) / 100.0;
                 for (TownData town : towns.values()) {
                     if (town.snaps.isEmpty()) {
                         continue;
                     }
                     int over = 0;
                     for (Snap s : town.snaps) {
-                        if (s.stock().getOrDefault(gate[1], 0.0) > share * s.caps().getOrDefault(gate[1], 0.0)) {
+                        if (s.stock().getOrDefault(gate[1], 0.0) > bar(gate, s)) {
                             over++;
                         }
                     }
                     Snap last = town.snaps.get(town.snaps.size() - 1);
                     md.append("| ").append(gate[0]).append(" | ").append(gate[1]).append(" > ").append(gate[2])
-                            .append("% | ").append(town.name).append(" | ")
-                            .append(Detail.number(round(share * last.caps().getOrDefault(gate[1], 0.0)))).append(" | ")
+                            .append(gate[3]).append(" | ").append(town.name).append(" | ")
+                            .append(Detail.number(round(bar(gate, last)))).append(" | ")
                             .append(Detail.number(last.stock().getOrDefault(gate[1], 0.0))).append(" | ")
                             .append(pct((double) over / town.snaps.size())).append(" | ")
                             .append(town.completions.getOrDefault(gate[0], 0L)).append(" |\n");
                 }
             }
             md.append('\n');
+        }
+
+        /** Stock a gate needs in a snapshot: a share of the cap, or hours of reserve at its use. */
+        private static double bar(String[] gate, Snap s) {
+            double amount = parseDouble(gate[2]);
+            if ("h".equals(gate[3])) {
+                return amount * s.usePerHour().getOrDefault(gate[1], 0.0);
+            }
+            return amount / 100.0 * s.caps().getOrDefault(gate[1], 0.0);
+        }
+
+        /** A recipe's conditions with each either-or condition opened into its alternatives. */
+        private static List<com.quackers29.businesscraft.data.parsers.Condition> allConditions(
+                com.quackers29.businesscraft.production.ProductionRecipe recipe) {
+            List<com.quackers29.businesscraft.data.parsers.Condition> out = new ArrayList<>();
+            for (com.quackers29.businesscraft.data.parsers.Condition condition : recipe.getConditions()) {
+                if (condition.isAnyOf()) {
+                    out.addAll(condition.getAlternatives());
+                } else {
+                    out.add(condition);
+                }
+            }
+            return out;
         }
 
         private void money(StringBuilder md) {

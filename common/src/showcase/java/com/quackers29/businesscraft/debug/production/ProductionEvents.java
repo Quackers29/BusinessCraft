@@ -190,12 +190,27 @@ public final class ProductionEvents {
         details.put("border_can_grow", town.getUpgrades().canGrowBorderBy(1f) ? "yes" : "no");
         StringBuilder caps = new StringBuilder();
         StringBuilder escrow = new StringBuilder();
+        StringBuilder buyAt = new StringBuilder();
+        StringBuilder sellAt = new StringBuilder();
+        StringBuilder usePerHour = new StringBuilder();
         for (com.quackers29.businesscraft.economy.ResourceType type : ResourceRegistry.getAll()) {
             String id = type.getId();
             if (caps.length() > 0) {
                 caps.append(',');
+                buyAt.append(',');
+                sellAt.append(',');
             }
             caps.append(id).append(':').append(Detail.number(Math.round(town.getStorageCap(id))));
+            double[] targets = town.getReserves().targets(id);
+            buyAt.append(id).append(':').append(Detail.number(Math.round(targets[0])));
+            sellAt.append(id).append(':').append(Detail.number(Math.round(targets[1])));
+            double use = town.getReserves().usePerHour(id);
+            if (use > 0) {
+                if (usePerHour.length() > 0) {
+                    usePerHour.append(',');
+                }
+                usePerHour.append(id).append(':').append(Detail.number(Math.round(use * 1000.0) / 1000.0));
+            }
             long held = town.getEscrowResourceCount(id);
             if (held != 0) {
                 if (escrow.length() > 0) {
@@ -206,6 +221,9 @@ public final class ProductionEvents {
         }
         details.put("caps", caps.toString());
         details.put("escrow", escrow.toString());
+        details.put("buy_at", buyAt.toString());
+        details.put("sell_at", sellAt.toString());
+        details.put("use_h", usePerHour.toString());
         TreeMap<String, Integer> levels = new TreeMap<>(town.getUpgrades().getUpgradeLevels());
         StringBuilder packed = new StringBuilder();
         for (Map.Entry<String, Integer> entry : levels.entrySet()) {
@@ -243,6 +261,15 @@ public final class ProductionEvents {
         }
         ProductionEventBus.post(() -> event(town, ProductionEvent.PLAYER_TRADE, resource, null,
                 Detail.of(Map.of("delta", Detail.amounts(delta))), stock(town, delta.keySet())));
+    }
+
+    /** A town stopped listing a resource after {@code unsold} auctions in a row found no buyer. */
+    public static void relistPaused(Town town, String resource, int unsold) {
+        if (town == null || !ProductionEventBus.listening()) {
+            return;
+        }
+        ProductionEventBus.post(() -> event(town, ProductionEvent.RELIST_PAUSED, resource, null,
+                Detail.of(Map.of("unsold", Integer.toString(unsold))), ""));
     }
 
     /** One row describing the run (time scale, layout); no town. */

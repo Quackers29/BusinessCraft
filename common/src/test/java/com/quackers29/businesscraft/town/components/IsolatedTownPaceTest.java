@@ -51,7 +51,6 @@ class IsolatedTownPaceTest {
         ResearchConfig.get().speedMultiplier = 1.0;
         ProductionConfig.get().minPopForUpkeep = 5;
         ProductionConfig.get().starvationPopulationLoss = 1;
-        ProductionConfig.get().minStockPercent = 60;
         ProductionConfig.get().dailyTickInterval = DAY;
         BcRandom.reseed(18L);
     }

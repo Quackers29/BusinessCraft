@@ -62,7 +62,8 @@ class ConfigSurfaceTest {
 
         assertEquals(bundled, read);
         assertEquals(bundled, written);
-        assertTrue(bundled.size() >= 60 && bundled.size() <= 80, "owner-facing keys: " + bundled.size());
+        // The economy plan (#127) keeps its tuning numbers in the config, so the surface grows with it
+        assertTrue(bundled.size() >= 60 && bundled.size() <= 100, "owner-facing keys: " + bundled.size());
     }
 
     @Test

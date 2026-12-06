@@ -124,6 +124,8 @@ final class SimReload {
         out.put("research_progress", Float.toString(town.getUpgrades().getResearchProgress()));
         out.put("recipe_progress", new TreeMap<>(town.getProduction().getRecipeProgress()).toString());
         out.put("biome", String.valueOf(town.getBiome()));
+        out.put("unsold_in_row", town.getContracts().getUnsoldInRow().toString());
+        out.put("relist_paused_until", town.getContracts().getRelistPausedUntil().toString());
         return out;
     }
 }

@@ -59,7 +59,8 @@ class TradingViewModelBuilderTest extends ViewModelBuilderFixture {
         assertEquals(1, offers.size());
         assertEquals(12, offers.get(0).available());
         assertEquals("1", offers.get(0).quote().globalDisplay());
-        assertEquals("1.495", offers.get(0).quote().townDisplay(), "nearly out of stock");
+        // 12 wood against a buy target of 100 (the floor for a resource the town does not use)
+        assertEquals("1.44", offers.get(0).quote().townDisplay(), "nearly out of stock");
         assertEquals(30, vm.getDesk().salePayoutCap());
         assertEquals(town.getName(), vm.getDesk().townName());
         assertNull(vm.getQuote("minecraft:emerald"));
