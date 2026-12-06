@@ -206,6 +206,9 @@
     labourReservePercent = 25
     # Happiness a town loses while it collects taxes
     taxHappinessPenalty = 3.0
+    # A material a stalled recipe lacks, and the town cannot make faster than it uses it, joins
+    # the town's wanted resources: it bids for it at once, up to its market budget
+    wantStalledInputs = true
 
 [trading]
     # Enable trading system

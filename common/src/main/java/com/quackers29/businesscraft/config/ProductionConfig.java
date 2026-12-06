@@ -30,6 +30,8 @@ public final class ProductionConfig implements ConfigDomain {
     public int labourReservePercent = 25;
     /** Happiness lost while taxes are collected. */
     public double taxHappinessPenalty = 3.0;
+    /** Whether materials stalled recipes lack, and the town cannot make fast enough, join its wanted resources. */
+    public boolean wantStalledInputs = true;
     /** Writes the production event CSV. Off unless the toml key or a run override turns it on. */
     public boolean eventLog = false;
     /** Empty uses {@code <server run dir>/businesscraft-debug}. */
@@ -47,6 +49,7 @@ public final class ProductionConfig implements ConfigDomain {
         labourReservePercent = Math.min(100, in.nonNegativeInt("production.labourReservePercent",
                 labourReservePercent));
         taxHappinessPenalty = in.nonNegativeDecimal("production.taxHappinessPenalty", taxHappinessPenalty);
+        wantStalledInputs = in.bool("production.wantStalledInputs", wantStalledInputs);
         eventLog = in.bool("debug.productionEventLog", eventLog);
         eventLogDir = in.string("debug.productionEventLogDir", eventLogDir);
     }
@@ -71,6 +74,8 @@ public final class ProductionConfig implements ConfigDomain {
                 " Percent of the work unit cap that batchable recipes leave unspent, for upkeep, taxes and research (0 to 100)");
         out.set("production.taxHappinessPenalty", taxHappinessPenalty,
                 " Happiness a town loses while it collects taxes");
+        out.set("production.wantStalledInputs", wantStalledInputs,
+                " A material a stalled recipe lacks, and the town cannot make faster than it uses it, joins the town's wanted resources: it bids for it at once, up to its market budget");
         out.set("debug.productionEventLog", eventLog,
                 " Write a CSV of production, research, and contract stage changes");
         out.set("debug.productionEventLogDir", eventLogDir,

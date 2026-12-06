@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.town.components;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.config.ProductionConfig;
+import com.quackers29.businesscraft.config.ResearchConfig;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.ContractPricing;
 import com.quackers29.businesscraft.contract.SellContract;
@@ -42,7 +43,8 @@ class MakeOrBuyTest {
             + "cut,Cut," + SIX + ",wu:1,,wood:8,woodcutting,5\n"
             + "mill,Mill," + SIX + ",wu:2;wood:4;money:1,,planks:4,crafting,5\n"
             + "work,Work," + SIX + ",,,wu:50,labour,\n"
-            + "slowcut,Slow Cut,600,wu:1,,wood:1,woodcutting,1\n";
+            + "slowcut,Slow Cut,600,wu:1,,wood:1,woodcutting,1\n"
+            + "bigmill,Big Mill,600,wood:200,,planks:50,crafting,\n";
 
     @TempDir
     Path tempDir;
@@ -64,6 +66,8 @@ class MakeOrBuyTest {
         ProductionConfig.get().minPopForUpkeep = 0;
         ProductionConfig.get().labourAllocation = true;
         ProductionConfig.get().labourReservePercent = 0;
+        ProductionConfig.get().wantStalledInputs = true;
+        ResearchConfig.get().enabled = false; // wants from stalls only
         EconomyConfig.get().reserveFloorLow = 100;
         EconomyConfig.get().reserveFloorHigh = 300;
         EconomyConfig.get().wage = 0.1;
@@ -529,5 +533,64 @@ class MakeOrBuyTest {
         float price = GlobalMarket.get().getPrice("wood");
         assertTrue(rich > 0.9f * price, "rich " + rich);
         assertTrue(broke < 0.7f * price, "broke " + broke);
+    }
+
+    // --- wanted: materials stalled recipes lack (economy step 4) ---
+
+    @Test
+    void aMaterialAStalledRecipeLacksAndTheTownCannotMakeIsWanted() {
+        unlock(town, "bigmill");
+        town.addResource("wood", 150); // one batch needs 200; the buy target is the 100 floor
+
+        town.calculateWants();
+
+        assertEquals(150 - 200, town.getWantedResources().get("wood"));
+    }
+
+    @Test
+    void aMaterialTheTownOutMakesIsNotWanted() {
+        unlock(town, "bigmill", "cut", "work");
+        town.addResource("wood", 150);
+
+        town.calculateWants();
+
+        assertFalse(town.getWantedResources().containsKey("wood"), "its own woodcutting refills it");
+    }
+
+    @Test
+    void labourShortagesAndRunningRecipesWantNothing() {
+        unlock(town, "cut", "bigmill");
+        town.addResource("wood", 500); // the mill can run; woodcutting only lacks work units
+
+        town.calculateWants();
+
+        assertTrue(town.getWantedResources().isEmpty());
+    }
+
+    @Test
+    void wantingStalledInputsCanBeSwitchedOff() {
+        ProductionConfig.get().wantStalledInputs = false;
+        unlock(town, "bigmill");
+        town.addResource("wood", 150);
+
+        town.calculateWants();
+
+        assertTrue(town.getWantedResources().isEmpty());
+    }
+
+    @Test
+    void aStalledTownBuysWhatItLacksEvenAboveItsBuyTarget() {
+        try (Market market = new Market()) {
+            unlock(market.buyer, "bigmill");
+            market.buyer.addResource("wood", 150); // above the buy target of 100, below one batch of 200
+            market.buyerBids();
+            assertTrue(market.listing().getBids().isEmpty(), "not short by its targets, nothing wanted yet");
+
+            market.buyer.calculateWants();
+            market.now[0] += 30_000; // its next contract check
+            market.buyerBids();
+
+            assertEquals(market.buyer.getId(), market.listing().getHighestBidder());
+        }
     }
 }

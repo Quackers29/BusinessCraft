@@ -1011,6 +1011,41 @@ public class TownProductionComponent implements TownComponent {
         return perMinute;
     }
 
+    /**
+     * Materials the town's stalled recipes lack and cannot make faster than it uses them, as negative amounts:
+     * its stock minus the larger of one batch's need and its buy target. Work units, town stats and goods its own
+     * production out-makes are left out: those stalls end by themselves.
+     */
+    public Map<String, Long> stalledMaterialWants() {
+        Map<String, Long> wants = new java.util.TreeMap<>();
+        com.quackers29.businesscraft.town.service.TownReserveService reserves = town.getReserves();
+        for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
+            RecipeState state = getRecipeStatus(recipe).state();
+            if (state != RecipeState.MISSING_INPUT && state != RecipeState.STARVING) {
+                continue;
+            }
+            for (ResourceAmount input : recipe.getInputs()) {
+                ResolvedResource r = resolveInput(recipe, input);
+                String id = r.id();
+                if (id.equals("wu") || com.quackers29.businesscraft.economy.ResourceRegistry.get(id) == null) {
+                    continue;
+                }
+                long stock = town.getResourceCount(id);
+                if (stock >= r.amount()) {
+                    continue;
+                }
+                double net = getRefillCapacity(id) * com.quackers29.businesscraft.town.service.TownReserveService
+                        .minutesPerHour() - reserves.usePerHour(id);
+                if (net > 0) {
+                    continue;
+                }
+                long needed = (long) Math.ceil(Math.max(r.amount(), reserves.buyTarget(id)));
+                wants.merge(id, stock - needed, Math::min);
+            }
+        }
+        return wants;
+    }
+
     private static boolean makesResource(ProductionRecipe recipe, String resourceId) {
         for (ResourceAmount output : recipe.getOutputs()) {
             if (output.parsed.resourceId().equals(resourceId)) {
