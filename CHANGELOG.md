@@ -34,6 +34,10 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Production test: twelve towns over four lands (economy step 6)
+- The headless production test and the live production world now place twelve towns on plains, forest, mountains and desert, using every starting kit, so land labour costs show up in the runs.
+- The production report gains **Land and trade** (each town's cheapest recipe against the others and whether it makes more of it, trade between lands, goods made, bought and sold by town, price spread per good) and **Needs by tier**. The economy plan's targets (5 goods sold, over 35% of auctions sold, money at its cap under 20% of the run, wasted research under 15%) are now report warnings.
+
 ### A three-tier economy with needs (economy step 5b)
 - **Eleven goods** in three tiers: raw food (now `minecraft:apple`), wood, stone, coal, iron; rations (`minecraft:bread`), planks, bricks (`minecraft:bricks`), paper; meals (`minecraft:cooked_beef`) and tools (`minecraft:grindstone`, a placeholder until BusinessCraft has its own item). Selling bread at a trade desk now credits Rations, not Food.
 - **New recipes:** quarrying, coal and iron mining, charcoal kiln, bakery, kitchen, paper mill, brickworks, toolsmith, each unlocked by research. Mid and late upgrades cost refined goods and emeralds (Pop Cap Upgrade: planks, bricks, emeralds). New upgrades: Library, Better Tools (every recipe needs 10% less labour).

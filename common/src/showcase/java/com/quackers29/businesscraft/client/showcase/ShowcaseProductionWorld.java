@@ -46,9 +46,9 @@ final class ShowcaseProductionWorld {
         ShowcaseTownNames.reset();
         ProductionTimeScale.apply(ShowcaseProductionLayout.TIME_SCALE);
         for (ShowcaseProductionLayout.TownSpec spec : ShowcaseProductionLayout.TOWNS) {
-            BiomeRegistry.BiomeKit kit = BiomeRegistry.findByName(spec.kit());
+            BiomeRegistry.BiomeKit kit = BiomeRegistry.findExactKit(spec.biome(), spec.kit());
             if (kit == null) {
-                throw new IllegalStateException("kits.csv has no kit named " + spec.kit());
+                throw new IllegalStateException("kits.csv has no kit named " + spec.kit() + " for " + spec.biome());
             }
             BlockPos pos = new BlockPos(spec.dx(), surface, spec.dz());
             positions.add(pos);
@@ -71,6 +71,9 @@ final class ShowcaseProductionWorld {
                 throw new IllegalStateException(spec.name() + " got kit " + town.getBiomeVariant()
                         + " instead of " + spec.kit());
             }
+            // The flat world is all one biome: each town takes the land the plan gives it
+            town.setBiome(spec.biome());
+            town.getUpgrades().refreshModifiers();
             ShowcasePlayServer.placeSign(level, positions.get(i).offset(ShowcaseProductionLayout.SIGN_DX, 0,
                     ShowcaseProductionLayout.SIGN_DZ), 0, spec.sign());
             LOGGER.info("PRODUCTION_TOWN {}", describe(town));

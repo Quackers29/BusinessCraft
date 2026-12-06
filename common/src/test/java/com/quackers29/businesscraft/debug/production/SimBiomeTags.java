@@ -14,6 +14,7 @@ final class SimBiomeTags {
 
     static final Map<String, Set<String>> VANILLA = Map.ofEntries(
             Map.entry("minecraft:forest", Set.of(FOREST)),
+            Map.entry("minecraft:badlands", Set.of("minecraft:is_badlands")),
             Map.entry("minecraft:flower_forest", Set.of(FOREST)),
             Map.entry("minecraft:birch_forest", Set.of(FOREST)),
             Map.entry("minecraft:old_growth_birch_forest", Set.of(FOREST)),

@@ -178,6 +178,7 @@ public final class ProductionEvents {
         Map<String, String> details = new LinkedHashMap<>();
         details.put("border", Integer.toString(town.getBoundaryRadius()));
         details.put("kit", town.getBiomeVariant() == null ? "" : town.getBiomeVariant());
+        details.put("biome", town.getBiome() == null ? "" : town.getBiome());
         details.put("pop", Long.toString(town.getPopulation()));
         details.put("pop_cap", Detail.number(town.getStorageCap("pop")));
         details.put("wu", Long.toString(town.getWorkUnits()));
