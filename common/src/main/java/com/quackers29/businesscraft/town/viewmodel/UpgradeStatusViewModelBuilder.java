@@ -74,7 +74,7 @@ public class UpgradeStatusViewModelBuilder {
             }
 
             // SERVER-SIDE: Check prerequisites
-            boolean prerequisitesMet = checkPrerequisites(node, unlockedNodes);
+            boolean prerequisitesMet = checkPrerequisites(node, unlockedNodes, town.getBiome());
 
             // SERVER-SIDE: Check if can afford
             boolean canAfford = checkCanAfford(town, upgrades, nodeId);
@@ -244,12 +244,18 @@ public class UpgradeStatusViewModelBuilder {
         return sb.toString();
     }
 
-    private static boolean checkPrerequisites(UpgradeNode node, Set<String> unlockedNodes) {
+    private static boolean checkPrerequisites(UpgradeNode node, Set<String> unlockedNodes, String biomeId) {
         if (node.getPrereqNodes() == null || node.getPrereqNodes().isEmpty()) {
             return true;
         }
 
         for (String prereqId : node.getPrereqNodes()) {
+            if (UpgradeNode.isBiomePrereq(prereqId)) {
+                if (!UpgradeNode.biomeAllows(prereqId, biomeId)) {
+                    return false;
+                }
+                continue;
+            }
             if (!unlockedNodes.contains(prereqId)) {
                 return false;
             }
@@ -388,6 +394,14 @@ public class UpgradeStatusViewModelBuilder {
                 }
                 continue;
             }
+            if (effect.isRecipeFactor()) {
+                String text = formatRecipeFactor(effect) + " x" + ViewModelText.amount(effect.getValue());
+                if (level > 1) {
+                    text += " (total x" + ViewModelText.amount(node.calculateEffectValue(effect, level)) + ")";
+                }
+                effectStrings.add(text);
+                continue;
+            }
             float total = node.calculateEffectValue(effect, level);
             float gain = total - node.calculateEffectValue(effect, level - 1);
             if (gain == 0f) {
@@ -402,6 +416,23 @@ public class UpgradeStatusViewModelBuilder {
         }
 
         return effectStrings.isEmpty() ? "None" : String.join(", ", effectStrings);
+    }
+
+    /** "Farming Work Units used", "Every mining recipe output", ... */
+    static String formatRecipeFactor(Effect effect) {
+        String pattern = effect.getTarget();
+        String recipes;
+        if (Effect.ANY.equals(pattern)) {
+            recipes = "Every recipe";
+        } else if (pattern.startsWith(Effect.GROUP_PREFIX)) {
+            recipes = "Every " + pattern.substring(Effect.GROUP_PREFIX.length()) + " recipe";
+        } else {
+            ProductionRecipe recipe = ProductionRegistry.get(pattern);
+            recipes = recipe != null ? recipe.getDisplayName() : ViewModelText.name(pattern);
+        }
+        String resource = Effect.ANY.equals(effect.getResource()) ? (effect.getVerb() == Effect.Verb.INPUT
+                ? "inputs" : "outputs") : ViewModelText.name(effect.getResource());
+        return recipes + " " + resource + (effect.getVerb() == Effect.Verb.INPUT ? " used" : " made");
     }
 
     private static String formatUnlock(Effect effect) {
@@ -453,6 +484,13 @@ public class UpgradeStatusViewModelBuilder {
 
         List<String> prereqNames = new ArrayList<>();
         for (String prereqId : node.getPrereqNodes()) {
+            if (UpgradeNode.isBiomePrereq(prereqId)) {
+                String biome = prereqId.substring(UpgradeNode.BIOME_PREREQ.length());
+                String bare = biome.startsWith("#") ? biome.substring(1) : biome;
+                prereqNames.add("Biome: " + ViewModelText.name(bare.substring(bare.indexOf(':') + 1)
+                        .replaceFirst("^is_", "")));
+                continue;
+            }
             UpgradeNode prereqNode = UpgradeRegistry.get(prereqId);
             if (prereqNode != null) {
                 prereqNames.add(prereqNode.getDisplayName());

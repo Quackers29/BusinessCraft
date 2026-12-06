@@ -17,6 +17,10 @@ import org.slf4j.LoggerFactory;
 import java.util.*;
 import java.util.function.BiPredicate;
 
+/**
+ * The starting kits of {@code kits.csv}: which kit a new town rolls for its biome. What a biome does to a
+ * town for its whole life is {@link BiomeEffects} ({@code biomes.csv}).
+ */
 public class BiomeRegistry {
     private static final Logger LOGGER = LoggerFactory.getLogger(BiomeRegistry.class);
     // Immutable snapshots; a reload publishes new collections, so readers never see a partial one.
@@ -28,9 +32,9 @@ public class BiomeRegistry {
     // Global variants applied to all biomes
     private static volatile List<BiomeKit> GLOBAL_KITS = List.of();
 
-    private static final String CONFIG_FILE_NAME = "biomes.csv";
+    public static final String CONFIG_FILE_NAME = "kits.csv";
     private static final String HEADER =
-            "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values";
+            "kit_id,kit_name,description,biome_ids,weight,starting_nodes,starting_values";
 
     public static class BiomeKit {
         public List<String> biomeIds; // Biome ids, #biome tags or * this variant applies to
@@ -62,13 +66,13 @@ public class BiomeRegistry {
         for (CsvConfig.Row row : CsvConfig.readTable(PlatformAccess.platform.getConfigDirectory(), CONFIG_FILE_NAME,
                 HEADER, 7)) {
             String[] parts = row.columns();
-            String variantId = parts[1];
-            String variantName = parts[2];
-            String desc = parts[3];
+            String variantId = parts[0];
+            String variantName = parts[1];
+            String desc = parts[2];
             int weight = parseWeight(parts[4], row.lineNumber());
 
             List<String> biomeIds = new ArrayList<>();
-            for (String b : DataParser.tokens(parts[0])) {
+            for (String b : DataParser.tokens(parts[3])) {
                 String id = b.startsWith("#") ? b.substring(1) : b;
                 if (b.equals("*") || BCIds.tryParse(id) != null && !id.isEmpty()) {
                     biomeIds.add(b);

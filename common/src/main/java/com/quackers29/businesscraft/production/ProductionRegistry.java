@@ -20,7 +20,8 @@ public class ProductionRegistry {
     // Immutable snapshot; a reload publishes a new map, so readers never see a partial one.
     private static volatile Map<String, ProductionRecipe> RECIPES = Map.of();
     private static final String CONFIG_FILE_NAME = "productions.csv";
-    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs";
+    private static final String HEADER =
+            "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group";
 
     public static void load() {
         // Insertion order is the CSV row order, which recipes run and are listed in
@@ -57,7 +58,13 @@ public class ProductionRegistry {
                 List<ResourceAmount> inputs = DataParser.parseResources(parts[3]);
                 List<Condition> conditions = DataParser.parseConditions(parts[4]);
                 List<ResourceAmount> outputs = DataParser.parseResources(parts[5]);
-                loaded.put(id, new ProductionRecipe(id, displayName, cycleTime, inputs, outputs, conditions));
+                String group = parts[6] == null ? "" : parts[6].trim();
+                if (!group.isEmpty() && !group.matches("[A-Za-z0-9_]+")) {
+                    report.error(CONFIG_FILE_NAME, row.lineNumber(), id + ": group '" + group
+                            + "' may only use letters, digits and _; group left empty");
+                    group = "";
+                }
+                loaded.put(id, new ProductionRecipe(id, displayName, cycleTime, inputs, outputs, conditions, group));
                 LOGGER.info("Registered production: {} (Time: {})", id, cycleTime);
             } catch (IllegalArgumentException e) {
                 report.error(CONFIG_FILE_NAME, row.lineNumber(), id + ": " + e.getMessage() + "; row skipped");

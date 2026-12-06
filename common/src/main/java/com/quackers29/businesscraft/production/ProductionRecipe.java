@@ -11,16 +11,29 @@ public class ProductionRecipe {
     private final List<ResourceAmount> inputs;
     private final List<ResourceAmount> outputs;
     private final List<Condition> conditions;
+    private final String group;
 
     public ProductionRecipe(String id, String displayName, float baseCycleTimeMinutes,
             List<ResourceAmount> inputs, List<ResourceAmount> outputs,
             List<Condition> conditions) {
+        this(id, displayName, baseCycleTimeMinutes, inputs, outputs, conditions, "");
+    }
+
+    public ProductionRecipe(String id, String displayName, float baseCycleTimeMinutes,
+            List<ResourceAmount> inputs, List<ResourceAmount> outputs,
+            List<Condition> conditions, String group) {
+        this.group = group == null ? "" : group;
         this.id = id;
         this.displayName = displayName;
         this.baseCycleTimeMinutes = baseCycleTimeMinutes;
         this.inputs = inputs;
         this.outputs = outputs;
         this.conditions = conditions;
+    }
+
+    /** The recipe's group from {@code productions.csv} ({@code farming}, {@code upkeep}, ...); may be empty. */
+    public String getGroup() {
+        return group;
     }
 
     public String getId() {

@@ -48,7 +48,7 @@ final class ShowcaseProductionWorld {
         for (ShowcaseProductionLayout.TownSpec spec : ShowcaseProductionLayout.TOWNS) {
             BiomeRegistry.BiomeKit kit = BiomeRegistry.findByName(spec.kit());
             if (kit == null) {
-                throw new IllegalStateException("biomes.csv has no kit named " + spec.kit());
+                throw new IllegalStateException("kits.csv has no kit named " + spec.kit());
             }
             BlockPos pos = new BlockPos(spec.dx(), surface, spec.dz());
             positions.add(pos);
