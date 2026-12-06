@@ -220,6 +220,7 @@ public class ConfigLoader {
         com.quackers29.businesscraft.production.ProductionRegistry.load();
         com.quackers29.businesscraft.production.UpgradeRegistry.load();
         com.quackers29.businesscraft.world.BiomeRegistry.load();
+        com.quackers29.businesscraft.world.BiomeEffects.load();
         com.quackers29.businesscraft.entity.TouristTradeCatalog.load();
         ConfigValidator.validate();
         if (!report.isClean()) {

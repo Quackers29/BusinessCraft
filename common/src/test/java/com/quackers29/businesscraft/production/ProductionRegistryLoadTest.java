@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** ProductionRegistry.load(): install of the bundled file, the typed columns and the header check. */
 class ProductionRegistryLoadTest {
 
-    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
+    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n";
 
     @TempDir
     Path tempDir;
@@ -161,13 +161,13 @@ class ProductionRegistryLoadTest {
 
     @Test
     void extraColumnFromAnUnquotedComma_isAnError() throws Exception {
-        env.writeCsv("productions.csv", HEADER + "q,Mill, big,2,wood:1,,planks:2\n");
+        env.writeCsv("productions.csv", HEADER + "q,Mill, big,2,wood:1,,planks:2,crafting\n");
         ValidationReport.reset();
 
         ProductionRegistry.load();
 
         assertTrue(ProductionRegistry.getAll().isEmpty());
-        assertTrue(ValidationReport.current().lines().get(0).contains("expected 6 columns, found 7"));
+        assertTrue(ValidationReport.current().lines().get(0).contains("expected 6 to 7 columns, found 8"));
     }
 
     @Test

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class BiomeRegistryTest {
 
     private static final String HEADER =
-            "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n";
+            "kit_id,kit_name,description,biome_ids,weight,starting_nodes,starting_values\n";
 
     @TempDir
     Path tempDir;
@@ -43,7 +43,7 @@ class BiomeRegistryTest {
     }
 
     private void load(String rows) throws Exception {
-        env.writeCsv("biomes.csv", HEADER + rows);
+        env.writeCsv("kits.csv", HEADER + ProductionTestEnv.kitRows(rows));
         BiomeRegistry.load();
     }
 

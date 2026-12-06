@@ -9,6 +9,8 @@ import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeNode;
 import com.quackers29.businesscraft.town.ai.ITownState;
 
+import java.util.List;
+
 /**
  * Whether a limit an upgrade raises is holding the town back right now. The research AI only values
  * raising a binding limit, and the production report uses the same answers to mark purchases wasted.
@@ -59,8 +61,31 @@ public final class LimitCheck {
             case STAT -> statBinds(town, target);
             case SPEED -> WORK_UNIT_RECIPE.equals(target) ? waitingForWorkUnits(town) : outputsHaveRoom(town, target);
             case UNLOCK -> !town.isRecipeRunning(target) && unlockedOutputsBind(town, target);
+            case INPUT, OUTPUT -> recipeFactorBinds(town, effect);
             default -> true;
         };
+    }
+
+    /**
+     * An {@code input:} factor helps while a recipe it covers runs and uses that input; an {@code output:}
+     * factor while a recipe it covers runs and has room for more.
+     */
+    private static boolean recipeFactorBinds(ITownState town, Effect effect) {
+        for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
+            if (!Effect.recipeMatches(effect.getTarget(), recipe.getId(), recipe.getGroup())
+                    || !town.isRecipeRunning(recipe.getId())) {
+                continue;
+            }
+            List<ResourceAmount> amounts = effect.getVerb() == Effect.Verb.INPUT ? recipe.getInputs()
+                    : recipe.getOutputs();
+            for (ResourceAmount amount : amounts) {
+                if (Effect.resourceMatches(effect.getResource(), amount.parsed.resourceId())
+                        && (effect.getVerb() == Effect.Verb.INPUT || outputsHaveRoom(town, recipe.getId()))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** The limit a {@code stat:} effect raises binds, by the rules in the class comment. */

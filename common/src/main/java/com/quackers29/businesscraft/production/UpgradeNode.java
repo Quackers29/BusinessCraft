@@ -63,6 +63,24 @@ public class UpgradeNode {
         return repeat.benefitMultiplier();
     }
 
+    /** Prefix of a biome requirement in {@code prereq_nodes}: {@code biome:<biome id or #tag>}. */
+    public static final String BIOME_PREREQ = "biome:";
+
+    /** True for a {@code biome:} requirement. */
+    public static boolean isBiomePrereq(String prerequisite) {
+        return prerequisite != null && prerequisite.startsWith(BIOME_PREREQ);
+    }
+
+    /** Whether a town in {@code biomeId} meets a {@code biome:<id or #tag>} requirement. */
+    public static boolean biomeAllows(String prerequisite, String biomeId) {
+        String wanted = prerequisite.substring(BIOME_PREREQ.length());
+        if (biomeId == null || wanted.isEmpty()) {
+            return false;
+        }
+        return wanted.startsWith("#") ? com.quackers29.businesscraft.world.BiomeRegistry.isInTag(biomeId, wanted)
+                : wanted.equals(biomeId);
+    }
+
     public List<String> getPrereqNodes() {
         return prereqNodes;
     }
@@ -96,6 +114,11 @@ public class UpgradeNode {
         // which is what made the unlocked recipe run faster every level.
         if (effect.isUnlock()) {
             return effect.getValue();
+        }
+
+        // A recipe factor compounds: every level multiplies by it again (0.9, 0.81, ...)
+        if (effect.isRecipeFactor()) {
+            return (float) Math.pow(effect.getValue(), level);
         }
 
         // Exponential/Compound: Base * Mult^(Level - 1)

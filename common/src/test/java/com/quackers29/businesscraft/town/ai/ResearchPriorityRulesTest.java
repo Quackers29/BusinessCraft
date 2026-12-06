@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ResearchPriorityRulesTest {
     private static final String ITEMS = "item_id,display_name,mc_item_id,equivalents,base_price\n"
             + "alpha,Alpha,minecraft:oak_log\nbeta,Beta,minecraft:bread\n";
-    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
+    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n";
     private static final String UP_HEADER =
             "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n";
 

@@ -228,7 +228,7 @@ public class TownManager {
                 kit = com.quackers29.businesscraft.world.BiomeRegistry.get("minecraft:plains");
             }
             if (kit == null) {
-                LOGGER.error("TownManager: No plains kit available: biomes.csv loaded nothing, or every matching weight is 0.");
+                LOGGER.error("TownManager: No plains kit available: kits.csv loaded nothing, or every matching weight is 0.");
             } else {
                 town.setBiomeVariant(kit.variantName);
             }

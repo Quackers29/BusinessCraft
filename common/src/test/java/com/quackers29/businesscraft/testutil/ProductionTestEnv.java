@@ -98,7 +98,47 @@ public final class ProductionTestEnv implements AutoCloseable {
         ProductionRegistry.load();
         UpgradeRegistry.load();
         BiomeRegistry.load();
+        com.quackers29.businesscraft.world.BiomeEffects.load();
         TouristTradeCatalog.load();
+    }
+
+    /**
+     * Rows written in the old {@code biomes.csv} kit order ({@code biome_ids,variant_id,variant_name,description,
+     * weight,starting_nodes,starting_values}) in {@code kits.csv} order. Comment lines ({@code "# "}) and rows of
+     * another length are kept as they are.
+     */
+    public static String kitRows(String oldOrder) {
+        StringBuilder out = new StringBuilder();
+        for (String line : oldOrder.split("\n", -1)) {
+            String[] c = csvFields(line);
+            if (line.startsWith("# ") || c.length != 7) {
+                out.append(line);
+            } else {
+                out.append(String.join(",", c[1], c[2], c[3], c[0], c[4], c[5], c[6]));
+            }
+            out.append('\n');
+        }
+        return out.substring(0, out.length() - 1);
+    }
+
+    /** Splits a CSV line on commas outside double quotes, keeping the quotes. */
+    private static String[] csvFields(String line) {
+        java.util.List<String> fields = new java.util.ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean quoted = false;
+        for (char ch : line.toCharArray()) {
+            if (ch == '"') {
+                quoted = !quoted;
+            }
+            if (ch == ',' && !quoted) {
+                fields.add(field.toString());
+                field.setLength(0);
+            } else {
+                field.append(ch);
+            }
+        }
+        fields.add(field.toString());
+        return fields.toArray(String[]::new);
     }
 
     /** Loads only the item registry from the bundled items.csv. */

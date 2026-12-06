@@ -8,7 +8,7 @@ tags:
 **TL;DR**: Towns produce and consume resources via configurable recipes (farming, crafting, population maintenance); upgrade nodes apply tiered effects (scaled by level) to town stats such as population caps, tourist capacity, storage, happiness, and tax rates.
 
 ## Systems in this area
-- **CSV Config Data** — Production recipes (`productions.csv`), upgrades (`upgrades.csv`), items (`items.csv`), and biome kits (`biomes.csv`) are installed from the mod jar on first run and validated on load. Recipes keep consumed inputs and conditions in separate columns; upgrade effects start with `stat:`, `unlock:`, `grant:` or `speed:`, and repeats are named (`max=5;cost=1.2`). Format details are in [[Config/Config Overview|Config]].
+- **CSV Config Data** — Production recipes (`productions.csv`), upgrades (`upgrades.csv`), items (`items.csv`), biome effects (`biomes.csv`) and starting kits (`kits.csv`) are installed from the mod jar on first run and validated on load. Recipes keep consumed inputs and conditions in separate columns; upgrade effects start with `stat:`, `unlock:`, `grant:`, `speed:`, `input:` or `output:`, and repeats are named (`max=5;cost=1.2`). Format details are in [[Config/Config Overview|Config]].
 - **Default Pace** — The bundled CSVs are slow and meant for towns nobody tends: one in-game day is 20 real minutes, each villager above the upkeep minimum eats 1 food and pays 1 emerald a day, an upgrade takes 1 to 4 days or more at higher levels, and an isolated town takes days to reach woodcutting and months to fill out its tree. Owners and players speed this up with the pace dials.
 
 | Recipe | Cycle (minutes) | Per cycle |
@@ -38,6 +38,7 @@ tags:
 - **Recipe Pricing** — Resources without a `base_price` are priced from their cheapest recipe ([[Economy/Economy Overview|Economy]]); live Global Market trading then moves the price.
 - **Production Event Log** — Development-only CSV log of completed production (one row per recipe per step), research, and contract events, enabled with the `-Dbusinesscraft.debug.productionEventLog=true` JVM property or `tools/showcase-play.sh start --production`. It is not part of release JARs. A stalled recipe's row names the reason, down to the condition that failed (`condition:happiness>60`). The headless `productionSim` run, its profiles, baselines, seed and sweep tables are described in `tools/SHOWCASE-TESTBED.md`.
 
+- **Recipe Factors** — `input:` and `output:` effects from the town's biome and its research multiply recipe amounts, by recipe id, `#group` or `*` ([[Economy/Biomes and Kits|Biomes and Kits]]). Every place that reads an amount (a cycle, rates, conditions, the production screen) uses the multiplied amount.
 - **Chained upgrades** — An upgrade with a `grant:` effect raises the named upgrade too; a cycle in `upgrades.csv` stops when it returns to a node already being raised.
 
 ## Research priorities

@@ -85,6 +85,9 @@ public final class ResearchContext {
 
     /** The recipe an effect unlocks or speeds up, or null. */
     public static ProductionRecipe raisedRecipe(Effect effect) {
+        if (effect.isRecipeFactor() || effect.getVerb() == Effect.Verb.STAT || effect.getVerb() == Effect.Verb.GRANT) {
+            return null;
+        }
         return ProductionRegistry.get(effect.getTarget());
     }
 

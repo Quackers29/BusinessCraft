@@ -17,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConfigValidatorTest {
 
     private static final String ITEMS = "item_id,display_name,mc_item_id,equivalents,base_price\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n";
-    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs\n";
+    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n";
     private static final String UP_HEADER = "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n";
-    private static final String BIOME_HEADER = "biome_ids,variant_id,variant_name,description,weight,starting_nodes,starting_values\n";
+    private static final String BIOME_HEADER = "kit_id,kit_name,description,biome_ids,weight,starting_nodes,starting_values\n";
 
     @TempDir
     Path tempDir;
@@ -45,7 +45,7 @@ class ConfigValidatorTest {
         env.writeCsv("items.csv", ITEMS);
         env.writeCsv("productions.csv", PROD_HEADER + productions);
         env.writeCsv("upgrades.csv", UP_HEADER + upgrades);
-        env.writeCsv("biomes.csv", BIOME_HEADER + biomes);
+        env.writeCsv("kits.csv", BIOME_HEADER + ProductionTestEnv.kitRows(biomes));
         env.loadBundledRegistries(); // reads the files written above
         return ConfigValidator.validate().lines();
     }
@@ -138,7 +138,7 @@ class ConfigValidatorTest {
         List<String> w = loadAndValidate("",
                 "base,housing,Base,,,d,0,,stat:pop_cap:1\n",
                 "minecraft:plains,k,K,d,10,base:2;border_basic,pop:5;gold:3\n");
-        assertOneWarningContaining(w, "biomes.csv", "[k]", "starting node 'border_basic'");
+        assertOneWarningContaining(w, "kits.csv", "[k]", "starting node 'border_basic'");
         assertOneWarningContaining(w, "[k]", "starting value 'gold'");
         assertEquals(2, w.size());
     }
@@ -148,7 +148,7 @@ class ConfigValidatorTest {
         List<String> w = loadAndValidate("",
                 "base,housing,Base,,,d,0,,stat:pop_cap:1\n",
                 "minecraft:plains;Not A Biome,k,K,d,10,base:x,pop:5;food:1OO;wood\n");
-        assertOneWarningContaining(w, "biomes.csv line 2", "'Not A Biome'");
+        assertOneWarningContaining(w, "kits.csv line 2", "'Not A Biome'");
         assertOneWarningContaining(w, "line 2", "starting node 'base:x'");
         assertOneWarningContaining(w, "line 2", "'food:1OO'");
         assertOneWarningContaining(w, "line 2", "'wood' is not in resource:amount form");
@@ -163,7 +163,7 @@ class ConfigValidatorTest {
                 + "tagged,Tagged,#minecraft:logs\n");
         env.writeCsv("productions.csv", PROD_HEADER);
         env.writeCsv("upgrades.csv", UP_HEADER);
-        env.writeCsv("biomes.csv", BIOME_HEADER);
+        env.writeCsv("kits.csv", BIOME_HEADER);
         env.loadBundledRegistries();
 
         List<String> w = ConfigValidator.validate().lines();
@@ -212,9 +212,9 @@ class ConfigValidatorTest {
     @Test
     void shortRowsAreReportedWithLineNumbers() throws Exception {
         List<String> w = loadAndValidate("ok,Ok,1,,,food:1\nshort,Short,1\n", "n,housing,N\n", "a,b,c\n");
-        assertOneWarningContaining(w, "productions.csv line 3", "expected 6 columns");
+        assertOneWarningContaining(w, "productions.csv line 3", "expected 6 to 7 columns");
         assertOneWarningContaining(w, "upgrades.csv line 2", "expected 9 columns");
-        assertOneWarningContaining(w, "biomes.csv line 2", "expected 7 columns");
+        assertOneWarningContaining(w, "kits.csv line 2", "expected 7 columns");
     }
 
     @Test
@@ -247,5 +247,37 @@ class ConfigValidatorTest {
         loadAndValidate("bad,Bad,1,irn:2,,gold:1\n", "n,housing,N,,ghost,d,1,,stat:nothing:5\n", "");
         assertNotNull(com.quackers29.businesscraft.production.ProductionRegistry.get("bad"));
         assertNotNull(com.quackers29.businesscraft.production.UpgradeRegistry.get("n"));
+    }
+
+    // --- economy step 2a: input:/output: effects, biomes.csv, biome: requirements ---
+
+    @Test
+    void recipeFactorsMustNameARecipeOrGroupAndAResourceItUses() throws Exception {
+        List<String> w = loadAndValidate("mill,Mill,1,wood:1,,food:1,crafting\n",
+                "a,c,A,,,d,0,,input:#crafting:wood:0.5\n"
+                        + "b,c,B,,,d,0,,input:#mining:wood:0.5\n"
+                        + "c,c,C,,,d,0,,output:mill:wood:2\n", "");
+
+        assertFalse(w.stream().anyMatch(l -> l.contains("[a]")), w.toString());
+        assertOneWarningContaining(w, "upgrades.csv", "[b]", "'#mining' is not a recipe or #group");
+        assertOneWarningContaining(w, "upgrades.csv", "[c]", "'wood' is not an output");
+    }
+
+    @Test
+    void biomeEffectsAreChecked() throws Exception {
+        env.writeCsv("biomes.csv", "biome_ids,display_name,effects\nminecraft:plains,Plains,input:#nothing:wu:2\n");
+        List<String> w = loadAndValidate("r,R,1,,,food:1\n", "", "");
+
+        assertOneWarningContaining(w, "biomes.csv", "[Plains]", "'#nothing' is not a recipe or #group");
+    }
+
+    @Test
+    void biomeRequirementsMustBeABiomeIdOrTag() throws Exception {
+        List<String> w = loadAndValidate("r,R,1,,,food:1\n",
+                "ok,c,Ok,,biome:#minecraft:is_mountain,d,0,,stat:pop_cap:1\n"
+                        + "bad,c,Bad,,biome:,d,0,,stat:pop_cap:1\n", "");
+
+        assertFalse(w.stream().anyMatch(l -> l.contains("[ok]")), w.toString());
+        assertOneWarningContaining(w, "upgrades.csv", "[bad]", "biome:<biome id or #tag>");
     }
 }

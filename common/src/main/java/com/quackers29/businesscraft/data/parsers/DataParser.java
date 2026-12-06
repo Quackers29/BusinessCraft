@@ -12,7 +12,9 @@ import java.util.regex.Pattern;
  */
 public class DataParser {
     private static final String EFFECT_FORMS =
-            "stat:<name>:<number>, unlock:<recipe>, grant:<node> or speed:<recipe>:<number>";
+            "stat:<name>:<number>, unlock:<recipe>, grant:<node>, speed:<recipe>:<number>, "
+            + "input:<recipe>:<resource>:<factor> or output:<recipe>:<resource>:<factor> "
+            + "(recipe may be * or #group, resource may be *)";
     private static final String CONDITION_FORMS = "target>value (also <, >=, <=, =), surplus:<resource>, "
             + "reserve:<resource>>Nh, or alternatives joined by |";
     private static final Pattern RESERVE = Pattern.compile(
@@ -47,6 +49,21 @@ public class DataParser {
         String[] parts = token.split(":", -1);
         for (int i = 0; i < parts.length; i++) {
             parts[i] = parts[i].trim();
+        }
+        if (parts.length == 4 && (parts[0].equals("input") || parts[0].equals("output"))) {
+            String recipe = parts[1];
+            boolean recipeOk = recipe.equals(Effect.ANY) || NAME.matcher(recipe).matches()
+                    || recipe.startsWith(Effect.GROUP_PREFIX)
+                    && NAME.matcher(recipe.substring(Effect.GROUP_PREFIX.length())).matches();
+            boolean resourceOk = parts[2].equals(Effect.ANY) || NAME.matcher(parts[2]).matches();
+            if (recipeOk && resourceOk) {
+                float factor = effectValue(token, parts[3]);
+                if (factor < 0) {
+                    throw new IllegalArgumentException("effect '" + token + "' has a negative factor");
+                }
+                return parts[0].equals("input") ? Effect.input(recipe, parts[2], factor)
+                        : Effect.output(recipe, parts[2], factor);
+            }
         }
         if (parts.length >= 2 && NAME.matcher(parts[1]).matches()) {
             if (parts.length == 2 && parts[0].equals("unlock"))
