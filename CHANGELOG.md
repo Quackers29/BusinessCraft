@@ -34,6 +34,13 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Food tiers take any food by its score (economy step 7)
+- **`@food:<min>..<max>` in `items.csv`.** A row's `equivalents` can now take every food whose score (hunger plus saturation points: nutrition + 2 x nutrition x saturation modifier) falls in a range, worth its score over the row's item. Food with a harmful effect (rotten flesh, spider eye, raw chicken, pufferfish, poisonous potato) never counts. An item listed by id or tag wins over a range.
+- **Bundled tiers:** raw food takes scores 2-8 plus wheat (carrots, berries, raw meat), rations 8-15 (bread, baked potato, cooked chicken, cod and rabbit, stews), meals 15 and up plus pumpkin pie (cooked beef, porkchop, mutton and salmon, golden carrot, rabbit stew).
+- Before, every food went to raw food by saturation, including cooked meat and bread variants; the hard-coded rule is gone.
+- `/bc validate` reports a range that is not `@food:<min>..<max>` with min below max.
+- Delete the old `items.csv` to get the new defaults.
+
 ### Towns make what their land is good at and buy the rest (economy step 6b)
 - **Idle labour has a value.** A town whose work units sit at their cap values its labour at `economy.idleWageShare` (0.5) of what its best recipe earns per work unit, instead of almost nothing. Goods its land makes badly now cost more than buying them.
 - **Buying instead of making.** A recipe whose batch costs more than `economy.makeOrBuyMargin` (1.1) times its goods' local price gets no labour while the town holds its buy target, or while another town has the goods on auction; the town bids for them instead. The production screen shows it as "Buying". Turn off with `economy.buyWhenCheaper = false`.

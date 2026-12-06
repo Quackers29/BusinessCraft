@@ -1,7 +1,12 @@
 item_id,display_name,mc_item_id,equivalents,base_price
-food,Raw Food,minecraft:apple,,0.2
-rations,Rations,minecraft:bread,,0.35
-meals,Meals,minecraft:cooked_beef,,1.2
+# equivalents: other items that count as this resource, separated by ';'. An item id or #tag counts as one
+# unit. @food:<min>..<max> adds every food whose score (hunger + saturation points: nutrition + 2 x nutrition x
+# saturation modifier) is at least min and below max, worth its score over this row's item; either end may be
+# left out, and food with a harmful effect never counts. Vanilla scores: apple 6.4, bread 11, cooked beef 20.8.
+# An item listed by id or tag wins over a range.
+food,Raw Food,minecraft:apple,@food:2..8;minecraft:wheat,0.2
+rations,Rations,minecraft:bread,@food:8..15,0.35
+meals,Meals,minecraft:cooked_beef,@food:15..;minecraft:pumpkin_pie,1.2
 wood,Wood,minecraft:oak_log,#minecraft:logs,0.25
 planks,Planks,minecraft:oak_planks,#minecraft:planks,1
 stone,Stone,minecraft:cobblestone,,0.15
