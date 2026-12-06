@@ -64,6 +64,14 @@ public class ContractBoard {
         return new ContractBoard(towns);
     }
 
+    /** A headless board holding contracts read back from a save, as after a restart. */
+    public static ContractBoard headless(TownResolver towns, List<Contract> saved) {
+        ContractBoard board = new ContractBoard(towns);
+        board.contracts.addAll(saved);
+        board.contracts.forEach(board.inTransit::update);
+        return board;
+    }
+
     public static ContractBoard get(ServerLevel level) {
         ServerLevel anchor = ContractBoardAnchor.resolveAnchorLevel(level);
         return INSTANCES.computeIfAbsent(anchor, ContractBoard::new);

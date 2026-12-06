@@ -16,7 +16,8 @@ import java.util.UUID;
 /**
  * Players for the {@code players} profile: every visit one player sells raw goods to each town and buys
  * back the town's fullest stock, through the same quote, spread, pricing and stock calls as the trade desk
- * (no menu, no budget, no items). Each trade is logged so the report's stock ledger can follow it.
+ * (no menu, no budget, no items). A sale never takes a town over its storage cap. Each trade is logged so
+ * the report's stock ledger can follow it.
  * Couriers and tourist fares need a world and are not simulated.
  */
 final class SimPlayers {
@@ -54,8 +55,15 @@ final class SimPlayers {
         }
     }
 
-    private void sell(Town town, String resource, int count) {
+    private void sell(Town town, String resource, int wanted) {
         if (!GlobalMarket.get().isListed(resource)) {
+            return;
+        }
+        // A town takes no more than fits, counting what is held, escrowed and on its way, as at the trade desk
+        double room = town.getStorageCap(resource) - town.getTotalResourceCount(resource)
+                - town.getContracts().getInTransitResourceCount(resource);
+        int count = (int) Math.min(wanted, Math.max(0, Math.floor(room)));
+        if (count <= 0) {
             return;
         }
         double value = TownMarket.quote(town, resource, 1f).saleValue(count)

@@ -39,10 +39,7 @@ final class SimOverrides {
             if (!entry.getKey().startsWith(CSV)) {
                 continue;
             }
-            String[] parts = entry.getKey().substring(CSV.length()).split(":", 3);
-            if (parts.length != 3) {
-                throw new IllegalArgumentException("CSV override needs file:row:column, got " + entry.getKey());
-            }
+            String[] parts = splitCsvKey(entry.getKey());
             Path file = csvDir.resolve(parts[0]);
             List<String> lines = new ArrayList<>(Files.readAllLines(file, StandardCharsets.UTF_8));
             List<String> header = Csv.parse(lines.get(0));
@@ -67,6 +64,21 @@ final class SimOverrides {
             }
             Files.write(file, lines, StandardCharsets.UTF_8);
         }
+    }
+
+    /**
+     * Splits {@code csv:<file>:<row>:<column>} into file, row and column. The file is up to the first colon
+     * and the column after the last, so a row id may itself hold colons ({@code minecraft:plains},
+     * {@code #minecraft:is_forest}).
+     */
+    static String[] splitCsvKey(String key) {
+        String spec = key.substring(CSV.length());
+        int first = spec.indexOf(':');
+        int last = spec.lastIndexOf(':');
+        if (first <= 0 || last <= first + 1 || last == spec.length() - 1) {
+            throw new IllegalArgumentException("CSV override needs file:row:column, got " + key);
+        }
+        return new String[] {spec.substring(0, first), spec.substring(first + 1, last), spec.substring(last + 1)};
     }
 
     /** @return each changed field's previous value, for {@link #restoreConfig} */

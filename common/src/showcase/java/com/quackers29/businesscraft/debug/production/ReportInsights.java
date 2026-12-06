@@ -127,7 +127,11 @@ final class ReportInsights {
         Map<String, long[]> counts = new TreeMap<>();
         Map<String, Integer> run = new TreeMap<>();
         Map<String, Integer> longest = new TreeMap<>();
-        for (ProductionReport.Auction a : m.auctions.values()) {
+        // In listing order, so a streak is consecutive in time whatever order the log first named them in
+        List<ProductionReport.Auction> listed = new java.util.ArrayList<>(m.auctions.values());
+        listed.sort(java.util.Comparator.comparingLong((ProductionReport.Auction a) -> a.listedTick)
+                .thenComparing(a -> a.id));
+        for (ProductionReport.Auction a : listed) {
             if (a.resource.isEmpty() || a.listedTick < 0) {
                 continue;
             }

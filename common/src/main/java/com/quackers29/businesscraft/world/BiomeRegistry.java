@@ -157,6 +157,29 @@ public class BiomeRegistry {
         });
     }
 
+    /**
+     * Biome tags from a fixed table instead of a server's datapacks, for runs with no world (the headless
+     * production simulation). Keys are biome ids, values their tags without {@code #}. Null forgets them.
+     */
+    public static void useTagTable(java.util.Map<String, Set<String>> tagsByBiome) {
+        if (tagsByBiome == null) {
+            setTagLookup(null);
+            return;
+        }
+        java.util.Map<String, Set<String>> table = java.util.Map.copyOf(tagsByBiome);
+        setTagLookup((biomeId, tag) -> tag != null
+                && table.getOrDefault(biomeId, Set.of()).contains(tag.toString()));
+    }
+
+    /** Whether a biome id is in a biome tag ({@code tag} with or without {@code #}), by the bound lookup. */
+    public static boolean isInTag(String biomeId, String tag) {
+        if (biomeId == null || tag == null) {
+            return false;
+        }
+        ResourceLocation id = BCIds.tryParse(tag.startsWith("#") ? tag.substring(1) : tag);
+        return id != null && tagLookup.test(biomeId, id);
+    }
+
     /** Whether a biome id is in a biome tag. Null means no tag matches anything. */
     static void setTagLookup(BiPredicate<String, ResourceLocation> lookup) {
         tagLookup = lookup == null ? (biome, tag) -> false : lookup;
