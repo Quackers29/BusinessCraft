@@ -21,7 +21,7 @@ class ReferencePricesTest {
             + "wood,Wood,minecraft:oak_log,,\n"
             + "planks,Planks,minecraft:oak_planks,,\n"
             + "iron,Iron,minecraft:iron_ingot,,7\n";
-    private static final String RECIPES = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n"
+    private static final String RECIPES = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches\n"
             + "woodcutting,Woodcutting,4,,,wood:8\n"
             + "sawmill,Sawmill,10,wood:8;money:1,,planks:8\n"
             + "smelting,Smelting,100,,,iron:1\n"

@@ -43,6 +43,9 @@ public final class ProductionTestEnv implements AutoCloseable {
     private final boolean savedProductionEnabled;
     private final boolean savedResearchEnabled;
     private final double savedFoodHappiness;
+    private final boolean savedLabourAllocation;
+    private final int savedLabourReserve;
+    private final double savedTaxPenalty;
     private final double[] savedReserve;
     private final int savedRelistFailures;
     private final double savedRelistPause;
@@ -60,6 +63,9 @@ public final class ProductionTestEnv implements AutoCloseable {
         this.savedProductionEnabled = ProductionConfig.get().enabled;
         this.savedResearchEnabled = ResearchConfig.get().enabled;
         this.savedFoodHappiness = ProductionConfig.get().foodHappiness;
+        this.savedLabourAllocation = ProductionConfig.get().labourAllocation;
+        this.savedLabourReserve = ProductionConfig.get().labourReservePercent;
+        this.savedTaxPenalty = ProductionConfig.get().taxHappinessPenalty;
         com.quackers29.businesscraft.config.EconomyConfig eco = com.quackers29.businesscraft.config.EconomyConfig.get();
         this.savedReserve = new double[] {eco.reserveBuyHours, eco.reserveSellHours, eco.reserveFloorLow,
                 eco.reserveFloorHigh, eco.reserveMaxCapPercent};
@@ -180,6 +186,9 @@ public final class ProductionTestEnv implements AutoCloseable {
         ProductionConfig.get().enabled = savedProductionEnabled;
         ResearchConfig.get().enabled = savedResearchEnabled;
         ProductionConfig.get().foodHappiness = savedFoodHappiness;
+        ProductionConfig.get().labourAllocation = savedLabourAllocation;
+        ProductionConfig.get().labourReservePercent = savedLabourReserve;
+        ProductionConfig.get().taxHappinessPenalty = savedTaxPenalty;
         com.quackers29.businesscraft.config.EconomyConfig eco = com.quackers29.businesscraft.config.EconomyConfig.get();
         eco.reserveBuyHours = savedReserve[0];
         eco.reserveSellHours = savedReserve[1];

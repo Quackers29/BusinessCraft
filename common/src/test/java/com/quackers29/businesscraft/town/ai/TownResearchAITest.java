@@ -26,7 +26,7 @@ class TownResearchAITest {
 
     private static final String UP_HEADER =
             "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n";
-    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n";
+    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches\n";
 
     /** Food is the only resource these productions use, so its upgrades carry the slight config weight. */
     private static final double WEIGHT = CommonResourceWeight.BONUS;

@@ -53,13 +53,14 @@ class ValidationReportTest {
         try (ProductionTestEnv env = ProductionTestEnv.install(dir)) {
             env.writeCsv("items.csv", "item_id,display_name,mc_item_id\nwood,Wood,minecraft:oak_log\n");
             env.writeCsv("productions.csv",
-                    "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\nr,R,1,,,gold:1\n");
+                    "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches\nr,R,1,,,gold:1\n");
             env.writeCsv("upgrades.csv",
                     "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,"
                             + "required_items,effects\nn,c,N,5:1.2,,d,0,,unlock:r\n");
             env.writeCsv("kits.csv",
                     "kit_id,kit_name,description,biome_ids,weight,starting_nodes,starting_values\n"
                             + "k,K,d,*,0,,\n");
+            env.writeCsv("biomes.csv", "biome_ids,display_name,effects\n*,Anywhere,\n");
             env.loadBundledRegistries();
 
             List<String> lines = ConfigValidator.validate().lines();

@@ -66,7 +66,7 @@ class TownUpgradeModifiersTest {
         env.writeCsv("upgrades.csv", HEADER + rows);
         // A recipe to unlock, so an upgrade naming it scores above the AI's minimum
         env.writeCsv("productions.csv",
-                "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\nfarming,Farming,1,,,food:1\n");
+                "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches\nfarming,Farming,1,,,food:1\n");
         env.loadBundledItems();
         com.quackers29.businesscraft.production.ProductionRegistry.load();
         UpgradeRegistry.load();

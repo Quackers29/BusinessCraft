@@ -96,6 +96,7 @@ public class ProductionStatusViewModelBuilder {
             case UNMET_CONDITION -> "Waiting - needs " + formatCondition(status.condition());
             case MISSING_INPUT -> "Missing " + ViewModelText.name(status.detail());
             case OUTPUT_BLOCKED -> formatBlockReason(status.detail());
+            case STOCKED -> "Stocked - above its sell target, labour goes elsewhere";
         };
     }
 
@@ -110,6 +111,7 @@ public class ProductionStatusViewModelBuilder {
             case UNMET_CONDITION -> "Waiting";
             case MISSING_INPUT -> "No input";
             case OUTPUT_BLOCKED -> "Blocked";
+            case STOCKED -> "Stocked";
         };
     }
 

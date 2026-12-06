@@ -24,6 +24,12 @@ public final class ProductionConfig implements ConfigDomain {
     public int dailyTickInterval = 24000;
     /** Happiness a town gets from food once its food reserve reaches the buy target. */
     public double foodHappiness = 50.0;
+    /** Batchable recipes share the town's labour by value per work unit; off runs one batch each, in file order. */
+    public boolean labourAllocation = true;
+    /** Percent of the work unit cap batchable recipes leave for upkeep, taxes and research. */
+    public int labourReservePercent = 25;
+    /** Happiness lost while taxes are collected. */
+    public double taxHappinessPenalty = 3.0;
     /** Writes the production event CSV. Off unless the toml key or a run override turns it on. */
     public boolean eventLog = false;
     /** Empty uses {@code <server run dir>/businesscraft-debug}. */
@@ -37,6 +43,10 @@ public final class ProductionConfig implements ConfigDomain {
         starvationPopulationLoss = in.nonNegativeInt("production.starvationPopulationLoss", starvationPopulationLoss);
         dailyTickInterval = in.positiveInt("production.dailyTickInterval", dailyTickInterval);
         foodHappiness = in.positiveDecimal("production.foodHappiness", foodHappiness);
+        labourAllocation = in.bool("production.labourAllocation", labourAllocation);
+        labourReservePercent = Math.min(100, in.nonNegativeInt("production.labourReservePercent",
+                labourReservePercent));
+        taxHappinessPenalty = in.nonNegativeDecimal("production.taxHappinessPenalty", taxHappinessPenalty);
         eventLog = in.bool("debug.productionEventLog", eventLog);
         eventLogDir = in.string("debug.productionEventLogDir", eventLogDir);
     }
@@ -55,6 +65,12 @@ public final class ProductionConfig implements ConfigDomain {
                 " Ticks that count as one day. Sets how long the research AI waits for resources before settling for a cheaper upgrade");
         out.set("production.foodHappiness", foodHappiness,
                 " Happiness a town gets from food once its food reserve reaches the buy target (economy.reserveBuyHours); less food gives proportionally less");
+        out.set("production.labourAllocation", labourAllocation,
+                " Recipes with max_batches above 1 share the town's work units: each step they are ranked by value per work unit at the town's own prices and get batches in that order. A recipe whose outputs are all above the sell target gets none unless the town is selling them. false runs one batch of every recipe, in file order");
+        out.set("production.labourReservePercent", labourReservePercent,
+                " Percent of the work unit cap that batchable recipes leave unspent, for upkeep, taxes and research (0 to 100)");
+        out.set("production.taxHappinessPenalty", taxHappinessPenalty,
+                " Happiness a town loses while it collects taxes");
         out.set("debug.productionEventLog", eventLog,
                 " Write a CSV of production, research, and contract stage changes");
         out.set("debug.productionEventLogDir", eventLogDir,

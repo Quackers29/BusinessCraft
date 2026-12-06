@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class TownProductionProcessingTest {
 
-    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n";
+    private static final String HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches\n";
     /** 6 steps. */
     private static final String SIX = "0.1";
 
