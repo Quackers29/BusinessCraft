@@ -222,20 +222,93 @@ class ResourceRegistryTest {
     }
 
     @Test
-    void resourceType_foodSaturationRatio_onlyInRangeAdded() {
-        ResourceType food = new ResourceType("food", ResourceId.parse("minecraft:bread"), 1.5f);
+    void foodRange_matchesByScoreWorthItsScoreOverTheCanonical() {
+        ResourceType rations = new ResourceType("rations", ResourceId.parse("minecraft:bread"), 0.35f,
+                List.of("@food:8..15"));
+        rations.expand(McIds.catalog());
+
+        float bread = score(Items.BREAD);
+        assertEquals(11f, bread, 1e-4f, "5 + 2 x 5 x 0.6");
+        assertEquals(score(Items.COOKED_CHICKEN) / bread, rations.getUnitValue(McIds.id(Items.COOKED_CHICKEN)), 1e-6f);
+        assertTrue(rations.isRangeMatched(McIds.id(Items.COOKED_CHICKEN)));
+        assertFalse(rations.isRangeMatched(McIds.id(Items.BREAD)), "the canonical item");
+        assertEquals(0f, rations.getUnitValue(McIds.id(Items.APPLE)), "6.4 is below 8");
+        assertEquals(0f, rations.getUnitValue(McIds.id(Items.COOKED_BEEF)), "20.8 is not below 15");
+        assertEquals(0f, rations.getUnitValue(McIds.id(Items.STONE)));
+    }
+
+    @Test
+    void foodRange_skipsHarmfulFood() {
+        ResourceType food = new ResourceType("food", ResourceId.parse("minecraft:apple"), 0.2f, List.of("@food:..8"));
         food.expand(McIds.catalog());
 
-        // Rule: ratio = itemSat / canonicalSat ; only 0.1 < ratio < 10.0 kept
-        FoodProperties breadP = Items.BREAD.getFoodProperties();
-        FoodProperties beefP = Items.COOKED_BEEF.getFoodProperties();
-        float expectedBeef = beefP.getSaturationModifier() / breadP.getSaturationModifier();
-        // Hand-computed in test: assert the exact ratio the code would have stored
-        assertEquals(expectedBeef, food.getUnitValue(McIds.id(Items.COOKED_BEEF)), 1e-6f);
+        assertTrue(food.getUnitValue(McIds.id(Items.CARROT)) > 0);
+        assertEquals(0f, food.getUnitValue(McIds.id(Items.ROTTEN_FLESH)));
+        assertEquals(0f, food.getUnitValue(McIds.id(Items.SPIDER_EYE)));
+        assertEquals(0f, food.getUnitValue(McIds.id(Items.CHICKEN)), "raw chicken may cause hunger");
+        assertEquals(0f, food.getUnitValue(McIds.id(Items.POISONOUS_POTATO)));
+    }
 
-        // Very low-sat or non-edible should be 0 (or not added)
-        assertEquals(0.0f, food.getUnitValue(McIds.id(Items.STONE)));
-        // Note: golden carrot etc that are within range will be present; out-of-range excluded by design
+    @Test
+    void foodRange_aListedItemKeepsItsValue() {
+        ResourceType meals = new ResourceType("meals", ResourceId.parse("minecraft:cooked_beef"), 1.2f,
+                List.of("@food:10..", "minecraft:pumpkin_pie"));
+        meals.expand(McIds.catalog());
+        assertEquals(1f, meals.getUnitValue(McIds.id(Items.PUMPKIN_PIE)));
+        assertFalse(meals.isRangeMatched(McIds.id(Items.PUMPKIN_PIE)));
+    }
+
+    @Test
+    void foodRange_parse() {
+        assertEquals(new ResourceType.FoodRange(2f, 8f), ResourceType.FoodRange.parse("2..8"));
+        assertEquals(new ResourceType.FoodRange(15f, Float.POSITIVE_INFINITY), ResourceType.FoodRange.parse("15.."));
+        assertEquals(new ResourceType.FoodRange(0f, 8f), ResourceType.FoodRange.parse("..8"));
+        assertNull(ResourceType.FoodRange.parse("8..2"));
+        assertNull(ResourceType.FoodRange.parse("8"));
+        assertNull(ResourceType.FoodRange.parse("a..b"));
+    }
+
+    @Test
+    void registry_bundledFoodTiers_andListedBeatsRanged() throws Exception {
+        ResourceRegistry.load();
+        assertEquals("food", ResourceRegistry.getFor(McIds.id(Items.CARROT)).getId());
+        assertEquals("rations", ResourceRegistry.getFor(McIds.id(Items.BAKED_POTATO)).getId());
+        assertEquals("meals", ResourceRegistry.getFor(McIds.id(Items.COOKED_PORKCHOP)).getId());
+        // 12.8 is in the rations range, but meals lists it by id
+        assertEquals("meals", ResourceRegistry.getFor(McIds.id(Items.PUMPKIN_PIE)).getId());
+        assertEquals("food", ResourceRegistry.getFor(McIds.id(Items.WHEAT)).getId());
+        assertNull(ResourceRegistry.getFor(McIds.id(Items.ROTTEN_FLESH)));
+    }
+
+    @Test
+    void registry_aBadFoodRangeIsAnError() throws Exception {
+        Files.createDirectories(tempDir.resolve("businesscraft"));
+        Files.writeString(tempDir.resolve("businesscraft").resolve("items.csv"),
+                "item_id,display_name,mc_item_id,equivalents,base_price\n"
+                        + "food,Raw Food,minecraft:apple,@food:8..2,0.2\n");
+        var report = com.quackers29.businesscraft.config.ValidationReport.reset();
+        ResourceRegistry.load();
+        assertTrue(report.errors().stream().anyMatch(i -> i.toString().contains("@food:8..2")),
+                report.issues().toString());
+        assertTrue(ResourceRegistry.get("food").getUnitValue(McIds.id(Items.CARROT)) == 0f);
+    }
+
+    @Test
+    void validate_aFoodRangeOnAnItemThatIsNotFoodIsWarned() throws Exception {
+        Files.createDirectories(tempDir.resolve("businesscraft"));
+        Files.writeString(tempDir.resolve("businesscraft").resolve("items.csv"),
+                "item_id,display_name,mc_item_id,equivalents,base_price\n"
+                        + "stone,Stone,minecraft:cobblestone,@food:2..8,0.15\n");
+        ResourceRegistry.load();
+        var report = com.quackers29.businesscraft.config.ValidationReport.reset();
+        com.quackers29.businesscraft.config.ConfigValidator.validate();
+        assertTrue(report.issues().stream().anyMatch(i -> i.toString().contains("which is not food")),
+                report.issues().toString());
+    }
+
+    private static float score(net.minecraft.world.item.Item item) {
+        FoodProperties p = item.getFoodProperties();
+        return p.getNutrition() + 2f * p.getNutrition() * p.getSaturationModifier();
     }
 
     @Test

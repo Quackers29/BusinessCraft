@@ -50,6 +50,15 @@ public class ResourceRegistry {
 
             List<String> equivalents = new ArrayList<>();
             for (String entry : DataParser.tokens(parts[3])) {
+                if (entry.startsWith(ResourceType.FOOD_RANGE_PREFIX)) {
+                    if (ResourceType.FoodRange.parse(entry.substring(ResourceType.FOOD_RANGE_PREFIX.length())) != null) {
+                        equivalents.add(entry);
+                    } else {
+                        report.error(CONFIG_FILE_NAME, row.lineNumber(), "food range '" + entry + "' of " + id
+                                + " is not @food:<min>..<max> with min below max");
+                    }
+                    continue;
+                }
                 String name = entry.startsWith("#") ? entry.substring(1) : entry;
                 if (!name.isEmpty() && ResourceId.tryParse(name) != null) {
                     equivalents.add(entry);
@@ -90,7 +99,7 @@ public class ResourceRegistry {
         for (ResourceType type : loaded.values()) {
             type.expand(catalog);
         }
-        RESOURCES = Collections.unmodifiableMap(loaded);
+        RESOURCES = Collections.unmodifiableMap(new java.util.TreeMap<>(loaded)); // by id: lookups are repeatable
     }
 
     public static ResourceType get(String id) {
@@ -99,21 +108,29 @@ public class ResourceRegistry {
     public static Collection<ResourceType> getAll() {
         return RESOURCES.values();
     }
-    /** The resource an item counts towards, or null if none covers it. */
+    /**
+     * The resource an item counts towards, or null if none covers it. A resource's own canonical item belongs to
+     * it; then a resource listing the item by id or tag; then one matching it by an {@code @food:} range. Ties go
+     * to the first resource by id.
+     */
     public static ResourceType getFor(ResourceId itemId) {
-        ResourceType match = null;
+        ResourceType listed = null;
+        ResourceType ranged = null;
         for (ResourceType type : RESOURCES.values()) {
             if (type.getEquivalents().containsKey(itemId)) {
-                // A resource's own canonical item always belongs to it
                 if (itemId.equals(type.getCanonicalItemId())) {
                     return type;
                 }
-                if (match == null) {
-                    match = type;
+                if (type.isRangeMatched(itemId)) {
+                    if (ranged == null) {
+                        ranged = type;
+                    }
+                } else if (listed == null) {
+                    listed = type;
                 }
             }
         }
-        return match;
+        return listed != null ? listed : ranged;
     }
 
     public static java.util.List<ResourceType> getAllFor(ResourceId itemId) {

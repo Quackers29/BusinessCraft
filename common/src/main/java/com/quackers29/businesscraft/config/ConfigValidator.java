@@ -83,6 +83,13 @@ public final class ConfigValidator {
                     + "' does not stack, so trades, payouts and courier cargo carry one per slot; pick an item that stacks");
         }
         for (String entry : type.getListedEquivalents()) {
+            if (entry.startsWith(com.quackers29.businesscraft.economy.ResourceType.FOOD_RANGE_PREFIX)) {
+                if (McIds.exists(type.getCanonicalItemId()) && !McIds.isFood(type.getCanonicalItemId())) {
+                    report.warning(ITEMS, type.getId(), "'" + entry + "' matches food by its score against mc_item_id '"
+                            + type.getCanonicalItemId() + "', which is not food, so it adds nothing");
+                }
+                continue;
+            }
             if (!entry.startsWith("#") && !McIds.exists(ResourceId.parse(entry))) {
                 report.error(ITEMS, type.getId(), "equivalent '" + entry + "' is not an item");
             }

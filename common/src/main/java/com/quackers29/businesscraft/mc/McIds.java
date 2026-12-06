@@ -56,6 +56,12 @@ public final class McIds {
         return item != null && item != Items.AIR;
     }
 
+    /** Whether the item can be eaten. */
+    public static boolean isFood(ResourceId id) {
+        Item item = item(id);
+        return item != null && item.isEdible() && item.getFoodProperties() != null;
+    }
+
     /** How many of the item fit in one slot; 0 when the id is unknown. */
     public static int maxStackSize(ResourceId id) {
         Item item = item(id);
@@ -92,6 +98,13 @@ public final class McIds {
         return view;
     }
 
+    private static ResourceType.Food food(FoodProperties food) {
+        boolean harmful = food.getEffects().stream()
+                .anyMatch(effect -> effect.getFirst() != null && effect.getFirst().getEffect().getCategory()
+                        == net.minecraft.world.effect.MobEffectCategory.HARMFUL);
+        return new ResourceType.Food(food.getNutrition(), food.getSaturationModifier(), harmful);
+    }
+
     /** Every registered item with the facts resource matching needs. */
     public static List<ResourceType.ItemFacts> catalog() {
         List<ResourceType.ItemFacts> facts = new ArrayList<>();
@@ -102,8 +115,7 @@ public final class McIds {
             Set<ResourceId> tags = item.builtInRegistryHolder().tags()
                     .map(tag -> id(tag.location()))
                     .collect(Collectors.toSet());
-            facts.add(new ResourceType.ItemFacts(id(item),
-                    food == null ? null : food.getSaturationModifier(), tags));
+            facts.add(new ResourceType.ItemFacts(id(item), food == null ? null : food(food), tags));
         }
         return facts;
     }
