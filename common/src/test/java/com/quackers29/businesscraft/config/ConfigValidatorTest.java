@@ -203,6 +203,13 @@ class ConfigValidatorTest {
     }
 
     @Test
+    void aReserveConditionMustNameAResource() throws Exception {
+        List<String> w = loadAndValidate("c,C,1,,reserve:food>24h;reserve:gold>2h,food:1\n", "", "");
+        assertOneWarningContaining(w, "[c]", "reserve condition names unknown resource 'gold'");
+        assertEquals(1, w.size());
+    }
+
+    @Test
     void shortRowsAreReportedWithLineNumbers() throws Exception {
         List<String> w = loadAndValidate("ok,Ok,1,,,food:1\nshort,Short,1\n", "n,housing,N\n", "a,b,c\n");
         assertOneWarningContaining(w, "productions.csv line 3", "expected 6 columns");

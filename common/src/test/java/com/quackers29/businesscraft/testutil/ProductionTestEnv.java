@@ -42,8 +42,10 @@ public final class ProductionTestEnv implements AutoCloseable {
     private final RegistryHelper savedRegistry;
     private final boolean savedProductionEnabled;
     private final boolean savedResearchEnabled;
-    private final int savedMin;
-    private final int savedExcess;
+    private final double savedFoodHappiness;
+    private final double[] savedReserve;
+    private final int savedRelistFailures;
+    private final double savedRelistPause;
     private final int savedDaily;
     private final double savedProductionPace;
     private final int savedMinPopForUpkeep;
@@ -57,8 +59,12 @@ public final class ProductionTestEnv implements AutoCloseable {
         this.savedRegistry = PlatformAccess.registry;
         this.savedProductionEnabled = ProductionConfig.get().enabled;
         this.savedResearchEnabled = ResearchConfig.get().enabled;
-        this.savedMin = ProductionConfig.get().minStockPercent;
-        this.savedExcess = ProductionConfig.get().excessStockPercent;
+        this.savedFoodHappiness = ProductionConfig.get().foodHappiness;
+        com.quackers29.businesscraft.config.EconomyConfig eco = com.quackers29.businesscraft.config.EconomyConfig.get();
+        this.savedReserve = new double[] {eco.reserveBuyHours, eco.reserveSellHours, eco.reserveFloorLow,
+                eco.reserveFloorHigh, eco.reserveMaxCapPercent};
+        this.savedRelistFailures = com.quackers29.businesscraft.config.ContractConfig.get().relistMaxFailures;
+        this.savedRelistPause = com.quackers29.businesscraft.config.ContractConfig.get().relistPauseMinutes;
         this.savedDaily = ProductionConfig.get().dailyTickInterval;
         this.savedProductionPace = ProductionConfig.get().speedMultiplier;
         this.savedMinPopForUpkeep = ProductionConfig.get().minPopForUpkeep;
@@ -133,8 +139,15 @@ public final class ProductionTestEnv implements AutoCloseable {
         PlatformAccess.registry = savedRegistry;
         ProductionConfig.get().enabled = savedProductionEnabled;
         ResearchConfig.get().enabled = savedResearchEnabled;
-        ProductionConfig.get().minStockPercent = savedMin;
-        ProductionConfig.get().excessStockPercent = savedExcess;
+        ProductionConfig.get().foodHappiness = savedFoodHappiness;
+        com.quackers29.businesscraft.config.EconomyConfig eco = com.quackers29.businesscraft.config.EconomyConfig.get();
+        eco.reserveBuyHours = savedReserve[0];
+        eco.reserveSellHours = savedReserve[1];
+        eco.reserveFloorLow = (int) savedReserve[2];
+        eco.reserveFloorHigh = (int) savedReserve[3];
+        eco.reserveMaxCapPercent = (int) savedReserve[4];
+        com.quackers29.businesscraft.config.ContractConfig.get().relistMaxFailures = savedRelistFailures;
+        com.quackers29.businesscraft.config.ContractConfig.get().relistPauseMinutes = savedRelistPause;
         ProductionConfig.get().dailyTickInterval = savedDaily;
         ProductionConfig.get().speedMultiplier = savedProductionPace;
         ProductionConfig.get().minPopForUpkeep = savedMinPopForUpkeep;

@@ -1,6 +1,5 @@
 package com.quackers29.businesscraft.debug.production;
 
-import com.quackers29.businesscraft.config.ProductionConfig;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -116,7 +115,7 @@ final class ReportInsights {
     // ---- market health ---------------------------------------------------------------------------
 
     record MarketRow(String resource, long listed, long sold, long unsold, int longestUnsoldRun,
-            double listingsPerHour, double overExcess, double underMin, Double priceStart, Double priceEnd,
+            double listingsPerHour, double overSell, double underBuy, Double priceStart, Double priceEnd,
             Double priceMin, Double priceMax) {
         double unsoldShare() {
             return listed == 0 ? 0 : (double) unsold / listed;
@@ -147,8 +146,6 @@ final class ReportInsights {
                 longest.merge(a.resource, streak, Math::max);
             }
         }
-        double excess = ProductionConfig.get().excessStockPercent / 100.0;
-        double min = ProductionConfig.get().minStockPercent / 100.0;
         Map<String, long[]> levels = new TreeMap<>();
         for (ProductionReport.TownData town : m.towns.values()) {
             for (ProductionReport.Snap s : town.snaps) {
@@ -156,13 +153,14 @@ final class ReportInsights {
                     if (cap.getValue() <= 0) {
                         continue;
                     }
-                    long[] l = levels.computeIfAbsent(cap.getKey(), k -> new long[3]);
-                    double share = s.stock().getOrDefault(cap.getKey(), 0.0) / cap.getValue();
+                    String id = cap.getKey();
+                    long[] l = levels.computeIfAbsent(id, k -> new long[3]);
+                    double stock = s.stock().getOrDefault(id, 0.0);
                     l[0]++;
-                    if (share > excess) {
+                    if (s.sellAt().containsKey(id) && stock > s.sellAt().get(id)) {
                         l[1]++;
                     }
-                    if (share < min) {
+                    if (s.buyAt().containsKey(id) && stock < s.buyAt().get(id)) {
                         l[2]++;
                     }
                 }
@@ -201,17 +199,17 @@ final class ReportInsights {
     static void marketHealth(ProductionReport.Model m, StringBuilder md) {
         md.append("## Market health\n\n");
         md.append("*Unsold*: auctions that ended with no winner. *Longest unsold run*: most auctions in a row one ")
-                .append("seller listed for the resource with none sold. *Over excess* and *under minimum*: share of ")
-                .append("hourly town snapshots with stock above ").append(ProductionConfig.get().excessStockPercent)
-                .append("% (towns list it) or below ").append(ProductionConfig.get().minStockPercent)
-                .append("% (towns bid for it) of the cap: supply against demand.\n\n");
-        md.append("| Resource | Listed | Sold | Unsold share | Longest unsold run | Listings / h | Over excess | Under minimum | Price start | Price end | Price range |\n");
-        md.append("|---|---|---|---|---|---|---|---|---|---|---|\n");
+                .append("seller listed for the resource with none sold. *Relist pauses*: times a seller stopped listing it after ")
+                .append("unsold auctions in a row. *Over sell target* and *under buy target*: ")
+                .append("share of town snapshots with stock above the town's sell target (it may list) or below its ")
+                .append("buy target (it bids): supply against demand.\n\n");
+        md.append("| Resource | Listed | Sold | Unsold share | Longest unsold run | Listings / h | Relist pauses | Over sell target | Under buy target | Price start | Price end | Price range |\n");
+        md.append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         for (MarketRow r : market(m)) {
             md.append("| ").append(r.resource()).append(" | ").append(r.listed()).append(" | ").append(r.sold())
                     .append(" | ").append(r.listed() == 0 ? "-" : pct(r.unsoldShare())).append(" | ")
                     .append(r.longestUnsoldRun()).append(" | ").append(Detail.number(round(r.listingsPerHour())))
-                    .append(" | ").append(pct(r.overExcess())).append(" | ").append(pct(r.underMin())).append(" | ")
+                    .append(" | ").append(m.relistPauses.getOrDefault(r.resource(), 0L)).append(" | ").append(pct(r.overSell())).append(" | ").append(pct(r.underBuy())).append(" | ")
                     .append(price(r.priceStart())).append(" | ").append(price(r.priceEnd())).append(" | ")
                     .append(r.priceMin() == null ? "-" : price(r.priceMin()) + " to " + price(r.priceMax()))
                     .append(" |\n");
@@ -323,8 +321,12 @@ final class ReportInsights {
                 out.put("market." + r.resource() + ".unsold_share", round(r.unsoldShare()));
                 out.put("market." + r.resource() + ".longest_unsold_run", (double) r.longestUnsoldRun());
             }
-            out.put("market." + r.resource() + ".over_excess_share", round(r.overExcess()));
-            out.put("market." + r.resource() + ".under_min_share", round(r.underMin()));
+            long pauses = m.relistPauses.getOrDefault(r.resource(), 0L);
+            if (pauses > 0) {
+                out.put("market." + r.resource() + ".relist_pauses", (double) pauses);
+            }
+            out.put("market." + r.resource() + ".over_sell_share", round(r.overSell()));
+            out.put("market." + r.resource() + ".under_buy_share", round(r.underBuy()));
             if (r.priceEnd() != null) {
                 out.put("price." + r.resource() + ".end", round(r.priceEnd()));
             }

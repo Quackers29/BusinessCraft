@@ -127,11 +127,11 @@ class ProductionSimulationTest {
 
     @Test
     void configOverridesApplyAndAreRestored() throws Exception {
-        int before = com.quackers29.businesscraft.config.ProductionConfig.get().minStockPercent;
-        Map<String, Object> saved = SimOverrides.applyConfig(Map.of("config:production.minStockPercent", "40"));
-        assertEquals(40, com.quackers29.businesscraft.config.ProductionConfig.get().minStockPercent);
+        double before = com.quackers29.businesscraft.config.EconomyConfig.get().reserveBuyHours;
+        Map<String, Object> saved = SimOverrides.applyConfig(Map.of("config:economy.reserveBuyHours", "24"));
+        assertEquals(24.0, com.quackers29.businesscraft.config.EconomyConfig.get().reserveBuyHours);
         SimOverrides.restoreConfig(saved);
-        assertEquals(before, com.quackers29.businesscraft.config.ProductionConfig.get().minStockPercent);
+        assertEquals(before, com.quackers29.businesscraft.config.EconomyConfig.get().reserveBuyHours);
     }
 
     @Test

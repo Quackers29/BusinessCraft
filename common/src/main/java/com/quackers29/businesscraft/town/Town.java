@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.town.components.TownEconomyComponent;
+import com.quackers29.businesscraft.town.service.TownReserveService;
 import com.quackers29.businesscraft.town.service.TownStockService;
 import com.quackers29.businesscraft.town.components.TownProductionComponent;
 import com.quackers29.businesscraft.town.components.TownUpgradeComponent;
@@ -108,6 +109,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
     // Components
     private final TownStockService stockService;
+    private final TownReserveService reserves;
     private final TownProductionComponent production;
     private final TownUpgradeComponent upgrades;
     private final TownContractComponent contracts;
@@ -119,6 +121,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
         this.touristSpawningEnabled = true;
 
         this.stockService = new TownStockService(this);
+        this.reserves = new TownReserveService(this);
         this.production = new TownProductionComponent(this);
         this.upgrades = new TownUpgradeComponent(this);
         this.contracts = new TownContractComponent(this);
@@ -736,6 +739,11 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
      */
     public TownPaymentBoard getPaymentBoard() {
         return paymentBoard;
+    }
+
+    /** Stock measured against use: reserve hours and the buy and sell targets. */
+    public TownReserveService getReserves() {
+        return reserves;
     }
 
     public TownStockService getStockService() {

@@ -84,7 +84,7 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         town.getUpgrades().unlockNode("woodcutting_basic");
         town.getUpgrades().unlockNode("sawmill_basic");
 
-        assertEquals("Waiting - needs Wood > 20% of cap", recipe("sawmill").getStatusText());
+        assertEquals("Waiting - needs Wood reserve > 24 hours", recipe("sawmill").getStatusText());
         assertEquals("Waiting", recipe("sawmill").getListText());
     }
 
@@ -95,7 +95,7 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         town.addResource("food", -town.getResourceCount("food"));
         town.setPopulation(90); // eats 4.5 food a minute; the granted farm makes 4
 
-        assertEquals("Waiting - needs a surplus of Food or Food > 40% of cap",
+        assertEquals("Waiting - needs a surplus of Food or Food reserve > 24 hours",
                 recipe("population_growth").getStatusText());
     }
 

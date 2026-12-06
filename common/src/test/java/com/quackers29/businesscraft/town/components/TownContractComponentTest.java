@@ -47,8 +47,6 @@ class TownContractComponentTest {
     private TownContractComponent comp;
 
     private int savedDefaultPop;
-    private int savedExcess;
-    private int savedMinStock;
     private double savedAuctionMin;
 
     @BeforeAll
@@ -59,13 +57,9 @@ class TownContractComponentTest {
     @BeforeEach
     void setUp() {
         savedDefaultPop = GeneralConfig.get().defaultStartingPopulation;
-        savedExcess = ProductionConfig.get().excessStockPercent;
-        savedMinStock = ProductionConfig.get().minStockPercent;
         savedAuctionMin = ContractConfig.get().auctionDurationMinutes;
 
         GeneralConfig.get().defaultStartingPopulation = 10;
-        ProductionConfig.get().excessStockPercent = 80;
-        ProductionConfig.get().minStockPercent = 20;
         // auction duration left at default; not mutated by these tests
 
         town = new Town(TOWN_ID, TOWN_POS, TOWN_NAME);
@@ -75,8 +69,6 @@ class TownContractComponentTest {
     @AfterEach
     void tearDown() {
         GeneralConfig.get().defaultStartingPopulation = savedDefaultPop;
-        ProductionConfig.get().excessStockPercent = savedExcess;
-        ProductionConfig.get().minStockPercent = savedMinStock;
         ContractConfig.get().auctionDurationMinutes = savedAuctionMin;
     }
 
@@ -215,6 +207,89 @@ class TownContractComponentTest {
 
             assertTrue(market.onlyListing().getBids().isEmpty());
             assertEquals(10, market.buyer.getResourceCount("money"));
+        }
+    }
+
+    // --- relisting after unsold auctions ---
+
+    /** Lists, lets the auction end with no bid, and returns how many listings the seller now has open. */
+    private static void listAndExpireUnsold(Market market) {
+        market.now[0] += 10_000;
+        market.seller.getContracts().tick();
+        SellContract sc = (SellContract) market.board.getContracts().get(market.board.getContracts().size() - 1);
+        sc.expireNow();
+        market.board.tick(null);
+    }
+
+    @Test
+    void aSellerPausesAfterUnsoldAuctionsInARowThenListsAgain(@TempDir Path dir) {
+        try (Market market = new Market(dir)) {
+            ContractConfig.get().relistMaxFailures = 3;
+            ContractConfig.get().relistPauseMinutes = 20.0;
+            market.seller.addResource("wood", 2000);
+            for (int i = 0; i < 3; i++) {
+                listAndExpireUnsold(market);
+            }
+            assertTrue(market.seller.getContracts().isRelistPaused("wood"));
+            int before = market.board.getContracts().size();
+
+            market.now[0] += 10_000;
+            market.seller.getContracts().tick();
+            assertEquals(before, market.board.getContracts().size(), "paused: no new listing");
+
+            market.now[0] += 20 * 60_000L;
+            market.seller.getContracts().tick();
+            assertFalse(market.seller.getContracts().isRelistPaused("wood"));
+            assertEquals(before + 1, market.board.getContracts().size(), "pause over: lists again");
+        }
+    }
+
+    @Test
+    void aSaleClearsTheUnsoldCount(@TempDir Path dir) {
+        try (Market market = new Market(dir)) {
+            comp.recordAuctionResult("wood", false);
+            comp.recordAuctionResult("wood", false);
+            comp.recordAuctionResult("wood", true);
+            comp.recordAuctionResult("wood", false);
+            comp.recordAuctionResult("wood", false);
+            assertFalse(comp.isRelistPaused("wood"));
+            assertEquals(2, comp.getUnsoldInRow().get("wood"));
+        }
+    }
+
+    @Test
+    void zeroFailuresNeverPauses() {
+        int saved = ContractConfig.get().relistMaxFailures;
+        try {
+            ContractConfig.get().relistMaxFailures = 0;
+            for (int i = 0; i < 10; i++) {
+                comp.recordAuctionResult("food", false);
+            }
+            assertFalse(comp.isRelistPaused("food"));
+        } finally {
+            ContractConfig.get().relistMaxFailures = saved;
+        }
+    }
+
+    @Test
+    void relistCountsAndPausesSurviveASave() {
+        int saved = ContractConfig.get().relistMaxFailures;
+        try {
+            ContractConfig.get().relistMaxFailures = 2;
+            comp.recordAuctionResult("food", false);
+            comp.recordAuctionResult("food", false);
+            comp.recordAuctionResult("wood", false);
+            CompoundTag tag = new CompoundTag();
+            TownCodec.writeContracts(comp, tag);
+
+            Town other = new Town(UUID.randomUUID(), TOWN_POS, "Other");
+            TownCodec.readContracts(other.getContracts(), tag);
+            assertEquals(comp.getRelistPausedUntil(), other.getContracts().getRelistPausedUntil());
+            assertEquals(comp.getUnsoldInRow(), other.getContracts().getUnsoldInRow());
+            assertTrue(other.getContracts().getRelistPausedUntil().containsKey("food"));
+            assertEquals(1, other.getContracts().getUnsoldInRow().get("wood"));
+        } finally {
+            ContractConfig.get().relistMaxFailures = saved;
         }
     }
 }

@@ -25,6 +25,10 @@ public final class ContractConfig implements ConfigDomain {
     public double wantedBidMultiplier = 5.0;
     public int maxSellQuantity = 10000;
     public double minSellPrice = 0.1;
+    /** Unsold auctions in a row before a town stops listing that resource for a while. 0 never pauses. */
+    public int relistMaxFailures = 3;
+    /** How long a town waits before listing a resource again after relistMaxFailures unsold auctions. */
+    public double relistPauseMinutes = 20.0;
 
     @Override
     public void read(ConfigReader in) {
@@ -39,6 +43,8 @@ public final class ContractConfig implements ConfigDomain {
         wantedBidMultiplier = in.positiveDecimal("contracts.wantedBidMultiplier", wantedBidMultiplier);
         maxSellQuantity = in.positiveInt("contracts.maxSellQuantity", maxSellQuantity);
         minSellPrice = in.positiveDecimal("contracts.minSellPrice", minSellPrice);
+        relistMaxFailures = in.nonNegativeInt("contracts.relistMaxFailures", relistMaxFailures);
+        relistPauseMinutes = in.decimal("contracts.relistPauseMinutes", relistPauseMinutes);
     }
 
     @Override
@@ -65,5 +71,9 @@ public final class ContractConfig implements ConfigDomain {
                 " Most units a town offers in one automatic sell contract.");
         out.set("contracts.minSellPrice", minSellPrice,
                 " Lowest unit price a town sets on an automatic sell contract.");
+        out.set("contracts.relistMaxFailures", relistMaxFailures,
+                " Unsold auctions in a row (no bids) before a town stops listing that resource for relistPauseMinutes. 0 never pauses");
+        out.set("contracts.relistPauseMinutes", relistPauseMinutes,
+                " Minutes a town waits before listing a resource again after relistMaxFailures unsold auctions in a row");
     }
 }

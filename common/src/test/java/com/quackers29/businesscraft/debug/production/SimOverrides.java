@@ -22,7 +22,7 @@ import java.util.Map;
  * <ul>
  * <li>{@code csv:productions.csv:taxes:outputs} replaces one cell of a bundled CSV (file, row id, column
  * name from the header)</li>
- * <li>{@code config:production.minStockPercent} sets a public field of a config holder
+ * <li>{@code config:economy.reserveBuyHours} sets a public field of a config holder
  * ({@code production}, {@code research}, {@code contracts}, {@code economy}, {@code general},
  * {@code tourists})</li>
  * </ul>

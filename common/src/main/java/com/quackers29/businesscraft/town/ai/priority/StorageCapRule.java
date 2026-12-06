@@ -26,7 +26,9 @@ public final class StorageCapRule implements ResearchRule {
             if (target.equals(STORAGE_CAP_ALL)) {
                 fullness = 0.0;
                 for (ResourceType type : ResourceRegistry.getAll()) {
-                    fullness = Math.max(fullness, context.fullness(type.getId()));
+                    if (ResearchContext.inSharedStore(type.getId())) {
+                        fullness = Math.max(fullness, context.fullness(type.getId()));
+                    }
                 }
             } else if (target.startsWith(STORAGE_CAP_PREFIX)) {
                 fullness = context.fullness(target.substring(STORAGE_CAP_PREFIX.length()));

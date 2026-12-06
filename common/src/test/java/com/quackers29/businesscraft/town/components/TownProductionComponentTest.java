@@ -45,8 +45,7 @@ class TownProductionComponentTest {
     private Town town;
     private TownProductionComponent comp;
 
-    private int savedMinStock;
-    private int savedExcessStock;
+    private int savedFloorLow;
 
     // Snapshot for ProductionRegistry static state (deterministic injection)
     private Map<String, ProductionRecipe> savedRecipes;
@@ -63,10 +62,8 @@ class TownProductionComponentTest {
         town = new Town(TOWN_ID, TOWN_POS, TOWN_NAME);
         comp = town.getProduction();
 
-        savedMinStock = ProductionConfig.get().minStockPercent;
-        savedExcessStock = ProductionConfig.get().excessStockPercent;
-        ProductionConfig.get().minStockPercent = 60;
-        ProductionConfig.get().excessStockPercent = 80;
+        savedFloorLow = com.quackers29.businesscraft.config.EconomyConfig.get().reserveFloorLow;
+        com.quackers29.businesscraft.config.EconomyConfig.get().reserveFloorLow = 100;
 
         // Snapshot and clear registry recipes for this test's control
         savedRecipes = snapshotRecipes();
@@ -75,8 +72,7 @@ class TownProductionComponentTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        ProductionConfig.get().minStockPercent = savedMinStock;
-        ProductionConfig.get().excessStockPercent = savedExcessStock;
+        com.quackers29.businesscraft.config.EconomyConfig.get().reserveFloorLow = savedFloorLow;
 
         // Restore exact prior registry contents so other tests are unaffected
         restoreRecipes(savedRecipes);
@@ -358,8 +354,8 @@ class TownProductionComponentTest {
     }
 
     @Test
-    void checkConditions_minThresholdUsesConfig() throws Exception {
-        // pop_cap mod = 200, minStock=60% -> threshold 120. Current 50 < 120 -> fail for ">"
+    void checkConditions_minThresholdIsTheBuyTarget() throws Exception {
+        // Nothing uses pop: buy target = reserveFloorLow 100 (under 90% of the 200 cap). 50 < 100 -> fail
         setStorageCapMod("pop_cap", 200f);
         setPop(50);
         Condition c = new Condition("pop", ">", "min", false);
@@ -428,16 +424,16 @@ class TownProductionComponentTest {
     // --- config live read + edges ---
 
     @Test
-    void configMinStockPercent_affectsThresholdComputation() throws Exception {
+    void configReserveFloor_affectsThresholdComputation() throws Exception {
         setStorageCapMod("pop_cap", 100f);
         setPop(55);
-        // default 60 -> thresh 60; 55 < 60 -> "pop > min" false
+        // floor 100, held to 90% of the cap -> thresh 90; 55 < 90 -> "pop > min" false
         Condition c = new Condition("pop", ">", "min", false);
         ProductionRecipe r = recipeWithConditions("cfg", 1f, List.of(), List.of(), List.of(c));
         assertFalse(invokeCheckConditions(r));
 
-        // change to 50 -> thresh 50; now 55 > 50 -> true
-        ProductionConfig.get().minStockPercent = 50;
+        // floor 50 -> thresh 50; now 55 > 50 -> true
+        com.quackers29.businesscraft.config.EconomyConfig.get().reserveFloorLow = 50;
         assertTrue(invokeCheckConditions(r));
     }
 

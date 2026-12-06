@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.town.components;
 
 import com.quackers29.businesscraft.mc.Currency;
-import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
@@ -65,6 +64,10 @@ public class TownContractComponent implements TownComponent {
     }
 
     private java.util.Map<UUID, Long> pendingBids = new java.util.HashMap<>();
+    /** Unsold auctions in a row, by resource. */
+    private final java.util.Map<String, Integer> unsoldInRow = new java.util.TreeMap<>();
+    /** When each paused resource may be listed again (game-clock millis). */
+    private final java.util.Map<String, Long> relistPausedUntil = new java.util.TreeMap<>();
 
     @Override
     public void tick() {
@@ -149,7 +152,7 @@ public class TownContractComponent implements TownComponent {
         }
 
         long stock = town.getResourceCount(resourceId);
-        float threshold = town.getStorageCap(resourceId) * (ProductionConfig.get().minStockPercent / 100.0f);
+        float threshold = (float) town.getReserves().buyTarget(resourceId);
         boolean wanted = town.getWantedResources().containsKey(resourceId);
         // Bid if stock is low OR if we explicitly want it for an upgrade
         if (stock >= threshold && !wanted) {
@@ -223,13 +226,20 @@ public class TownContractComponent implements TownComponent {
             return;
         }
 
+        // Unsold auctions in a row: wait before listing it again
+        if (isRelistPaused(resourceId)) {
+            return;
+        }
+
         // Use TOTAL count (Available + Escrow) for decision making
         long resourceCount = town.getTotalResourceCount(resourceId);
 
         float cap = town.getStorageCap(resourceId);
-        float excessThreshold = cap * (ProductionConfig.get().excessStockPercent / 100.0f);
+        double[] targets = town.getReserves().targets(resourceId);
+        float excessThreshold = (float) targets[1];
 
-        if (resourceCount > excessThreshold) {
+        // Above the sell target and not running down
+        if (resourceCount > excessThreshold && town.getReserves().netPerHour(resourceId) >= 0) {
             // Check if town already has an active contract for this resource
             if (isSellingResource(resourceId, board)) {
                 DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
@@ -248,8 +258,8 @@ public class TownContractComponent implements TownComponent {
             }
 
             // Create a sell contract for excess resource
-            // Target stock is halfway between Minimum Required and Excess Threshold
-            float minThreshold = cap * (ProductionConfig.get().minStockPercent / 100.0f);
+            // Target stock is halfway between the buy and sell targets
+            float minThreshold = (float) targets[0];
             float targetStock = minThreshold + ((excessThreshold - minThreshold) / 2);
 
             long sellQuantity = resourceCount - (long) targetStock;
@@ -299,6 +309,64 @@ public class TownContractComponent implements TownComponent {
                     "Town {} created sell contract for {} {} (moved to escrow)",
                     town.getName(), sellQuantity, resourceId);
         }
+    }
+
+    /**
+     * Records how one of this town's auctions ended. A sale clears the count; {@code
+     * contracts.relistMaxFailures} unsold auctions in a row stop the town listing that resource for
+     * {@code contracts.relistPauseMinutes}.
+     */
+    public void recordAuctionResult(String resourceId, boolean sold) {
+        if (resourceId == null) {
+            return;
+        }
+        if (sold) {
+            unsoldInRow.remove(resourceId);
+            relistPausedUntil.remove(resourceId);
+            town.markDirty();
+            return;
+        }
+        int failures = unsoldInRow.merge(resourceId, 1, Integer::sum);
+        int max = ContractConfig.get().relistMaxFailures;
+        if (max > 0 && failures >= max) {
+            unsoldInRow.remove(resourceId);
+            long until = com.quackers29.businesscraft.util.GameClock.millis()
+                    + (long) (ContractConfig.get().relistPauseMinutes * 60000L);
+            relistPausedUntil.put(resourceId, until);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().relistPaused(town, resourceId, failures);
+        }
+        town.markDirty();
+    }
+
+    /** Whether the town is waiting before it lists this resource again. */
+    public boolean isRelistPaused(String resourceId) {
+        Long until = relistPausedUntil.get(resourceId);
+        if (until == null) {
+            return false;
+        }
+        if (com.quackers29.businesscraft.util.GameClock.millis() >= until) {
+            relistPausedUntil.remove(resourceId);
+            return false;
+        }
+        return true;
+    }
+
+    /** Unsold auctions in a row per resource, for saving. */
+    public java.util.Map<String, Integer> getUnsoldInRow() {
+        return java.util.Collections.unmodifiableMap(unsoldInRow);
+    }
+
+    /** Game-clock millis each paused resource may be listed again, for saving. */
+    public java.util.Map<String, Long> getRelistPausedUntil() {
+        return java.util.Collections.unmodifiableMap(relistPausedUntil);
+    }
+
+    /** Replaces the relist counts and pauses with stored ones. */
+    public void restoreRelist(java.util.Map<String, Integer> unsold, java.util.Map<String, Long> pausedUntil) {
+        unsoldInRow.clear();
+        unsoldInRow.putAll(unsold);
+        relistPausedUntil.clear();
+        relistPausedUntil.putAll(pausedUntil);
     }
 
     public long getLastContractCheckTime() {

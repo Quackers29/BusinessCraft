@@ -96,6 +96,29 @@ class DataParserTest {
     }
 
     @Test
+    void parseConditions_reserveInHours() {
+        List<Condition> c = DataParser.parseConditions("reserve:wood>24h;surplus:food|reserve:food >= 1.5h");
+
+        assertTrue(c.get(0).isReserve());
+        assertEquals("wood", c.get(0).reserveResource());
+        assertEquals(">", c.get(0).getOperator());
+        assertEquals(24.0, Condition.reserveHours(c.get(0).getValue()));
+        assertEquals("reserve:wood>24h", c.get(0).toString());
+        Condition food = c.get(1).getAlternatives().get(1);
+        assertEquals(">=", food.getOperator());
+        assertEquals(1.5, Condition.reserveHours(food.getValue()));
+        assertFalse(c.get(0).isPercentage());
+    }
+
+    @Test
+    void parseConditions_brokenReservesAreRejected() {
+        for (String bad : List.of("reserve:wood>24", "reserve:wood>h", "reserve:>24h", "reserve:wood>24%",
+                "reserve:wood>-2h")) {
+            assertThrows(IllegalArgumentException.class, () -> DataParser.parseConditions(bad), bad);
+        }
+    }
+
+    @Test
     void parseConditions_brokenAlternativesAreRejected() {
         for (String bad : List.of("food>1|", "|food>1", "food>1||wood>2", "food>1|mood", "food:1|wood>2")) {
             assertThrows(IllegalArgumentException.class, () -> DataParser.parseConditions(bad), bad);

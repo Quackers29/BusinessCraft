@@ -61,6 +61,10 @@ public interface ProductionTelemetry {
     }
 
     /** A town has chosen {@code nodeId} and can afford it; its cost is not paid yet. */
+    /** A town stopped listing a resource after {@code unsold} auctions in a row found no buyer. */
+    default void relistPaused(Town town, String resourceId, int unsold) {
+    }
+
     default void researchChosen(Town town, String nodeId) {
     }
 

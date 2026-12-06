@@ -34,6 +34,20 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Towns measure stock in hours of use; unsold auctions pause relisting (economy step 1)
+
+#### Changed
+- A town now judges a resource by its **reserve**: stock divided by what its recipes use per in-game hour. It bids below a buy target (`economy.reserveBuyHours`, 48 hours), lists above a sell target (`economy.reserveSellHours`, 120 hours) only while the stock is not running down, and prices its goods between the two. A resource it does not use falls back to `economy.reserveFloorLow` and `reserveFloorHigh` units. Before, every resource used 60% and 80% of the storage cap, so a bigger store raised the bar and a town with a full store of something nobody needed kept listing it. See `vault/Economy/Reserves.md`.
+- Food happiness is full once food reaches the buy target (`production.foodHappiness`, was `baseHappinessAtMinStock`).
+- New recipe condition `reserve:<resource>>Nh`. Population growth uses `surplus:food|reserve:food>24h` (was `food>40%`) and the sawmill `reserve:wood>24h` (was `wood>20%`). `min` and `excess` in a condition now mean the buy and sell targets.
+- The research AI no longer counts a full treasury as a reason to buy general storage (`storage_cap_all`); only `storage_cap_money` raises the money cap.
+
+#### Added
+- After `contracts.relistMaxFailures` (3) auctions of one resource in a row end with no bid, the seller stops listing it for `contracts.relistPauseMinutes` (20). A sale clears the count; both are saved with the town.
+
+#### Removed
+- `production.minStockPercent`, `production.excessStockPercent` and `production.baseHappinessAtMinStock`. Delete `productions.csv` to get the new conditions.
+
 ### Research AI buys only upgrades that help (#122)
 
 #### Changed
