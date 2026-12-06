@@ -17,9 +17,9 @@ blocked.woodcutting.stocked,0.985,5,1
 blocked.work_unit_production.output_full:wu,0.903,5,1
 checks.failed,0,5,1
 completions.border_expansion_production,2,5,1
+completions.diet,8092,5,1
 completions.farming,5935,5,1
 completions.population_growth,162000,5,1
-completions.population_maintenance,8092,5,1
 completions.sawmill,251,5,1
 completions.taxes,1039,5,1
 completions.tourism,51,5,1

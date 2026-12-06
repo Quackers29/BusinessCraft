@@ -434,9 +434,8 @@ class TownProductionProcessingTest {
     // --- starvation ---
 
     @Test
-    void population_maintenance_withFood_consumesFoodAndKeepsPopulation() throws Exception {
-        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,,\n");
-        unlock("population_maintenance");
+    void diet_withFood_consumesFoodAndKeepsPopulation() throws Exception {
+        env.writeNeeds("diet,Food,," + SIX + ",food:1*pop=50,starve\n");
         town.setPopulation(4);
         town.addResource("food", 10);
 
@@ -447,9 +446,8 @@ class TownProductionProcessingTest {
     }
 
     @Test
-    void population_maintenance_withoutFood_killsOneVillagerPerCycle() throws Exception {
-        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,,\n");
-        unlock("population_maintenance");
+    void diet_withoutFood_killsOneVillagerPerCycle() throws Exception {
+        env.writeNeeds("diet,Food,," + SIX + ",food:1*pop=50,starve\n");
         town.setPopulation(4);
 
         tick(5);
@@ -461,9 +459,8 @@ class TownProductionProcessingTest {
     }
 
     @Test
-    void population_maintenance_starvation_eatsTheRemainingPartialStack() throws Exception {
-        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,,\n");
-        unlock("population_maintenance");
+    void diet_starvation_eatsTheRemainingPartialStack() throws Exception {
+        env.writeNeeds("diet,Food,," + SIX + ",food:1*pop=50,starve\n");
         town.setPopulation(5);
         town.addResource("food", 2); // needs 5
 
@@ -475,8 +472,7 @@ class TownProductionProcessingTest {
 
     @Test
     void starvation_neverGoesBelowZeroPopulation() throws Exception {
-        recipes("population_maintenance,Food Consumption," + SIX + ",food:1*pop,,\n");
-        unlock("population_maintenance");
+        env.writeNeeds("diet,Food,," + SIX + ",food:1*pop=50,starve\n");
         town.setPopulation(1);
 
         tick(30);
@@ -500,6 +496,7 @@ class TownProductionProcessingTest {
     @Test
     void happiness_followsFoodStockAgainstTheBuyTarget() throws Exception {
         recipes("noop,Noop,1,,,food:1\n");
+        env.writeNeeds("diet,Food,1000,20,food:1*pop=50,starve\n"); // too small a town to eat
         // Nothing eats: the buy target is the floor. 600 food = full base 50
         com.quackers29.businesscraft.config.EconomyConfig.get().reserveFloorLow = 600;
         town.addResource("food", 600);
@@ -518,6 +515,7 @@ class TownProductionProcessingTest {
     @Test
     void happiness_modifierFromUpgradesIsAdded() throws Exception {
         recipes("noop,Noop,1,,,food:1\n");
+        env.writeNeeds("diet,Food,1000,20,food:1*pop=50,starve\n");
         com.quackers29.businesscraft.config.EconomyConfig.get().reserveFloorLow = 600;
         town.getUpgrades().addFlatModifier("happiness", 50f);
         town.addResource("food", 600);

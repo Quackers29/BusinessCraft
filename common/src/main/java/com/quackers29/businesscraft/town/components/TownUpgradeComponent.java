@@ -538,7 +538,12 @@ public class TownUpgradeComponent implements TownComponent {
     // ... getters ...
 
     public float getModifier(String target) {
-        return activeModifiers.getOrDefault(target, 0f);
+        Float value = activeModifiers.get(target);
+        if (value != null) {
+            return value;
+        }
+        // A need of needs.csv is always unlocked, at full speed unless research changes it
+        return com.quackers29.businesscraft.production.NeedsRegistry.isNeed(target) ? 1f : 0f;
     }
 
     /** Whether a node is researched, or for a {@code biome:} requirement whether the town is in that biome. */

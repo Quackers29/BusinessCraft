@@ -24,7 +24,7 @@ Both stay within `economy.reserveMaxCapPercent` (90%) of the storage cap, and th
 - **Bidding** — A town bids for a resource below its buy target, or one it wants ([[Trade/Trade Overview|Trade]]).
 - **Selling** — It lists stock above its sell target while the net rate is not negative, down to halfway between the two targets.
 - **Town prices** — The town's price factor is 1.0 between the buy and sell targets, rising to 1.5 at empty and falling to 0.5 at the cap.
-- **Food happiness** — A town gets `production.foodHappiness` (50) once its food reaches the buy target, proportionally less below it.
+- **Need happiness** — Each need of `needs.csv` gives its best tier's happiness once the town holds the buy target of that tier's resource, proportionally less below it ([[Economy/Needs|Needs]]).
 - **Recipe conditions** — `reserve:<resource>>Nh` passes while the reserve is above N hours (`productions.csv`, [[Config/Config Overview|Config]]). `min` and `excess` in a condition mean the buy and sell targets. Bundled: population grows on a food surplus or more than 24 hours of food; the sawmill runs while more than 24 hours of wood are held.
 
 ## Relist pause

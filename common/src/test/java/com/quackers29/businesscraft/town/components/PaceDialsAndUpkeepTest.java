@@ -64,7 +64,7 @@ class PaceDialsAndUpkeepTest {
     }
 
     private void upkeep() throws Exception {
-        recipe(TownProductionComponent.UPKEEP_RECIPE_ID + ",Food Consumption," + SIX + ",food:1*pop,,");
+        env.writeNeeds("diet,Food,," + SIX + ",food:1*pop=50,starve\n");
     }
 
     private void tick(int steps) {

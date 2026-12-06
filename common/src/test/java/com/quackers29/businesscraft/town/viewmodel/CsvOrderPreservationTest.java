@@ -28,6 +28,7 @@ class CsvOrderPreservationTest extends ViewModelBuilderFixture {
         env.writeCsv("productions.csv", csv.toString());
         ProductionRegistry.load();
 
+        com.quackers29.businesscraft.production.NeedsRegistry.use(java.util.List.of());
         assertEquals(IDS, ProductionRegistry.getAll().stream().map(ProductionRecipe::getId).toList());
 
         ProductionStatusViewModel built = ProductionStatusViewModelBuilder.buildProductionViewModel(town);

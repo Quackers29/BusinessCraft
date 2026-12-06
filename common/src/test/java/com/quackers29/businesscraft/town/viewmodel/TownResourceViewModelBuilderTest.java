@@ -38,7 +38,7 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
         TownResourceViewModel.ResourceDisplayInfo bread = vm.getResourceDisplay(McIds.id(Items.BREAD));
         assertEquals("1.5K", bread.getCurrentAmount());
         assertEquals("No Production", bread.getProductionRate());
-        assertEquals("No Consumption", bread.getConsumptionRate());
+        assertEquals("-0.35/min", bread.getConsumptionRate(), "7 villagers eat 7 food every 20 minutes");
         assertEquals("", bread.getInTransit());
         assertEquals("Unlimited", bread.getCapacity(), "no storage upgrade yet");
         assertFalse(bread.isCapacityFull());
