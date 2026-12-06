@@ -34,4 +34,14 @@ public interface ITownState {
 
     /** True when the recipe's conditions hold right now. */
     boolean meetsConditions(ProductionRecipe recipe);
+
+    /** True when the border can grow by {@code growth} without reaching a neighbouring town. */
+    default boolean canGrowBorderBy(float growth) {
+        return true;
+    }
+
+    /** True when the recipe is unlocked for this town. */
+    default boolean isRecipeRunning(String recipeId) {
+        return false;
+    }
 }

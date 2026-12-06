@@ -34,6 +34,13 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Research AI buys only upgrades that help (#122)
+
+#### Changed
+- Towns no longer research upgrades that raise a limit nothing is pressing against: more population cap while the town is far below it, more storage while nothing is near full, more or faster work units while none are waiting, border growth a neighbour blocks, or a recipe that already runs. Before, a town settled for anything affordable after a day of waiting, and in the production test 82–87% of purchases changed nothing while research spent 99% of the wood towns made.
+- A town with nothing worth researching now waits and keeps its stock. Upgrades scoring under 5 points are never started, and random tie-breaking is a ±5% spread instead of up to 2 extra points.
+- The production report marks research wasted by the same rules the AI scores on (`LimitCheck`).
+
 ### Population grows on bought food (#121)
 
 #### Changed
