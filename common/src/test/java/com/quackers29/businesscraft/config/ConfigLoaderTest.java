@@ -132,7 +132,6 @@ class ConfigLoaderTest {
 
         assertTrue(ProductionConfig.get().enabled);
         assertEquals(24000, ProductionConfig.get().dailyTickInterval);
-        assertEquals(50.0, ProductionConfig.get().foodHappiness, 1e-9);
         assertEquals(48.0, EconomyConfig.get().reserveBuyHours, 1e-9);
         assertEquals(120.0, EconomyConfig.get().reserveSellHours, 1e-9);
         assertEquals(3, ContractConfig.get().relistMaxFailures);
@@ -328,7 +327,6 @@ class ConfigLoaderTest {
             [production]
             enabled = true
             dailyTickInterval = 12000
-            foodHappiness = 40.0
 
             [economy]
             reserveBuyHours = 36.0
@@ -339,7 +337,6 @@ class ConfigLoaderTest {
 
 
         assertEquals(12000, ProductionConfig.get().dailyTickInterval);
-        assertEquals(40.0, ProductionConfig.get().foodHappiness, 1e-9);
         assertEquals(36.0, EconomyConfig.get().reserveBuyHours, 1e-9);
         // The sell target never sits below the buy target
         assertEquals(36.0, EconomyConfig.get().reserveSellHours, 1e-9);

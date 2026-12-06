@@ -169,6 +169,7 @@ class ConfigValidatorTest {
         env.writeCsv("upgrades.csv", UP_HEADER);
         env.writeCsv("kits.csv", BIOME_HEADER);
         env.writeCsv("biomes.csv", "biome_ids,display_name,effects\n");
+        env.writeCsv("needs.csv", "need_id,display_name,min_pop,cycle_minutes,tiers,unmet\n");
         env.loadBundledRegistries();
 
         List<String> w = ConfigValidator.validate().lines();

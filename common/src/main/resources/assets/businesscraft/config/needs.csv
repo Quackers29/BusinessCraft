@@ -1,0 +1,12 @@
+need_id,display_name,min_pop,cycle_minutes,tiers,unmet
+# What villagers use up. Each cycle a town pays every need whose min_pop it is above (blank min_pop uses
+# production.minPopForUpkeep), using the first tier in the list it holds enough of.
+#   tiers: resource:amount=happiness;... in order of preference, e.g. meals:1*pop=28;food:1*pop=10
+#          amounts take the productions.csv forms (pop = villagers). A tier's happiness is given in full
+#          while the town holds its buy target of that resource, less in proportion below it; a need gives
+#          the happiness of its best tier.
+#   unmet: starve = a cycle the town cannot pay costs villagers (production.starvationPopulationLoss),
+#          down to min_pop; blank = the cycle is only missed.
+# A need runs as an upkeep recipe named need_id (group upkeep), before every recipe of productions.csv, so
+# input:/speed: effects can target it, e.g. input:diet:food:1.5.
+diet,Food,,20,food:1*pop=50,starve

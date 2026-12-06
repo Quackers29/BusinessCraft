@@ -193,9 +193,6 @@
     # Ticks that count as one day. Sets how long the research AI waits for resources before
     # settling for a cheaper upgrade, and the per-hour rates shown in the Resources tab
     dailyTickInterval = 24000
-    # Happiness a town gets from food once its food reserve reaches the buy target
-    # (economy.reserveBuyHours); less food gives proportionally less
-    foodHappiness = 50.0
     # Recipes with max_batches above 1 share the town's work units: each step they are ranked
     # by value per work unit at the town's own prices and get batches in that order. A recipe
     # whose outputs are all above the sell target gets none unless the town is selling them.

@@ -67,7 +67,6 @@ class ExternalizedLimitsTest {
             new Limit("production.speedMultiplier", ProductionConfig::get, "speedMultiplier", 1.0, 0.25),
             new Limit("production.starvationPopulationLoss", ProductionConfig::get, "starvationPopulationLoss", 1, 3),
             new Limit("research.speedMultiplier", ResearchConfig::get, "speedMultiplier", 1.0, 4.0),
-            new Limit("production.foodHappiness", ProductionConfig::get, "foodHappiness", 50.0, 35.0),
             new Limit("economy.reserveBuyHours", EconomyConfig::get, "reserveBuyHours", 48.0, 24.0),
             new Limit("economy.reserveFloorLow", EconomyConfig::get, "reserveFloorLow", 100, 40),
             new Limit("contracts.relistMaxFailures", ContractConfig::get, "relistMaxFailures", 3, 5),

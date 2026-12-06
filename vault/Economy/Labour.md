@@ -14,7 +14,7 @@ tags:
 
 ## The allocator (each production step)
 1. Recipes outside the allocator run first, in file order: work units are made, taxes collected, food eaten.
-2. **Upkeep first** — a batchable recipe that makes an input of food upkeep (`population_maintenance`) while the town holds less of it than its buy target ([[Economy/Reserves|Reserves]]) gets labour before anything else, and may use every work unit.
+2. **Upkeep first** — a batchable recipe that makes something a need uses ([[Economy/Needs|Needs]], e.g. food for `diet`) while the town holds less of it than its buy target ([[Economy/Reserves|Reserves]]) gets labour before anything else, and may use every work unit.
 3. **Stocked** — a batchable recipe whose item outputs are all above the sell target, and not on sale (an open auction that is not paused), gets no labour. It waits with its progress. The production screen shows it as "Stocked".
 4. **Ranked** — the rest are ranked by value added per work unit at the town's own prices: `(price of one batch's outputs - price of its item inputs) / its work units`. A recipe that takes no work units ranks first. The ranking is worked out fresh every step.
 5. In that order each recipe completing a cycle runs as many batches as it can pay for, up to `max_batches`. The first batch may use any work unit; batches past the first leave `production.labourReservePercent` (25%) of the work unit cap unspent, for upkeep, taxes and research.
