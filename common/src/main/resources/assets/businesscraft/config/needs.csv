@@ -1,12 +1,15 @@
-need_id,display_name,min_pop,cycle_minutes,tiers,unmet
-# What villagers use up. Each cycle a town pays every need whose min_pop it is above (blank min_pop uses
-# production.minPopForUpkeep), using the first tier in the list it holds enough of.
-#   tiers: resource:amount=happiness;... in order of preference, e.g. meals:1*pop=28;food:1*pop=10
-#          amounts take the productions.csv forms (pop = villagers). A tier's happiness is given in full
-#          while the town holds its buy target of that resource, less in proportion below it; a need gives
-#          the happiness of its best tier.
-#   unmet: starve = a cycle the town cannot pay costs villagers (production.starvationPopulationLoss),
-#          down to min_pop; blank = the cycle is only missed.
+need_id,display_name,min_pop,cycle_minutes,tiers,unmet,unmet_happiness
+# What villagers use up. A need counts for happiness once population reaches min_pop and is paid every cycle
+# while population is above it (blank min_pop uses production.minPopForUpkeep). A cycle pays the first tier
+# in the list the town holds enough of.
+#   tiers: resource:amount=happiness;... best first. Amounts take the productions.csv forms (pop = villagers).
+#          A tier is worth unmet_happiness + (happiness - unmet_happiness) x (stock / buy target, at most 1);
+#          a need gives its best tier.
+#   unmet: starve = a cycle the town cannot pay costs villagers (production.starvationPopulationLoss), down
+#          to min_pop; blank = the cycle is only missed.
 # A need runs as an upkeep recipe named need_id (group upkeep), before every recipe of productions.csv, so
-# input:/speed: effects can target it, e.g. input:diet:food:1.5.
-diet,Food,,20,food:1*pop=50,starve
+# input:/speed: effects can target it, e.g. input:diet:*:1.25.
+diet,Food,,20,meals:1*pop=28;rations:1*pop=18;food:1*pop=10,starve,-40
+heating,Heating,10,20,coal:0.2*pop=7;wood:0.5*pop=3,,-12
+housing,Housing Upkeep,15,20,bricks:0.15*pop=7;planks:0.25*pop=4,,-12
+civic,Civic Upkeep,25,20,tools:0.05*pop=6;paper:0.1*pop=3,,-8

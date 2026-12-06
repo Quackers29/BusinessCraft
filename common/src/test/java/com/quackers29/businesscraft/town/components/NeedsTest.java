@@ -160,8 +160,8 @@ class NeedsTest {
         // Nothing is eaten (min_pop), so every buy target is the floor
         EconomyConfig.get().reserveFloorLow = 100;
         town.setPopulation(0);
-        env.writeNeeds("diet,Food,1000,20,planks:1*pop=30;food:1*pop=10,starve\n"
-                + "warmth,Warmth,1000,20,wood:1*pop=5,\n");
+        env.writeNeeds("diet,Food,,20,planks:1*pop=30;food:1*pop=10,starve\n"
+                + "warmth,Warmth,,20,wood:1*pop=5,\n");
         town.addResource("food", 100);
 
         tick(1);
@@ -189,5 +189,79 @@ class NeedsTest {
         assertEquals(10, town.getPopulation());
         assertEquals(100, town.getResourceCount("food"));
         assertEquals(42f, town.getHappiness(), 1e-3f);
+    }
+
+    @Test
+    void theTownPlansOnTheBestTierItCanMakeAndKeepsAFallbackBuffer() throws Exception {
+        env.writeCsv("productions.csv", HEADER + "bakery,Bakery,1,food:1,,rations:1,cooking,\n");
+        ProductionRegistry.load();
+        env.writeNeeds("diet,Food,,20,meals:1*pop=28;rations:1*pop=18;food:1*pop=10,starve,-40\n");
+        EconomyConfig.get().needFallbackShare = 0.5;
+        town.setPopulation(10);
+        TownProductionComponent production = town.getProduction();
+
+        assertEquals("food", production.plannedRecipe(ProductionRegistry.get("diet")).getInputs().get(0).resourceId,
+                "it can make nothing better");
+        assertEquals(0.5f, production.getConsumptionRate("food"), 1e-4f);
+        assertEquals(0f, production.getNeedFallbackRate("food"), 1e-4f, "the last tier has no fallback");
+
+        town.getUpgrades().addFlatModifier("bakery", 1f);
+        assertEquals("rations", production.plannedRecipe(ProductionRegistry.get("diet")).getInputs().get(0)
+                .resourceId, "meals it cannot get, rations it can make");
+        assertEquals(0.5f, production.getConsumptionRate("rations"), 1e-4f);
+        assertEquals(0.25f, production.getNeedFallbackRate("food"), 1e-4f, "half of eating raw food");
+
+        town.addResource("meals", 10);
+        assertEquals("meals", production.plannedRecipe(ProductionRegistry.get("diet")).getInputs().get(0).resourceId,
+                "a cycle of meals in stock");
+        assertEquals(0.25f, production.getNeedFallbackRate("rations"), 1e-4f, "the next tier it can get");
+        assertEquals(0f, production.getNeedFallbackRate("food"), 1e-4f);
+    }
+
+    @Test
+    void anUnmetNeedCostsHappinessAndCountsFromMinPop() throws Exception {
+        EconomyConfig.get().reserveFloorLow = 100;
+        env.writeNeeds("diet,Food,1000,20,food:1*pop=10,starve,-40\n"
+                + "warmth,Warmth,,20,wood:1*pop=5,,-12\n");
+        town.setPopulation(0);
+        town.setHappiness(0f);
+
+        tick(1);
+        assertEquals(0f, town.getHappiness(), 1e-3f, "-12 for no warmth, clamped at 0; diet not counted yet");
+
+        town.getUpgrades().addFlatModifier("happiness", 50f);
+        tick(1);
+        assertEquals(38f, town.getHappiness(), 1e-3f);
+
+        town.addResource("wood", 50);
+        tick(1);
+        assertEquals(46.5f, town.getHappiness(), 1e-3f, "-12 + 17 x half");
+    }
+
+    @Test
+    void validationWarnsOfUnstackableItemsAndKitsThatCannotGrow() throws Exception {
+        java.nio.file.Files.delete(env.businesscraftDir().resolve("productions.csv")); // the bundled one
+        env.loadBundledRegistries();
+        ValidationReport.reset();
+        List<String> bundled = com.quackers29.businesscraft.config.ConfigValidator.validate().lines();
+        assertTrue(bundled.isEmpty(), bundled.toString());
+
+        env.writeCsv("items.csv", "item_id,display_name,mc_item_id,equivalents,base_price\n"
+                + "food,Food,minecraft:apple,,0.2\ntools,Tools,minecraft:iron_pickaxe,,8\n");
+        env.writeCsv("productions.csv", HEADER + "grow,Grow,1,,happiness>60,pop:1,growth,\n");
+        env.writeCsv("upgrades.csv", "node_id,category,display_name,repeat,prereq_nodes,benefit_description,"
+                + "research_minutes,required_items,effects\nbase,housing,Base,,,d,0,,stat:happiness:45;unlock:grow\n");
+        env.writeCsv("kits.csv", "kit_id,kit_name,description,biome_ids,weight,starting_nodes,starting_values\n"
+                + "small,Small,d,*,10,base,pop:5\n");
+        env.writeCsv("biomes.csv", "biome_ids,display_name,effects\n*,Anywhere,\n");
+        env.writeCsv("needs.csv", "need_id,display_name,min_pop,cycle_minutes,tiers,unmet,unmet_happiness\n"
+                + "diet,Food,,20,food:1*pop=10,starve,-40\n");
+        env.loadBundledRegistries();
+        List<String> lines = com.quackers29.businesscraft.config.ConfigValidator.validate().lines();
+
+        assertTrue(lines.stream().anyMatch(l -> l.contains("[tools]") && l.contains("does not stack")),
+                lines.toString());
+        assertTrue(lines.stream().anyMatch(l -> l.contains("[small]") && l.contains("55 happiness")),
+                lines.toString());
     }
 }

@@ -52,6 +52,20 @@ class BundledConfigTest {
     }
 
     @Test
+    void aBiomeOnTwoRowsIsWarned() throws Exception {
+        env.loadBundledRegistries();
+        Files.writeString(env.businesscraftDir().resolve("biomes.csv"), "biome_ids,display_name,effects\n"
+                + "#minecraft:is_forest,Forest,input:farming:wu:1.25\n"
+                + "minecraft:plains,Plains,\n"
+                + "#minecraft:is_forest,Forest again,input:farming:wu:1.5\n");
+        ValidationReport.reset();
+        com.quackers29.businesscraft.world.BiomeEffects.load();
+
+        assertTrue(ValidationReport.current().lines().stream().anyMatch(l -> l.contains("is also on line 2")),
+                ValidationReport.current().lines().toString());
+    }
+
+    @Test
     void freshInstall_writesEveryCsvFromTheJar() {
         env.loadBundledRegistries();
 
@@ -65,8 +79,10 @@ class BundledConfigTest {
     void freshInstall_hasTheDesignedRecipesAndNodes() {
         env.loadBundledRegistries();
 
-        assertEquals(9, ProductionRegistry.getAll().size());
-        assertEquals(12, UpgradeRegistry.getAll().size());
+        assertEquals(17, ProductionRegistry.getFileRecipes().size());
+        assertEquals(4, com.quackers29.businesscraft.production.NeedsRegistry.getAll().size());
+        assertEquals(21, ProductionRegistry.getAll().size(), "needs run as recipes too");
+        assertEquals(23, UpgradeRegistry.getAll().size());
         // tourism generation depends on this recipe existing
         assertNotNull(ProductionRegistry.get("tourism"));
         assertNotNull(ProductionRegistry.get("taxes"));
@@ -90,8 +106,8 @@ class BundledConfigTest {
     void popCapUpgrade_needsNoTouristArrivals() {
         env.loadBundledRegistries();
 
-        assertEquals(java.util.List.of("wood"), UpgradeRegistry.get("pop_cap_upgrade").getCosts().stream()
-                .map(cost -> cost.resourceId).toList());
+        assertEquals(java.util.List.of("planks", "bricks", "money"), UpgradeRegistry.get("pop_cap_upgrade").getCosts()
+                .stream().map(cost -> cost.resourceId).toList());
     }
 
     @Test

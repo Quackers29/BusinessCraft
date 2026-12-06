@@ -76,12 +76,14 @@ public final class LimitCheck {
                     || !town.isRecipeRunning(recipe.getId())) {
                 continue;
             }
-            List<ResourceAmount> amounts = effect.getVerb() == Effect.Verb.INPUT ? recipe.getInputs()
-                    : recipe.getOutputs();
-            for (ResourceAmount amount : amounts) {
-                if (Effect.resourceMatches(effect.getResource(), amount.parsed.resourceId())
-                        && (effect.getVerb() == Effect.Verb.INPUT || outputsHaveRoom(town, recipe.getId()))) {
-                    return true;
+            for (ProductionRecipe variant : com.quackers29.businesscraft.production.NeedsRegistry.variants(recipe)) {
+                List<ResourceAmount> amounts = effect.getVerb() == Effect.Verb.INPUT ? variant.getInputs()
+                        : variant.getOutputs();
+                for (ResourceAmount amount : amounts) {
+                    if (Effect.resourceMatches(effect.getResource(), amount.parsed.resourceId())
+                            && (effect.getVerb() == Effect.Verb.INPUT || outputsHaveRoom(town, recipe.getId()))) {
+                        return true;
+                    }
                 }
             }
         }

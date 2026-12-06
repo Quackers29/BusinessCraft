@@ -1,13 +1,24 @@
 node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects
-basic_settlement,housing,Basic Settlement,,,Unlocks basic survival,0,,stat:pop_cap:100;stat:tourist_cap:5;stat:storage_cap_all:2000;stat:happiness:50;stat:wu_cap:200;unlock:work_unit_production;unlock:tourism;unlock:population_growth;unlock:taxes;grant:farming_basic
+basic_settlement,housing,Basic Settlement,,,Unlocks basic survival,0,,stat:pop_cap:100;stat:tourist_cap:5;stat:storage_cap_all:2000;stat:happiness:55;stat:wu_cap:200;unlock:work_unit_production;unlock:tourism;unlock:population_growth;unlock:taxes;grant:farming_basic
 farming_basic,farming,Farming,,basic_settlement,Starts food production,20,wu:50,unlock:farming
 woodcutting_basic,woodcutting,Woodcutting,,basic_settlement,Starts wood production,40,food:400,unlock:woodcutting
 sawmill_basic,woodcutting,Sawmill,,woodcutting_basic,Starts plank production,60,food:200;wood:100,unlock:sawmill
-cap_upgrade,general,Cap upgrade,max=5;cost=1.1;benefit=1.2,,,60,wood:300,stat:storage_cap_all:4000
-farming_advanced,farming,Farming Advanced,max=5;cost=1.2,farming_basic,Improved food production,60,planks:40,speed:farming:0.5
-pop_cap_upgrade,general,Pop Cap Upgrade,max=infinite;cost=1.2,basic_settlement,Improved Pop Cap,60,wood:200,stat:pop_cap:100
-tourism_basic,general,Tourism,,basic_settlement,Tourism,30,money:80,unlock:tourism
+quarrying_basic,mining,Quarry,,basic_settlement,Starts stone production,40,food:300;wood:100,unlock:quarrying
+charcoal_kiln_basic,woodcutting,Charcoal Kiln,,woodcutting_basic,Burns wood into coal,60,wood:200;money:50,unlock:charcoal_kiln
+coal_mining_basic,mining,Coal Mine,,quarrying_basic,Starts coal mining,60,planks:60;money:100,unlock:coal_mining
+iron_mining_basic,mining,Iron Mine,,coal_mining_basic,Starts iron mining,90,planks:100;coal:40;money:200,unlock:iron_mining
+bakery_basic,farming,Bakery,,farming_basic,Bakes rations from food,40,wood:150;money:50,unlock:bakery
+brickworks_basic,mining,Brickworks,,quarrying_basic,Fires bricks,60,stone:200;wood:100;money:100,unlock:brickworks
+paper_mill_basic,woodcutting,Paper Mill,,sawmill_basic,Makes paper,60,planks:60;money:100,unlock:paper_mill
+kitchen_basic,farming,Kitchen,,bakery_basic,Cooks meals,90,bricks:80;planks:40;money:200,unlock:kitchen
+toolsmith_basic,mining,Toolsmith,,iron_mining_basic,Forges tools,120,bricks:100;iron:40;money:300,unlock:toolsmith
+cap_upgrade,general,Cap upgrade,max=5;cost=1.1;benefit=1.2,,,60,wood:200;bricks:60;money:100,stat:storage_cap_all:4000
+farming_advanced,farming,Farming Advanced,max=5;cost=1.2,farming_basic,Improved food production,60,planks:40;money:50,speed:farming:0.5
+pop_cap_upgrade,general,Pop Cap Upgrade,max=infinite;cost=1.2,basic_settlement,Improved Pop Cap,60,planks:100;bricks:60;money:150,stat:pop_cap:100
+tourism_basic,general,Tourism,,basic_settlement,More and faster tourists,30,money:80,stat:tourist_cap:3;speed:tourism:1
 border_expansion,general,Border Expansion,max=5;cost=2;benefit=2,basic_settlement,Expand border,80,wood:40,stat:border:2;unlock:border_expansion_production
 research_basic,general,Research Basic,,basic_settlement,Research speed boost,40,wood:200,stat:research:0.25
+library,general,Library,max=3;cost=1.5,research_basic;paper_mill_basic,Faster research,60,paper:80;money:150,stat:research:0.2
 work_units,general,Organised Labour,,basic_settlement,Faster work units,40,wood:150,speed:work_unit_production:0.25;stat:wu_cap:300
-work_unit_upgrade,general,Work Unit Upgrade,max=5;cost=1.2;benefit=1.2,work_units,Work Unit Upgrade,60,wood:150,speed:work_unit_production:0.2;stat:wu_cap:300
+work_unit_upgrade,general,Work Unit Upgrade,max=5;cost=1.2;benefit=1.2,work_units,Work Unit Upgrade,60,wood:150;money:50,speed:work_unit_production:0.2;stat:wu_cap:300
+efficient_tools,general,Better Tools,max=3;cost=1.5,toolsmith_basic,Every recipe needs 10% less labour,90,tools:10;money:200,input:*:wu:0.9

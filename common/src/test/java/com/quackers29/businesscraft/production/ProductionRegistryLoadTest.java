@@ -51,11 +51,11 @@ class ProductionRegistryLoadTest {
     }
 
     @Test
-    void missingFile_installsBundledEightRecipes() {
+    void missingFile_installsBundledRecipes() {
         ProductionRegistry.load();
 
         assertTrue(Files.exists(env.businesscraftDir().resolve("productions.csv")));
-        assertEquals(8, ProductionRegistry.getAll().size(), "food upkeep moved to needs.csv");
+        assertEquals(17, ProductionRegistry.getAll().size(), "food upkeep moved to needs.csv");
         assertNotNull(ProductionRegistry.get("tourism"));
         assertNull(ProductionRegistry.get("basic_farming"));
 

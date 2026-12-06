@@ -222,7 +222,7 @@ class LabourAllocationTest {
     @Test
     void taxesCostHappinessWhileCollected() throws Exception {
         recipes("taxes,Taxes,20,,,money:1*pop,civic,\n");
-        env.writeNeeds("diet,Food,1000,20,food:1*pop=50,starve\n");
+        env.writeNeeds("diet,Food,,20,food:1*pop=50,starve\n");
         town.addResource("food", 1000);
         tick(1);
         float untaxed = town.getHappiness();

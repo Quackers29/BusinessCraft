@@ -103,6 +103,9 @@
     # Sell target (units) for a resource the town has no steady use for (at least
     # reserveFloorLow)
     reserveFloorHigh = 300
+    # Share (0 to 1) of a need's next fallback tier use a town keeps in reserve while it plans on
+    # a better tier (needs.csv), so a late shipment does not leave it with nothing
+    needFallbackShare = 0.5
     # Most of its storage cap (percent) a buy or sell target may reach, so a town with a small
     # store still trades
     reserveMaxCapPercent = 90

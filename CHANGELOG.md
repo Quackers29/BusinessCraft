@@ -34,6 +34,16 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### A three-tier economy with needs (economy step 5b)
+- **Eleven goods** in three tiers: raw food (now `minecraft:apple`), wood, stone, coal, iron; rations (`minecraft:bread`), planks, bricks (`minecraft:bricks`), paper; meals (`minecraft:cooked_beef`) and tools (`minecraft:grindstone`, a placeholder until BusinessCraft has its own item). Selling bread at a trade desk now credits Rations, not Food.
+- **New recipes:** quarrying, coal and iron mining, charcoal kiln, bakery, kitchen, paper mill, brickworks, toolsmith, each unlocked by research. Mid and late upgrades cost refined goods and emeralds (Pop Cap Upgrade: planks, bricks, emeralds). New upgrades: Library, Better Tools (every recipe needs 10% less labour).
+- **Four villager needs** in `needs.csv`: diet (meals, rations or raw food), heating (coal or wood, from 10 villagers), housing upkeep (bricks or planks, from 15) and civic upkeep (tools or paper, from 25). Each tier gives happiness; a missing need costs happiness (`unmet_happiness`, a new column). A town plans on the best tier it can make or holds, and keeps `economy.needFallbackShare` (0.5) of the next one in reserve.
+- **Happiness:** Basic Settlement gives 55; population grows above 60 and faster the happier the town (`pop:0.0004*happiness`). Growth no longer needs a food surplus. Tourism research adds tourist capacity and speed instead of unlocking tourism again.
+- **Land:** forests cut wood cheaply, mountains mine cheaply (new Mining Outpost kit), plains farm cheaply; desert villagers eat 1.25x.
+- **`/bc validate`** warns when an `items.csv` item does not stack, when a kit's town on its cheapest diet would not be happy enough to grow, and when a biome is on two `biomes.csv` rows (their factors multiply).
+- In the 300-hour production test: 533 auctions won (16 before), every good trades, work units sit at their cap 42% of the time (92% before), towns reach about 620 villagers.
+- Delete the old `items.csv`, `productions.csv`, `upgrades.csv`, `needs.csv`, `biomes.csv` and `kits.csv` to get the new defaults.
+
 ### Villager needs in needs.csv (economy step 5a)
 - New config file `needs.csv`: what villagers use up. Each need lists tiers best first (`resource:amount=happiness`); a cycle pays the first tier the town holds enough of, and a `starve` need costs villagers when it goes unpaid. Needs run before every recipe, need no research, and take `input:`/`speed:` effects by their id.
 - The bundled `diet` need (1 food per villager every 20 minutes, 50 happiness) replaces the `population_maintenance` recipe and the `production.foodHappiness` setting; food happiness now comes from the need's tier. Basic Settlement no longer unlocks food upkeep. Delete old `productions.csv` and `upgrades.csv` to get the new defaults.

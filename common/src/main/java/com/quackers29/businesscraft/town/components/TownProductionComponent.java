@@ -291,7 +291,7 @@ public class TownProductionComponent implements TownComponent {
             if (isUpkeepExempt(need.recipe())) {
                 continue;
             }
-            for (ResourceAmount input : need.recipe().getInputs()) {
+            for (ResourceAmount input : plannedTier(need).getInputs()) {
                 String id = input.parsed.resourceId();
                 if (makes(recipe, id) && town.getResourceCount(id) < town.getReserves().buyTarget(id)) {
                     return true;
@@ -432,10 +432,10 @@ public class TownProductionComponent implements TownComponent {
     }
 
     /**
-     * For a need, the recipe of its first tier the town holds enough of for a cycle (the first tier when it
+     * For a need, the recipe of its first tier the town holds enough of for a cycle (its planned tier when it
      * can pay none, so the cycle goes unmet on it); any other recipe as it is.
      */
-    private ProductionRecipe activeTier(ProductionRecipe recipe) {
+    public ProductionRecipe activeTier(ProductionRecipe recipe) {
         com.quackers29.businesscraft.production.NeedsRegistry.Need need =
                 com.quackers29.businesscraft.production.NeedsRegistry.get(recipe.getId());
         if (need == null || need.tierRecipes().size() == 1) {
@@ -446,7 +446,66 @@ public class TownProductionComponent implements TownComponent {
                 return tier;
             }
         }
-        return need.recipe();
+        return plannedTier(need);
+    }
+
+    /**
+     * For a need, the tier the town plans on (rates, reserves, wants): its first tier whose resource the town
+     * holds a cycle of or can make, else its last tier. Any other recipe as it is.
+     */
+    public ProductionRecipe plannedRecipe(ProductionRecipe recipe) {
+        com.quackers29.businesscraft.production.NeedsRegistry.Need need =
+                com.quackers29.businesscraft.production.NeedsRegistry.get(recipe.getId());
+        return need == null || need.tierRecipes().size() == 1 ? recipe : plannedTier(need);
+    }
+
+    private ProductionRecipe plannedTier(com.quackers29.businesscraft.production.NeedsRegistry.Need need) {
+        java.util.List<ProductionRecipe> tiers = need.tierRecipes();
+        for (int i = 0; i < tiers.size() - 1; i++) {
+            if (obtainable(tiers.get(i))) {
+                return tiers.get(i);
+            }
+        }
+        return tiers.get(tiers.size() - 1);
+    }
+
+    /** The town holds a cycle of the tier's resource, or has a recipe unlocked that makes it. */
+    private boolean obtainable(ProductionRecipe tier) {
+        ResolvedResource r = resolveInput(tier, tier.getInputs().get(0));
+        return town.getResourceCount(r.id()) >= Math.max(1f, r.amount()) || town.getCosts().canMake(r.id());
+    }
+
+    /**
+     * Use per minute the town keeps in reserve for needs' fallback tiers: for each need, the share
+     * {@code economy.needFallbackShare} of what the first obtainable tier below its planned one would use.
+     */
+    public float getNeedFallbackRate(String resourceId) {
+        float perMinute = 0f;
+        for (com.quackers29.businesscraft.production.NeedsRegistry.Need need
+                : com.quackers29.businesscraft.production.NeedsRegistry.getAll()) {
+            java.util.List<ProductionRecipe> tiers = need.tierRecipes();
+            if (tiers.size() < 2 || isUpkeepExempt(need.recipe())) {
+                continue;
+            }
+            int planned = tiers.indexOf(plannedTier(need));
+            ProductionRecipe fallback = null;
+            for (int i = planned + 1; i < tiers.size(); i++) {
+                if (i == tiers.size() - 1 || obtainable(tiers.get(i))) {
+                    fallback = tiers.get(i);
+                    break;
+                }
+            }
+            if (fallback == null) {
+                continue;
+            }
+            ResolvedResource r = resolveInput(fallback, fallback.getInputs().get(0));
+            float cycle = getEffectiveCycleTime(fallback);
+            if (r.id().equals(resourceId) && cycle > 0) {
+                perMinute += (float) (r.amount() / cycle
+                        * com.quackers29.businesscraft.config.EconomyConfig.get().needFallbackShare);
+            }
+        }
+        return perMinute;
     }
 
     /** A need's {@code min_pop}, or {@code production.minPopForUpkeep} when the CSV leaves it blank. */
@@ -568,6 +627,7 @@ public class TownProductionComponent implements TownComponent {
 
     /** Judges a recipe against the town as it is now, by the same checks a step makes. Changes nothing. */
     public RecipeStatus getRecipeStatus(ProductionRecipe recipe) {
+        recipe = activeTier(recipe);
         if (TOURISM_RECIPE_ID.equals(recipe.getId()) && !TouristConfig.get().enabled) {
             return RecipeStatus.of(RecipeState.SWITCHED_OFF);
         }
@@ -1114,10 +1174,11 @@ public class TownProductionComponent implements TownComponent {
     /** Units per minute the unlocked recipes would use if none of them stalled. */
     public float getConsumptionRate(String resourceId) {
         float perMinute = 0f;
-        for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
+        for (ProductionRecipe listed : ProductionRegistry.getAll()) {
             // Check if unlocked
-            if (town.getUpgrades().getModifier(recipe.getId()) <= 0 || isUpkeepExempt(recipe))
+            if (town.getUpgrades().getModifier(listed.getId()) <= 0 || isUpkeepExempt(listed))
                 continue;
+            ProductionRecipe recipe = plannedRecipe(listed);
 
             // Check inputs for resource
             for (ResourceAmount input : recipe.getInputs()) {
@@ -1158,8 +1219,9 @@ public class TownProductionComponent implements TownComponent {
     }
 
     /**
-     * Happiness from needs ({@code needs.csv}): each need gives its best tier's happiness, scaled by how much of
-     * that tier's resource the town holds against its buy target (full at the buy target). Taxes cost
+     * Happiness from needs ({@code needs.csv}). A need counts once population reaches its {@code min_pop}: each
+     * tier is worth {@code unmet + (happiness - unmet) x share}, where share is the town's stock of the tier's
+     * resource against its buy target (1 at or above it), and the need gives its best tier. Taxes cost
      * {@code production.taxHappinessPenalty}. Upgrades and visitors add on top ({@link Town#getHappiness}).
      */
     private void updateHappiness() {
@@ -1169,12 +1231,17 @@ public class TownProductionComponent implements TownComponent {
         float baseHappiness = 0f;
         for (com.quackers29.businesscraft.production.NeedsRegistry.Need need
                 : com.quackers29.businesscraft.production.NeedsRegistry.getAll()) {
-            float best = 0f;
+            if (town.getPopulation() < minPop(need)) {
+                continue;
+            }
+            float unmet = need.unmetHappiness();
+            float best = unmet;
             for (com.quackers29.businesscraft.production.NeedsRegistry.Tier tier : need.tiers()) {
                 String id = tier.resourceId();
                 float current = town.getResourceCount(id);
                 float target = (float) Math.max(1.0, town.getReserves().buyTarget(id));
-                best = Math.max(best, Math.min(tier.happiness(), current / target * tier.happiness()));
+                float share = Math.min(1f, current / target);
+                best = Math.max(best, unmet + (tier.happiness() - unmet) * share);
             }
             baseHappiness += best;
         }

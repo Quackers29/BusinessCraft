@@ -56,6 +56,12 @@ public final class McIds {
         return item != null && item != Items.AIR;
     }
 
+    /** How many of the item fit in one slot; 0 when the id is unknown. */
+    public static int maxStackSize(ResourceId id) {
+        Item item = item(id);
+        return item == null || item == Items.AIR ? 0 : item.getMaxStackSize();
+    }
+
     /** A stack of the item, or {@link ItemStack#EMPTY} when the id is unknown. */
     public static ItemStack stack(ResourceId id, int count) {
         Item item = item(id);

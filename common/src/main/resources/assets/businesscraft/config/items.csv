@@ -1,7 +1,13 @@
 item_id,display_name,mc_item_id,equivalents,base_price
+food,Raw Food,minecraft:apple,,0.2
+rations,Rations,minecraft:bread,,0.35
+meals,Meals,minecraft:cooked_beef,,1.2
 wood,Wood,minecraft:oak_log,#minecraft:logs,0.25
-iron,Iron Ingot,minecraft:iron_ingot,,2
-coal,Coal,minecraft:coal,,1
-food,Food,minecraft:bread,,0.2
-money,Emeralds,minecraft:emerald,,1
 planks,Planks,minecraft:oak_planks,#minecraft:planks,1
+stone,Stone,minecraft:cobblestone,,0.15
+coal,Coal,minecraft:coal,,1
+iron,Iron Ingot,minecraft:iron_ingot,,2
+bricks,Bricks,minecraft:bricks,,0.8
+paper,Paper,minecraft:paper,,0.5
+tools,Tools,minecraft:grindstone,,8
+money,Emeralds,minecraft:emerald,,1

@@ -14,5 +14,7 @@ mystic,Mystic Glade,"Beautiful tourist attraction",#minecraft:is_forest,25,basic
 oasis,Oasis Settlement,"Tourism in the desert",minecraft:desert,80,basic_settlement;tourism_basic,pop:5;food:500;wood:200;money:1000;happiness:60
 
 # === Global options - available in EVERY biome ===
+mining,Mining Outpost,"Stone and coal from the hills",#minecraft:is_mountain,60,basic_settlement;quarrying_basic,pop:6;food:900;wood:400;stone:300;money:600;happiness:65
+
 standard,Standard Settlement,"Safe, balanced start",*,30,basic_settlement,pop:5;food:1000;wood:600;money:600;happiness:70
 rare_exotic,Rare Exotic Haven,"Very rare lucky start",*,5,basic_settlement;tourism_basic,pop:5;food:1000;wood:800;money:1500;happiness:90;tourist_cap:5

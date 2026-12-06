@@ -61,6 +61,7 @@ public final class ConfigValidator {
         }
         for (BiomeRegistry.BiomeKit kit : BiomeRegistry.getAllKits()) {
             validateKit(report, kit);
+            checkStarterGrowth(report, kit);
         }
         for (com.quackers29.businesscraft.world.BiomeEffects.Row row
                 : com.quackers29.businesscraft.world.BiomeEffects.getAll()) {
@@ -77,6 +78,9 @@ public final class ConfigValidator {
     private static void validateResource(ValidationReport report, ResourceType type) {
         if (!McIds.exists(type.getCanonicalItemId())) {
             report.error(ITEMS, type.getId(), "mc_item_id '" + type.getCanonicalItemId() + "' is not an item");
+        } else if (McIds.maxStackSize(type.getCanonicalItemId()) == 1) {
+            report.warning(ITEMS, type.getId(), "mc_item_id '" + type.getCanonicalItemId()
+                    + "' does not stack, so trades, payouts and courier cargo carry one per slot; pick an item that stacks");
         }
         for (String entry : type.getListedEquivalents()) {
             if (!entry.startsWith("#") && !McIds.exists(ResourceId.parse(entry))) {
@@ -242,16 +246,18 @@ public final class ConfigValidator {
         String pattern = effect.getTarget();
         boolean anyRecipe = false;
         boolean resourceFound = false;
-        for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
-            if (!Effect.recipeMatches(pattern, recipe.getId(), recipe.getGroup())) {
+        for (ProductionRecipe listed : ProductionRegistry.getAll()) {
+            if (!Effect.recipeMatches(pattern, listed.getId(), listed.getGroup())) {
                 continue;
             }
             anyRecipe = true;
-            List<ResourceAmount> amounts = effect.getVerb() == Effect.Verb.INPUT ? recipe.getInputs()
-                    : recipe.getOutputs();
-            for (ResourceAmount amount : amounts) {
-                if (Effect.resourceMatches(effect.getResource(), amount.parsed.resourceId())) {
-                    resourceFound = true;
+            for (ProductionRecipe recipe : com.quackers29.businesscraft.production.NeedsRegistry.variants(listed)) {
+                List<ResourceAmount> amounts = effect.getVerb() == Effect.Verb.INPUT ? recipe.getInputs()
+                        : recipe.getOutputs();
+                for (ResourceAmount amount : amounts) {
+                    if (Effect.resourceMatches(effect.getResource(), amount.parsed.resourceId())) {
+                        resourceFound = true;
+                    }
                 }
             }
         }
@@ -295,6 +301,83 @@ public final class ConfigValidator {
     }
 
     // --- kits.csv ---
+
+    /**
+     * Warns when a kit's town, holding its cheapest diet in full, would not be happy enough to grow: its
+     * starting nodes' {@code stat:happiness}, plus every need of needs.csv it is big enough for at its last
+     * (cheapest) tier, minus the tax penalty when taxes start unlocked, against each population recipe's
+     * {@code happiness>} condition.
+     */
+    private static void checkStarterGrowth(ValidationReport report, BiomeRegistry.BiomeKit kit) {
+        if (com.quackers29.businesscraft.production.NeedsRegistry.getAll().isEmpty()) {
+            return;
+        }
+        float pop = kit.startingValues == null ? 0f : kit.startingValues.getOrDefault("pop", 0f);
+        float happiness = 0f;
+        boolean taxes = false;
+        if (kit.startingNodes != null) {
+            for (String entry : kit.startingNodes) {
+                String[] parts = entry.split(":");
+                UpgradeNode node = UpgradeRegistry.get(parts[0].trim());
+                if (node == null) {
+                    continue;
+                }
+                int level = 1;
+                if (parts.length > 1) {
+                    try {
+                        level = Integer.parseInt(parts[1].trim());
+                    } catch (NumberFormatException e) {
+                        continue;
+                    }
+                }
+                for (Effect effect : node.getEffects()) {
+                    if (effect.getVerb() == Effect.Verb.STAT && effect.getTarget().equals("happiness")) {
+                        happiness += node.calculateEffectValue(effect, level);
+                    }
+                    if (effect.isUnlock() && effect.getTarget().equals(
+                            com.quackers29.businesscraft.town.components.TownProductionComponent.TAX_RECIPE_ID)) {
+                        taxes = true;
+                    }
+                }
+            }
+        }
+        for (com.quackers29.businesscraft.production.NeedsRegistry.Need need
+                : com.quackers29.businesscraft.production.NeedsRegistry.getAll()) {
+            int minPop = need.minPop() != null ? need.minPop() : ProductionConfig.get().minPopForUpkeep;
+            if (pop >= minPop) {
+                happiness += need.tiers().get(need.tiers().size() - 1).happiness();
+            }
+        }
+        if (taxes) {
+            happiness -= (float) ProductionConfig.get().taxHappinessPenalty;
+        }
+        for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
+            boolean grows = recipe.getOutputs().stream().anyMatch(o -> o.parsed.resourceId().equals("pop"));
+            if (!grows) {
+                continue;
+            }
+            for (Condition cond : recipe.getConditions()) {
+                for (Condition way : cond.isAnyOf() ? cond.getAlternatives() : List.of(cond)) {
+                    if (!"happiness".equals(way.getTarget())) {
+                        continue;
+                    }
+                    float need;
+                    try {
+                        need = Float.parseFloat(way.getValue());
+                    } catch (NumberFormatException e) {
+                        continue;
+                    }
+                    boolean ok = ">".equals(way.getOperator()) ? happiness > need
+                            : ">=".equals(way.getOperator()) ? happiness >= need : true;
+                    if (!ok) {
+                        report.warning(KITS, kit.variantId, "a town of this kit on its cheapest diet has about "
+                                + Math.round(happiness) + " happiness, so '" + recipe.getId() + "' (happiness"
+                                + way.getOperator() + way.getValue() + ") never grows it");
+                    }
+                }
+            }
+        }
+    }
 
     private static void validateKit(ValidationReport report, BiomeRegistry.BiomeKit kit) {
         String id = kit.variantId;
