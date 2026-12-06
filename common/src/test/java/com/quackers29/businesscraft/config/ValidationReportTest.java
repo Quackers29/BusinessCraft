@@ -61,7 +61,7 @@ class ValidationReportTest {
                     "kit_id,kit_name,description,biome_ids,weight,starting_nodes,starting_values\n"
                             + "k,K,d,*,0,,\n");
             env.writeCsv("biomes.csv", "biome_ids,display_name,effects\n*,Anywhere,\n");
-            env.writeCsv("needs.csv", "need_id,display_name,min_pop,cycle_minutes,tiers,unmet\n");
+            env.writeCsv("needs.csv", "need_id,display_name,min_pop,cycle_minutes,tiers,unmet,unmet_happiness\n");
             env.loadBundledRegistries();
 
             List<String> lines = ConfigValidator.validate().lines();

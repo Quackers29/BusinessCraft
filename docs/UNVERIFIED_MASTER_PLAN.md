@@ -293,6 +293,7 @@ Gareth's earlier scope decisions (2 Dec 2026, t231u) still stand: Nether and End
 - **M7.15** Add a config option that allows full player-only control of towns, instead of autonomous towns by default. _(source: Gareth t226u, P7, P13)_
 - **M7.16** Support boats, planes and air balloons on automated routes as tourist and cargo transport, alongside rail and Create trains. Create-built boats, planes and air balloons are expected to work if Create trains work, because the tourist sits on a Create seat; this needs in-game verification. Which non-Create vehicle mod to support first stays undecided (Q13). _(source: Gareth t226u, t227u, P1, P14, P20; see MA.18)_ **[meaning changed — re-check]**
 - **M7.17** In-game, verify that tourists can board and ride Create-built boats, planes and air balloons on automated routes via Create seats, once Create train boarding works. _(source: Gareth t227u, M7.16, P18; see MA.18)_
+- **M7.18** Add BusinessCraft's own stackable economy items (tools, rations, meals) to replace the vanilla placeholders in the bundled `items.csv` (for example `minecraft:grindstone` for tools). _(source: economy plan #127 step 5b)_
 
 ### M8 - v3.0 Multi-Server Federation (MVP)
 

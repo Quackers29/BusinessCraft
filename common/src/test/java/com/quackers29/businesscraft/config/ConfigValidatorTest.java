@@ -46,6 +46,10 @@ class ConfigValidatorTest {
         env.writeCsv("productions.csv", PROD_HEADER + productions);
         env.writeCsv("upgrades.csv", UP_HEADER + upgrades);
         env.writeCsv("kits.csv", BIOME_HEADER + ProductionTestEnv.kitRows(biomes));
+        // No needs unless a test wrote its own: the bundled ones name the bundled goods
+        if (!java.nio.file.Files.exists(env.businesscraftDir().resolve("needs.csv"))) {
+            env.writeCsv("needs.csv", "need_id,display_name,min_pop,cycle_minutes,tiers,unmet,unmet_happiness\n");
+        }
         // No biome effects unless a test wrote its own: the bundled ones name the bundled recipe groups
         if (!java.nio.file.Files.exists(env.businesscraftDir().resolve("biomes.csv"))) {
             env.writeCsv("biomes.csv", "biome_ids,display_name,effects\n*,Anywhere,\n");
@@ -169,7 +173,7 @@ class ConfigValidatorTest {
         env.writeCsv("upgrades.csv", UP_HEADER);
         env.writeCsv("kits.csv", BIOME_HEADER);
         env.writeCsv("biomes.csv", "biome_ids,display_name,effects\n");
-        env.writeCsv("needs.csv", "need_id,display_name,min_pop,cycle_minutes,tiers,unmet\n");
+        env.writeCsv("needs.csv", "need_id,display_name,min_pop,cycle_minutes,tiers,unmet,unmet_happiness\n");
         env.loadBundledRegistries();
 
         List<String> w = ConfigValidator.validate().lines();

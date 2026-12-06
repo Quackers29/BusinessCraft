@@ -24,7 +24,7 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
         TownResourceViewModel vm = TownResourceViewModelBuilder.buildResourceViewModel(town);
         assertEquals("No Economy", vm.getOverallStatus());
         assertEquals("Unknown", vm.getEconomicTrend());
-        assertFalse(vm.hasResource(McIds.id(Items.BREAD)));
+        assertFalse(vm.hasResource(McIds.id(Items.APPLE)));
     }
 
     @Test
@@ -35,7 +35,7 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
 
         TownResourceViewModel vm = TownResourceViewModelBuilder.buildResourceViewModel(town);
 
-        TownResourceViewModel.ResourceDisplayInfo bread = vm.getResourceDisplay(McIds.id(Items.BREAD));
+        TownResourceViewModel.ResourceDisplayInfo bread = vm.getResourceDisplay(McIds.id(Items.APPLE));
         assertEquals("1.5K", bread.getCurrentAmount());
         assertEquals("No Production", bread.getProductionRate());
         assertEquals("-0.35/min", bread.getConsumptionRate(), "7 villagers eat 7 food every 20 minutes");
@@ -54,7 +54,7 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
         town.addResource("food", (long) cap);
 
         TownResourceViewModel.ResourceDisplayInfo bread =
-                TownResourceViewModelBuilder.buildResourceViewModel(town).getResourceDisplay(McIds.id(Items.BREAD));
+                TownResourceViewModelBuilder.buildResourceViewModel(town).getResourceDisplay(McIds.id(Items.APPLE));
 
         assertTrue(bread.isCapacityFull());
         assertEquals("Full", bread.getCapacityPercentage());
@@ -70,10 +70,10 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
         town.addResource("food", 10);
 
         assertEquals("+4/min", TownResourceViewModelBuilder.buildResourceViewModel(town)
-                .getResourceDisplay(McIds.id(Items.BREAD)).getProductionRate());
+                .getResourceDisplay(McIds.id(Items.APPLE)).getProductionRate());
 
         ProductionConfig.get().speedMultiplier = 0.5;
         assertEquals("+2/min", TownResourceViewModelBuilder.buildResourceViewModel(town)
-                .getResourceDisplay(McIds.id(Items.BREAD)).getProductionRate());
+                .getResourceDisplay(McIds.id(Items.APPLE)).getProductionRate());
     }
 }

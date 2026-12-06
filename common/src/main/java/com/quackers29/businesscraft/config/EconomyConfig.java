@@ -40,6 +40,11 @@ public final class EconomyConfig implements ConfigDomain {
     public int reserveFloorLow = 100;
     /** Sell target for a resource the town does not use. */
     public int reserveFloorHigh = 300;
+    /**
+     * Share of a need's next fallback tier use a town keeps in reserve while it plans on a better tier
+     * ({@code needs.csv}), so a late shipment does not leave it with nothing.
+     */
+    public double needFallbackShare = 0.5;
     /** Most of its storage cap a reserve target may reach, in percent. */
     public int reserveMaxCapPercent = 90;
     /** Emeralds a work unit is worth while the town's labour is idle: the shadow wage floor. */
@@ -77,6 +82,8 @@ public final class EconomyConfig implements ConfigDomain {
         reserveSellHours = Math.max(reserveBuyHours, in.positiveDecimal("economy.reserveSellHours", reserveSellHours));
         reserveFloorLow = in.nonNegativeInt("economy.reserveFloorLow", reserveFloorLow);
         reserveFloorHigh = Math.max(reserveFloorLow, in.nonNegativeInt("economy.reserveFloorHigh", reserveFloorHigh));
+        needFallbackShare = Math.max(0, Math.min(1, in.nonNegativeDecimal("economy.needFallbackShare",
+                needFallbackShare)));
         reserveMaxCapPercent = Math.max(1, Math.min(100,
                 in.positiveInt("economy.reserveMaxCapPercent", reserveMaxCapPercent)));
         wage = in.nonNegativeDecimal("economy.wage", wage);
@@ -120,6 +127,8 @@ public final class EconomyConfig implements ConfigDomain {
                 " Buy target (units) for a resource the town has no steady use for");
         out.set("economy.reserveFloorHigh", reserveFloorHigh,
                 " Sell target (units) for a resource the town has no steady use for (at least reserveFloorLow)");
+        out.set("economy.needFallbackShare", needFallbackShare,
+                " Share (0 to 1) of a need's next fallback tier use a town keeps in reserve while it plans on a better tier (needs.csv)");
         out.set("economy.reserveMaxCapPercent", reserveMaxCapPercent,
                 " Most of its storage cap (percent) a buy or sell target may reach, so a town with a small store still trades");
         out.set("economy.wage", wage,

@@ -105,7 +105,7 @@ class UpgradeStatusViewModelBuilderTest extends ViewModelBuilderFixture {
         assertTrue(settlement.contains("Unlocks Work Units"), settlement);
         assertTrue(settlement.contains("Grants Farming"), settlement);
         assertTrue(settlement.contains("Population Cap: +100"), settlement);
-        assertEquals("Basic Wheat Farming speed: +50%", build().getUpgradeInfo("farming_advanced").getEffectsText());
+        assertEquals("Farming speed: +50%", build().getUpgradeInfo("farming_advanced").getEffectsText());
         assertEquals("Research speed: +25%", build().getUpgradeInfo("research_basic").getEffectsText());
     }
 

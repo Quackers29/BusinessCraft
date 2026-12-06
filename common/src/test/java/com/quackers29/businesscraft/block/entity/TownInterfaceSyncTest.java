@@ -173,7 +173,7 @@ class TownInterfaceSyncTest {
     @Test
     void drainingTheInputSlotMarksTheSaveButLeavesTheClientSyncToTheCoalescer() {
         long before = town.getResourceCount("food");
-        entity.setItem(0, new ItemStack(Items.BREAD, 5));
+        entity.setItem(0, new ItemStack(Items.APPLE, 5));
         entity.fullSyncs = 0;
         level.savedMarks.clear();
 
@@ -206,11 +206,11 @@ class TownInterfaceSyncTest {
         GlobalMarket.get().setPrice("food", 1f);
         BareWorld.BarePlayer player = player();
         TradeMenu menu = new TradeMenu(1, player.getInventory(), POS);
-        menu.getInputSlot().set(new ItemStack(Items.BREAD, 3));
+        menu.getInputSlot().set(new ItemStack(Items.APPLE, 3));
         BareWorld.setField(Player.class, player, "containerMenu", menu);
         long before = town.getResourceCount("food");
 
-        run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 3), TradeMenu.SLOT_INPUT), player);
+        run(new TradeResourcePacket(POS, new ItemStack(Items.APPLE, 3), TradeMenu.SLOT_INPUT), player);
 
         assertEquals(before + 3, town.getResourceCount("food"));
         assertEquals(1, entity.fullSyncs);
@@ -303,13 +303,13 @@ class TownInterfaceSyncTest {
         GlobalMarket.get().setPrice("food", 0.5f);
         BareWorld.BarePlayer player = trader(64);
 
-        run(new BuyResourcePacket(POS, "minecraft:bread", 15), player);
+        run(new BuyResourcePacket(POS, "minecraft:apple", 15), player);
 
         assertEquals(stock - 15, town.getResourceCount("food"));
         assertEquals(2010, town.getResourceCount("money"), "7.5 at 1.25 of the price rounds up");
         assertEquals(54, player.getInventory().countItem(Items.EMERALD));
         assertTrue(GlobalMarket.get().getPrice("food") > 0.5f, "the purchase raises the global price");
-        assertEquals(15, player.getInventory().countItem(Items.BREAD));
+        assertEquals(15, player.getInventory().countItem(Items.APPLE));
         assertEquals(10, spent(player), "the purchase counts its emeralds");
     }
 
@@ -320,16 +320,16 @@ class TownInterfaceSyncTest {
         GlobalMarket.get().setPrice("food", 1f);
         BareWorld.BarePlayer player = trader(3);
 
-        run(new BuyResourcePacket(POS, "minecraft:bread", 5), player); // too dear
-        run(new BuyResourcePacket(POS, "minecraft:bread", 11), player); // more than stocked
+        run(new BuyResourcePacket(POS, "minecraft:apple", 5), player); // too dear
+        run(new BuyResourcePacket(POS, "minecraft:apple", 11), player); // more than stocked
         run(new BuyResourcePacket(POS, "minecraft:emerald", 1), player); // the currency
-        run(new BuyResourcePacket(POS, "minecraft:bread", 0), player);
-        run(new BuyResourcePacket(POS, "minecraft:bread", BuyResourcePacket.MAX_COUNT + 1), player);
+        run(new BuyResourcePacket(POS, "minecraft:apple", 0), player);
+        run(new BuyResourcePacket(POS, "minecraft:apple", BuyResourcePacket.MAX_COUNT + 1), player);
 
         assertEquals(10, town.getResourceCount("food"));
         assertEquals(2000, town.getResourceCount("money"));
         assertEquals(3, player.getInventory().countItem(Items.EMERALD));
-        assertEquals(0, player.getInventory().countItem(Items.BREAD));
+        assertEquals(0, player.getInventory().countItem(Items.APPLE));
         assertEquals(0, spent(player));
     }
 
@@ -339,7 +339,7 @@ class TownInterfaceSyncTest {
         BareWorld.BarePlayer player = trader(10);
         BareWorld.setField(Player.class, player, "containerMenu", new TownInterfaceMenu(1, player.getInventory(), POS));
 
-        run(new BuyResourcePacket(POS, "minecraft:bread", 1), player);
+        run(new BuyResourcePacket(POS, "minecraft:apple", 1), player);
 
         assertEquals(10, town.getResourceCount("food"));
         assertEquals(10, player.getInventory().countItem(Items.EMERALD));
@@ -365,17 +365,17 @@ class TownInterfaceSyncTest {
         BareWorld.BarePlayer player = trader(64);
         TradeMenu menu = (TradeMenu) player.containerMenu;
 
-        run(new BuyResourcePacket(POS, "minecraft:bread", 1), player); // 4 x ~0.6 x 1.25: 4
+        run(new BuyResourcePacket(POS, "minecraft:apple", 1), player); // 4 x ~0.6 x 1.25: 4
         int bought = spent(player);
         assertTrue(bought > 0 && bought < 8);
-        menu.getInputSlot().set(new ItemStack(Items.BREAD, 64));
-        run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 2), TradeMenu.SLOT_INPUT), player);
+        menu.getInputSlot().set(new ItemStack(Items.APPLE, 64));
+        run(new TradeResourcePacket(POS, new ItemStack(Items.APPLE, 2), TradeMenu.SLOT_INPUT), player);
         int both = spent(player);
         assertTrue(both > bought, "the sale counts too");
 
         long food = town.getResourceCount("food");
-        run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 20), TradeMenu.SLOT_INPUT), player);
-        run(new BuyResourcePacket(POS, "minecraft:bread", 16), player);
+        run(new TradeResourcePacket(POS, new ItemStack(Items.APPLE, 20), TradeMenu.SLOT_INPUT), player);
+        run(new BuyResourcePacket(POS, "minecraft:apple", 16), player);
 
         assertEquals(food, town.getResourceCount("food"), "trades over the budget change nothing");
         assertEquals(62, menu.getInputSlot().getItem().getCount());
@@ -391,7 +391,7 @@ class TownInterfaceSyncTest {
         town.addResource("food", 10);
         BareWorld.BarePlayer player = trader(64);
 
-        run(new BuyResourcePacket(POS, "minecraft:bread", 1), player);
+        run(new BuyResourcePacket(POS, "minecraft:apple", 1), player);
 
         assertEquals(10, town.getResourceCount("food"));
         assertEquals(64, player.getInventory().countItem(Items.EMERALD));
@@ -401,9 +401,9 @@ class TownInterfaceSyncTest {
     void aSaleThatWouldPayNothingTakesNothing() {
         BareWorld.BarePlayer player = trader(0); // the town has no money
         TradeMenu menu = (TradeMenu) player.containerMenu;
-        menu.getInputSlot().set(new ItemStack(Items.BREAD, 5));
+        menu.getInputSlot().set(new ItemStack(Items.APPLE, 5));
 
-        run(new TradeResourcePacket(POS, new ItemStack(Items.BREAD, 5), TradeMenu.SLOT_INPUT), player);
+        run(new TradeResourcePacket(POS, new ItemStack(Items.APPLE, 5), TradeMenu.SLOT_INPUT), player);
 
         assertEquals(5, menu.getInputSlot().getItem().getCount());
         assertEquals(0, town.getResourceCount("food"));
@@ -450,7 +450,7 @@ class TownInterfaceSyncTest {
 
         assertEquals(Set.of("TownId", "name", "clientResources", "clientWantedResources",
                 "clientEscrowedResources", "platforms"), tag.getAllKeys(), "no visit history or storage copies");
-        assertTrue(tag.getCompound("clientResources").getLong("minecraft:bread") >= 7);
+        assertTrue(tag.getCompound("clientResources").getLong("minecraft:apple") >= 7);
     }
 
     @Test
