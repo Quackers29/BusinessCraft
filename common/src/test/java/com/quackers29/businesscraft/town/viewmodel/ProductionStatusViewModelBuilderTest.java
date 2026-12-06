@@ -118,7 +118,7 @@ class ProductionStatusViewModelBuilderTest extends ViewModelBuilderFixture {
 
         assertEquals("Food: 10", recipe("diet").getInputsText());
         assertEquals("-0.5 Food/min", recipe("diet").getProductionRateText(), "a need runs without research");
-        assertEquals("Work Units: 4", recipe("work_unit_production").getOutputsText());
+        assertEquals("Work Units: 2", recipe("work_unit_production").getOutputsText());
         town.setHappiness(62.5f);
         assertEquals("Population: 0.025", recipe("population_growth").getOutputsText(), "0.0004 x happiness");
     }

@@ -39,6 +39,16 @@ public class TownContractComponent implements TownComponent {
         return board != null && isSellingResource(resourceId, board);
     }
 
+    /** Whether another town has an open auction for this resource: the town could buy it now. */
+    public boolean isOnSaleElsewhere(String resourceId) {
+        ContractBoard board = board();
+        return board != null && board.getContracts().stream()
+                .anyMatch(c -> c instanceof SellContract sc &&
+                        !sc.getIssuerTownId().equals(town.getId()) &&
+                        resourceId.equals(sc.getResourceId()) &&
+                        !sc.isExpired() && !sc.isCompleted());
+    }
+
     private boolean isSellingResource(String resourceId, ContractBoard board) {
         return board.getContracts().stream()
                 .anyMatch(c -> c instanceof SellContract sc &&

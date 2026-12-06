@@ -97,6 +97,7 @@ public class ProductionStatusViewModelBuilder {
             case MISSING_INPUT -> "Missing " + ViewModelText.name(status.detail());
             case OUTPUT_BLOCKED -> formatBlockReason(status.detail());
             case STOCKED -> "Stocked - above its sell target, labour goes elsewhere";
+            case CHEAPER_TO_BUY -> "Buying - it costs more to make here than to buy";
         };
     }
 
@@ -112,6 +113,7 @@ public class ProductionStatusViewModelBuilder {
             case MISSING_INPUT -> "No input";
             case OUTPUT_BLOCKED -> "Blocked";
             case STOCKED -> "Stocked";
+            case CHEAPER_TO_BUY -> "Buying";
         };
     }
 

@@ -20,7 +20,7 @@ tags:
 | Farming | 2 | 1 work unit into 8 food per batch, up to 40 batches ([[Economy/Labour|Labour]]) |
 | Woodcutting | 4 | 1 work unit into 8 wood per batch, up to 40 batches |
 | Sawmill | 10 | 4 work units, 8 wood, 1 emerald into 8 planks per batch, up to 20 batches, while the town holds more than 24 hours of wood |
-| Taxes | 20 | 0.05 work units into 1 emerald per villager; costs 3 happiness while collected |
+| Taxes | 20 | 0.05 work units into 0.5 emerald per villager, only while money is under 75% of its cap; costs 3 happiness while collected |
 | Expand border | 60 | +1, only while crowded |
 
 - **No Deadlocks** — `basic_settlement` makes work units as well as granting farming, so a town with empty stores and no trade can always farm again. Population growth uses a one-minute cycle with a fractional output so that a nearly full food store only slows it. Every upgrade cost fits in the base storage of 2000 (the first ten levels of the endless pop cap upgrade included).

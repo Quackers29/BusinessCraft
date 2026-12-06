@@ -347,7 +347,7 @@ public final class ProductionReport {
                     if (!"inf".equals(limitText)) {
                         double limit = parseDouble(limitText);
                         // An ask is a float, a bid a whole number of emeralds: allow their rounding
-                        boolean broken = ask ? price < limit * (1 - 1e-5) - 1e-6 : price > limit + 1e-6;
+                        boolean broken = ask ? price < limit * (1 - 1e-5) - 1e-6 : price > limit + 1e-3; // ContractPricing rounds a bid with a 0.001 tolerance
                         if (broken) {
                             priceLimitBreaks.add(town.name + " " + details.get("kind") + " " + subject + " "
                                     + Detail.number(price) + (ask ? " below its floor " : " above its limit ")

@@ -73,6 +73,9 @@ class MakeOrBuyTest {
         EconomyConfig.get().wage = 0.1;
         EconomyConfig.get().maxWage = 10.0;
         EconomyConfig.get().wageSmoothing = 1.0;
+        // Step 3's limits; idle labour at a share of the best recipe and make-or-buy in production are step 6b
+        EconomyConfig.get().idleWageShare = 0.0;
+        EconomyConfig.get().buyWhenCheaper = false;
         ContractConfig.get().relistPriceDrop = 0.1;
         ContractConfig.get().distressStoragePercent = 80;
         EconomyConfig.get().refillHours = 6.0;
@@ -229,8 +232,10 @@ class MakeOrBuyTest {
         unlock(town, "a", "b");
 
         double planks = town.getCosts().unitCost("planks");
-        assertEquals(0.1 + (0.1 + TownCostService.marketPrice("planks")), planks, 1e-6,
-                "planks <- wood <- planks: the inner planks is priced at the market");
+        double wood = Math.min(0.1 + TownCostService.marketPrice("planks"), TownCostService.marketPrice("wood"));
+        assertEquals(0.1 + wood, planks, 1e-6,
+                "planks <- wood <- planks: the inner planks is priced at the market, and wood at its own cost or "
+                        + "the market, whichever is lower");
     }
 
     // --- asking price ---

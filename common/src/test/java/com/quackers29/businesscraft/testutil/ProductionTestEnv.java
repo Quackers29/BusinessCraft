@@ -74,7 +74,8 @@ public final class ProductionTestEnv implements AutoCloseable {
                 eco.reserveFloorHigh, eco.reserveMaxCapPercent, eco.wage, eco.maxWage, eco.wageSmoothing,
                 com.quackers29.businesscraft.config.ContractConfig.get().relistPriceDrop, eco.refillHours,
                 eco.urgencyBuying ? 1 : 0, eco.distressSelling ? 1 : 0,
-                com.quackers29.businesscraft.config.ContractConfig.get().distressStoragePercent};
+                com.quackers29.businesscraft.config.ContractConfig.get().distressStoragePercent,
+                eco.idleWageShare, eco.upkeepEmergencyHours, eco.buyWhenCheaper ? 1 : 0, eco.makeOrBuyMargin};
         this.savedRelistFailures = com.quackers29.businesscraft.config.ContractConfig.get().relistMaxFailures;
         this.savedRelistPause = com.quackers29.businesscraft.config.ContractConfig.get().relistPauseMinutes;
         this.savedDaily = ProductionConfig.get().dailyTickInterval;
@@ -219,6 +220,10 @@ public final class ProductionTestEnv implements AutoCloseable {
         eco.urgencyBuying = savedReserve[10] != 0;
         eco.distressSelling = savedReserve[11] != 0;
         com.quackers29.businesscraft.config.ContractConfig.get().distressStoragePercent = (int) savedReserve[12];
+        eco.idleWageShare = savedReserve[13];
+        eco.upkeepEmergencyHours = savedReserve[14];
+        eco.buyWhenCheaper = savedReserve[15] != 0;
+        eco.makeOrBuyMargin = savedReserve[16];
         com.quackers29.businesscraft.config.ContractConfig.get().relistMaxFailures = savedRelistFailures;
         com.quackers29.businesscraft.config.ContractConfig.get().relistPauseMinutes = savedRelistPause;
         ProductionConfig.get().dailyTickInterval = savedDaily;

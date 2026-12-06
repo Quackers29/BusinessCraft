@@ -34,6 +34,15 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Towns make what their land is good at and buy the rest (economy step 6b)
+- **Idle labour has a value.** A town whose work units sit at their cap values its labour at `economy.idleWageShare` (0.5) of what its best recipe earns per work unit, instead of almost nothing. Goods its land makes badly now cost more than buying them.
+- **Buying instead of making.** A recipe whose batch costs more than `economy.makeOrBuyMargin` (1.1) times its goods' local price gets no labour while the town holds its buy target, or while another town has the goods on auction; the town bids for them instead. The production screen shows it as "Buying". Turn off with `economy.buyWhenCheaper = false`.
+- **Upkeep first only in an emergency.** A need's input is made ahead of everything else only under `economy.upkeepEmergencyHours` (12) of reserve, not under the whole buy target.
+- **Wider land differences:** plains farm at x0.4 (wood x2.5, mining x3), forests cut wood at x0.4 (farming and mining x2.5), mountains mine at x0.4 (farming x3), and dry lands now craft at x0.5 (farming and wood x3).
+- **Less labour, gentler taxes:** work units are `wu:0.2*pop` (was 0.4); taxes are `money:0.5*pop` (was 1) and only collected while money is under 75% of its cap.
+- In the 300-hour production test: 1,469 auctions won (694 before), 10 of 12 towns make more of their land's cheapest recipe than the others, desert and mountain towns buy 14-21% of what they use, work units sit at their cap 23% of the time (42%) and money 7% (59%).
+- Delete the old `productions.csv` and `biomes.csv` to get the new defaults.
+
 ### Production test: twelve towns over four lands (economy step 6)
 - The headless production test and the live production world now place twelve towns on plains, forest, mountains and desert, using every starting kit, so land labour costs show up in the runs.
 - The production report gains **Land and trade** (each town's cheapest recipe against the others and whether it makes more of it, trade between lands, goods made, bought and sold by town, price spread per good) and **Needs by tier**. The economy plan's targets (5 goods sold, over 35% of auctions sold, money at its cap under 20% of the run, wasted research under 15%) are now report warnings.

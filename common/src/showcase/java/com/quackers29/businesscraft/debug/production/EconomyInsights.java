@@ -195,6 +195,26 @@ final class EconomyInsights {
         if (counted > 0) {
             out.put("trade.bought_share_mean", round(boughtShareSum / counted));
         }
+        double moneyShare = 0;
+        int moneyTowns = 0;
+        for (ProductionReport.TownData town : m.towns.values()) {
+            double sum = 0;
+            int n = 0;
+            for (ProductionReport.Snap s : town.snaps) {
+                double cap = s.caps().getOrDefault(CURRENCY, 0.0);
+                if (cap > 0) {
+                    sum += s.stock().getOrDefault(CURRENCY, 0.0) / cap;
+                    n++;
+                }
+            }
+            if (n > 0) {
+                moneyShare += sum / n;
+                moneyTowns++;
+            }
+        }
+        if (moneyTowns > 0) {
+            out.put("money.share_of_cap_mean", round(moneyShare / moneyTowns));
+        }
         needTiers(m).forEach((need, tiers) -> {
             long all = tiers.values().stream().mapToLong(Long::longValue).sum();
             tiers.forEach((resource, n) -> out.put("needs." + need + "." + resource + "_share",
