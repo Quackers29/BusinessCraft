@@ -59,6 +59,17 @@ public final class EconomyConfig implements ConfigDomain {
     public boolean urgencyBuying = true;
     /** Whether a full store or a lack of money lets a town sell below its own cost. */
     public boolean distressSelling = true;
+    /**
+     * Share (0 to 1) of the value added per work unit of the town's best unlocked recipe that idle labour is
+     * worth: what the town gives up by not putting it to its best use. 0 drops idle labour to {@link #wage}.
+     */
+    public double idleWageShare = 0.5;
+    /** Hours of reserve below which a need's input is made before anything else, whatever it costs. */
+    public double upkeepEmergencyHours = 12.0;
+    /** Whether a town stops making a good its own cost puts above its local price times {@link #makeOrBuyMargin}. */
+    public boolean buyWhenCheaper = true;
+    /** How much dearer than its local price a good may cost to make before the town buys it instead. */
+    public double makeOrBuyMargin = 1.1;
     public boolean milestonesEnabled = true;
     public boolean tradingEnabled = true;
     public int tradingMaxPaymentPerTrade = 2304;
@@ -92,6 +103,10 @@ public final class EconomyConfig implements ConfigDomain {
         refillHours = in.positiveDecimal("economy.refillHours", refillHours);
         urgencyBuying = in.bool("economy.urgencyBuying", urgencyBuying);
         distressSelling = in.bool("economy.distressSelling", distressSelling);
+        idleWageShare = in.share("economy.idleWageShare", idleWageShare);
+        upkeepEmergencyHours = in.nonNegativeDecimal("economy.upkeepEmergencyHours", upkeepEmergencyHours);
+        buyWhenCheaper = in.bool("economy.buyWhenCheaper", buyWhenCheaper);
+        makeOrBuyMargin = in.positiveDecimal("economy.makeOrBuyMargin", makeOrBuyMargin);
         milestonesEnabled = in.bool("milestones.enabled", milestonesEnabled);
         tradingEnabled = in.bool("trading.enabled", tradingEnabled);
         tradingMaxPaymentPerTrade = in.positiveInt("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade);
@@ -143,6 +158,14 @@ public final class EconomyConfig implements ConfigDomain {
                 " A town short of a good it cannot make fast enough bids above its own cost of making it. false keeps own cost as a hard limit");
         out.set("economy.distressSelling", distressSelling,
                 " A town with a nearly full store or short of money sells below its own cost. false keeps own cost as a hard floor");
+        out.set("economy.idleWageShare", idleWageShare,
+                " Share (0 to 1) of the value added per work unit of a town's best recipe that its idle labour is worth: what it gives up by not putting the labour to its best use. 0 drops idle labour to wage");
+        out.set("economy.upkeepEmergencyHours", upkeepEmergencyHours,
+                " Hours of reserve below which a town makes what its villagers need before anything else, whatever it costs");
+        out.set("economy.buyWhenCheaper", buyWhenCheaper,
+                " A town stops making a good that costs it more than its local price times makeOrBuyMargin, and buys it instead");
+        out.set("economy.makeOrBuyMargin", makeOrBuyMargin,
+                " How much dearer than its local price a good may cost a town to make before it buys the good instead (1 = as soon as making it costs more)");
         out.set("milestones.enabled", milestonesEnabled,
                 " Enable distance milestone rewards");
         out.set("trading.enabled", tradingEnabled,

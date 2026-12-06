@@ -54,6 +54,9 @@ class LabourAllocationTest {
         ProductionConfig.get().taxHappinessPenalty = 3.0;
         EconomyConfig.get().reserveFloorLow = 100;
         EconomyConfig.get().reserveFloorHigh = 300;
+        // The allocator's mechanics; make-or-buy in production has its own test (ProductionMakeOrBuyTest)
+        EconomyConfig.get().buyWhenCheaper = false;
+        EconomyConfig.get().idleWageShare = 0.0;
         town = new Town(UUID.fromString("66666666-6666-6666-6666-666666666666"), new BlockPos(0, 64, 0), "Labour");
         comp = town.getProduction();
         town.getUpgrades().addFlatModifier("storage_cap_all", 5000f);

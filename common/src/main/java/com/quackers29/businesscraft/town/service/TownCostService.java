@@ -36,6 +36,16 @@ public final class TownCostService {
         return false;
     }
 
+    /** Emeralds one batch of the recipe costs this town: every input at {@link #inputPrice}. */
+    public double batchCost(ProductionRecipe recipe) {
+        TownProductionComponent production = town.getProduction();
+        double batch = 0;
+        for (ResourceAmount input : recipe.getInputs()) {
+            batch += production.resolveInputAmount(recipe, input) * inputPrice(input.parsed.resourceId(), new HashSet<>());
+        }
+        return batch;
+    }
+
     /** Emeralds per unit to make the resource here; NaN when no unlocked recipe makes it. */
     public double unitCost(String resourceId) {
         return cost(resourceId, new HashSet<>());
@@ -73,7 +83,7 @@ public final class TownCostService {
         return cheapest;
     }
 
-    /** Labour at the shadow wage, money at 1, an item at the town's own cost or else the market. */
+    /** Labour at the shadow wage, money at 1, an item at the town's own cost or the market, whichever is lower. */
     private double inputPrice(String resourceId, Set<String> visiting) {
         if (resourceId.equals("wu")) {
             return town.getProduction().getShadowWage();
@@ -85,7 +95,8 @@ public final class TownCostService {
             return 0.0; // population and other town stats are not bought
         }
         double own = cost(resourceId, visiting);
-        return Double.isNaN(own) ? marketPrice(resourceId) : own;
+        double market = marketPrice(resourceId);
+        return Double.isNaN(own) ? market : Math.min(own, market);
     }
 
     /** The global market price, or the reference price before the market lists the resource. */

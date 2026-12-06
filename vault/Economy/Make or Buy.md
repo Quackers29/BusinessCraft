@@ -9,12 +9,24 @@ tags:
 
 ## Shadow wage
 A work unit is worth what the town's last funded recipe adds per work unit: each production step the [[Economy/Labour|labour allocator]] gives labour to recipes in order of value per work unit, and the value of the last one that ran a batch is the **margin**. The shadow wage moves `economy.wageSmoothing` (10%) of the way towards the margin each step, within `economy.wage` (0.1) and `economy.maxWage` (10) emeralds per work unit.
-- Work units sitting at their cap mean labour is idle: the wage moves towards the `economy.wage` floor.
+- Work units sitting at their cap mean labour is idle: the wage moves towards `economy.idleWageShare` (0.5) of the value per work unit of the town's best unlocked recipe, what the idle labour could earn, never below the `economy.wage` floor.
 - A step where nothing finished a cycle and labour is not idle leaves the wage where it is.
 - The wage is saved with the town.
 
 ## Own cost
-`own cost of one unit = (work units x shadow wage + money used + each material x its price) / units made`, for the cheapest unlocked recipe that makes it. Biome and research `input:`/`output:` factors are included ([[Economy/Biomes and Kits|Biomes and Kits]]). A material the town can make is priced at its own cost of making it, worked out through the recipe chain; one it cannot make, or a recipe loop, at the global market price. A town with no unlocked recipe for a good has no own cost for it.
+`own cost of one unit = (work units x shadow wage + money used + each material x its price) / units made`, for the cheapest unlocked recipe that makes it. Biome and research `input:`/`output:` factors are included ([[Economy/Biomes and Kits|Biomes and Kits]]). A material the town can make is priced at its own cost of making it or the global market price, whichever is lower, worked out through the recipe chain; one it cannot make, or a recipe loop, at the market price. A town with no unlocked recipe for a good has no own cost for it.
+
+## Making or buying
+The same costs decide what a town makes ([[Economy/Labour|Labour]]). A recipe whose batch costs more than `economy.makeOrBuyMargin` (1.1) times what its goods are worth at the town's local prices gets no labour ("Buying" on the production screen); the town bids for the goods instead (see Buying). Its local price rises up to 1.5x as it runs short, so it starts making the goods again when nobody sells them cheaper. A need's input under `economy.upkeepEmergencyHours` (12) of reserve is made anyway. `economy.buyWhenCheaper = false` turns this off.
+
+```mermaid
+flowchart LR
+  W[Idle labour worth 0.5 x best recipe's value per WU] --> C[Batch cost]
+  C --> Q{Cost > 1.1 x goods at local price?}
+  Q -- yes --> B[Buy: bid at auction]
+  Q -- no --> M[Make]
+  B -- town runs short, local price rises --> Q
+```
 
 ## Selling
 **Pressure**, 0 to 1, is the larger of:
@@ -78,4 +90,4 @@ A wanted good is fully urgent: the town bids for it even above its buy target, u
 The report fails a run when a town asks below the floor or bids above the most it worked out itself (`prices_within_limits`), or an auction is won below its asking price (`winning_bids_meet_ask`). It records `contracts.distress_sales` (asks below own cost), `contracts.urgent_bids` (bids above own cost), `labour.wage_mean` and `labour.wu_at_cap_share_mean`.
 
 ## With idle labour
-While a town's work units sit at their cap its wage is at the floor, so its own cost of anything it can make is low and it rarely buys that good. Trade comes from goods a town cannot make, and from towns whose labour is busy.
+Before economy step 6b idle labour was worth the 0.1 floor, so a town's own cost of anything it could make was low and it made everything itself. Now idle labour is worth a share of its best recipe, so goods its land makes badly cost more than buying them, and it buys them.

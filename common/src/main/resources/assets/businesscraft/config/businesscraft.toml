@@ -128,6 +128,19 @@
     # A town with a nearly full store or short of money sells below its own cost. false keeps
     # own cost as a hard floor
     distressSelling = true
+    # Share (0 to 1) of the value added per work unit of a town's best recipe that its idle labour
+    # is worth: what it gives up by not putting the labour to its best use. 0 drops idle labour to
+    # wage
+    idleWageShare = 0.5
+    # Hours of reserve below which a town makes what its villagers need before anything else,
+    # whatever it costs
+    upkeepEmergencyHours = 12.0
+    # A town stops making a good that costs it more than its local price times makeOrBuyMargin,
+    # and buys it instead
+    buyWhenCheaper = true
+    # How much dearer than its local price a good may cost a town to make before it buys the good
+    # instead (1 = as soon as making it costs more)
+    makeOrBuyMargin = 1.1
 
 [milestones]
     # Enable distance milestone rewards

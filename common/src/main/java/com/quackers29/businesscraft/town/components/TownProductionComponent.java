@@ -31,6 +31,7 @@ public class TownProductionComponent implements TownComponent {
     public static final String TAX_RECIPE_ID = "taxes";
     /** Stall reason of a batchable recipe left without labour because its outputs are stocked. */
     public static final String STOCKED_REASON = "stocked";
+    public static final String CHEAPER_TO_BUY_REASON = "cheaper_to_buy";
 
     /** What a recipe is doing right now. */
     public enum RecipeState {
@@ -48,7 +49,9 @@ public class TownProductionComponent implements TownComponent {
         MISSING_INPUT,
         OUTPUT_BLOCKED,
         /** A batchable recipe whose outputs are all above the sell target and not on sale: it gets no labour. */
-        STOCKED
+        STOCKED,
+        /** A batchable recipe whose goods cost the town more to make than to buy: it gets no labour. */
+        CHEAPER_TO_BUY
     }
 
     /**
@@ -158,6 +161,13 @@ public class TownProductionComponent implements TownComponent {
     private boolean evaluatingSurplus = false;
     /** Surplus answers by resource id for the step in progress; null between steps. */
     private Map<String, Boolean> surplusCache;
+    /**
+     * Use and fallback rates by resource, worked out once for every resource while a step is running and dropped
+     * whenever the step changes the town (a recipe runs, a batch count changes). Outside a step there is no cache.
+     */
+    private boolean cachingRates = false;
+    private Map<String, Float> consumptionCache;
+    private Map<String, Float> fallbackCache;
 
     /** Call once per game tick. Recipes advance once per {@link CoarseStep#TICKS}. */
     @Override
@@ -170,6 +180,8 @@ public class TownProductionComponent implements TownComponent {
     private void step() {
         shouldLog = (++stepCount % LOG_INTERVAL_STEPS == 0);
         surplusCache = new HashMap<>();
+        cachingRates = true;
+        clearRates();
 
         if (shouldLog)
             DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
@@ -177,6 +189,7 @@ public class TownProductionComponent implements TownComponent {
                     town.getName(), town.getUpgrades().getUnlockedNodes());
 
         updateHappiness();
+        clearRates();
 
         boolean allocate = ProductionConfig.get().labourAllocation;
         java.util.List<ProductionRecipe> batchable = new java.util.ArrayList<>();
@@ -198,20 +211,29 @@ public class TownProductionComponent implements TownComponent {
                 batchable.add(recipe); // gets labour below, once everything else has run
             } else {
                 processRecipe(recipe, 1, 0L);
+                clearRates();
             }
         }
         if (!batchable.isEmpty()) {
             allocateLabour(batchable);
         }
         surplusCache = null;
+        cachingRates = false;
+        clearRates();
+    }
+
+    private void clearRates() {
+        consumptionCache = null;
+        fallbackCache = null;
     }
 
     /**
-     * Gives the town's work units to its batchable recipes. Recipes that make an upkeep input the town is short
-     * of go first and may use every work unit. The rest are ranked by value added per work unit at the town's
-     * own prices. Each may always run one batch per cycle, as a recipe outside the allocator does; batches past
-     * the first leave {@code production.labourReservePercent} of the work unit cap unspent. A recipe whose
-     * outputs are all above the sell target, and not on sale, gets none.
+     * Gives the town's work units to its batchable recipes. Recipes that make an upkeep input the town has
+     * under {@code economy.upkeepEmergencyHours} of go first and may use every work unit. The rest are ranked by
+     * value added per work unit at the town's own prices. Each may always run one batch per cycle, as a recipe
+     * outside the allocator does; batches past the first leave {@code production.labourReservePercent} of the
+     * work unit cap unspent. A recipe whose outputs are all above the sell target, and not on sale, gets none;
+     * so does one whose goods cost the town more to make than to buy ({@link #isCheaperToBuy}).
      */
     private void allocateLabour(java.util.List<ProductionRecipe> recipes) {
         long held = (long) Math.floor(town.getUpgrades().getModifier("wu_cap")
@@ -219,12 +241,24 @@ public class TownProductionComponent implements TownComponent {
         java.util.List<ProductionRecipe> upkeepFirst = new java.util.ArrayList<>();
         java.util.List<ProductionRecipe> ranked = new java.util.ArrayList<>();
         Map<String, Double> value = new HashMap<>();
+        double best = Double.NaN;
+        for (ProductionRecipe recipe : recipes) {
+            double v = valuePerWorkUnit(recipe);
+            if (v != Double.MAX_VALUE && !(v <= best)) {
+                best = v;
+            }
+        }
         for (ProductionRecipe recipe : recipes) {
             if (feedsShortUpkeep(recipe)) {
                 upkeepFirst.add(recipe);
             } else if (isStocked(recipe)) {
                 lastBatches.put(recipe.getId(), 0);
+                clearRates();
                 transitionStall(recipe.getId(), STOCKED_REASON);
+            } else if (isCheaperToBuy(recipe)) {
+                lastBatches.put(recipe.getId(), 0);
+                clearRates();
+                transitionStall(recipe.getId(), CHEAPER_TO_BUY_REASON);
             } else {
                 value.put(recipe.getId(), valuePerWorkUnit(recipe));
                 ranked.add(recipe);
@@ -234,29 +268,35 @@ public class TownProductionComponent implements TownComponent {
         ranked.sort((a, b) -> Double.compare(value.get(b.getId()), value.get(a.getId())));
         double marginal = Double.NaN;
         for (ProductionRecipe recipe : upkeepFirst) {
-            if (processRecipe(recipe, recipe.getMaxBatches(), 0L) > 0) {
+            int ran = processRecipe(recipe, recipe.getMaxBatches(), 0L);
+            clearRates();
+            if (ran > 0) {
                 marginal = valuePerWorkUnit(recipe);
             }
         }
         for (ProductionRecipe recipe : ranked) {
-            if (processRecipe(recipe, recipe.getMaxBatches(), held) > 0) {
+            int ran = processRecipe(recipe, recipe.getMaxBatches(), held);
+            clearRates();
+            if (ran > 0) {
                 marginal = value.get(recipe.getId()); // ranked order: the last one funded is the margin
             }
         }
-        updateShadowWage(marginal);
+        updateShadowWage(marginal, best);
     }
 
     /**
      * Moves the shadow wage towards the value per work unit of the last recipe given labour this step. Work
-     * units at their cap mean labour is idle: the target is the {@code economy.wage} floor. A step where no
-     * ranked recipe completed a cycle and labour is not idle tells nothing and changes nothing.
+     * units at their cap mean labour is idle: the target is {@code economy.idleWageShare} of the value per work
+     * unit of the town's best unlocked recipe ({@code best}), what the town gives up by leaving the labour idle,
+     * never below the {@code economy.wage} floor. A step where no ranked recipe completed a cycle and labour is
+     * not idle tells nothing and changes nothing.
      */
-    private void updateShadowWage(double marginal) {
+    private void updateShadowWage(double marginal, double best) {
         com.quackers29.businesscraft.config.EconomyConfig config = com.quackers29.businesscraft.config.EconomyConfig.get();
         boolean idle = town.getWorkUnits() >= (long) town.getUpgrades().getModifier("wu_cap");
         double target;
         if (idle) {
-            target = config.wage;
+            target = Double.isNaN(best) ? config.wage : config.idleWageShare * best;
         } else if (!Double.isNaN(marginal)) {
             target = marginal == Double.MAX_VALUE ? config.maxWage : marginal;
         } else {
@@ -284,8 +324,13 @@ public class TownProductionComponent implements TownComponent {
         shadowWage = wage;
     }
 
-    /** Makes something a need ({@code needs.csv}) uses while the town holds less of it than its buy target. */
+    /**
+     * Makes something a need ({@code needs.csv}) uses while the town holds less than
+     * {@code economy.upkeepEmergencyHours} of it: an emergency, made before anything else whatever it costs.
+     * Between that and the buy target the town buys or makes it as the market says.
+     */
     private boolean feedsShortUpkeep(ProductionRecipe recipe) {
+        double hours = com.quackers29.businesscraft.config.EconomyConfig.get().upkeepEmergencyHours;
         for (com.quackers29.businesscraft.production.NeedsRegistry.Need need
                 : com.quackers29.businesscraft.production.NeedsRegistry.getAll()) {
             if (isUpkeepExempt(need.recipe())) {
@@ -293,7 +338,63 @@ public class TownProductionComponent implements TownComponent {
             }
             for (ResourceAmount input : plannedTier(need).getInputs()) {
                 String id = input.parsed.resourceId();
-                if (makes(recipe, id) && town.getResourceCount(id) < town.getReserves().buyTarget(id)) {
+                if (makes(recipe, id) && town.getResourceCount(id) < town.getReserves().usePerHour(id) * hours) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The recipe's batch costs the town more than {@code economy.makeOrBuyMargin} times what its goods are worth
+     * at the town's local prices: buying them is cheaper ({@code economy.buyWhenCheaper}). The batch cost prices
+     * labour at the shadow wage and items at the town's own cost or the market, whichever is lower. A recipe that
+     * makes no priced good is never cheaper to buy. Below its buy target, or below what research worth starting
+     * costs, the town only leaves a good to the market while another town has it on auction or a purchase of it is on its way;
+     * otherwise it makes it anyway.
+     */
+    public boolean isCheaperToBuy(ProductionRecipe recipe) {
+        com.quackers29.businesscraft.config.EconomyConfig config = com.quackers29.businesscraft.config.EconomyConfig.get();
+        if (!config.buyWhenCheaper) {
+            return false;
+        }
+        double worth = 0;
+        for (ResourceAmount output : recipe.getOutputs()) {
+            ResolvedResource r = resolveOutput(recipe, output);
+            if (r.id().equals(com.quackers29.businesscraft.mc.Currency.ledgerId())) {
+                return false; // makes money: no market to buy it from
+            }
+            if (com.quackers29.businesscraft.economy.ResourceRegistry.get(r.id()) != null) {
+                worth += r.amount() * com.quackers29.businesscraft.economy.TownMarket.unitPrice(town, r.id());
+            }
+        }
+        if (!(worth > 0) || town.getCosts().batchCost(recipe) <= worth * config.makeOrBuyMargin) {
+            return false;
+        }
+        for (ResourceAmount output : recipe.getOutputs()) {
+            String id = output.parsed.resourceId();
+            if (com.quackers29.businesscraft.economy.ResourceRegistry.get(id) != null
+                    && (town.getResourceCount(id) < town.getReserves().buyTarget(id)
+                            || town.getWantedResources().getOrDefault(id, 0L) < 0 // a deficit research wants
+                            || researchNeedsMore(id))
+                    && town.getInTransitResourceCount(id) <= 0
+                    && !town.getContracts().isOnSaleElsewhere(id)) {
+                return false; // short and nobody to buy from: make it
+            }
+        }
+        return true;
+    }
+
+    /** A research node worth starting (AI score at least the minimum) costs more of the resource than the town holds. */
+    private boolean researchNeedsMore(String resourceId) {
+        long held = town.getResourceCount(resourceId);
+        for (Map.Entry<String, Float> entry : town.getUpgrades().getAiScores().entrySet()) {
+            if (entry.getValue() < com.quackers29.businesscraft.town.ai.TownResearchAI.MIN_SCORE) {
+                continue;
+            }
+            for (ResourceAmount cost : town.getUpgrades().getUpgradeCost(entry.getKey())) {
+                if (cost.resourceId.equals(resourceId) && held < Math.ceil(cost.amount)) {
                     return true;
                 }
             }
@@ -480,7 +581,18 @@ public class TownProductionComponent implements TownComponent {
      * {@code economy.needFallbackShare} of what the first obtainable tier below its planned one would use.
      */
     public float getNeedFallbackRate(String resourceId) {
-        float perMinute = 0f;
+        if (cachingRates) {
+            if (fallbackCache == null) {
+                fallbackCache = needFallbackRates();
+            }
+            return fallbackCache.getOrDefault(resourceId, 0f);
+        }
+        return needFallbackRates().getOrDefault(resourceId, 0f);
+    }
+
+    /** {@link #getNeedFallbackRate} for every resource, in one pass. */
+    private Map<String, Float> needFallbackRates() {
+        Map<String, Float> perMinute = new HashMap<>();
         for (com.quackers29.businesscraft.production.NeedsRegistry.Need need
                 : com.quackers29.businesscraft.production.NeedsRegistry.getAll()) {
             java.util.List<ProductionRecipe> tiers = need.tierRecipes();
@@ -500,9 +612,9 @@ public class TownProductionComponent implements TownComponent {
             }
             ResolvedResource r = resolveInput(fallback, fallback.getInputs().get(0));
             float cycle = getEffectiveCycleTime(fallback);
-            if (r.id().equals(resourceId) && cycle > 0) {
-                perMinute += (float) (r.amount() / cycle
-                        * com.quackers29.businesscraft.config.EconomyConfig.get().needFallbackShare);
+            if (cycle > 0) {
+                perMinute.merge(r.id(), (float) (r.amount() / cycle
+                        * com.quackers29.businesscraft.config.EconomyConfig.get().needFallbackShare), Float::sum);
             }
         }
         return perMinute;
@@ -609,6 +721,7 @@ public class TownProductionComponent implements TownComponent {
             }
             totals.completed = true;
             progress = Math.max(0f, progress - cycleTime);
+            clearRates(); // stock and batches changed: the next cycle's conditions see them
         }
         // Whole cycles that could not run are not banked
         if (CoarseStep.reached(progress, cycleTime)) {
@@ -651,9 +764,13 @@ public class TownProductionComponent implements TownComponent {
         if (blocked != null) {
             return new RecipeStatus(RecipeState.OUTPUT_BLOCKED, blocked, null);
         }
-        if (ProductionConfig.get().labourAllocation && recipe.isBatchable() && !feedsShortUpkeep(recipe)
-                && isStocked(recipe)) {
-            return RecipeStatus.of(RecipeState.STOCKED);
+        if (ProductionConfig.get().labourAllocation && recipe.isBatchable() && !feedsShortUpkeep(recipe)) {
+            if (isStocked(recipe)) {
+                return RecipeStatus.of(RecipeState.STOCKED);
+            }
+            if (isCheaperToBuy(recipe)) {
+                return RecipeStatus.of(RecipeState.CHEAPER_TO_BUY);
+            }
         }
         return RecipeStatus.of(RecipeState.RUNNING);
     }
@@ -1173,28 +1290,29 @@ public class TownProductionComponent implements TownComponent {
 
     /** Units per minute the unlocked recipes would use if none of them stalled. */
     public float getConsumptionRate(String resourceId) {
-        float perMinute = 0f;
+        if (cachingRates) {
+            if (consumptionCache == null) {
+                consumptionCache = consumptionRates();
+            }
+            return consumptionCache.getOrDefault(resourceId, 0f);
+        }
+        return consumptionRates().getOrDefault(resourceId, 0f);
+    }
+
+    /** Use per minute of every resource the unlocked recipes take, in one pass. */
+    private Map<String, Float> consumptionRates() {
+        Map<String, Float> perMinute = new HashMap<>();
         for (ProductionRecipe listed : ProductionRegistry.getAll()) {
-            // Check if unlocked
             if (town.getUpgrades().getModifier(listed.getId()) <= 0 || isUpkeepExempt(listed))
                 continue;
             ProductionRecipe recipe = plannedRecipe(listed);
-
-            // Check inputs for resource
             for (ResourceAmount input : recipe.getInputs()) {
-                float amount = 0f;
-                // Resolve dynamic input
                 ResolvedResource resolved = resolveInput(recipe, input);
-
-                // Check direct match
-                if (resolved.id().equals(resourceId)) {
-                    amount = resolved.amount();
-                }
-
+                float amount = resolved.amount();
                 if (amount > 0) {
                     float cycleTime = getEffectiveCycleTime(recipe);
                     if (cycleTime > 0) {
-                        perMinute += (amount * rateBatches(recipe) / cycleTime);
+                        perMinute.merge(resolved.id(), amount * rateBatches(recipe) / cycleTime, Float::sum);
                     }
                 }
             }
