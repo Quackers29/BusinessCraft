@@ -27,6 +27,18 @@ public class TownContractComponent implements TownComponent {
     private long lastContractCheckTime = 0;
 
     // Helper to check if we are currently selling a resource (Active Sell Contract)
+    /**
+     * Whether the town has an open auction for this resource and is not pausing its relisting: it is selling
+     * it, so its producers keep their labour above the sell target.
+     */
+    public boolean isListingForSale(String resourceId) {
+        if (isRelistPaused(resourceId)) {
+            return false;
+        }
+        ContractBoard board = board();
+        return board != null && isSellingResource(resourceId, board);
+    }
+
     private boolean isSellingResource(String resourceId, ContractBoard board) {
         return board.getContracts().stream()
                 .anyMatch(c -> c instanceof SellContract sc &&

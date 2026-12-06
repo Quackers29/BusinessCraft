@@ -21,7 +21,7 @@ public class ProductionRegistry {
     private static volatile Map<String, ProductionRecipe> RECIPES = Map.of();
     private static final String CONFIG_FILE_NAME = "productions.csv";
     private static final String HEADER =
-            "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group";
+            "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches";
 
     public static void load() {
         // Insertion order is the CSV row order, which recipes run and are listed in
@@ -64,7 +64,22 @@ public class ProductionRegistry {
                             + "' may only use letters, digits and _; group left empty");
                     group = "";
                 }
-                loaded.put(id, new ProductionRecipe(id, displayName, cycleTime, inputs, outputs, conditions, group));
+                int maxBatches = 1;
+                String batches = parts.length > 7 && parts[7] != null ? parts[7].trim() : "";
+                if (!batches.isEmpty()) {
+                    try {
+                        maxBatches = Integer.parseInt(batches);
+                    } catch (NumberFormatException e) {
+                        maxBatches = 0;
+                    }
+                    if (maxBatches < 1) {
+                        report.error(CONFIG_FILE_NAME, row.lineNumber(), id + ": max_batches '" + batches
+                                + "' must be a whole number of 1 or more; using 1");
+                        maxBatches = 1;
+                    }
+                }
+                loaded.put(id, new ProductionRecipe(id, displayName, cycleTime, inputs, outputs, conditions, group,
+                        maxBatches));
                 LOGGER.info("Registered production: {} (Time: {})", id, cycleTime);
             } catch (IllegalArgumentException e) {
                 report.error(CONFIG_FILE_NAME, row.lineNumber(), id + ": " + e.getMessage() + "; row skipped");

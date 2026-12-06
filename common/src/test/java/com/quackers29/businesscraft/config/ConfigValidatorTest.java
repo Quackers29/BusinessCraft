@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConfigValidatorTest {
 
     private static final String ITEMS = "item_id,display_name,mc_item_id,equivalents,base_price\nwood,Wood,minecraft:oak_log\nfood,Food,minecraft:bread\n";
-    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group\n";
+    private static final String PROD_HEADER = "prod_id,display_name,base_cycle_time_minutes,inputs,conditions,outputs,group,max_batches\n";
     private static final String UP_HEADER = "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n";
     private static final String BIOME_HEADER = "kit_id,kit_name,description,biome_ids,weight,starting_nodes,starting_values\n";
 
@@ -46,6 +46,10 @@ class ConfigValidatorTest {
         env.writeCsv("productions.csv", PROD_HEADER + productions);
         env.writeCsv("upgrades.csv", UP_HEADER + upgrades);
         env.writeCsv("kits.csv", BIOME_HEADER + ProductionTestEnv.kitRows(biomes));
+        // No biome effects unless a test wrote its own: the bundled ones name the bundled recipe groups
+        if (!java.nio.file.Files.exists(env.businesscraftDir().resolve("biomes.csv"))) {
+            env.writeCsv("biomes.csv", "biome_ids,display_name,effects\n*,Anywhere,\n");
+        }
         env.loadBundledRegistries(); // reads the files written above
         return ConfigValidator.validate().lines();
     }
@@ -164,6 +168,7 @@ class ConfigValidatorTest {
         env.writeCsv("productions.csv", PROD_HEADER);
         env.writeCsv("upgrades.csv", UP_HEADER);
         env.writeCsv("kits.csv", BIOME_HEADER);
+        env.writeCsv("biomes.csv", "biome_ids,display_name,effects\n");
         env.loadBundledRegistries();
 
         List<String> w = ConfigValidator.validate().lines();
@@ -212,7 +217,7 @@ class ConfigValidatorTest {
     @Test
     void shortRowsAreReportedWithLineNumbers() throws Exception {
         List<String> w = loadAndValidate("ok,Ok,1,,,food:1\nshort,Short,1\n", "n,housing,N\n", "a,b,c\n");
-        assertOneWarningContaining(w, "productions.csv line 3", "expected 6 to 7 columns");
+        assertOneWarningContaining(w, "productions.csv line 3", "expected 6 to 8 columns");
         assertOneWarningContaining(w, "upgrades.csv line 2", "expected 9 columns");
         assertOneWarningContaining(w, "kits.csv line 2", "expected 7 columns");
     }

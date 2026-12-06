@@ -17,15 +17,15 @@ tags:
 | Population growth | 1 | +0.025 villagers (1 per 2 days) while happy (over 60), under `pop_cap`, and either the farms make more food than the town eats or it holds more than 24 hours of food ([[Economy/Reserves|reserve]]) |
 | Tourism | 3 | 1 visitor |
 | Work units | 2 | 0.4 per villager |
-| Farming | 2 | 1 work unit into 8 food (feeds about 80 villagers) |
-| Woodcutting | 4 | 8 wood |
-| Sawmill | 10 | 4 work units, 8 wood, 1 emerald into 8 planks, while the town holds more than 24 hours of wood |
-| Taxes | 20 | 1 emerald per villager |
+| Farming | 2 | 1 work unit into 8 food per batch, up to 40 batches ([[Economy/Labour|Labour]]) |
+| Woodcutting | 4 | 1 work unit into 8 wood per batch, up to 40 batches |
+| Sawmill | 10 | 4 work units, 8 wood, 1 emerald into 8 planks per batch, up to 20 batches, while the town holds more than 24 hours of wood |
+| Taxes | 20 | 0.05 work units into 1 emerald per villager; costs 3 happiness while collected |
 | Expand border | 60 | +1, only while crowded |
 
 - **No Deadlocks** — `basic_settlement` makes work units as well as granting farming, so a town with empty stores and no trade can always farm again. Population growth uses a one-minute cycle with a fractional output so that a nearly full food store only slows it. Every upgrade cost fits in the base storage of 2000 (the first ten levels of the endless pop cap upgrade included).
-- **Farm Ceiling and Bought Food** — Farming makes a fixed amount whatever the town size, so home farms feed `80 × (1 + 0.5 × farming_advanced level)` villagers: 80 to 280 (`farming_advanced` stops at 5). Past that a town grows on stored food: it eats into its stock, bids for food at auction once stock is under its buy target (48 hours of food), and stops growing at 24 hours ([[Economy/Reserves|Reserves]]). It keeps growing only while it can buy; when food runs out it starves back toward what its farms feed.
-- **Work Units** — `farming` and `sawmill` consume them. A work unit recipe fills up to `wu_cap` and stalls only when the cap is full.
+- **Farm Ceiling and Bought Food** — One batch of farming feeds about `80 × (1 + 0.5 × farming_advanced level)` villagers, and a cycle runs up to 40 batches when the town has the labour ([[Economy/Labour|Labour]]). While food is under its buy target farming gets labour before every other batchable recipe. A town short of labour grows on stored and bought food: it bids for food at auction once stock is under its buy target (48 hours of food), and stops growing at 24 hours ([[Economy/Reserves|Reserves]]); when food runs out it starves back toward what its farms feed.
+- **Work Units** — Every producing recipe consumes them. A work unit recipe fills up to `wu_cap` and stalls only when the cap is full. Batchable recipes share them by value per work unit; one short of labour waits with its progress ([[Economy/Labour|Labour]]).
 - **Fractional Amounts** — Recipes with fractional inputs or outputs carry the remainder between cycles (saved with the town), so 0.4 per cycle yields two units every five cycles. A fractional upgrade cost is rounded up to a whole unit; costs in `wu` are paid from work units.
 - **Cadence** — Recipes, tourist generation and research advance once every 20 ticks with the elapsed time credited at once. Time past a completed recipe cycle carries into the next, and a cycle shorter than a step completes several times in it (inputs, conditions and output room are checked for each); cycles that could not run are not banked. A `surplus:` condition is answered once per resource per step. Partial steps are not saved.
 - **Pace Dials** — `production.speedMultiplier` scales every recipe in `productions.csv` (food use and tourist generation included) on top of upgrade speed. `research.speedMultiplier` scales research on top of the town's own speed, after the `research.minSpeedModifier` floor.

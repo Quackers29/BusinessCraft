@@ -34,6 +34,18 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Labour on every recipe, batches and a labour allocator (economy step 2b)
+
+#### Changed
+- Every producing recipe now costs work units: woodcutting takes 1 per batch, and taxes 0.05 per villager (the collectors). Collecting taxes also costs 3 happiness (`production.taxHappinessPenalty`).
+- **Recipes run in batches.** `productions.csv` has an optional eighth column, `max_batches` (blank = 1); bundled farming and woodcutting may run 40 batches a cycle, the sawmill 20. Each step a town gives its work units to these recipes in order of value added per work unit at its own prices, runs as many batches as it can pay for, and leaves `production.labourReservePercent` (25%) of the work unit cap for upkeep, taxes and research. Farming for food upkeep goes first while food is under its buy target.
+- A batchable recipe whose goods are all above the town's sell target and not on sale stops ("Stocked" on the production screen) instead of filling storage.
+- A recipe short of work units keeps its progress instead of starting its cycle again.
+- `biomes.csv` now has its first labour values: farming is cheaper on plains (x0.75) and dearer in forests, deserts, badlands and mountains; woodcutting is cheaper in forests (x0.5). See `vault/Economy/Labour.md`.
+
+#### Added
+- `production.labourAllocation` (true; false runs one batch of every recipe in file order, as before) and `production.labourReservePercent`.
+
 ### Biome effects, starting kits in their own file, recipe multipliers (economy step 2a)
 
 #### Changed

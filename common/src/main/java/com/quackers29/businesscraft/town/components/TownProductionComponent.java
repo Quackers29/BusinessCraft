@@ -30,6 +30,10 @@ public class TownProductionComponent implements TownComponent {
      * below {@code production.minPopForUpkeep} do not run it.
      */
     public static final String UPKEEP_RECIPE_ID = "population_maintenance";
+    /** The tax recipe: collecting it costs {@code production.taxHappinessPenalty} happiness. */
+    public static final String TAX_RECIPE_ID = "taxes";
+    /** Stall reason of a batchable recipe left without labour because its outputs are stocked. */
+    public static final String STOCKED_REASON = "stocked";
 
     /** What a recipe is doing right now. */
     public enum RecipeState {
@@ -45,7 +49,9 @@ public class TownProductionComponent implements TownComponent {
         SWITCHED_OFF,
         UNMET_CONDITION,
         MISSING_INPUT,
-        OUTPUT_BLOCKED
+        OUTPUT_BLOCKED,
+        /** A batchable recipe whose outputs are all above the sell target and not on sale: it gets no labour. */
+        STOCKED
     }
 
     /**
@@ -68,6 +74,11 @@ public class TownProductionComponent implements TownComponent {
     private final FractionalCarry carry = new FractionalCarry();
     /** Last stall reason per recipe. In memory only; a reload logs the stall once. */
     private final Map<String, String> stallState = new HashMap<>();
+    /**
+     * Batches per cycle each batchable recipe ran in its latest allocation (0 while it got no labour). Rates
+     * read this, a step behind, so reserves and the allocation do not chase each other.
+     */
+    private final Map<String, Integer> lastBatches = new HashMap<>();
 
     public TownProductionComponent(Town town) {
         this.town = town;
@@ -165,6 +176,8 @@ public class TownProductionComponent implements TownComponent {
 
         updateHappiness();
 
+        boolean allocate = ProductionConfig.get().labourAllocation;
+        java.util.List<ProductionRecipe> batchable = new java.util.ArrayList<>();
         for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
             // Tourism is owned by the tourist system — see tickTourismRecipe()
             if (TOURISM_RECIPE_ID.equals(recipe.getId())) {
@@ -179,9 +192,132 @@ public class TownProductionComponent implements TownComponent {
                 continue; // Locked
             }
 
-            processRecipe(recipe);
+            if (allocate && recipe.isBatchable()) {
+                batchable.add(recipe); // gets labour below, once everything else has run
+            } else {
+                processRecipe(recipe, 1, 0L);
+            }
+        }
+        if (!batchable.isEmpty()) {
+            allocateLabour(batchable);
         }
         surplusCache = null;
+    }
+
+    /**
+     * Gives the town's work units to its batchable recipes. Recipes that make an upkeep input the town is short
+     * of go first and may use every work unit. The rest are ranked by value added per work unit at the town's
+     * own prices. Each may always run one batch per cycle, as a recipe outside the allocator does; batches past
+     * the first leave {@code production.labourReservePercent} of the work unit cap unspent. A recipe whose
+     * outputs are all above the sell target, and not on sale, gets none.
+     */
+    private void allocateLabour(java.util.List<ProductionRecipe> recipes) {
+        long held = (long) Math.floor(town.getUpgrades().getModifier("wu_cap")
+                * ProductionConfig.get().labourReservePercent / 100.0);
+        java.util.List<ProductionRecipe> upkeepFirst = new java.util.ArrayList<>();
+        java.util.List<ProductionRecipe> ranked = new java.util.ArrayList<>();
+        Map<String, Double> value = new HashMap<>();
+        for (ProductionRecipe recipe : recipes) {
+            if (feedsShortUpkeep(recipe)) {
+                upkeepFirst.add(recipe);
+            } else if (isStocked(recipe)) {
+                lastBatches.put(recipe.getId(), 0);
+                transitionStall(recipe.getId(), STOCKED_REASON);
+            } else {
+                value.put(recipe.getId(), valuePerWorkUnit(recipe));
+                ranked.add(recipe);
+            }
+        }
+        // Stable sort: equal values keep file order
+        ranked.sort((a, b) -> Double.compare(value.get(b.getId()), value.get(a.getId())));
+        for (ProductionRecipe recipe : upkeepFirst) {
+            processRecipe(recipe, recipe.getMaxBatches(), 0L);
+        }
+        for (ProductionRecipe recipe : ranked) {
+            processRecipe(recipe, recipe.getMaxBatches(), held);
+        }
+    }
+
+    /** Makes an input of food upkeep while the town holds less of it than its buy target. */
+    private boolean feedsShortUpkeep(ProductionRecipe recipe) {
+        ProductionRecipe upkeep = ProductionRegistry.get(UPKEEP_RECIPE_ID);
+        if (upkeep == null || isUpkeepExempt(upkeep)) {
+            return false;
+        }
+        for (ResourceAmount input : upkeep.getInputs()) {
+            String id = input.parsed.resourceId();
+            if (makes(recipe, id) && town.getResourceCount(id) < town.getReserves().buyTarget(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean makes(ProductionRecipe recipe, String resourceId) {
+        for (ResourceAmount output : recipe.getOutputs()) {
+            if (output.parsed.resourceId().equals(resourceId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Every item the recipe makes is above the town's sell target and the town is not selling it. A recipe with
+     * no item outputs is never stocked.
+     */
+    public boolean isStocked(ProductionRecipe recipe) {
+        boolean any = false;
+        for (ResourceAmount output : recipe.getOutputs()) {
+            String id = output.parsed.resourceId();
+            if (com.quackers29.businesscraft.economy.ResourceRegistry.get(id) == null) {
+                continue;
+            }
+            any = true;
+            if (town.getTotalResourceCount(id) <= town.getReserves().sellTarget(id)
+                    || town.getContracts().isListingForSale(id)) {
+                return false;
+            }
+        }
+        return any;
+    }
+
+    /**
+     * (Town price of one batch's item outputs - town price of its item inputs) / its work units. A recipe that
+     * takes no work units ranks first.
+     */
+    public double valuePerWorkUnit(ProductionRecipe recipe) {
+        double made = 0;
+        for (ResourceAmount output : recipe.getOutputs()) {
+            ResolvedResource r = resolveOutput(recipe, output);
+            if (com.quackers29.businesscraft.economy.ResourceRegistry.get(r.id()) != null) {
+                made += r.amount() * com.quackers29.businesscraft.economy.TownMarket.unitPrice(town, r.id());
+            }
+        }
+        double used = 0;
+        double labour = 0;
+        for (ResourceAmount input : recipe.getInputs()) {
+            ResolvedResource r = resolveInput(recipe, input);
+            if (r.id().equals("wu")) {
+                labour += r.amount();
+            } else if (com.quackers29.businesscraft.economy.ResourceRegistry.get(r.id()) != null) {
+                used += r.amount() * com.quackers29.businesscraft.economy.TownMarket.unitPrice(town, r.id());
+            }
+        }
+        return labour <= 0 ? Double.MAX_VALUE : (made - used) / labour;
+    }
+
+    /** Batches per cycle a recipe counts with in rates: its latest allocation, 1 when not allocated. */
+    private int rateBatches(ProductionRecipe recipe) {
+        if (!ProductionConfig.get().labourAllocation || !recipe.isBatchable()) {
+            return 1;
+        }
+        return lastBatches.getOrDefault(recipe.getId(), 1);
+    }
+
+    /** Batches per cycle each batchable recipe got in its latest allocation. */
+    public Map<String, Integer> getLastBatches() {
+        return java.util.Collections.unmodifiableMap(lastBatches);
     }
 
     /**
@@ -202,7 +338,7 @@ public class TownProductionComponent implements TownComponent {
             return;
         }
         surplusCache = new HashMap<>();
-        processRecipe(recipe);
+        processRecipe(recipe, 1, 0L);
         surplusCache = null;
     }
 
@@ -246,7 +382,13 @@ public class TownProductionComponent implements TownComponent {
                 && town.getPopulation() <= ProductionConfig.get().minPopForUpkeep;
     }
 
-    private void processRecipe(ProductionRecipe recipe) {
+    /**
+     * Advances one recipe by a step.
+     *
+     * @param maxBatches most batches a completed cycle may run (1 for a recipe outside the allocator)
+     * @param heldWorkUnits work units extra batches must leave unspent; the first batch may use any
+     */
+    private void processRecipe(ProductionRecipe recipe, int maxBatches, long heldWorkUnits) {
         if (isUpkeepExempt(recipe)) {
             recipeProgress.put(recipe.getId(), 0f);
             transitionStall(recipe.getId(), null);
@@ -264,11 +406,19 @@ public class TownProductionComponent implements TownComponent {
 
         float effectiveTime = getEffectiveCycleTime(recipe);
         boolean upkeep = UPKEEP_RECIPE_ID.equals(recipe.getId());
-        String missingInput = findMissingInput(recipe);
+        boolean allocated = ProductionConfig.get().labourAllocation && recipe.isBatchable();
+        String missingInput = findMissingInput(recipe, 1, 0L);
 
         // A town that cannot pay upkeep still advances it, and starves when the cycle ends
         if (missingInput != null && !upkeep) {
-            recipeProgress.put(recipe.getId(), 0f);
+            // Short of labour: the recipe waits with its progress, like a full store. Short of a
+            // material: the cycle starts again when it arrives.
+            if (!"wu".equals(missingInput)) {
+                recipeProgress.put(recipe.getId(), 0f);
+            }
+            if (allocated) {
+                lastBatches.put(recipe.getId(), 0);
+            }
             transitionStall(recipe.getId(), "missing_input:" + missingInput);
             return;
         }
@@ -304,7 +454,7 @@ public class TownProductionComponent implements TownComponent {
                 if (isUpkeepExempt(recipe) || !checkConditions(recipe)) {
                     break;
                 }
-                missingInput = findMissingInput(recipe);
+                missingInput = findMissingInput(recipe, 1, 0L);
                 if (missingInput != null ? !upkeep : outputBlockReason(recipe) != null) {
                     break;
                 }
@@ -314,7 +464,11 @@ public class TownProductionComponent implements TownComponent {
             } else {
                 DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS, "Recipe {} COMPLETED for town {}",
                         recipe.getId(), town.getName());
-                consumeAndProduce(recipe, totals);
+                int batches = maxBatches <= 1 ? 1 : affordableBatches(recipe, maxBatches, heldWorkUnits);
+                consumeAndProduce(recipe, totals, batches);
+                if (allocated) {
+                    lastBatches.put(recipe.getId(), batches);
+                }
             }
             totals.completed = true;
             progress = Math.max(0f, progress - cycleTime);
@@ -354,8 +508,14 @@ public class TownProductionComponent implements TownComponent {
                     : new RecipeStatus(RecipeState.MISSING_INPUT, missingInput, null);
         }
         String blocked = outputBlockReason(recipe);
-        return blocked != null ? new RecipeStatus(RecipeState.OUTPUT_BLOCKED, blocked, null)
-                : RecipeStatus.of(RecipeState.RUNNING);
+        if (blocked != null) {
+            return new RecipeStatus(RecipeState.OUTPUT_BLOCKED, blocked, null);
+        }
+        if (ProductionConfig.get().labourAllocation && recipe.isBatchable() && !feedsShortUpkeep(recipe)
+                && isStocked(recipe)) {
+            return RecipeStatus.of(RecipeState.STOCKED);
+        }
+        return RecipeStatus.of(RecipeState.RUNNING);
     }
 
     /**
@@ -386,16 +546,21 @@ public class TownProductionComponent implements TownComponent {
 
     /** The first input the town cannot pay for one cycle, or null when it can pay them all. */
     private String findMissingInput(ProductionRecipe recipe) {
+        return findMissingInput(recipe, 1, 0L);
+    }
+
+    /** The first input the town cannot pay for {@code batches} batches, leaving {@code heldWorkUnits} unspent. */
+    private String findMissingInput(ProductionRecipe recipe, int batches, long heldWorkUnits) {
         for (ResourceAmount input : recipe.getInputs()) {
             ResolvedResource resolved = resolveInput(recipe, input);
             String resourceId = resolved.id();
-            float required = resolved.amount();
+            float required = resolved.amount() * batches;
             long available;
 
             if (resourceId.equals("pop")) {
                 continue; // Population is handled by conditions
             } else if (resourceId.equals("wu")) {
-                available = town.getWorkUnits();
+                available = town.getWorkUnits() - heldWorkUnits;
             } else if (com.quackers29.businesscraft.economy.ResourceRegistry.get(resourceId) == null) {
                 if (shouldLog)
                     LOGGER.warn("Recipe {} input resource type not found: {}", recipe.getId(), resourceId);
@@ -456,12 +621,26 @@ public class TownProductionComponent implements TownComponent {
         return Math.max(0, Math.min(ProductionConfig.get().starvationPopulationLoss, aboveThreshold));
     }
 
-    private void consumeAndProduce(ProductionRecipe recipe, StepTotals totals) {
+    /**
+     * Most batches, up to {@code max}, whose inputs the town can pay while leaving {@code heldWorkUnits} unspent,
+     * and whose outputs fit; at least 1.
+     */
+    private int affordableBatches(ProductionRecipe recipe, int max, long heldWorkUnits) {
+        for (int batches = max; batches > 1; batches--) {
+            if (findMissingInput(recipe, batches, heldWorkUnits) == null
+                    && outputBlockReason(recipe, batches) == null) {
+                return batches;
+            }
+        }
+        return 1;
+    }
+
+    private void consumeAndProduce(ProductionRecipe recipe, StepTotals totals, int batches) {
         // Consume Inputs
         for (ResourceAmount input : recipe.getInputs()) {
             ResolvedResource resolved = resolveInput(recipe, input);
             String resourceId = resolved.id();
-            float amount = resolved.amount();
+            float amount = resolved.amount() * batches;
 
             if (input.resourceId.contains("*") || input.amountExpression.contains("*")) { // Log only dynamic
                                                                                           // consumption
@@ -491,7 +670,7 @@ public class TownProductionComponent implements TownComponent {
         for (ResourceAmount output : recipe.getOutputs()) {
             ResolvedResource resolved = resolveOutput(recipe, output);
             String resId = resolved.id();
-            float amount = resolved.amount();
+            float amount = resolved.amount() * batches;
             boolean stat = !resId.equals("pop") && !resId.equals("tourist") && !resId.equals("wu")
                     && com.quackers29.businesscraft.economy.ResourceRegistry.get(resId) == null;
             // Stats keep their fraction as a modifier; everything else is counted in whole units
@@ -699,9 +878,38 @@ public class TownProductionComponent implements TownComponent {
 
     /** Replaces progress with stored data. */
     public void restore(Map<String, Float> storedProgress, Map<String, Double> storedCarry) {
+        restore(storedProgress, storedCarry, Map.of());
+    }
+
+    /** Replaces progress, fractions and the latest batch allocation with stored data. */
+    public void restore(Map<String, Float> storedProgress, Map<String, Double> storedCarry,
+            Map<String, Integer> storedBatches) {
         recipeProgress.clear();
         recipeProgress.putAll(storedProgress);
         carry.restore(storedCarry);
+        lastBatches.clear();
+        lastBatches.putAll(storedBatches);
+    }
+
+    /**
+     * Units per minute the unlocked recipes could make running every cycle at {@code max_batches}: what the town
+     * can produce, not what its labour is given to.
+     */
+    public float getProductionCapacity(String resourceId) {
+        float perMinute = 0f;
+        for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
+            if (town.getUpgrades().getModifier(recipe.getId()) <= 0) {
+                continue;
+            }
+            int batches = ProductionConfig.get().labourAllocation ? recipe.getMaxBatches() : 1;
+            for (ResourceAmount output : recipe.getOutputs()) {
+                float cycleTime = getEffectiveCycleTime(recipe);
+                if (output.parsed.resourceId().equals(resourceId) && cycleTime > 0) {
+                    perMinute += resolveOutput(recipe, output).amount() * batches / cycleTime;
+                }
+            }
+        }
+        return perMinute;
     }
 
     /** Units per minute the unlocked recipes would make if none of them stalled. */
@@ -718,7 +926,7 @@ public class TownProductionComponent implements TownComponent {
                     float cycleTime = getEffectiveCycleTime(recipe);
                     if (cycleTime > 0) {
                         ResolvedResource resolvedAmt = resolveOutput(recipe, output);
-                        perMinute += (resolvedAmt.amount() / cycleTime);
+                        perMinute += (resolvedAmt.amount() * rateBatches(recipe) / cycleTime);
                     }
                 }
             }
@@ -748,7 +956,7 @@ public class TownProductionComponent implements TownComponent {
                 if (amount > 0) {
                     float cycleTime = getEffectiveCycleTime(recipe);
                     if (cycleTime > 0) {
-                        perMinute += (amount / cycleTime);
+                        perMinute += (amount * rateBatches(recipe) / cycleTime);
                     }
                 }
             }
@@ -782,6 +990,11 @@ public class TownProductionComponent implements TownComponent {
         float target = (float) Math.max(1.0, town.getReserves().buyTarget(foodId));
         float maxBase = (float) ProductionConfig.get().foodHappiness;
         float baseHappiness = Math.min(maxBase, current / target * maxBase);
+        // Tax collectors are not welcome
+        ProductionRecipe taxes = ProductionRegistry.get(TAX_RECIPE_ID);
+        if (taxes != null && town.getUpgrades().getModifier(TAX_RECIPE_ID) > 0f) {
+            baseHappiness -= (float) ProductionConfig.get().taxHappinessPenalty;
+        }
 
         town.setHappiness(baseHappiness);
     }
@@ -846,10 +1059,15 @@ public class TownProductionComponent implements TownComponent {
      * A {@code pop_cap} of 0 is "no cap in the data", not a cap of zero people.
      */
     private String outputBlockReason(ProductionRecipe recipe) {
+        return outputBlockReason(recipe, 1);
+    }
+
+    /** Why {@code batches} batches of the recipe's outputs would not fit, or null when they do. */
+    private String outputBlockReason(ProductionRecipe recipe, int batches) {
         for (ResourceAmount output : recipe.getOutputs()) {
             ResolvedResource resolved = resolveOutput(recipe, output);
             String resId = resolved.id();
-            float amount = resolved.amount();
+            float amount = resolved.amount() * batches;
 
             if (resId.equals("pop")) {
                 float cap = town.getUpgrades().getModifier("pop_cap");
@@ -943,7 +1161,7 @@ public class TownProductionComponent implements TownComponent {
                 }
                 float cycleTime = getEffectiveCycleTime(recipe);
                 if (cycleTime > 0f && cycleTime < Float.MAX_VALUE) {
-                    total += resolved.amount() / cycleTime;
+                    total += resolved.amount() * rateBatches(recipe) / cycleTime;
                 }
             }
         }
