@@ -66,6 +66,16 @@ public final class ProductionTelemetryDevHooks implements ProductionTelemetry {
     }
 
     @Override
+    public void bidLimit(Town town, String contractId, String resourceId, double bidTotal, double ceilingTotal) {
+        ProductionEvents.priceLimit(town, "bid", contractId, resourceId, bidTotal, ceilingTotal);
+    }
+
+    @Override
+    public void askLimit(Town town, String resourceId, double askPerUnit, double floorPerUnit) {
+        ProductionEvents.priceLimit(town, "ask", null, resourceId, askPerUnit, floorPerUnit);
+    }
+
+    @Override
     public void relistPaused(Town town, String resourceId, int unsold) {
         ProductionEvents.relistPaused(town, resourceId, unsold);
     }

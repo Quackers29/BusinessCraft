@@ -78,6 +78,8 @@ public class TownContractComponent implements TownComponent {
     private java.util.Map<UUID, Long> pendingBids = new java.util.HashMap<>();
     /** Unsold auctions in a row, by resource. */
     private final java.util.Map<String, Integer> unsoldInRow = new java.util.TreeMap<>();
+    /** Unsold auctions of each resource since its last sale: each one lowers the next asking price. */
+    private final java.util.Map<String, Integer> unsoldSinceSale = new java.util.TreeMap<>();
     /** When each paused resource may be listed again (game-clock millis). */
     private final java.util.Map<String, Long> relistPausedUntil = new java.util.TreeMap<>();
 
@@ -124,6 +126,8 @@ public class TownContractComponent implements TownComponent {
                 float jitter = (float) (com.quackers29.businesscraft.util.BcRandom.nextDouble() * 0.10f) - 0.05f;
                 int bid = bidFor(sc, manager, board, jitter);
                 if (bid > 0) {
+                    com.quackers29.businesscraft.api.ProductionTelemetry.get().bidLimit(town, sc.getId().toString(),
+                            sc.getResourceId(), bid, bidCeiling(sc.getResourceId(), sc.getQuantity()));
                     board.addBid(sc.getId(), town.getId(), bid, level);
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                             "Town {} bid {} on contract {} (after delay)",
@@ -166,8 +170,12 @@ public class TownContractComponent implements TownComponent {
         long stock = town.getResourceCount(resourceId);
         float threshold = (float) town.getReserves().buyTarget(resourceId);
         boolean wanted = town.getWantedResources().containsKey(resourceId);
-        // Bid if stock is low OR if we explicitly want it for an upgrade
-        if (stock >= threshold && !wanted) {
+        double askTotal = (double) sc.getPricePerUnit() * sc.getQuantity();
+        double ceiling = bidCeiling(resourceId, sc.getQuantity());
+        boolean need = stock < threshold || wanted;
+        // Make or buy: below the sell target, a lot cheaper than making it here is worth buying
+        boolean cheaper = stock < town.getReserves().sellTarget(resourceId) && askTotal < ceiling;
+        if (!need && !cheaper) {
             return 0;
         }
 
@@ -178,7 +186,16 @@ public class TownContractComponent implements TownComponent {
                 sc.getHighestBid(),
                 ContractBoard.calculateCourierCost(town, manager.getTown(sc.getIssuerTownId())),
                 town.getResourceCount(Currency.ledgerId()),
-                jitter);
+                jitter, askTotal, ceiling);
+    }
+
+    /**
+     * The most this town pays for {@code quantity} units: what making them would cost it, or no limit of its own
+     * (only its budget) when it cannot make the resource.
+     */
+    public double bidCeiling(String resourceId, long quantity) {
+        double cost = town.getCosts().unitCost(resourceId);
+        return Double.isNaN(cost) ? Double.POSITIVE_INFINITY : cost * quantity;
     }
 
     private long previousSales(String resourceId, ContractBoard board) {
@@ -301,8 +318,11 @@ public class TownContractComponent implements TownComponent {
 
             // Random variation of up to 5% either way
             float jitter = (float) (com.quackers29.businesscraft.util.BcRandom.nextDouble() * 0.10f) - 0.05f;
-            float pricePerUnit = ContractPricing.sellUnitPrice(board.getMarketPrice(resourceId), excessRatio, jitter);
+            float pricePerUnit = askingPrice(resourceId,
+                    ContractPricing.sellUnitPrice(board.getMarketPrice(resourceId), excessRatio, jitter));
 
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().askLimit(town, resourceId, pricePerUnit,
+                    sellerFloor(resourceId));
             SellContract contract = new SellContract(
                     town.getId(),
                     town.getName(),
@@ -334,10 +354,12 @@ public class TownContractComponent implements TownComponent {
         }
         if (sold) {
             unsoldInRow.remove(resourceId);
+            unsoldSinceSale.remove(resourceId);
             relistPausedUntil.remove(resourceId);
             town.markDirty();
             return;
         }
+        unsoldSinceSale.merge(resourceId, 1, Integer::sum);
         int failures = unsoldInRow.merge(resourceId, 1, Integer::sum);
         int max = ContractConfig.get().relistMaxFailures;
         if (max > 0 && failures >= max) {
@@ -375,10 +397,41 @@ public class TownContractComponent implements TownComponent {
 
     /** Replaces the relist counts and pauses with stored ones. */
     public void restoreRelist(java.util.Map<String, Integer> unsold, java.util.Map<String, Long> pausedUntil) {
+        restoreRelist(unsold, pausedUntil, java.util.Map.of());
+    }
+
+    /** Replaces the relist counts, pauses and price drops with stored ones. */
+    public void restoreRelist(java.util.Map<String, Integer> unsold, java.util.Map<String, Long> pausedUntil,
+            java.util.Map<String, Integer> sinceSale) {
         unsoldInRow.clear();
         unsoldInRow.putAll(unsold);
         relistPausedUntil.clear();
         relistPausedUntil.putAll(pausedUntil);
+        unsoldSinceSale.clear();
+        unsoldSinceSale.putAll(sinceSale);
+    }
+
+    /** Unsold auctions per resource since its last sale, for saving. */
+    public java.util.Map<String, Integer> getUnsoldSinceSale() {
+        return java.util.Collections.unmodifiableMap(unsoldSinceSale);
+    }
+
+    /**
+     * Asking price per unit: {@code base} lowered by {@code contracts.relistPriceDrop} for each unsold auction
+     * since the last sale, never below this town's own cost of making the resource (its seller floor) or
+     * {@code contracts.minSellPrice}.
+     */
+    public float askingPrice(String resourceId, float base) {
+        int unsold = unsoldSinceSale.getOrDefault(resourceId, 0);
+        double ask = base * Math.pow(1.0 - ContractConfig.get().relistPriceDrop, unsold);
+        double floor = sellerFloor(resourceId);
+        return (float) Math.max(Math.max(ask, floor), ContractConfig.get().minSellPrice);
+    }
+
+    /** The least this town takes per unit: its own cost of making the resource, 0 when it cannot make it. */
+    public double sellerFloor(String resourceId) {
+        double cost = town.getCosts().unitCost(resourceId);
+        return Double.isNaN(cost) ? 0.0 : cost;
     }
 
     public long getLastContractCheckTime() {

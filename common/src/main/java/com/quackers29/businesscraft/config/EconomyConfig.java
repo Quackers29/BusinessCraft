@@ -42,6 +42,12 @@ public final class EconomyConfig implements ConfigDomain {
     public int reserveFloorHigh = 300;
     /** Most of its storage cap a reserve target may reach, in percent. */
     public int reserveMaxCapPercent = 90;
+    /** Emeralds a work unit is worth while the town's labour is idle: the shadow wage floor. */
+    public double wage = 0.1;
+    /** Highest shadow wage, in emeralds per work unit. */
+    public double maxWage = 10.0;
+    /** Share of the gap to the latest marginal value the shadow wage closes each update (0 to 1). */
+    public double wageSmoothing = 0.1;
     public boolean milestonesEnabled = true;
     public boolean tradingEnabled = true;
     public int tradingMaxPaymentPerTrade = 2304;
@@ -67,6 +73,9 @@ public final class EconomyConfig implements ConfigDomain {
         reserveFloorHigh = Math.max(reserveFloorLow, in.nonNegativeInt("economy.reserveFloorHigh", reserveFloorHigh));
         reserveMaxCapPercent = Math.max(1, Math.min(100,
                 in.positiveInt("economy.reserveMaxCapPercent", reserveMaxCapPercent)));
+        wage = in.nonNegativeDecimal("economy.wage", wage);
+        maxWage = Math.max(wage, in.nonNegativeDecimal("economy.maxWage", maxWage));
+        wageSmoothing = in.share("economy.wageSmoothing", wageSmoothing);
         milestonesEnabled = in.bool("milestones.enabled", milestonesEnabled);
         tradingEnabled = in.bool("trading.enabled", tradingEnabled);
         tradingMaxPaymentPerTrade = in.positiveInt("trading.maxPaymentPerTrade", tradingMaxPaymentPerTrade);
@@ -104,6 +113,12 @@ public final class EconomyConfig implements ConfigDomain {
                 " Sell target (units) for a resource the town has no steady use for (at least reserveFloorLow)");
         out.set("economy.reserveMaxCapPercent", reserveMaxCapPercent,
                 " Most of its storage cap (percent) a buy or sell target may reach, so a town with a small store still trades");
+        out.set("economy.wage", wage,
+                " Emeralds one work unit is worth while a town's labour is idle (the shadow wage floor). Labour prices a town's own cost of making a good: it never sells below that cost and never bids above it");
+        out.set("economy.maxWage", maxWage,
+                " Highest shadow wage, in emeralds per work unit (at least wage)");
+        out.set("economy.wageSmoothing", wageSmoothing,
+                " Share (0 to 1) of the gap to the value added per work unit of the last recipe a town gave labour to that its shadow wage closes each time it is updated");
         out.set("milestones.enabled", milestonesEnabled,
                 " Enable distance milestone rewards");
         out.set("trading.enabled", tradingEnabled,

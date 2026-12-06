@@ -56,5 +56,8 @@ Taxes cost a little labour (`wu:0.05*pop`, the collectors) and, while the tax re
 | `production.labourReservePercent` | 25 | percent of the work unit cap extra batches leave unspent |
 | `production.taxHappinessPenalty` | 3 | happiness lost while taxes are collected |
 
+## Shadow wage
+The value per work unit of the last recipe the allocator funds each step sets the town's shadow wage, the price of its labour in its own costs ([[Economy/Make or Buy|Make or Buy]]).
+
 ## Without buyers
-In a world where no town buys, towns make what they need, fill to the sell target, list the surplus, pause after unsold auctions and then stop that recipe. Their work units mostly sit at the cap. Demand from other towns comes with make-or-buy pricing (economy step 3) and population needs (step 5).
+In a world where no town buys, towns make what they need, fill to the sell target, list the surplus, pause after unsold auctions and then stop that recipe. Their work units mostly sit at the cap and their wage at the floor. Demand from other towns comes with make-or-buy pricing (economy step 3) and population needs (step 5).

@@ -62,6 +62,14 @@ public interface ProductionTelemetry {
 
     /** A town has chosen {@code nodeId} and can afford it; its cost is not paid yet. */
     /** A town stopped listing a resource after {@code unsold} auctions in a row found no buyer. */
+    /** A town bid {@code bidTotal} on an auction; {@code ceilingTotal} is the most it would pay. */
+    default void bidLimit(Town town, String contractId, String resourceId, double bidTotal, double ceilingTotal) {
+    }
+
+    /** A town listed at {@code askPerUnit}; {@code floorPerUnit} is its own cost of making a unit. */
+    default void askLimit(Town town, String resourceId, double askPerUnit, double floorPerUnit) {
+    }
+
     default void relistPaused(Town town, String resourceId, int unsold) {
     }
 

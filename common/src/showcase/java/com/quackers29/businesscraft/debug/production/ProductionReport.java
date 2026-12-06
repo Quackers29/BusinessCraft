@@ -118,7 +118,7 @@ public final class ProductionReport {
     record Snap(long tick, long pop, double popCap, long wu, long wuCap, double happiness, int border,
             boolean borderCanGrow, Double foodCeiling, String research, Map<String, Integer> levels,
             Map<String, Double> stock, Map<String, Double> caps, Map<String, Double> escrow, String kit,
-            Map<String, Double> buyAt, Map<String, Double> sellAt, Map<String, Double> usePerHour) {
+            Map<String, Double> buyAt, Map<String, Double> sellAt, Map<String, Double> usePerHour, double wage) {
     }
 
     record Buy(long tick, String node, int level, Map<String, Double> cost, String score, String alt,
@@ -198,6 +198,9 @@ public final class ProductionReport {
         final List<Object[]> market = new ArrayList<>();
         /** Times a town stopped listing a resource after unsold auctions in a row, by resource. */
         final Map<String, Long> relistPauses = new TreeMap<>();
+        /** Asks below the seller's own cost and bids above the buyer's (economy step 3). */
+        final List<String> priceLimitBreaks = new ArrayList<>();
+        long priceLimitRows;
         final List<String> negativeStock = new ArrayList<>();
         final List<String> nonFinite = new ArrayList<>();
         long firstTick = Long.MAX_VALUE;
@@ -309,6 +312,22 @@ public final class ProductionReport {
                 }
                 case ProductionEvent.RECIPE_RESUMED -> endStall(town, subject, tick);
                 case ProductionEvent.RELIST_PAUSED -> relistPauses.merge(subject, 1L, Long::sum);
+                case ProductionEvent.PRICE_LIMIT -> {
+                    priceLimitRows++;
+                    String limitText = details.getOrDefault("limit", "inf");
+                    double price = parseDouble(row.get(6));
+                    if (!"inf".equals(limitText)) {
+                        double limit = parseDouble(limitText);
+                        boolean ask = "ask".equals(details.get("kind"));
+                        // An ask is a float, a bid a whole number of emeralds: allow their rounding
+                        boolean broken = ask ? price < limit * (1 - 1e-5) - 1e-6 : price > limit + 1e-6;
+                        if (broken) {
+                            priceLimitBreaks.add(town.name + " " + details.get("kind") + " " + subject + " "
+                                    + Detail.number(price) + (ask ? " below cost " : " above cost ")
+                                    + Detail.number(limit) + " @" + tick);
+                        }
+                    }
+                }
                 case ProductionEvent.PLAYER_TRADE -> {
                     Map<String, Double> delta = numbers(details.get("delta"), ',', ':');
                     delta.forEach(town::flow);
@@ -441,7 +460,7 @@ public final class ProductionReport {
                     d.getOrDefault("research", ""), levels, numbers(stock, ';', '='),
                     numbers(d.get("caps"), ',', ':'), numbers(d.get("escrow"), ',', ':'), d.getOrDefault("kit", ""),
                     numbers(d.get("buy_at"), ',', ':'), numbers(d.get("sell_at"), ',', ':'),
-                    numbers(d.get("use_h"), ',', ':'));
+                    numbers(d.get("use_h"), ',', ':'), parseDouble(d.getOrDefault("wage", "0")));
         }
 
         // ---- checks ------------------------------------------------------------------------------
@@ -496,6 +515,18 @@ public final class ProductionReport {
             }
             checks.add(Check.of("contract_prices_agree", prices,
                     "dispatch and delivery rows carry the winning bid"));
+            checks.add(Check.of("prices_within_own_cost", priceLimitBreaks,
+                    "no town asked less than its own cost of making the goods or bid more than its own cost"));
+            List<String> underAsk = new ArrayList<>();
+            for (Auction a : auctions.values()) {
+                // Bids are whole emeralds, rounded up from the asking total
+                if (!Double.isNaN(a.winningBid) && a.quantity > 0 && a.listedTick >= 0
+                        && a.winningBid * a.quantity < a.asking * a.quantity - 1e-3) {
+                    underAsk.add(a.id + " won at " + Detail.number(a.winningBid) + " a unit, asked "
+                            + Detail.number(a.asking));
+                }
+            }
+            checks.add(Check.of("winning_bids_meet_ask", underAsk, "every won auction paid at least its asking price"));
             checks.add(Check.of("stock_reconciles", stockMismatches(),
                     "every resource's held + escrowed stock changed by exactly what recipes, research, contracts"
                             + " and player trades moved"));

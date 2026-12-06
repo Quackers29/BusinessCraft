@@ -110,6 +110,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     // Components
     private final TownStockService stockService;
     private final TownReserveService reserves;
+    private final com.quackers29.businesscraft.town.service.TownCostService costs;
     private final TownProductionComponent production;
     private final TownUpgradeComponent upgrades;
     private final TownContractComponent contracts;
@@ -122,6 +123,7 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
 
         this.stockService = new TownStockService(this);
         this.reserves = new TownReserveService(this);
+        this.costs = new com.quackers29.businesscraft.town.service.TownCostService(this);
         this.production = new TownProductionComponent(this);
         this.upgrades = new TownUpgradeComponent(this);
         this.contracts = new TownContractComponent(this);
@@ -751,6 +753,11 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     /** Stock measured against use: reserve hours and the buy and sell targets. */
     public TownReserveService getReserves() {
         return reserves;
+    }
+
+    /** This town's own cost of making each resource: its reservation prices. */
+    public com.quackers29.businesscraft.town.service.TownCostService getCosts() {
+        return costs;
     }
 
     public TownStockService getStockService() {

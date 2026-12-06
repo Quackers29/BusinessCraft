@@ -54,26 +54,42 @@ public final class ContractPricing {
      */
     public static int bid(float lotValue, float needRatio, boolean wanted, float currentHighest, int courierCost,
             long emeralds, float jitter) {
+        return bid(lotValue, needRatio, wanted, currentHighest, courierCost, emeralds, jitter, 0.0,
+                Double.POSITIVE_INFINITY);
+    }
+
+    /**
+     * As {@link #bid(float, float, boolean, float, int, long, float)}, never below the seller's asking total
+     * {@code minTotal} and never above {@code maxTotal}, the bidder's own cost of making the lot.
+     *
+     * @return the bid, or 0 if no bid fits between the two
+     */
+    public static int bid(float lotValue, float needRatio, boolean wanted, float currentHighest, int courierCost,
+            long emeralds, float jitter, double minTotal, double maxTotal) {
         ContractConfig config = ContractConfig.get();
         double smallestTotal = 1.0 + courierCost;
         double budget = Math.max(lotValue * (wanted ? config.wantedBidMultiplier : config.maxBidMultiplier),
                 smallestTotal);
         double spendable = Math.min(emeralds, Math.max(emeralds * MAX_SPEND_SHARE, smallestTotal));
         long ceiling = (long) Math.floor(Math.min(budget, spendable) - courierCost);
+        if (maxTotal < Double.POSITIVE_INFINITY) {
+            ceiling = Math.min(ceiling, (long) Math.floor(maxTotal + ROUNDING_TOLERANCE));
+        }
         ceiling = Math.min(ceiling, Integer.MAX_VALUE);
-        if (ceiling < 1) {
+        long floor = (long) Math.max(1, Math.ceil(minTotal - ROUNDING_TOLERANCE));
+        if (ceiling < 1 || ceiling < floor) {
             return 0;
         }
         if (currentHighest > 0) {
             double increment = Math.max(MIN_BID_INCREMENT, currentHighest * MIN_BID_INCREMENT_SHARE);
-            double raise = Math.ceil(currentHighest + increment);
+            double raise = Math.max(Math.ceil(currentHighest + increment), floor);
             return raise > ceiling ? 0 : (int) raise;
         }
         float modifier = 0.80f + clamp01(needRatio) * 0.40f + jitter;
         float wealth = (float) Math.min(1.0, emeralds / (COMFORTABLE_WEALTH_FACTOR * (lotValue + courierCost)));
         // The tolerance keeps float noise from rounding a whole amount up
         double opening = Math.ceil(lotValue * modifier * wealth - ROUNDING_TOLERANCE);
-        return (int) Math.max(1, Math.min(opening, ceiling));
+        return (int) Math.max(floor, Math.min(opening, ceiling));
     }
 
     private static float clamp01(float value) {

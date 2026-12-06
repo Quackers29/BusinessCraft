@@ -182,6 +182,7 @@ public final class ProductionEvents {
         details.put("pop_cap", Detail.number(town.getStorageCap("pop")));
         details.put("wu", Long.toString(town.getWorkUnits()));
         details.put("wu_cap", Long.toString(town.getWorkUnitCap()));
+        details.put("wage", Detail.number(Math.round(town.getProduction().getShadowWage() * 1000.0) / 1000.0));
         details.put("happiness", Detail.number(Math.round(town.getHappiness() * 10.0) / 10.0));
         details.put("tourists", Long.toString(town.getTouristCount() + town.getPendingTouristSpawns()));
         details.put("tourist_cap", Long.toString(town.getMaxTourists()));
@@ -270,6 +271,21 @@ public final class ProductionEvents {
         }
         ProductionEventBus.post(() -> event(town, ProductionEvent.RELIST_PAUSED, resource, null,
                 Detail.of(Map.of("unsold", Integer.toString(unsold))), ""));
+    }
+
+    /**
+     * A town priced against its own cost: {@code kind} "ask" (asking {@code price} per unit, {@code limit} its
+     * cost of making a unit, the seller floor) or "bid" (bid {@code price} for the lot, {@code limit} its cost
+     * of making the lot, the buyer ceiling; infinite when it cannot make it).
+     */
+    public static void priceLimit(Town town, String kind, String contractId, String resource, double price,
+            double limit) {
+        if (town == null || !ProductionEventBus.listening()) {
+            return;
+        }
+        ProductionEventBus.post(() -> event(town, ProductionEvent.PRICE_LIMIT, resource, price,
+                Detail.of(Map.of("kind", kind, "contract", contractId == null ? "" : contractId,
+                        "limit", Double.isInfinite(limit) ? "inf" : Detail.number(limit))), ""));
     }
 
     /** One row describing the run (time scale, layout); no town. */

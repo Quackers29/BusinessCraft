@@ -79,6 +79,11 @@ public class TownProductionComponent implements TownComponent {
      * read this, a step behind, so reserves and the allocation do not chase each other.
      */
     private final Map<String, Integer> lastBatches = new HashMap<>();
+    /**
+     * Emeralds one work unit is worth to this town: the value added per work unit of the last recipe its labour
+     * went to, smoothed; {@code economy.wage} while labour is idle. Prices labour in the town's own costs.
+     */
+    private double shadowWage = Double.NaN;
 
     public TownProductionComponent(Town town) {
         this.town = town;
@@ -230,12 +235,56 @@ public class TownProductionComponent implements TownComponent {
         }
         // Stable sort: equal values keep file order
         ranked.sort((a, b) -> Double.compare(value.get(b.getId()), value.get(a.getId())));
+        double marginal = Double.NaN;
         for (ProductionRecipe recipe : upkeepFirst) {
-            processRecipe(recipe, recipe.getMaxBatches(), 0L);
+            if (processRecipe(recipe, recipe.getMaxBatches(), 0L) > 0) {
+                marginal = valuePerWorkUnit(recipe);
+            }
         }
         for (ProductionRecipe recipe : ranked) {
-            processRecipe(recipe, recipe.getMaxBatches(), held);
+            if (processRecipe(recipe, recipe.getMaxBatches(), held) > 0) {
+                marginal = value.get(recipe.getId()); // ranked order: the last one funded is the margin
+            }
         }
+        updateShadowWage(marginal);
+    }
+
+    /**
+     * Moves the shadow wage towards the value per work unit of the last recipe given labour this step. Work
+     * units at their cap mean labour is idle: the target is the {@code economy.wage} floor. A step where no
+     * ranked recipe completed a cycle and labour is not idle tells nothing and changes nothing.
+     */
+    private void updateShadowWage(double marginal) {
+        com.quackers29.businesscraft.config.EconomyConfig config = com.quackers29.businesscraft.config.EconomyConfig.get();
+        boolean idle = town.getWorkUnits() >= (long) town.getUpgrades().getModifier("wu_cap");
+        double target;
+        if (idle) {
+            target = config.wage;
+        } else if (!Double.isNaN(marginal)) {
+            target = marginal == Double.MAX_VALUE ? config.maxWage : marginal;
+        } else {
+            return;
+        }
+        target = Math.max(config.wage, Math.min(config.maxWage, target));
+        double current = getShadowWage();
+        shadowWage = current + (target - current) * config.wageSmoothing;
+    }
+
+    /** Emeralds one work unit is worth to this town now, never below {@code economy.wage}. */
+    public double getShadowWage() {
+        com.quackers29.businesscraft.config.EconomyConfig config = com.quackers29.businesscraft.config.EconomyConfig.get();
+        double wage = Double.isNaN(shadowWage) ? config.wage : shadowWage;
+        return Math.max(config.wage, Math.min(Math.max(config.wage, config.maxWage), wage));
+    }
+
+    /** The stored shadow wage, NaN when none has been worked out yet. */
+    public double getStoredShadowWage() {
+        return shadowWage;
+    }
+
+    /** Sets the stored shadow wage, from a save. */
+    public void restoreShadowWage(double wage) {
+        shadowWage = wage;
     }
 
     /** Makes an input of food upkeep while the town holds less of it than its buy target. */
@@ -388,11 +437,11 @@ public class TownProductionComponent implements TownComponent {
      * @param maxBatches most batches a completed cycle may run (1 for a recipe outside the allocator)
      * @param heldWorkUnits work units extra batches must leave unspent; the first batch may use any
      */
-    private void processRecipe(ProductionRecipe recipe, int maxBatches, long heldWorkUnits) {
+    private int processRecipe(ProductionRecipe recipe, int maxBatches, long heldWorkUnits) {
         if (isUpkeepExempt(recipe)) {
             recipeProgress.put(recipe.getId(), 0f);
             transitionStall(recipe.getId(), null);
-            return;
+            return 0;
         }
 
         // Check conditions
@@ -401,7 +450,7 @@ public class TownProductionComponent implements TownComponent {
             recipeProgress.put(recipe.getId(), 0f);
             // Names the condition, so a log can tell which one held the recipe back.
             transitionStall(recipe.getId(), "condition:" + unmet);
-            return;
+            return 0;
         }
 
         float effectiveTime = getEffectiveCycleTime(recipe);
@@ -420,7 +469,7 @@ public class TownProductionComponent implements TownComponent {
                 lastBatches.put(recipe.getId(), 0);
             }
             transitionStall(recipe.getId(), "missing_input:" + missingInput);
-            return;
+            return 0;
         }
 
         // Check Space for Outputs (Stalling logic)
@@ -431,7 +480,7 @@ public class TownProductionComponent implements TownComponent {
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                             "Recipe {} stalled: {}", recipe.getId(), blocked);
                 transitionStall(recipe.getId(), blocked);
-                return; // Stall, keeping progress
+                return 0; // Stall, keeping progress
             }
         }
 
@@ -449,6 +498,7 @@ public class TownProductionComponent implements TownComponent {
         // The time past a completed cycle counts towards the next one, so cycles that are not a whole
         // number of steps (or shorter than a step) keep their rate
         StepTotals totals = new StepTotals();
+        int batchesRun = 0;
         for (int cycles = 0; cycles < MAX_CYCLES_PER_STEP && CoarseStep.reached(progress, cycleTime); cycles++) {
             if (cycles > 0) {
                 if (isUpkeepExempt(recipe) || !checkConditions(recipe)) {
@@ -466,6 +516,7 @@ public class TownProductionComponent implements TownComponent {
                         recipe.getId(), town.getName());
                 int batches = maxBatches <= 1 ? 1 : affordableBatches(recipe, maxBatches, heldWorkUnits);
                 consumeAndProduce(recipe, totals, batches);
+                batchesRun += batches;
                 if (allocated) {
                     lastBatches.put(recipe.getId(), batches);
                 }
@@ -485,6 +536,7 @@ public class TownProductionComponent implements TownComponent {
                     town, recipe.getId(), totals.outputUnits, totals.consumed, totals.produced);
             town.markDirty();
         }
+        return batchesRun;
     }
 
     /** Judges a recipe against the town as it is now, by the same checks a step makes. Changes nothing. */
