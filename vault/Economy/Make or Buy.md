@@ -56,6 +56,11 @@ flowchart TD
   F -- yes --> G[Bid: need sets the opening, raises stay under the most]
 ```
 
+## Wanted: materials a stalled recipe lacks
+Every 100 ticks a town works out its **wanted resources**: the costs of the research it would pick next, and (economy step 4) each material a stalled recipe lacks that the town cannot make faster than it uses (its net refill rate is 0 or less). Work units, town stats and goods its own production out-makes are left out; those stalls end by themselves. The amount wanted is its stock minus the larger of one batch's need and its buy target.
+
+A wanted good is fully urgent: the town bids for it even above its buy target, up to its market budget (`contracts.wantedBidMultiplier`). This catches a recipe whose batch needs more than the buy target, which would otherwise wait forever. `production.wantStalledInputs` (true) switches it off. The report's `stalls.material_share` is the time recipes spent short of a material, summed over recipes.
+
 ## Settings
 | Setting | Default | Meaning |
 |---|---|---|
@@ -66,6 +71,7 @@ flowchart TD
 | `economy.refillHours` | 6 | refill hours at which a shortfall is fully urgent |
 | `economy.urgencyBuying` | true | false keeps own cost as a hard bid limit |
 | `economy.distressSelling` | true | false keeps own cost as a hard selling floor |
+| `production.wantStalledInputs` | true | materials stalled recipes lack join the wanted resources |
 | `contracts.distressStoragePercent` | 80 | percent of the storage cap (or the sell target, if higher) where storage pressure starts |
 
 ## In the production test

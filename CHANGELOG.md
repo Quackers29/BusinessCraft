@@ -34,6 +34,10 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Towns buy what their stalled recipes lack (economy step 4)
+- A material a stalled recipe lacks, and that the town cannot make faster than it uses, joins its wanted resources, so it bids for it at once (fully urgent, up to its market budget), even above its buy target. Labour shortages and goods its own production out-makes are left out. `production.wantStalledInputs` (true) switches it off.
+- Production test: new metric `stalls.material_share` (time recipes spent short of a material).
+
 ### Towns price their own costs: make or buy (economy step 3)
 - Each town has a **shadow wage**: what one work unit is worth to it, from the value added per work unit of the last recipe its labour went to (smoothed). Idle labour pulls it to the `economy.wage` floor (0.1); `economy.maxWage` (10) caps it; `economy.wageSmoothing` (0.1) sets how fast it moves. It is saved with the town.
 - A town's **own cost** of a good is its labour at the shadow wage plus the money and materials its cheapest recipe uses, with materials it can make priced at its own cost through the recipe chain and the rest at the market. Biome and research factors count.
