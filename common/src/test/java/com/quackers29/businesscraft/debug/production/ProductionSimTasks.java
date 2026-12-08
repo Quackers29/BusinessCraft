@@ -63,4 +63,14 @@ class ProductionSimTasks {
         System.out.println("Production comparison: " + out.toAbsolutePath());
         System.out.println(java.nio.file.Files.readString(out));
     }
+
+    @Test
+    void viewer() throws Exception {
+        assumeTrue("viewer".equals(System.getProperty(TASK_PROPERTY)), "only for the productionViewer task");
+        String events = System.getProperty("businesscraft.productionSim.events");
+        assertTrue(events != null && java.nio.file.Files.isRegularFile(Path.of(events)),
+                "set -Dbusinesscraft.productionSim.events to a production-events-*.csv");
+        Path html = ProductionHtmlViewer.writeFor(Path.of(events));
+        System.out.println("Production viewer: " + html.toAbsolutePath());
+    }
 }

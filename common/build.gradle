@@ -91,6 +91,24 @@ tasks.register('productionSim', Test) {
     }
 }
 
+tasks.register('productionViewer', Test) {
+    group = 'verification'
+    description = 'Writes the interactive production-viewer-*.html for an existing event log: ' +
+            '-Dbusinesscraft.productionSim.events=<production-events-*.csv>. The page is written beside the CSV.'
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'com.quackers29.businesscraft.debug.production.ProductionSimTasks.viewer'
+    }
+    productionSimProperties(it, [task: 'viewer'])
+    outputs.upToDateWhen { false }
+    maxHeapSize = '2g'
+    testLogging {
+        events "passed", "skipped", "failed"
+        showStandardStreams = true
+        exceptionFormat = 'full'
+    }
+}
+
 tasks.register('productionSimCompare', Test) {
     group = 'verification'
     description = 'Compares two production runs: -Dbusinesscraft.productionSim.before=<dir or metrics csv> ' +
