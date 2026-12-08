@@ -85,6 +85,15 @@ public final class MarketGraphMath {
      * Non-finite or non-positive samples are filtered out.
      */
     public static ClippedSeries clipWindow(long[] ticks, float[] prices, long latestTick, TimeRange range) {
+        return clipWindow(ticks, prices, latestTick, range, false);
+    }
+
+    /**
+     * Clips an oldest-to-newest series to the window ending at {@code latestTick}.
+     * When {@code allowZero} is true, zero-valued samples (e.g. an empty town treasury) are kept.
+     */
+    public static ClippedSeries clipWindow(long[] ticks, float[] prices, long latestTick,
+            TimeRange range, boolean allowZero) {
         if (ticks == null || prices == null) {
             return ClippedSeries.EMPTY;
         }
@@ -98,7 +107,8 @@ public final class MarketGraphMath {
 
         int count = 0;
         for (int i = 0; i < len; i++) {
-            if (ticks[i] >= minTick && Float.isFinite(prices[i]) && prices[i] > 0.0f) {
+            if (ticks[i] >= minTick && Float.isFinite(prices[i])
+                    && (allowZero ? prices[i] >= 0.0f : prices[i] > 0.0f)) {
                 count++;
             }
         }
@@ -109,7 +119,8 @@ public final class MarketGraphMath {
         float[] outPrices = new float[count];
         int w = 0;
         for (int i = 0; i < len; i++) {
-            if (ticks[i] >= minTick && Float.isFinite(prices[i]) && prices[i] > 0.0f) {
+            if (ticks[i] >= minTick && Float.isFinite(prices[i])
+                    && (allowZero ? prices[i] >= 0.0f : prices[i] > 0.0f)) {
                 outTicks[w] = ticks[i];
                 outPrices[w] = prices[i];
                 w++;
@@ -441,8 +452,16 @@ public final class MarketGraphMath {
 
     /** Formats a price cleanly across orders of magnitude (e.g. "0.0001", "0.05", "1.25", "12.5", "140"). */
     public static String formatPrice(float value) {
-        if (!Float.isFinite(value) || value <= 0.0f) {
+        return formatValue(value, false);
+    }
+
+    /** Formats a value cleanly; when {@code allowZero} is true, {@code 0.0f} formats as {@code "0"} instead of {@code "-"}. */
+    public static String formatValue(float value, boolean allowZero) {
+        if (!Float.isFinite(value) || value < 0.0f || (!allowZero && value <= 0.0f)) {
             return "-";
+        }
+        if (value == 0.0f) {
+            return "0";
         }
         int decimals;
         if (value >= 100.0f) {

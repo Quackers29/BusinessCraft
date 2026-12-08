@@ -312,7 +312,10 @@ public class MarketGraphScreen extends Screen {
                 graphics.renderItem(icon, innerX + 4, rowTop + 2);
             }
 
-            String priceText = MarketGraphMath.formatPrice(item.currentGlobalPrice());
+            boolean rowTreasury = isTreasury(item.resourceId());
+            String priceText = rowTreasury
+                    ? MarketGraphMath.formatValue(item.currentTownPrice(), true)
+                    : MarketGraphMath.formatPrice(item.currentGlobalPrice());
             int priceW = font.width(priceText);
             int priceX = innerX + rowW - priceW - 4;
             int nameX = innerX + 23;
@@ -322,7 +325,7 @@ public class MarketGraphScreen extends Screen {
             graphics.drawString(font, nameText, nameX, rowTop + 6,
                     selected ? UiTheme.GOLD : UiTheme.TEXT, false);
             graphics.drawString(font, priceText, priceX, rowTop + 6,
-                    selected ? UiTheme.GRAPH_GLOBAL : UiTheme.MUTED, false);
+                    selected ? (rowTreasury ? UiTheme.GRAPH_TOWN : UiTheme.GRAPH_GLOBAL) : UiTheme.MUTED, false);
         }
         graphics.disableScissor();
 
@@ -349,6 +352,7 @@ public class MarketGraphScreen extends Screen {
             return null;
         }
 
+        boolean treasury = isTreasury(selectedItem.resourceId());
         ClientMarketGraphCache.SeriesData series = cache.getSeries(selectedItem.resourceId());
         long nowTick = cache.getCurrentGameTick();
         long[] rawGlobalTicks = series != null ? series.globalTicks() : new long[0];
@@ -374,14 +378,17 @@ public class MarketGraphScreen extends Screen {
             }
         }
 
-        ClippedSeries global = MarketGraphMath.clipWindow(rawGlobalTicks, rawGlobalPrices, latestSampleTick, selectedRange);
-        ClippedSeries town = MarketGraphMath.clipWindow(rawTownTicks, rawTownPrices, latestSampleTick, selectedRange);
+        ClippedSeries global = treasury
+                ? ClippedSeries.EMPTY
+                : MarketGraphMath.clipWindow(rawGlobalTicks, rawGlobalPrices, latestSampleTick, selectedRange);
+        ClippedSeries town = MarketGraphMath.clipWindow(
+                rawTownTicks, rawTownPrices, latestSampleTick, selectedRange, treasury);
         List<RenderedOtherTown> visibleOthers = new ArrayList<>();
         if (showOtherTowns && !rawOthers.isEmpty()) {
             for (int i = 0; i < rawOthers.size(); i++) {
                 ClientMarketGraphCache.OtherTownSnapshot other = rawOthers.get(i);
                 ClippedSeries clipped = MarketGraphMath.clipWindow(
-                        other.ticks(), other.prices(), latestSampleTick, selectedRange);
+                        other.ticks(), other.prices(), latestSampleTick, selectedRange, treasury);
                 int color = UiTheme.graphOtherTownColor(i);
                 String name = other.townName().isEmpty() ? "Town" : other.townName();
                 visibleOthers.add(new RenderedOtherTown(name, color, clipped));
@@ -390,7 +397,7 @@ public class MarketGraphScreen extends Screen {
 
         float currentGlobal = series != null && series.currentGlobalPrice() > 0.0f
                 ? series.currentGlobalPrice() : selectedItem.currentGlobalPrice();
-        float currentTown = series != null && series.currentTownPrice() > 0.0f
+        float currentTown = series != null && (treasury ? series.currentTownPrice() >= 0.0f : series.currentTownPrice() > 0.0f)
                 ? series.currentTownPrice() : selectedItem.currentTownPrice();
 
         // --- Item Header (Line 1: icon + item name + range % change) ---
@@ -416,24 +423,25 @@ public class MarketGraphScreen extends Screen {
         graphics.drawString(font, UiTextWrap.ellipsize(selectedItem.displayName(), maxItemNameW, font::width),
                 titleX, headerY + 3, UiTheme.TEXT, false);
 
-        // --- Item Header (Line 2: Legend + live Global & Town prices) ---
+        // --- Item Header (Line 2: Legend + live Global & Town prices / Town Treasury balance) ---
         int legendY = headerY + 18;
-        String globalLabel = "Global: " + MarketGraphMath.formatPrice(currentGlobal)
-                + currencyUnit(currentGlobal, cache.getCurrencyName());
-        String townLabel = "Town: " + MarketGraphMath.formatPrice(currentTown)
+        String townPrefix = currentTownLabel(cache) + ": ";
+        String townLabel = townPrefix + MarketGraphMath.formatValue(currentTown, treasury)
                 + currencyUnit(currentTown, cache.getCurrencyName());
-
-        int neededLegendW = 9 + font.width(globalLabel) + 12 + 9 + font.width(townLabel);
-        if (neededLegendW > chartAreaW) {
-            globalLabel = "Global: " + MarketGraphMath.formatPrice(currentGlobal);
-            townLabel = "Town: " + MarketGraphMath.formatPrice(currentTown);
-        }
-
         int curX = chartAreaX;
-        graphics.fill(curX, legendY + 1, curX + 6, legendY + 7, UiTheme.GRAPH_GLOBAL);
-        curX += 9;
-        graphics.drawString(font, globalLabel, curX, legendY, UiTheme.GRAPH_GLOBAL, false);
-        curX += font.width(globalLabel) + 12;
+        if (!treasury) {
+            String globalLabel = "Global: " + MarketGraphMath.formatPrice(currentGlobal)
+                    + currencyUnit(currentGlobal, cache.getCurrencyName());
+            int neededLegendW = 9 + font.width(globalLabel) + 12 + 9 + font.width(townLabel);
+            if (neededLegendW > chartAreaW) {
+                globalLabel = "Global: " + MarketGraphMath.formatPrice(currentGlobal);
+                townLabel = townPrefix + MarketGraphMath.formatPrice(currentTown);
+            }
+            graphics.fill(curX, legendY + 1, curX + 6, legendY + 7, UiTheme.GRAPH_GLOBAL);
+            curX += 9;
+            graphics.drawString(font, globalLabel, curX, legendY, UiTheme.GRAPH_GLOBAL, false);
+            curX += font.width(globalLabel) + 12;
+        }
 
         graphics.fill(curX, legendY + 1, curX + 6, legendY + 7, UiTheme.GRAPH_TOWN);
         curX += 9;
@@ -472,7 +480,8 @@ public class MarketGraphScreen extends Screen {
         boolean hasData = !global.isEmpty() || !town.isEmpty() || hasOtherData;
         if (!hasData) {
             // Sensible placeholder axis around live prices so the empty frame looks balanced
-            float fallback = currentGlobal > 0.0f ? currentGlobal : (currentTown > 0.0f ? currentTown : 1.0f);
+            float fallback = !treasury && currentGlobal > 0.0f ? currentGlobal
+                    : (currentTown > 0.0f ? currentTown : 1.0f);
             dataMin = fallback;
             dataMax = fallback;
         }
@@ -627,7 +636,7 @@ public class MarketGraphScreen extends Screen {
                             .withStyle(s -> s.withColor(UiTheme.GRAPH_GLOBAL & 0xFFFFFF)));
                 }
                 if (hover.hasTown()) {
-                    tip.add(Component.literal("Town: " + MarketGraphMath.formatPrice(hover.townPrice())
+                    tip.add(Component.literal(townPrefix + MarketGraphMath.formatValue(hover.townPrice(), treasury)
                                     + currencyUnit(hover.townPrice(), cache.getCurrencyName()))
                             .withStyle(s -> s.withColor(UiTheme.GRAPH_TOWN & 0xFFFFFF)));
                 }
@@ -640,7 +649,8 @@ public class MarketGraphScreen extends Screen {
                     }
                     if (shownOthers < MAX_TOOLTIP_OTHER_TOWNS) {
                         int rgb = other.color() & 0xFFFFFF;
-                        tip.add(Component.literal(other.townName() + ": " + MarketGraphMath.formatPrice(otherPrice)
+                        tip.add(Component.literal(other.townName() + ": "
+                                        + MarketGraphMath.formatValue(otherPrice, treasury)
                                         + currencyUnit(otherPrice, cache.getCurrencyName()))
                                 .withStyle(s -> s.withColor(rgb)));
                         shownOthers++;
@@ -656,6 +666,15 @@ public class MarketGraphScreen extends Screen {
             }
         }
         return null;
+    }
+
+    private static String currentTownLabel(ClientMarketGraphCache cache) {
+        String name = cache.getTownName();
+        return (name != null && !name.isBlank()) ? "\u2605 " + name : "\u2605 Town";
+    }
+
+    private static boolean isTreasury(String resourceId) {
+        return com.quackers29.businesscraft.economy.MarketHistoryService.isTreasuryResourceId(resourceId);
     }
 
     private void renderOtherTownLegend(GuiGraphics graphics, List<RenderedOtherTown> others,

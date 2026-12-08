@@ -36,6 +36,7 @@ class TownResourceViewModelBuilderTest extends ViewModelBuilderFixture {
         TownResourceViewModel vm = TownResourceViewModelBuilder.buildResourceViewModel(town);
 
         TownResourceViewModel.ResourceDisplayInfo bread = vm.getResourceDisplay(McIds.id(Items.APPLE));
+        assertEquals("Raw Food", bread.getDisplayName());
         assertEquals("1.5K", bread.getCurrentAmount());
         assertEquals("No Production", bread.getProductionRate());
         assertEquals("-0.35/min", bread.getConsumptionRate(), "7 villagers eat 7 food every 20 minutes");

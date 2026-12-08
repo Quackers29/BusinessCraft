@@ -451,10 +451,29 @@ class ResourceRegistryTest {
 
         ResourceType t = ResourceRegistry.get("testres");
         assertNotNull(t);
+        assertEquals("Test Resource", t.getDisplayName());
         assertEquals(42.0f, t.getBasePrice(), 1e-6f);
         assertEquals(0.0f, ResourceRegistry.get("weirdprice").getBasePrice(), 1e-6f); // treated as blank
         assertNull(ResourceRegistry.get("bad"));
         assertNull(ResourceRegistry.get("incomplete"));
+    }
+
+    @Test
+    void registry_load_readsDisplayNames_fallsBackToIdWhenBlank_andPreservesOnRefreshTags() throws Exception {
+        Path bcDir = tempDir.resolve("businesscraft");
+        Files.createDirectories(bcDir);
+        Files.writeString(bcDir.resolve("items.csv"),
+                "item_id,display_name,mc_item_id,equivalents,base_price\n"
+                        + "food,Raw Food,minecraft:apple,,0.2\n"
+                        + "unnamed,,minecraft:stick,,1\n");
+
+        ResourceRegistry.load();
+        assertEquals("Raw Food", ResourceRegistry.get("food").getDisplayName());
+        assertEquals("unnamed", ResourceRegistry.get("unnamed").getDisplayName());
+
+        ResourceRegistry.refreshTags();
+        assertEquals("Raw Food", ResourceRegistry.get("food").getDisplayName());
+        assertEquals("unnamed", ResourceRegistry.get("unnamed").getDisplayName());
     }
 
     @Test

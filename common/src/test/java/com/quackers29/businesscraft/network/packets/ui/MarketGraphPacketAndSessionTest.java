@@ -256,4 +256,37 @@ class MarketGraphPacketAndSessionTest {
         assertArrayEquals(new long[] { 3000L }, others.get(1).ticks());
         assertArrayEquals(new float[] { 0.35f }, others.get(1).prices(), 1e-6f);
     }
+
+    @Test
+    void clientCachePreservesZeroValuedTreasurySeries() {
+        ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
+        cache.applyCatalog(new MarketGraphCatalogPacket(
+                POS, "Oakville", "Emerald", 2000L,
+                List.of(new MarketGraphCatalogPacket.ItemSummary("money", "minecraft:emerald", "Town Treasury", 0.0f, 0.0f))));
+
+        UUID townB = UUID.randomUUID();
+        cache.applySeries(new MarketGraphSeriesPacket(
+                POS, "money", 2000L, false, 0.0f, 0.0f,
+                new long[0], new float[0],
+                new long[] { 1000L, 2000L }, new float[] { 10.0f, 0.0f },
+                List.of(new MarketGraphSeriesPacket.OtherTownSeries(
+                        townB, "Birchton", 0.0f,
+                        new long[] { 1000L, 2000L }, new float[] { 0.0f, 25.0f }))));
+
+        cache.applySeries(new MarketGraphSeriesPacket(
+                POS, "money", 3000L, true, 0.0f, 0.0f,
+                new long[0], new float[0],
+                new long[] { 3000L }, new float[] { 0.0f },
+                List.of(new MarketGraphSeriesPacket.OtherTownSeries(
+                        townB, "Birchton", 0.0f,
+                        new long[] { 3000L }, new float[] { 0.0f }))));
+
+        ClientMarketGraphCache.SeriesData series = cache.getSeries("money");
+        assertNotNull(series);
+        assertEquals(0, series.globalTicks().length);
+        assertArrayEquals(new long[] { 1000L, 2000L, 3000L }, series.townTicks());
+        assertArrayEquals(new float[] { 10.0f, 0.0f, 0.0f }, series.townPrices(), 0.0f);
+        assertEquals(1, series.otherTowns().size());
+        assertArrayEquals(new float[] { 0.0f, 25.0f, 0.0f }, series.otherTowns().get(0).prices(), 0.0f);
+    }
 }

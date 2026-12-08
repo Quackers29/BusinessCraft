@@ -77,12 +77,22 @@ public final class MarketPriceHistory {
 
     /** Records one town price sample for {@code townId} and {@code resourceId}. */
     public boolean recordTown(UUID townId, String resourceId, long tick, float price) {
+        return recordTownInternal(townId, resourceId, tick, price, false);
+    }
+
+    /** Records one non-negative town sample (allowing {@code 0.0f}, e.g. town treasury). */
+    public boolean recordTownNonNegative(UUID townId, String resourceId, long tick, float value) {
+        return recordTownInternal(townId, resourceId, tick, value, true);
+    }
+
+    private boolean recordTownInternal(UUID townId, String resourceId, long tick, float value, boolean allowZero) {
         if (townId == null || resourceId == null || resourceId.isEmpty()) {
             return false;
         }
         Map<String, PriceHistoryBuffer> byItem = townSeries.computeIfAbsent(townId, k -> new HashMap<>());
         PriceHistoryBuffer buffer = byItem.computeIfAbsent(resourceId, k -> new PriceHistoryBuffer(capacity));
-        if (buffer.record(tick, price)) {
+        boolean stored = allowZero ? buffer.recordNonNegative(tick, value) : buffer.record(tick, value);
+        if (stored) {
             markDirty();
             return true;
         }
@@ -181,7 +191,7 @@ public final class MarketPriceHistory {
                     if (itemEntry.getKey() != null && !itemEntry.getKey().isEmpty()
                             && itemEntry.getValue() != null && !itemEntry.getValue().isEmpty()) {
                         PriceHistoryBuffer copy = new PriceHistoryBuffer(capacity);
-                        copy.restore(itemEntry.getValue().copyTicks(), itemEntry.getValue().copyPrices());
+                        copy.restoreNonNegative(itemEntry.getValue().copyTicks(), itemEntry.getValue().copyPrices());
                         if (!copy.isEmpty()) {
                             byItem.put(itemEntry.getKey(), copy);
                         }

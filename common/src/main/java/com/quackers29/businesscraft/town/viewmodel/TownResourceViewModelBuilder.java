@@ -59,7 +59,8 @@ public class TownResourceViewModelBuilder {
             long currentAmount = entry.getValue();
 
             ResourceId item = TownStockService.itemIdFor(resourceId);
-            if (ResourceRegistry.get(resourceId) == null || item == null)
+            com.quackers29.businesscraft.economy.ResourceType type = ResourceRegistry.get(resourceId);
+            if (type == null || item == null)
                 continue;
 
             // SERVER-SIDE CALCULATIONS (client never sees these)
@@ -69,7 +70,7 @@ public class TownResourceViewModelBuilder {
             long inTransitAmount = town.getInTransitResourceCount(resourceId);
 
             // FORMAT ALL VALUES AS DISPLAY STRINGS (client receives these ready-to-display)
-            String displayName = McIds.translationKey(item);
+            String displayName = type.getDisplayName();
             String currentAmountStr = formatAmount(currentAmount);
             String productionRateStr = formatProductionRate(prodPerMinute);
             String consumptionRateStr = formatConsumptionRate(consPerMinute);

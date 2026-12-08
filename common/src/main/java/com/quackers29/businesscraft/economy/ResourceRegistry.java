@@ -32,6 +32,7 @@ public class ResourceRegistry {
                 HEADER, 3)) {
             String[] parts = row.columns();
             String id = parts[0];
+            String displayName = parts[1];
             String mcItemIdStr = parts[2];
             if (id.isEmpty() || mcItemIdStr.isEmpty()) {
                 report.error(CONFIG_FILE_NAME, row.lineNumber(), "empty item_id or mc_item_id; row skipped");
@@ -80,7 +81,7 @@ public class ResourceRegistry {
                     basePrice = 0.0f;
                 }
             }
-            loaded.put(id, new ResourceType(id, itemId, basePrice, equivalents));
+            loaded.put(id, new ResourceType(id, displayName, itemId, basePrice, equivalents));
         }
 
         publish(loaded);

@@ -101,6 +101,20 @@ public class ResourcesTab extends BaseTownTab {
         contentComponent.withItemNameData(() -> {
             Map<Item, String> names = new java.util.HashMap<>();
             names.put(net.minecraft.world.item.Items.AIR, "Work Units");
+            TownDataCacheManager cache = parentScreen.getCacheManager();
+            if (cache != null) {
+                TownResourceViewModel resourceViewModel = cache.getResourceViewModel();
+                if (resourceViewModel != null) {
+                    Map<Item, TownResourceViewModel.ResourceDisplayInfo> displayData =
+                            McIds.byItem(resourceViewModel.getResourceDisplayData());
+                    displayData.forEach((item, info) -> {
+                        String name = info.getDisplayName();
+                        if (name != null && !name.isBlank()) {
+                            names.put(item, name);
+                        }
+                    });
+                }
+            }
             return names;
         });
 

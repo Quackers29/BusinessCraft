@@ -142,4 +142,21 @@ class MarketGraphMathTest {
         assertEquals(1.1f, MarketGraphMath.priceNearTick(other, pt.tick()), 1e-6f);
         assertTrue(Float.isNaN(MarketGraphMath.priceNearTick(ClippedSeries.EMPTY, pt.tick())));
     }
+
+    @Test
+    void clipWindowAndFormatValueSupportZeroForTreasurySeries() {
+        long[] ticks = { 1000L, 2000L, 3000L };
+        float[] balances = { 0.0f, 50.0f, 0.0f };
+
+        ClippedSeries strict = MarketGraphMath.clipWindow(ticks, balances, 3000L, TimeRange.DAY_1);
+        assertArrayEquals(new long[] { 2000L }, strict.ticks());
+
+        ClippedSeries treasury = MarketGraphMath.clipWindow(ticks, balances, 3000L, TimeRange.DAY_1, true);
+        assertArrayEquals(ticks, treasury.ticks());
+        assertArrayEquals(balances, treasury.prices(), 0.0f);
+
+        assertEquals("0", MarketGraphMath.formatValue(0.0f, true));
+        assertEquals("-", MarketGraphMath.formatValue(0.0f, false));
+        assertEquals("-", MarketGraphMath.formatValue(-5.0f, true));
+    }
 }
