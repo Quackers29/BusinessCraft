@@ -90,7 +90,8 @@ public final class ConfigValidator {
                 }
                 continue;
             }
-            if (!entry.startsWith("#") && !McIds.exists(ResourceId.parse(entry))) {
+            var parsed = com.quackers29.businesscraft.economy.ResourceType.ListedEquivalent.parse(entry);
+            if (parsed != null && !parsed.tag() && !McIds.exists(parsed.id())) {
                 report.error(ITEMS, type.getId(), "equivalent '" + entry + "' is not an item");
             }
         }

@@ -512,7 +512,8 @@ class MakeOrBuyTest {
         assertEquals("cash", contracts.askLimit("wood").reason());
 
         town.addResource("money", -50);
-        assertEquals(0.1, contracts.askLimit("wood").limit(), 1e-9, "broke: down to contracts.minSellPrice");
+        assertEquals(ContractConfig.get().minSellPrice, contracts.askLimit("wood").limit(), 1e-9,
+                "broke: down to contracts.minSellPrice");
     }
 
     @Test

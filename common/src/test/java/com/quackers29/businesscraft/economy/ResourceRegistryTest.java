@@ -166,23 +166,28 @@ class ResourceRegistryTest {
 
     @Test
     void resourceType_ironNuggetAndBlock_haveExactMultipliers() {
-        ResourceType iron = new ResourceType("iron", ResourceId.parse("minecraft:iron_ingot"), 2.0f);
+        ResourceType iron = new ResourceType("iron", ResourceId.parse("minecraft:iron_ingot"), 2.0f,
+                List.of("minecraft:iron_block=9", "minecraft:iron_nugget=1/9"));
         iron.expand(McIds.catalog());
-        // Hand-computed from MC block recipe (9 ingots) and nugget (1/9)
         assertEquals(9.0f, iron.getUnitValue(McIds.id(Items.IRON_BLOCK)), 1e-6f);
         assertEquals(1.0f / 9.0f, iron.getUnitValue(McIds.id(Items.IRON_NUGGET)), 1e-6f);
         assertEquals(1.0f, iron.getUnitValue(McIds.id(Items.IRON_INGOT)), 1e-6f);
+
+        // No hard-coded name heuristic when equivalents are left blank
+        ResourceType plainIron = new ResourceType("iron", ResourceId.parse("minecraft:iron_ingot"), 2.0f);
+        plainIron.expand(McIds.catalog());
+        assertEquals(0.0f, plainIron.getUnitValue(McIds.id(Items.IRON_BLOCK)), 1e-6f);
     }
 
     @Test
     void listedEquivalents_tagMembersAndItemIds() {
         bindItemTag("planks", Items.OAK_PLANKS, Items.BIRCH_PLANKS);
         ResourceType planks = new ResourceType("planks", ResourceId.parse("minecraft:oak_planks"), 1f,
-                List.of("#minecraft:planks", "minecraft:stick"));
+                List.of("#minecraft:planks", "minecraft:stick=0.5"));
         planks.expand(McIds.catalog());
 
         assertEquals(1.0f, planks.getUnitValue(McIds.id(Items.BIRCH_PLANKS)));
-        assertEquals(1.0f, planks.getUnitValue(McIds.id(Items.STICK)));
+        assertEquals(0.5f, planks.getUnitValue(McIds.id(Items.STICK)), 1e-6f);
         assertEquals(0.0f, planks.getUnitValue(McIds.id(Items.STONE)));
     }
 
@@ -212,13 +217,16 @@ class ResourceRegistryTest {
     }
 
     @Test
-    void resourceType_coalOnlyPlainCoal_noBlocksOrOre() {
-        ResourceType coal = new ResourceType("coal", ResourceId.parse("minecraft:coal"));
-        coal.expand(McIds.catalog());
+    void resourceType_coalFromBundledCsv_matchesCharcoalNotBlocks() {
+        ResourceRegistry.load();
+        ResourceType coal = ResourceRegistry.get("coal");
         assertEquals(1.0f, coal.getUnitValue(McIds.id(Items.COAL)));
-        assertEquals(0.0f, coal.getUnitValue(McIds.id(Items.COAL_BLOCK))); // excluded by !contains("block")
-        // charcoal is also plain "coal" in path and not block/ore -> included at 1.0
+        assertEquals(0.0f, coal.getUnitValue(McIds.id(Items.COAL_BLOCK)));
         assertEquals(1.0f, coal.getUnitValue(McIds.id(Items.CHARCOAL)));
+
+        ResourceType iron = ResourceRegistry.get("iron");
+        assertEquals(9.0f, iron.getUnitValue(McIds.id(Items.IRON_BLOCK)), 1e-6f);
+        assertEquals(1.0f / 9.0f, iron.getUnitValue(McIds.id(Items.IRON_NUGGET)), 1e-6f);
     }
 
     @Test

@@ -179,12 +179,12 @@
     # Most units a town offers in one automatic sell contract
     maxSellQuantity = 10000
     # Lowest unit price a town sets on an automatic sell contract
-    minSellPrice = 0.1
+    minSellPrice = 0.05
     # Unsold auctions in a row (no bids) before a town stops listing that resource for
     # relistPauseMinutes. 0 never pauses
     relistMaxFailures = 3
-    # Minutes a town waits before listing a resource again after relistMaxFailures unsold
-    # auctions in a row
+    # Base minutes a town waits before listing a resource again after relistMaxFailures unsold
+    # auctions in a row; doubles on consecutive pauses without a sale (up to 16x)
     relistPauseMinutes = 20.0
     # Share (0 to 1) a town lowers its asking price with each unsold auction of a resource since
     # its last sale. It never asks less than its floor (its own cost of making the good, lowered

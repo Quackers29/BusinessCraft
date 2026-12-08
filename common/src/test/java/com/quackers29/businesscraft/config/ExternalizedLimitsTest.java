@@ -59,7 +59,7 @@ class ExternalizedLimitsTest {
             new Limit("contracts.maxBidMultiplier", ContractConfig::get, "maxBidMultiplier", 3.0, 2.5),
             new Limit("contracts.wantedBidMultiplier", ContractConfig::get, "wantedBidMultiplier", 5.0, 6.5),
             new Limit("contracts.maxSellQuantity", ContractConfig::get, "maxSellQuantity", 10000, 500),
-            new Limit("contracts.minSellPrice", ContractConfig::get, "minSellPrice", 0.1, 0.5),
+            new Limit("contracts.minSellPrice", ContractConfig::get, "minSellPrice", 0.05, 0.5),
             new Limit("contracts.courierBlocksPerEmerald", ContractConfig::get, "courierBlocksPerEmerald", 10.0, 25.0),
             new Limit("economy.marketFailedAuctionDropRate", EconomyConfig::get, "marketFailedAuctionDropRate", 0.05, 0.5),
             new Limit("economy.marketPriceLearningRate", EconomyConfig::get, "marketPriceLearningRate", 0.1, 0.5),

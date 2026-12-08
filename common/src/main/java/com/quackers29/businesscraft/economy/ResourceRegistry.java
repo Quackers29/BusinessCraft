@@ -59,12 +59,11 @@ public class ResourceRegistry {
                     }
                     continue;
                 }
-                String name = entry.startsWith("#") ? entry.substring(1) : entry;
-                if (!name.isEmpty() && ResourceId.tryParse(name) != null) {
+                if (ResourceType.ListedEquivalent.parse(entry) != null) {
                     equivalents.add(entry);
                 } else {
                     report.error(CONFIG_FILE_NAME, row.lineNumber(),
-                            "equivalent '" + entry + "' of " + id + " is not an item id or #tag");
+                            "equivalent '" + entry + "' of " + id + " is not an item id or #tag (optional =value)");
                 }
             }
 

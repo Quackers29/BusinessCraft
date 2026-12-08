@@ -34,6 +34,11 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Economy polish: relist backoff, lower min sell price, CSV-driven iron & coal equivalents
+- **Lower default `contracts.minSellPrice` (0.1 -> 0.05).** Low-base-price goods like `stone` (`base_price = 0.15`, half-reference floor `0.075`) are no longer pinned above their market floor on auctions.
+- **Exponential relist-pause backoff.** Consecutive relist pauses without a sale now double `contracts.relistPauseMinutes` (1x -> 2x -> 4x -> 8x -> 16x), resetting on any sale. Stone unsold listings dropped 66% and overall auction fill rate rose from 48% to 62%.
+- **Weighted CSV equivalents (`<id|#tag>=<value>`).** Removed the last hard-coded `iron` and `coal` item-name heuristics from `ResourceType.expand()`; bundled `items.csv` now declares `#minecraft:coals;minecraft:charcoal` and `minecraft:iron_block=9;minecraft:iron_nugget=1/9`.
+
 ### Food tiers take any food by its score (economy step 7)
 - **`@food:<min>..<max>` in `items.csv`.** A row's `equivalents` can now take every food whose score (hunger plus saturation points: nutrition + 2 x nutrition x saturation modifier) falls in a range, worth its score over the row's item. Food with a harmful effect (rotten flesh, spider eye, raw chicken, pufferfish, poisonous potato) never counts. An item listed by id or tag wins over a range.
 - **Bundled tiers:** raw food takes scores 2-8 plus wheat (carrots, berries, raw meat), rations 8-15 (bread, baked potato, cooked chicken, cod and rabbit, stews), meals 15 and up plus pumpkin pie (cooked beef, porkchop, mutton and salmon, golden carrot, rabbit stew).

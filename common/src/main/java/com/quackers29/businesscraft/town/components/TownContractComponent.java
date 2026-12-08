@@ -381,9 +381,9 @@ public class TownContractComponent implements TownComponent {
     }
 
     /**
-     * Records how one of this town's auctions ended. A sale clears the count; {@code
+     * Records how one of this town's auctions ended. A sale clears the counts; {@code
      * contracts.relistMaxFailures} unsold auctions in a row stop the town listing that resource for
-     * {@code contracts.relistPauseMinutes}.
+     * {@code contracts.relistPauseMinutes}, doubling on consecutive pauses without a sale (up to 16x).
      */
     public void recordAuctionResult(String resourceId, boolean sold) {
         if (resourceId == null) {
@@ -396,13 +396,15 @@ public class TownContractComponent implements TownComponent {
             town.markDirty();
             return;
         }
-        unsoldSinceSale.merge(resourceId, 1, Integer::sum);
+        int sinceSale = unsoldSinceSale.merge(resourceId, 1, Integer::sum);
         int failures = unsoldInRow.merge(resourceId, 1, Integer::sum);
         int max = ContractConfig.get().relistMaxFailures;
         if (max > 0 && failures >= max) {
             unsoldInRow.remove(resourceId);
+            int shift = Math.min(Math.max(0, (sinceSale / max) - 1), 4); // 1x, 2x, 4x, 8x, 16x
+            double pauseMinutes = ContractConfig.get().relistPauseMinutes * (1L << shift);
             long until = com.quackers29.businesscraft.util.GameClock.millis()
-                    + (long) (ContractConfig.get().relistPauseMinutes * 60000L);
+                    + (long) (pauseMinutes * 60000L);
             relistPausedUntil.put(resourceId, until);
             com.quackers29.businesscraft.api.ProductionTelemetry.get().relistPaused(town, resourceId, failures);
         }
