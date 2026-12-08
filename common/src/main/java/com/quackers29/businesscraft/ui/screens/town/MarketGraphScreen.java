@@ -425,7 +425,8 @@ public class MarketGraphScreen extends Screen {
 
         // --- Item Header (Line 2: Legend + live Global & Town prices / Town Treasury balance) ---
         int legendY = headerY + 18;
-        String townLabel = "Town: " + MarketGraphMath.formatValue(currentTown, treasury)
+        String townPrefix = currentTownLabel(cache) + ": ";
+        String townLabel = townPrefix + MarketGraphMath.formatValue(currentTown, treasury)
                 + currencyUnit(currentTown, cache.getCurrencyName());
         int curX = chartAreaX;
         if (!treasury) {
@@ -434,7 +435,7 @@ public class MarketGraphScreen extends Screen {
             int neededLegendW = 9 + font.width(globalLabel) + 12 + 9 + font.width(townLabel);
             if (neededLegendW > chartAreaW) {
                 globalLabel = "Global: " + MarketGraphMath.formatPrice(currentGlobal);
-                townLabel = "Town: " + MarketGraphMath.formatPrice(currentTown);
+                townLabel = townPrefix + MarketGraphMath.formatPrice(currentTown);
             }
             graphics.fill(curX, legendY + 1, curX + 6, legendY + 7, UiTheme.GRAPH_GLOBAL);
             curX += 9;
@@ -635,7 +636,7 @@ public class MarketGraphScreen extends Screen {
                             .withStyle(s -> s.withColor(UiTheme.GRAPH_GLOBAL & 0xFFFFFF)));
                 }
                 if (hover.hasTown()) {
-                    tip.add(Component.literal("Town: " + MarketGraphMath.formatValue(hover.townPrice(), treasury)
+                    tip.add(Component.literal(townPrefix + MarketGraphMath.formatValue(hover.townPrice(), treasury)
                                     + currencyUnit(hover.townPrice(), cache.getCurrencyName()))
                             .withStyle(s -> s.withColor(UiTheme.GRAPH_TOWN & 0xFFFFFF)));
                 }
@@ -665,6 +666,11 @@ public class MarketGraphScreen extends Screen {
             }
         }
         return null;
+    }
+
+    private static String currentTownLabel(ClientMarketGraphCache cache) {
+        String name = cache.getTownName();
+        return (name != null && !name.isBlank()) ? "\u2605 " + name : "\u2605 Town";
     }
 
     private static boolean isTreasury(String resourceId) {
