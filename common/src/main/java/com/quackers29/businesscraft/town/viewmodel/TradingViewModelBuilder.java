@@ -56,10 +56,7 @@ public class TradingViewModelBuilder {
             // Use GlobalMarket price instead of static base value
             float price = GlobalMarket.get().getPrice(id);
 
-            String displayName = type.getId();
-            if (McIds.exists(type.getCanonicalItemId())) {
-                displayName = McIds.displayName(type.getCanonicalItemId());
-            }
+            String displayName = type.getDisplayName();
 
             addResourceInfo(infoMap, id, displayName, stock, cap, price, currencyName, town, currencyItem);
         }
@@ -90,7 +87,7 @@ public class TradingViewModelBuilder {
             int available = (int) Math.min(Integer.MAX_VALUE,
                     town.getResourceCount(type.getId()) / (double) TownStockService.unitValue(item) + 1.0e-4);
             if (available > 0) {
-                offers.add(new TradingViewModel.BuyOffer(item.toString(), McIds.displayName(item), quote, available));
+                offers.add(new TradingViewModel.BuyOffer(item.toString(), type.getDisplayName(), quote, available));
             }
         }
         offers.sort(Comparator.comparing(TradingViewModel.BuyOffer::displayName)

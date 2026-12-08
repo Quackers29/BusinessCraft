@@ -53,15 +53,32 @@ public final class PriceHistoryBuffer {
         if (!Float.isFinite(price) || price <= 0.0f) {
             return false;
         }
+        return appendUnchecked(tick, price);
+    }
+
+    /**
+     * Appends one non-negative sample (allowing {@code 0.0f}, e.g. for town treasury balances).
+     * Non-finite or negative values are ignored.
+     *
+     * @return true if the sample was stored
+     */
+    public boolean recordNonNegative(long tick, float value) {
+        if (!Float.isFinite(value) || value < 0.0f) {
+            return false;
+        }
+        return appendUnchecked(tick, value);
+    }
+
+    private boolean appendUnchecked(long tick, float value) {
         int capacity = prices.length;
         if (size < capacity) {
             int writeIndex = (head + size) % capacity;
             ticks[writeIndex] = tick;
-            prices[writeIndex] = price;
+            prices[writeIndex] = value;
             size++;
         } else {
             ticks[head] = tick;
-            prices[head] = price;
+            prices[head] = value;
             head = (head + 1) % capacity;
         }
         return true;
@@ -193,6 +210,18 @@ public final class PriceHistoryBuffer {
      * If more entries are supplied than {@link #capacity()}, only the newest entries are kept.
      */
     public void restore(long[] storedTicks, float[] storedPrices) {
+        restoreInternal(storedTicks, storedPrices, false);
+    }
+
+    /**
+     * Replaces contents with stored oldest-to-newest arrays, keeping zero-valued samples.
+     * If more entries are supplied than {@link #capacity()}, only the newest entries are kept.
+     */
+    public void restoreNonNegative(long[] storedTicks, float[] storedPrices) {
+        restoreInternal(storedTicks, storedPrices, true);
+    }
+
+    private void restoreInternal(long[] storedTicks, float[] storedPrices, boolean allowZero) {
         clear();
         if (storedTicks == null || storedPrices == null) {
             return;
@@ -200,7 +229,11 @@ public final class PriceHistoryBuffer {
         int len = Math.min(storedTicks.length, storedPrices.length);
         int start = Math.max(0, len - prices.length);
         for (int i = start; i < len; i++) {
-            record(storedTicks[i], storedPrices[i]);
+            if (allowZero) {
+                recordNonNegative(storedTicks[i], storedPrices[i]);
+            } else {
+                record(storedTicks[i], storedPrices[i]);
+            }
         }
     }
 

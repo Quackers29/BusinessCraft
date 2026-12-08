@@ -107,4 +107,24 @@ class MarketCodecHistoryTest {
         assertDoesNotThrow(() -> MarketCodec.readHistory(history, tag));
         assertTrue(history.getTownSeriesMap().isEmpty());
     }
+
+    @Test
+    void roundTripsZeroValuedTownTreasuryHistory() {
+        MarketPriceHistory source = new MarketPriceHistory(16);
+        UUID townA = UUID.fromString("11111111-2222-3333-4444-555555555555");
+        source.recordTownNonNegative(townA, "money", 1000L, 0.0f);
+        source.recordTownNonNegative(townA, "money", 2000L, 125.0f);
+        source.recordTownNonNegative(townA, "money", 3000L, 0.0f);
+        source.setLastSampleTick(3000L);
+
+        CompoundTag tag = new CompoundTag();
+        MarketCodec.writeHistory(source, tag);
+
+        MarketPriceHistory restored = new MarketPriceHistory(16);
+        MarketCodec.readHistory(restored, tag);
+
+        assertNotNull(restored.getTownSeries(townA, "money"));
+        assertArrayEquals(new long[] { 1000L, 2000L, 3000L }, restored.getTownSeries(townA, "money").copyTicks());
+        assertArrayEquals(new float[] { 0.0f, 125.0f, 0.0f }, restored.getTownSeries(townA, "money").copyPrices(), 0.0f);
+    }
 }

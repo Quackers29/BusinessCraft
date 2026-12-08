@@ -57,16 +57,25 @@ public final class ClientMarketGraphCache {
         public synchronized void replace(float currentGlobal, float currentTown,
                 long[] globalTicks, float[] globalPrices,
                 long[] townTicks, float[] townPrices,
-                List<MarketGraphSeriesPacket.OtherTownSeries> others) {
+                List<MarketGraphSeriesPacket.OtherTownSeries> others,
+                boolean allowZero) {
             this.currentGlobalPrice = currentGlobal;
             this.currentTownPrice = currentTown;
             this.global.restore(globalTicks, globalPrices);
-            this.town.restore(townTicks, townPrices);
+            if (allowZero) {
+                this.town.restoreNonNegative(townTicks, townPrices);
+            } else {
+                this.town.restore(townTicks, townPrices);
+            }
             this.otherTowns.clear();
             if (others != null) {
                 for (MarketGraphSeriesPacket.OtherTownSeries other : others) {
                     OtherTownEntry entry = new OtherTownEntry(other.townId(), other.townName(), other.currentPrice());
-                    entry.buffer.restore(other.ticks(), other.prices());
+                    if (allowZero) {
+                        entry.buffer.restoreNonNegative(other.ticks(), other.prices());
+                    } else {
+                        entry.buffer.restore(other.ticks(), other.prices());
+                    }
                     this.otherTowns.put(other.townId(), entry);
                 }
             }
@@ -75,28 +84,33 @@ public final class ClientMarketGraphCache {
         public synchronized void append(float currentGlobal, float currentTown,
                 long[] globalTicks, float[] globalPrices,
                 long[] townTicks, float[] townPrices,
-                List<MarketGraphSeriesPacket.OtherTownSeries> others) {
+                List<MarketGraphSeriesPacket.OtherTownSeries> others,
+                boolean allowZero) {
             this.currentGlobalPrice = currentGlobal;
             this.currentTownPrice = currentTown;
-            appendSamples(this.global, globalTicks, globalPrices);
-            appendSamples(this.town, townTicks, townPrices);
+            appendSamples(this.global, globalTicks, globalPrices, false);
+            appendSamples(this.town, townTicks, townPrices, allowZero);
             if (others != null) {
                 for (MarketGraphSeriesPacket.OtherTownSeries other : others) {
                     OtherTownEntry entry = this.otherTowns.computeIfAbsent(other.townId(),
                             id -> new OtherTownEntry(id, other.townName(), other.currentPrice()));
                     entry.townName = other.townName();
                     entry.currentPrice = other.currentPrice();
-                    appendSamples(entry.buffer, other.ticks(), other.prices());
+                    appendSamples(entry.buffer, other.ticks(), other.prices(), allowZero);
                 }
             }
         }
 
-        private static void appendSamples(PriceHistoryBuffer buf, long[] ticks, float[] prices) {
+        private static void appendSamples(PriceHistoryBuffer buf, long[] ticks, float[] prices, boolean allowZero) {
             int len = Math.min(ticks.length, prices.length);
             for (int i = 0; i < len; i++) {
                 PriceHistoryBuffer.Sample latest = buf.latest();
                 if (latest == null || ticks[i] > latest.tick()) {
-                    buf.record(ticks[i], prices[i]);
+                    if (allowZero) {
+                        buf.recordNonNegative(ticks[i], prices[i]);
+                    } else {
+                        buf.record(ticks[i], prices[i]);
+                    }
                 }
             }
         }
@@ -191,16 +205,18 @@ public final class ClientMarketGraphCache {
         }
         currentGameTick = Math.max(currentGameTick, packet.getCurrentGameTick());
         SeriesData data = seriesByResource.computeIfAbsent(packet.getResourceId(), id -> new SeriesData());
+        boolean allowZero = com.quackers29.businesscraft.economy.MarketHistoryService
+                .isTreasuryResourceId(packet.getResourceId());
         if (packet.isAppend()) {
             data.append(packet.getCurrentGlobalPrice(), packet.getCurrentTownPrice(),
                     packet.getGlobalTicks(), packet.getGlobalPrices(),
                     packet.getTownTicks(), packet.getTownPrices(),
-                    packet.getOtherTowns());
+                    packet.getOtherTowns(), allowZero);
         } else {
             data.replace(packet.getCurrentGlobalPrice(), packet.getCurrentTownPrice(),
                     packet.getGlobalTicks(), packet.getGlobalPrices(),
                     packet.getTownTicks(), packet.getTownPrices(),
-                    packet.getOtherTowns());
+                    packet.getOtherTowns(), allowZero);
         }
         // Keep the item list's current prices aligned with the latest series update
         updateItemPrices(packet.getResourceId(), packet.getCurrentGlobalPrice(), packet.getCurrentTownPrice());

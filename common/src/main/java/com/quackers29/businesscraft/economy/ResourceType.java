@@ -107,6 +107,7 @@ public class ResourceType {
     }
 
     private final String id;
+    private final String displayName;
     private final ResourceId canonicalItemId;
     /** Emeralds per unit from the {@code base_price} column; 0 when blank. */
     private final float basePrice;
@@ -126,14 +127,24 @@ public class ResourceType {
 
     public ResourceType(String id, ResourceId canonicalItemId, float basePrice,
             List<String> listedEquivalents) {
+        this(id, id, canonicalItemId, basePrice, listedEquivalents);
+    }
+
+    public ResourceType(String id, String displayName, ResourceId canonicalItemId, float basePrice,
+            List<String> listedEquivalents) {
         this.listedEquivalents = List.copyOf(listedEquivalents);
         this.id = id;
+        this.displayName = (displayName != null && !displayName.isBlank()) ? displayName.trim() : id;
         this.canonicalItemId = canonicalItemId;
         this.basePrice = basePrice;
     }
 
     public String getId() {
         return id;
+    }
+
+    public String getDisplayName() {
+        return displayName;
     }
 
     public ResourceId getCanonicalItemId() {
@@ -153,7 +164,7 @@ public class ResourceType {
     }
 
     ResourceType unexpandedCopy() {
-        return new ResourceType(id, canonicalItemId, basePrice, listedEquivalents);
+        return new ResourceType(id, displayName, canonicalItemId, basePrice, listedEquivalents);
     }
 
     /** Whether the item counts only through an {@code @food:} range, not by id, tag or as the canonical item. */

@@ -149,7 +149,9 @@ public final class MarketCodec {
             Map<String, PriceHistoryBuffer> byItem = new HashMap<>();
             for (String resourceId : townItemsTag.getAllKeys()) {
                 if (townItemsTag.contains(resourceId, Tag.TAG_COMPOUND)) {
-                    PriceHistoryBuffer buf = readSeries(townItemsTag.getCompound(resourceId), capacity);
+                    boolean allowZero = com.quackers29.businesscraft.economy.MarketHistoryService
+                            .isTreasuryResourceId(resourceId);
+                    PriceHistoryBuffer buf = readSeries(townItemsTag.getCompound(resourceId), capacity, allowZero);
                     if (!buf.isEmpty()) {
                         byItem.put(resourceId, buf);
                     }
@@ -175,7 +177,7 @@ public final class MarketCodec {
         return seriesTag;
     }
 
-    private static PriceHistoryBuffer readSeries(CompoundTag seriesTag, int capacity) {
+    private static PriceHistoryBuffer readSeries(CompoundTag seriesTag, int capacity, boolean allowZero) {
         PriceHistoryBuffer buf = new PriceHistoryBuffer(capacity);
         long[] ticks = seriesTag.getLongArray(KEY_TICKS);
         int[] rawBits = seriesTag.getIntArray(KEY_PRICES);
@@ -187,7 +189,11 @@ public final class MarketCodec {
         for (int i = 0; i < len; i++) {
             prices[i] = Float.intBitsToFloat(rawBits[i]);
         }
-        buf.restore(ticks, prices);
+        if (allowZero) {
+            buf.restoreNonNegative(ticks, prices);
+        } else {
+            buf.restore(ticks, prices);
+        }
         return buf;
     }
 

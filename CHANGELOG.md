@@ -34,6 +34,10 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Resource display names & Town Treasury history graph
+- **Resource `display_name` everywhere in UI.** `ResourceRegistry` now reads the `display_name` column from `items.csv` and uses it across the Resources tab, Trade Desk, and Market Graph (showing `Raw Food`, `Rations`, `Meals`, `Wood`, `Tools`, etc. instead of raw canonical item names like `Apple`, `Bread`, `Cooked beef`, `Oak log`, or `Grindstone`).
+- **Town Treasury history in the Market Graph.** Town money (`money` / configured currency) is now sampled hourly alongside market prices, persisted in world save data, and pinned as **Town Treasury** at the top of the Trade window's Market Graph (`1d`/`3d`/`7d`/`All`), including full comparison across all towns via **Other Towns** and zero-balance support.
+
 ### Economy polish: relist backoff, lower min sell price, CSV-driven iron & coal equivalents
 - **Lower default `contracts.minSellPrice` (0.1 -> 0.05).** Low-base-price goods like `stone` (`base_price = 0.15`, half-reference floor `0.075`) are no longer pinned above their market floor on auctions.
 - **Exponential relist-pause backoff.** Consecutive relist pauses without a sale now double `contracts.relistPauseMinutes` (1x -> 2x -> 4x -> 8x -> 16x), resetting on any sale. Stone unsold listings dropped 66% and overall auction fill rate rose from 48% to 62%.

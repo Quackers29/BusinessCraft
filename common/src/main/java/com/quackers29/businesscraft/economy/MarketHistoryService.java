@@ -64,9 +64,32 @@ public final class MarketHistoryService {
         return TownMarket.unitPrice(town, resourceId);
     }
 
-    /** Ledger resource id of the currency (excluded from market graphs). */
+    /** Ledger resource id of the currency (graphed as Town Treasury rather than a global commodity). */
     public static String currencyResourceId() {
         return Currency.ledgerId();
+    }
+
+    /** True when {@code resourceId} represents a town's currency/treasury balance series. */
+    public static boolean isTreasuryResourceId(String resourceId) {
+        if (resourceId == null || resourceId.isEmpty()) {
+            return false;
+        }
+        return Currency.MONEY.equals(resourceId) || resourceId.equals(currencyResourceId());
+    }
+
+    /**
+     * Current total treasury balance (held + escrowed currency) of {@code town},
+     * or {@code Float.NaN} if {@code town} is null.
+     */
+    public static float townTreasury(Town town) {
+        if (town == null) {
+            return Float.NaN;
+        }
+        String currencyId = currencyResourceId();
+        if (currencyId == null || currencyId.isEmpty()) {
+            return Float.NaN;
+        }
+        return (float) Math.max(0L, town.getTotalResourceCount(currencyId));
     }
 
     /** All listed market resource ids, excluding the configured currency item. */
@@ -95,11 +118,23 @@ public final class MarketHistoryService {
         Map<UUID, Town> townsById = collectAllTowns();
         Set<String> resourceIds = allMarketResourceIds();
 
-        SAMPLER.recordAt(
+        boolean recorded = SAMPLER.recordAt(
                 gameTime,
                 resourceIds,
                 townsById.keySet(),
                 (townId, resourceId) -> townPrice(townsById.get(townId), resourceId));
+
+        if (recorded) {
+            String currencyId = currencyResourceId();
+            if (currencyId != null && !currencyId.isEmpty()) {
+                for (Map.Entry<UUID, Town> entry : townsById.entrySet()) {
+                    float balance = townTreasury(entry.getValue());
+                    if (Float.isFinite(balance) && balance >= 0.0f) {
+                        history.recordTownNonNegative(entry.getKey(), currencyId, gameTime, balance);
+                    }
+                }
+            }
+        }
 
         history.pruneTownsNotIn(townsById.keySet());
 
