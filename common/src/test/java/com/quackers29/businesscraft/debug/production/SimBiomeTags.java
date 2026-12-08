@@ -9,6 +9,7 @@ import java.util.Set;
  */
 final class SimBiomeTags {
     private static final String FOREST = "minecraft:is_forest";
+    private static final String TAIGA = "minecraft:is_taiga";
     private static final String MOUNTAIN = "minecraft:is_mountain";
     private static final String HILL = "minecraft:is_hill";
 
@@ -19,10 +20,10 @@ final class SimBiomeTags {
             Map.entry("minecraft:birch_forest", Set.of(FOREST)),
             Map.entry("minecraft:old_growth_birch_forest", Set.of(FOREST)),
             Map.entry("minecraft:dark_forest", Set.of(FOREST)),
-            Map.entry("minecraft:taiga", Set.of(FOREST)),
-            Map.entry("minecraft:old_growth_pine_taiga", Set.of(FOREST)),
-            Map.entry("minecraft:old_growth_spruce_taiga", Set.of(FOREST)),
-            Map.entry("minecraft:snowy_taiga", Set.of(FOREST)),
+            Map.entry("minecraft:taiga", Set.of(TAIGA)),
+            Map.entry("minecraft:old_growth_pine_taiga", Set.of(TAIGA)),
+            Map.entry("minecraft:old_growth_spruce_taiga", Set.of(TAIGA)),
+            Map.entry("minecraft:snowy_taiga", Set.of(TAIGA)),
             Map.entry("minecraft:grove", Set.of(FOREST, MOUNTAIN)),
             Map.entry("minecraft:meadow", Set.of(MOUNTAIN)),
             Map.entry("minecraft:snowy_slopes", Set.of(MOUNTAIN)),
@@ -32,7 +33,7 @@ final class SimBiomeTags {
             Map.entry("minecraft:cherry_grove", Set.of(MOUNTAIN)),
             Map.entry("minecraft:windswept_hills", Set.of(HILL)),
             Map.entry("minecraft:windswept_gravelly_hills", Set.of(HILL)),
-            Map.entry("minecraft:windswept_forest", Set.of(FOREST, HILL)));
+            Map.entry("minecraft:windswept_forest", Set.of(HILL)));
 
     private SimBiomeTags() {
     }

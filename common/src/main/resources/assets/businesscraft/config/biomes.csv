@@ -10,7 +10,7 @@ biome_ids,display_name,effects
 #   minecraft:desert,Desert,input:farming:wu:2.5;input:diet:*:1.5
 # Labour (work units per batch) by land. 1 is normal; below 1 is cheaper, above 1 dearer.
 minecraft:plains;minecraft:sunflower_plains,Plains,input:#farming:wu:0.4;input:#woodcutting:wu:2.5;input:#mining:wu:3
-#minecraft:is_forest,Forest,input:#woodcutting:wu:0.4;input:#farming:wu:2.5;input:#mining:wu:2.5
+#minecraft:is_forest;#minecraft:is_taiga,Forest,input:#woodcutting:wu:0.4;input:#farming:wu:2.5;input:#mining:wu:2.5
 #minecraft:is_mountain,Mountains,input:#mining:wu:0.4;input:#farming:wu:3
 minecraft:desert;#minecraft:is_badlands,Dry lands,input:#crafting:wu:0.5;input:#farming:wu:3;input:#woodcutting:wu:3;input:diet:*:1.25
 *,Anywhere,
