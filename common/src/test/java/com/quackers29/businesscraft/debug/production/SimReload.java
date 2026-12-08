@@ -7,7 +7,7 @@ import com.quackers29.businesscraft.data.codec.ContractCodec;
 import com.quackers29.businesscraft.data.codec.MarketCodec;
 import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.economy.GlobalMarket;
-import com.quackers29.businesscraft.economy.MarketPriceHistory;
+import com.quackers29.businesscraft.economy.GraphHistory;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.nbt.CompoundTag;
@@ -101,12 +101,12 @@ final class SimReload {
 
     private static void reloadMarket(List<String> violations) {
         CompoundTag saved = new CompoundTag();
-        MarketCodec.write(GlobalMarket.get(), MarketPriceHistory.get(), saved);
+        MarketCodec.write(GlobalMarket.get(), GraphHistory.get(), saved);
         GlobalMarket.get().reset();
-        MarketPriceHistory.get().reset();
-        MarketCodec.read(GlobalMarket.get(), MarketPriceHistory.get(), saved);
+        GraphHistory.get().reset();
+        MarketCodec.read(GlobalMarket.get(), GraphHistory.get(), saved);
         CompoundTag readBack = new CompoundTag();
-        MarketCodec.write(GlobalMarket.get(), MarketPriceHistory.get(), readBack);
+        MarketCodec.write(GlobalMarket.get(), GraphHistory.get(), readBack);
         for (String key : new TreeSet<>(saved.getAllKeys())) {
             if (!java.util.Objects.equals(saved.get(key), readBack.get(key))) {
                 violations.add("market " + key + ": " + saved.get(key) + " -> " + readBack.get(key));

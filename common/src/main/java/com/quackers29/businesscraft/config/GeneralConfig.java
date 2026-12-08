@@ -24,6 +24,10 @@ public final class GeneralConfig implements ConfigDomain {
     public String displayTimezone = "UTC";
     public boolean townBoundaryMessages = true;
     public int notificationRange = 64;
+    /** Real seconds between graph history samples (Town Centre graphs). */
+    public int historySampleSeconds = 60;
+    public static final int MIN_HISTORY_SAMPLE_SECONDS = 15;
+    public static final int MAX_HISTORY_SAMPLE_SECONDS = 3600;
     /** Names drawn for new towns. */
     public List<String> townNames = new ArrayList<>();
 
@@ -36,6 +40,8 @@ public final class GeneralConfig implements ConfigDomain {
         townBoundaryMessages = in.bool("player.townBoundaryMessages", townBoundaryMessages);
         notificationRange = in.positiveInt("player.notificationRange", notificationRange);
         townNames = in.stringList("general.townNames", defaultTownNames());
+        int sampleSeconds = in.positiveInt("general.historySampleSeconds", historySampleSeconds);
+        historySampleSeconds = Math.max(MIN_HISTORY_SAMPLE_SECONDS, Math.min(MAX_HISTORY_SAMPLE_SECONDS, sampleSeconds));
     }
 
     @Override
@@ -54,6 +60,8 @@ public final class GeneralConfig implements ConfigDomain {
                 " Players within this many blocks receive town and platform notifications.");
         out.set("general.townNames", townNames,
                 " List of random town names for auto-naming");
+        out.set("general.historySampleSeconds", historySampleSeconds,
+                " Real seconds between samples for the Town Centre graphs (stats, stock and prices), 15-3600. Older samples are kept as hourly and daily points, about 90 days in all.");
     }
 
     static List<String> defaultTownNames() {

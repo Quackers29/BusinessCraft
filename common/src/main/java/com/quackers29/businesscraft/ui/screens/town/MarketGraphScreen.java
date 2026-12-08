@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.ui.screens.town;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.core.ResourceId;
+import com.quackers29.businesscraft.economy.GraphCategory;
 import com.quackers29.businesscraft.mc.McIds;
 import com.quackers29.businesscraft.network.packets.ui.ClientMarketGraphCache;
 import com.quackers29.businesscraft.network.packets.ui.MarketGraphCatalogPacket;
@@ -47,6 +48,7 @@ public class MarketGraphScreen extends Screen {
     private static final float OTHER_TOWN_LINE_THICKNESS = 1.2f;
     private static final int MAX_TOOLTIP_OTHER_TOWNS = 10;
     private static final String OTHER_TOWNS_LABEL = "Other Towns";
+    private static final int TAB_HEIGHT = 14;
 
     private record RectButton(int x, int y, int width, int height) {
         boolean contains(double mouseX, double mouseY) {
@@ -60,7 +62,9 @@ public class MarketGraphScreen extends Screen {
     private final Screen parentScreen;
     private final BlockPos townPos;
 
-    private TimeRange selectedRange = TimeRange.DAY_7;
+    private final String backLabel;
+    private GraphCategory selectedCategory;
+    private TimeRange selectedRange = TimeRange.DAY_1;
     private boolean showOtherTowns;
     private String selectedResourceId;
     private boolean sessionOpened;
@@ -89,12 +93,21 @@ public class MarketGraphScreen extends Screen {
     private RectButton backButton;
     private RectButton otherTownsButton;
     private final RectButton[] rangeButtons = new RectButton[TimeRange.values().length];
+    private final RectButton[] categoryTabs = new RectButton[GraphCategory.values().length];
     private final Map<String, ItemStack> iconCache = new HashMap<>();
 
+    /** Opens on Prices, from the Trade window. */
     public MarketGraphScreen(Screen parentScreen, BlockPos townPos) {
-        super(Component.literal("Market"));
+        this(parentScreen, townPos, GraphCategory.PRICES, "Back to Trade");
+    }
+
+    /** Opens on {@code initialCategory}; {@code backLabel} is the Back button's tooltip. */
+    public MarketGraphScreen(Screen parentScreen, BlockPos townPos, GraphCategory initialCategory, String backLabel) {
+        super(Component.literal("Graphs"));
         this.parentScreen = parentScreen;
         this.townPos = townPos;
+        this.selectedCategory = initialCategory != null ? initialCategory : GraphCategory.STATS;
+        this.backLabel = backLabel != null && !backLabel.isBlank() ? backLabel : "Back";
     }
 
     @Override
@@ -104,7 +117,8 @@ public class MarketGraphScreen extends Screen {
         if (!sessionOpened && townPos != null) {
             sessionOpened = true;
             sessionClosed = false;
-            PlatformAccess.getNetworkMessages().sendToServer(MarketGraphRequestPacket.open(townPos));
+            PlatformAccess.getNetworkMessages().sendToServer(
+                    MarketGraphRequestPacket.open(townPos, selectedCategory, selectedRange.windowTicks()));
         }
     }
 
@@ -142,9 +156,17 @@ public class MarketGraphScreen extends Screen {
         dividerX = panelLeft + selectorColW;
 
         listX = panelLeft + UiTheme.SPACE_1 + 2;
-        listY = bodyTop + UiTheme.SPACE_1 + 2;
         listW = selectorColW - (UiTheme.SPACE_1 + 2) * 2;
-        listH = Math.max(40, bodyH - (UiTheme.SPACE_1 + 2) * 2);
+        int tabsY = bodyTop + UiTheme.SPACE_1 + 2;
+        GraphCategory[] categories = GraphCategory.values();
+        int tabX = listX;
+        for (int i = 0; i < categories.length; i++) {
+            int tabRight = listX + (listW * (i + 1)) / categories.length;
+            categoryTabs[i] = new RectButton(tabX, tabsY, tabRight - tabX - (i < categories.length - 1 ? 1 : 0), TAB_HEIGHT);
+            tabX = tabRight;
+        }
+        listY = tabsY + TAB_HEIGHT + 2;
+        listH = Math.max(40, bodyH - (UiTheme.SPACE_1 + 2) * 2 - TAB_HEIGHT - 2);
 
         chartAreaX = dividerX + UiTheme.SPACE_2;
         chartAreaY = bodyTop + UiTheme.SPACE_1 + 2;
@@ -166,12 +188,14 @@ public class MarketGraphScreen extends Screen {
                 panelTop + panelHeight - 1, UiTheme.LINE);
 
         ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
-        List<MarketGraphCatalogPacket.ItemSummary> items = cache.hasCatalogFor(townPos)
+        List<MarketGraphCatalogPacket.ItemSummary> allItems = cache.hasCatalogFor(townPos)
                 ? cache.getItems()
                 : List.of();
-        ensureSelection(items);
+        ensureSelection(allItems);
+        List<MarketGraphCatalogPacket.ItemSummary> items = itemsIn(allItems, selectedCategory);
 
         renderHeader(graphics, cache, mouseX, mouseY);
+        renderCategoryTabs(graphics, allItems, mouseX, mouseY);
         renderItemList(graphics, items, mouseX, mouseY);
 
         MarketGraphCatalogPacket.ItemSummary selectedItem = findSelectedItem(items);
@@ -187,13 +211,13 @@ public class MarketGraphScreen extends Screen {
                     : (showOtherTowns ? "Hide other towns" : "Show other towns");
             graphics.renderTooltip(font, Component.literal(tip), mouseX, mouseY);
         } else if (backButton.contains(mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("Back to Trade"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.literal(backLabel), mouseX, mouseY);
         }
     }
 
     private void renderHeader(GuiGraphics graphics, ClientMarketGraphCache cache, int mouseX, int mouseY) {
         String townName = cache.hasCatalogFor(townPos) ? cache.getTownName() : "";
-        String heading = townName.isEmpty() ? "Market" : "Market - " + townName;
+        String heading = townName.isEmpty() ? "Graphs" : "Graphs - " + townName;
         int leftLimit = otherTownsButton.x() - UiTheme.SPACE_2;
         int maxTitleW = Math.max(40, leftLimit - (panelLeft + UiTheme.SPACE_2));
         graphics.drawString(font, UiTextWrap.ellipsize(heading, maxTitleW, font::width),
@@ -269,7 +293,7 @@ public class MarketGraphScreen extends Screen {
 
         if (items.isEmpty()) {
             String msg = ClientMarketGraphCache.getInstance().hasCatalogFor(townPos)
-                    ? "No listed items"
+                    ? "Nothing to graph"
                     : "Loading...";
             graphics.drawString(font, msg,
                     listX + (listW - font.width(msg)) / 2,
@@ -312,10 +336,10 @@ public class MarketGraphScreen extends Screen {
                 graphics.renderItem(icon, innerX + 4, rowTop + 2);
             }
 
-            boolean rowTreasury = isTreasury(item.resourceId());
-            String priceText = rowTreasury
-                    ? MarketGraphMath.formatValue(item.currentTownPrice(), true)
-                    : MarketGraphMath.formatPrice(item.currentGlobalPrice());
+            boolean rowGlobal = item.hasGlobal();
+            String priceText = rowGlobal
+                    ? MarketGraphMath.formatPrice(item.currentGlobalPrice())
+                    : MarketGraphMath.formatValue(item.currentTownPrice(), item.allowZero());
             int priceW = font.width(priceText);
             int priceX = innerX + rowW - priceW - 4;
             int nameX = innerX + 23;
@@ -325,7 +349,7 @@ public class MarketGraphScreen extends Screen {
             graphics.drawString(font, nameText, nameX, rowTop + 6,
                     selected ? UiTheme.GOLD : UiTheme.TEXT, false);
             graphics.drawString(font, priceText, priceX, rowTop + 6,
-                    selected ? (rowTreasury ? UiTheme.GRAPH_TOWN : UiTheme.GRAPH_GLOBAL) : UiTheme.MUTED, false);
+                    selected ? (rowGlobal ? UiTheme.GRAPH_GLOBAL : UiTheme.GRAPH_TOWN) : UiTheme.MUTED, false);
         }
         graphics.disableScissor();
 
@@ -345,14 +369,15 @@ public class MarketGraphScreen extends Screen {
     private List<Component> renderChartPanel(GuiGraphics graphics, ClientMarketGraphCache cache,
             MarketGraphCatalogPacket.ItemSummary selectedItem, int mouseX, int mouseY) {
         if (selectedItem == null) {
-            String msg = cache.hasCatalogFor(townPos) ? "Select an item" : "Loading market history...";
+            String msg = cache.hasCatalogFor(townPos) ? "Select a graph" : "Loading history...";
             graphics.drawString(font, msg,
                     chartAreaX + (chartAreaW - font.width(msg)) / 2,
                     chartAreaY + (chartAreaH - 8) / 2, UiTheme.MUTED, false);
             return null;
         }
 
-        boolean treasury = isTreasury(selectedItem.resourceId());
+        boolean hasGlobal = selectedItem.hasGlobal();
+        boolean allowZero = selectedItem.allowZero();
         ClientMarketGraphCache.SeriesData series = cache.getSeries(selectedItem.resourceId());
         long nowTick = cache.getCurrentGameTick();
         long[] rawGlobalTicks = series != null ? series.globalTicks() : new long[0];
@@ -378,17 +403,17 @@ public class MarketGraphScreen extends Screen {
             }
         }
 
-        ClippedSeries global = treasury
+        ClippedSeries global = !hasGlobal
                 ? ClippedSeries.EMPTY
                 : MarketGraphMath.clipWindow(rawGlobalTicks, rawGlobalPrices, latestSampleTick, selectedRange);
         ClippedSeries town = MarketGraphMath.clipWindow(
-                rawTownTicks, rawTownPrices, latestSampleTick, selectedRange, treasury);
+                rawTownTicks, rawTownPrices, latestSampleTick, selectedRange, allowZero);
         List<RenderedOtherTown> visibleOthers = new ArrayList<>();
         if (showOtherTowns && !rawOthers.isEmpty()) {
             for (int i = 0; i < rawOthers.size(); i++) {
                 ClientMarketGraphCache.OtherTownSnapshot other = rawOthers.get(i);
                 ClippedSeries clipped = MarketGraphMath.clipWindow(
-                        other.ticks(), other.prices(), latestSampleTick, selectedRange, treasury);
+                        other.ticks(), other.prices(), latestSampleTick, selectedRange, allowZero);
                 int color = UiTheme.graphOtherTownColor(i);
                 String name = other.townName().isEmpty() ? "Town" : other.townName();
                 visibleOthers.add(new RenderedOtherTown(name, color, clipped));
@@ -397,7 +422,7 @@ public class MarketGraphScreen extends Screen {
 
         float currentGlobal = series != null && series.currentGlobalPrice() > 0.0f
                 ? series.currentGlobalPrice() : selectedItem.currentGlobalPrice();
-        float currentTown = series != null && (treasury ? series.currentTownPrice() >= 0.0f : series.currentTownPrice() > 0.0f)
+        float currentTown = series != null && (allowZero ? series.currentTownPrice() >= 0.0f : series.currentTownPrice() > 0.0f)
                 ? series.currentTownPrice() : selectedItem.currentTownPrice();
 
         // --- Item Header (Line 1: icon + item name + range % change) ---
@@ -426,12 +451,10 @@ public class MarketGraphScreen extends Screen {
         // --- Item Header (Line 2: Legend + live Global & Town prices / Town Treasury balance) ---
         int legendY = headerY + 18;
         String townPrefix = currentTownLabel(cache) + ": ";
-        String townLabel = townPrefix + MarketGraphMath.formatValue(currentTown, treasury)
-                + currencyUnit(currentTown, cache.getCurrencyName());
+        String townLabel = townPrefix + formatMetric(currentTown, selectedItem, cache);
         int curX = chartAreaX;
-        if (!treasury) {
-            String globalLabel = "Global: " + MarketGraphMath.formatPrice(currentGlobal)
-                    + currencyUnit(currentGlobal, cache.getCurrencyName());
+        if (hasGlobal) {
+            String globalLabel = "Global: " + formatMetric(currentGlobal, selectedItem, cache);
             int neededLegendW = 9 + font.width(globalLabel) + 12 + 9 + font.width(townLabel);
             if (neededLegendW > chartAreaW) {
                 globalLabel = "Global: " + MarketGraphMath.formatPrice(currentGlobal);
@@ -480,7 +503,7 @@ public class MarketGraphScreen extends Screen {
         boolean hasData = !global.isEmpty() || !town.isEmpty() || hasOtherData;
         if (!hasData) {
             // Sensible placeholder axis around live prices so the empty frame looks balanced
-            float fallback = !treasury && currentGlobal > 0.0f ? currentGlobal
+            float fallback = hasGlobal && currentGlobal > 0.0f ? currentGlobal
                     : (currentTown > 0.0f ? currentTown : 1.0f);
             dataMin = fallback;
             dataMax = fallback;
@@ -631,13 +654,11 @@ public class MarketGraphScreen extends Screen {
                 List<Component> tip = new ArrayList<>(3 + Math.min(visibleOthers.size(), MAX_TOOLTIP_OTHER_TOWNS));
                 tip.add(Component.literal("Time: " + MarketGraphMath.formatRelativeTime(hover.tick(), xMax)));
                 if (hover.hasGlobal()) {
-                    tip.add(Component.literal("Global: " + MarketGraphMath.formatPrice(hover.globalPrice())
-                                    + currencyUnit(hover.globalPrice(), cache.getCurrencyName()))
+                    tip.add(Component.literal("Global: " + formatMetric(hover.globalPrice(), selectedItem, cache))
                             .withStyle(s -> s.withColor(UiTheme.GRAPH_GLOBAL & 0xFFFFFF)));
                 }
                 if (hover.hasTown()) {
-                    tip.add(Component.literal(townPrefix + MarketGraphMath.formatValue(hover.townPrice(), treasury)
-                                    + currencyUnit(hover.townPrice(), cache.getCurrencyName()))
+                    tip.add(Component.literal(townPrefix + formatMetric(hover.townPrice(), selectedItem, cache))
                             .withStyle(s -> s.withColor(UiTheme.GRAPH_TOWN & 0xFFFFFF)));
                 }
                 int shownOthers = 0;
@@ -650,8 +671,7 @@ public class MarketGraphScreen extends Screen {
                     if (shownOthers < MAX_TOOLTIP_OTHER_TOWNS) {
                         int rgb = other.color() & 0xFFFFFF;
                         tip.add(Component.literal(other.townName() + ": "
-                                        + MarketGraphMath.formatValue(otherPrice, treasury)
-                                        + currencyUnit(otherPrice, cache.getCurrencyName()))
+                                        + formatMetric(otherPrice, selectedItem, cache))
                                 .withStyle(s -> s.withColor(rgb)));
                         shownOthers++;
                     } else {
@@ -673,8 +693,83 @@ public class MarketGraphScreen extends Screen {
         return (name != null && !name.isBlank()) ? "\u2605 " + name : "\u2605 Town";
     }
 
-    private static boolean isTreasury(String resourceId) {
-        return com.quackers29.businesscraft.economy.MarketHistoryService.isTreasuryResourceId(resourceId);
+    /** A value with its metric's unit: currency names are pluralised, other units via {@link MarketGraphMath#formatWithUnit}. */
+    private static String formatMetric(float value, MarketGraphCatalogPacket.ItemSummary item,
+            ClientMarketGraphCache cache) {
+        String unit = item.unitLabel();
+        String currency = cache.getCurrencyName();
+        if (!unit.isEmpty() && currency != null && unit.equals(currency)) {
+            String number = MarketGraphMath.formatValue(value, item.allowZero());
+            return "-".equals(number) ? number : number + currencyUnit(value, currency);
+        }
+        return MarketGraphMath.formatWithUnit(value, item.allowZero(), unit);
+    }
+
+    private static List<MarketGraphCatalogPacket.ItemSummary> itemsIn(
+            List<MarketGraphCatalogPacket.ItemSummary> items, GraphCategory category) {
+        List<MarketGraphCatalogPacket.ItemSummary> out = new ArrayList<>();
+        for (MarketGraphCatalogPacket.ItemSummary item : items) {
+            if (item.category() == category) {
+                out.add(item);
+            }
+        }
+        return out;
+    }
+
+    private void renderCategoryTabs(GuiGraphics graphics, List<MarketGraphCatalogPacket.ItemSummary> allItems,
+            int mouseX, int mouseY) {
+        GraphCategory[] categories = GraphCategory.values();
+        for (int i = 0; i < categories.length; i++) {
+            RectButton tab = categoryTabs[i];
+            boolean available = !itemsIn(allItems, categories[i]).isEmpty();
+            boolean active = categories[i] == selectedCategory;
+            boolean hovered = available && tab.contains(mouseX, mouseY);
+            int fill;
+            int frame;
+            int fg;
+            if (!available) {
+                fill = UiTheme.BUTTON_DISABLED;
+                frame = UiTheme.LINE;
+                fg = UiTheme.BUTTON_DISABLED_TEXT;
+            } else if (active) {
+                fill = hovered ? UiTheme.ON_BG_HOVER : UiTheme.ON_BG;
+                frame = UiTheme.BORDER;
+                fg = UiTheme.ON_FG;
+            } else {
+                fill = hovered ? UiTheme.BUTTON_HOVER : UiTheme.BUTTON;
+                frame = UiTheme.LINE;
+                fg = UiTheme.TEXT;
+            }
+            graphics.fill(tab.x(), tab.y(), tab.x() + tab.width(), tab.y() + tab.height(), fill);
+            graphics.renderOutline(tab.x(), tab.y(), tab.width(), tab.height(), frame);
+            String label = UiTextWrap.ellipsize(categories[i].label(), Math.max(8, tab.width() - 4), font::width);
+            graphics.drawString(font, label, tab.x() + (tab.width() - font.width(label)) / 2,
+                    tab.y() + (tab.height() - 8) / 2, fg, false);
+        }
+    }
+
+    private void selectCategory(GraphCategory category) {
+        ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
+        List<MarketGraphCatalogPacket.ItemSummary> inCategory = cache.hasCatalogFor(townPos)
+                ? itemsIn(cache.getItems(), category) : List.of();
+        if (category == selectedCategory || inCategory.isEmpty()) {
+            return;
+        }
+        selectedCategory = category;
+        scrollOffset = 0;
+        selectResource(inCategory.get(0).resourceId());
+    }
+
+    private void selectRange(TimeRange range) {
+        if (range == null || range == selectedRange) {
+            return;
+        }
+        selectedRange = range;
+        // The server sends only the visible window, so a new range needs a fresh series
+        if (townPos != null && selectedResourceId != null) {
+            PlatformAccess.getNetworkMessages().sendToServer(
+                    MarketGraphRequestPacket.select(townPos, selectedResourceId, range.windowTicks()));
+        }
     }
 
     private void renderOtherTownLegend(GuiGraphics graphics, List<RenderedOtherTown> others,
@@ -795,12 +890,16 @@ public class MarketGraphScreen extends Screen {
         if (selectedResourceId != null) {
             for (MarketGraphCatalogPacket.ItemSummary item : items) {
                 if (item.resourceId().equals(selectedResourceId)) {
+                    selectedCategory = item.category();
                     return;
                 }
             }
         }
-        // Server automatically pushes the first catalog item on OPEN
-        selectedResourceId = items.get(0).resourceId();
+        // The server pushes the opening tab's first metric on OPEN, or the first metric overall
+        List<MarketGraphCatalogPacket.ItemSummary> inCategory = itemsIn(items, selectedCategory);
+        MarketGraphCatalogPacket.ItemSummary first = inCategory.isEmpty() ? items.get(0) : inCategory.get(0);
+        selectedCategory = first.category();
+        selectedResourceId = first.resourceId();
     }
 
     private MarketGraphCatalogPacket.ItemSummary findSelectedItem(List<MarketGraphCatalogPacket.ItemSummary> items) {
@@ -821,7 +920,8 @@ public class MarketGraphScreen extends Screen {
         }
         selectedResourceId = resourceId;
         if (townPos != null) {
-            PlatformAccess.getNetworkMessages().sendToServer(MarketGraphRequestPacket.select(townPos, resourceId));
+            PlatformAccess.getNetworkMessages().sendToServer(
+                    MarketGraphRequestPacket.select(townPos, resourceId, selectedRange.windowTicks()));
         }
     }
 
@@ -860,8 +960,21 @@ public class MarketGraphScreen extends Screen {
         for (int i = 0; i < ranges.length; i++) {
             if (rangeButtons[i].contains(mouseX, mouseY)) {
                 if (selectedRange != ranges[i]) {
-                    selectedRange = ranges[i];
+                    selectRange(ranges[i]);
                     playClickSound();
+                }
+                return true;
+            }
+        }
+        GraphCategory[] categories = GraphCategory.values();
+        for (int i = 0; i < categories.length; i++) {
+            if (categoryTabs[i].contains(mouseX, mouseY)) {
+                if (categories[i] != selectedCategory) {
+                    GraphCategory before = selectedCategory;
+                    selectCategory(categories[i]);
+                    if (selectedCategory != before) {
+                        playClickSound();
+                    }
                 }
                 return true;
             }
@@ -871,7 +984,7 @@ public class MarketGraphScreen extends Screen {
         if (mouseX >= listX && mouseX < listX + listW && mouseY >= listY && mouseY < listY + listH) {
             ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
             List<MarketGraphCatalogPacket.ItemSummary> items = cache.hasCatalogFor(townPos)
-                    ? cache.getItems() : List.of();
+                    ? itemsIn(cache.getItems(), selectedCategory) : List.of();
             int totalH = items.size() * ROW_HEIGHT;
             int innerH = Math.max(1, listH - 2);
             int maxScroll = Math.max(0, totalH - innerH);
@@ -897,7 +1010,8 @@ public class MarketGraphScreen extends Screen {
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (draggingScrollbar && button == 0) {
             ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
-            int totalH = cache.hasCatalogFor(townPos) ? cache.getItems().size() * ROW_HEIGHT : 0;
+            int totalH = cache.hasCatalogFor(townPos)
+                    ? itemsIn(cache.getItems(), selectedCategory).size() * ROW_HEIGHT : 0;
             int innerH = Math.max(1, listH - 2);
             int maxScroll = Math.max(0, totalH - innerH);
             if (maxScroll > 0) {
@@ -923,7 +1037,8 @@ public class MarketGraphScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (mouseX >= listX && mouseX < listX + listW && mouseY >= listY && mouseY < listY + listH) {
             ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
-            int totalH = cache.hasCatalogFor(townPos) ? cache.getItems().size() * ROW_HEIGHT : 0;
+            int totalH = cache.hasCatalogFor(townPos)
+                    ? itemsIn(cache.getItems(), selectedCategory).size() * ROW_HEIGHT : 0;
             int innerH = Math.max(1, listH - 2);
             int maxScroll = Math.max(0, totalH - innerH);
             scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(delta) * ROW_HEIGHT));
@@ -991,9 +1106,13 @@ public class MarketGraphScreen extends Screen {
 
     /** Selects a time range (showcase harness). */
     public void showcaseSetRange(TimeRange range) {
-        if (range != null) {
-            this.selectedRange = range;
-        }
+        selectRange(range);
+    }
+
+    /** Switches to a category tab (showcase harness). */
+    public boolean showcaseSelectCategory(GraphCategory category) {
+        selectCategory(category);
+        return selectedCategory == category;
     }
 
     /** Toggles display of other towns' series (showcase harness). */

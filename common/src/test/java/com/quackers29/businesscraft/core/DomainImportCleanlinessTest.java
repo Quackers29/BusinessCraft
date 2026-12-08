@@ -58,8 +58,9 @@ class DomainImportCleanlinessTest {
     void pureClassesDoNotUseMinecraftAtAll() throws IOException {
         List<Path> files = new ArrayList<>(sources("core"));
         for (String file : new String[] { "contract/Contract.java", "contract/SellContract.java",
-                "economy/GlobalMarket.java", "economy/MarketHistorySampler.java",
-                "economy/MarketPriceHistory.java", "economy/PriceHistoryBuffer.java",
+                "economy/GlobalMarket.java", "economy/GraphCategory.java", "economy/GraphHistory.java",
+                "economy/GraphHistorySampler.java", "economy/GraphMetric.java", "economy/HistoryTime.java",
+                "economy/TieredHistoryBuffer.java", "economy/TownGraphMetrics.java", "economy/PriceHistoryBuffer.java",
                 "economy/ResourceType.java", "platform/Platform.java",
                 "platform/PlatformLearnedRoutes.java", "town/components/TownResources.java",
                 "town/components/FractionalCarry.java", "town/components/TownEconomyComponent.java",

@@ -14,11 +14,11 @@ public class MarketSavedData extends SavedData {
     public static final String NAME = PlatformAccess.getPlatform().getModId() + "_global_market";
 
     private final GlobalMarket market;
-    private final MarketPriceHistory history;
+    private final GraphHistory history;
 
     public MarketSavedData() {
         this.market = GlobalMarket.get();
-        this.history = MarketPriceHistory.get();
+        this.history = GraphHistory.get();
         this.market.setDirtyCallback(this::setDirty);
         this.history.setDirtyCallback(this::setDirty);
     }
@@ -35,7 +35,7 @@ public class MarketSavedData extends SavedData {
 
     public static MarketSavedData create() {
         GlobalMarket.get().reset();
-        MarketPriceHistory.get().reset();
+        GraphHistory.get().reset();
         return new MarketSavedData();
     }
 

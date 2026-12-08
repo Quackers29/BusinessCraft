@@ -2,9 +2,11 @@ package com.quackers29.businesscraft.ui.screens.town;
 
 import com.quackers29.businesscraft.ui.screens.town.MarketGraphMath.ClippedSeries;
 import com.quackers29.businesscraft.ui.screens.town.MarketGraphMath.HoverPoint;
+import com.quackers29.businesscraft.economy.HistoryTime;
 import com.quackers29.businesscraft.ui.screens.town.MarketGraphMath.TimeRange;
 import com.quackers29.businesscraft.ui.screens.town.MarketGraphMath.XAxis;
 import com.quackers29.businesscraft.ui.screens.town.MarketGraphMath.YAxis;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -49,32 +51,51 @@ class MarketGraphMathTest {
 
     @Test
     void clipWindowRespectsSelectedTimeRange() {
-        long[] ticks = { 0L, 24_000L, 48_000L, 72_000L, 96_000L, 120_000L };
-        float[] prices = { 1.0f, 1.1f, 1.2f, 1.3f, 1.4f, 1.5f };
+        long h = HistoryTime.TICKS_PER_HOUR;
+        long d = HistoryTime.TICKS_PER_DAY;
+        long now = 40 * d;
+        long[] ticks = { 0L, now - 10 * d, now - 3 * d, now - 12 * h, now - 3 * h, now - 30 * 1_200L, now };
+        float[] prices = { 1.0f, 1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.6f };
 
-        ClippedSeries day1 = MarketGraphMath.clipWindow(ticks, prices, 120_000L, TimeRange.DAY_1);
-        assertArrayEquals(new long[] { 96_000L, 120_000L }, day1.ticks());
-        assertArrayEquals(new float[] { 1.4f, 1.5f }, day1.prices(), 1e-6f);
-
-        ClippedSeries day3 = MarketGraphMath.clipWindow(ticks, prices, 120_000L, TimeRange.DAY_3);
-        assertArrayEquals(new long[] { 48_000L, 72_000L, 96_000L, 120_000L }, day3.ticks());
-
-        ClippedSeries all = MarketGraphMath.clipWindow(ticks, prices, 120_000L, TimeRange.ALL);
-        assertEquals(6, all.size());
+        assertEquals(2, MarketGraphMath.clipWindow(ticks, prices, now, TimeRange.HOUR_1).size());
+        assertEquals(3, MarketGraphMath.clipWindow(ticks, prices, now, TimeRange.HOUR_6).size());
+        assertEquals(4, MarketGraphMath.clipWindow(ticks, prices, now, TimeRange.DAY_1).size());
+        assertEquals(5, MarketGraphMath.clipWindow(ticks, prices, now, TimeRange.DAY_7).size());
+        assertEquals(6, MarketGraphMath.clipWindow(ticks, prices, now, TimeRange.DAY_30).size());
+        assertEquals(7, MarketGraphMath.clipWindow(ticks, prices, now, TimeRange.ALL).size());
+        assertEquals(List.of("1h", "6h", "1d", "7d", "30d", "All"),
+                java.util.Arrays.stream(TimeRange.values()).map(TimeRange::label).toList());
     }
 
     @Test
-    void xAxisLabelsFormatDaysHoursAndNow() {
-        assertEquals("now", MarketGraphMath.formatRelativeTime(100_000L, 100_000L));
-        assertEquals("-6h", MarketGraphMath.formatRelativeTime(94_000L, 100_000L));
-        assertEquals("-1d", MarketGraphMath.formatRelativeTime(76_000L, 100_000L));
-        assertEquals("-2.5d", MarketGraphMath.formatRelativeTime(40_000L, 100_000L));
-        assertEquals("-7d", MarketGraphMath.formatRelativeTime(0L, 168_000L));
+    void xAxisLabelsUseRealMinutesHoursAndDays() {
+        long m = HistoryTime.TICKS_PER_MINUTE;
+        long h = HistoryTime.TICKS_PER_HOUR;
+        long d = HistoryTime.TICKS_PER_DAY;
+        long now = 100 * d;
+        assertEquals("now", MarketGraphMath.formatRelativeTime(now, now));
+        assertEquals("now", MarketGraphMath.formatRelativeTime(now - 20 * 20L, now));
+        assertEquals("-15m", MarketGraphMath.formatRelativeTime(now - 15 * m, now));
+        assertEquals("-3h", MarketGraphMath.formatRelativeTime(now - 3 * h, now));
+        assertEquals("-1d", MarketGraphMath.formatRelativeTime(now - 23 * h - 50 * m, now));
+        assertEquals("-2d", MarketGraphMath.formatRelativeTime(now - 2 * d, now));
+        assertEquals("-2.5d", MarketGraphMath.formatRelativeTime(now - 2 * d - 12 * h, now));
+        assertEquals("-30d", MarketGraphMath.formatRelativeTime(now - 30 * d, now));
 
-        XAxis axis = MarketGraphMath.computeXAxis(0L, 168_000L, 168_000L, 4);
+        XAxis axis = MarketGraphMath.computeXAxis(now - 6 * h, now, now, 4);
         assertEquals(4, axis.ticks().length);
-        assertEquals("-7d", axis.labels()[0]);
+        assertEquals("-6h", axis.labels()[0]);
         assertEquals("now", axis.labels()[3]);
+    }
+
+    @Test
+    void valuesFormatWithTheirUnits() {
+        assertEquals("62%", MarketGraphMath.formatWithUnit(62f, true, "%"));
+        assertEquals("14m", MarketGraphMath.formatWithUnit(14f, true, "m"));
+        assertEquals("40 WU", MarketGraphMath.formatWithUnit(40f, true, "WU"));
+        assertEquals("120", MarketGraphMath.formatWithUnit(120f, true, ""));
+        assertEquals("0", MarketGraphMath.formatWithUnit(0f, true, ""));
+        assertEquals("-", MarketGraphMath.formatWithUnit(0f, false, "Emerald"));
     }
 
     @Test

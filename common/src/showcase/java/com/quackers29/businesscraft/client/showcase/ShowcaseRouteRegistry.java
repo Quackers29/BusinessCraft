@@ -153,7 +153,32 @@ public final class ShowcaseRouteRegistry {
                 "open-market-graph",
                 "wait-for-screen:MarketGraphScreen:120",
                 "wait-for-market-graph:120",
-                "select-market-item:iron",
+                "select-market-item:price:iron",
+                "wait-for-market-graph:120")));
+        routes.add(new ShowcaseRoute("town/graphs-stats", List.of(
+                "setup:world",
+                "setup:trading-off",
+                "setup:market-history",
+                "open-town",
+                "wait-for-screen:TownInterfaceScreen:120",
+                "set-tab:overview",
+                "wait-tab:overview",
+                "press-button:id:" + UiButtonIds.GRAPHS,
+                "wait-for-screen:MarketGraphScreen:120",
+                "wait-for-market-graph:120",
+                "select-market-item:stat:population",
+                "wait-for-market-graph:120")));
+        routes.add(new ShowcaseRoute("town/graphs-stock", List.of(
+                "setup:world",
+                "setup:trading-on",
+                "setup:trade-stock",
+                "setup:market-history",
+                "open-town",
+                "wait-for-screen:TownInterfaceScreen:120",
+                "set-tab:resources",
+                "wait-tab:resources",
+                "press-button:id:" + UiButtonIds.GRAPHS,
+                "wait-for-screen:MarketGraphScreen:120",
                 "wait-for-market-graph:120")));
         routes.add(new ShowcaseRoute("town/trade-disabled", List.of(
                 "setup:world",

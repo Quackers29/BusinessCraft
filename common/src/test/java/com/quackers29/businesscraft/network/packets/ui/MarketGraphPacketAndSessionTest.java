@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.economy.MarketPriceHistory;
+import com.quackers29.businesscraft.economy.GraphCategory;
+import com.quackers29.businesscraft.economy.TieredHistoryBuffer;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -23,11 +24,11 @@ class MarketGraphPacketAndSessionTest {
     }
 
     @Test
-    void requestPacketOpenAndCloseCarryOnlyPosAndAction() {
+    void requestPacketRoundTripsActionCategoryAndWindow() {
         for (MarketGraphRequestPacket original : List.of(
-                MarketGraphRequestPacket.open(POS),
+                MarketGraphRequestPacket.open(POS, GraphCategory.STOCK, 3_600L),
                 MarketGraphRequestPacket.close(POS),
-                MarketGraphRequestPacket.select(POS, "iron"))) {
+                MarketGraphRequestPacket.select(POS, "price:iron", MarketGraphRequestPacket.ALL_HISTORY))) {
             FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
             try {
                 MarketGraphRequestPacket.encode(original, buf);
@@ -36,6 +37,10 @@ class MarketGraphPacketAndSessionTest {
                 assertEquals(original.getTownPos(), decoded.getTownPos());
                 assertEquals(original.getAction(), decoded.getAction());
                 assertEquals(original.getResourceId(), decoded.getResourceId());
+                assertEquals(original.getWindowTicks(), decoded.getWindowTicks());
+                if (original.getAction() == MarketGraphRequestPacket.Action.OPEN) {
+                    assertEquals(GraphCategory.STOCK, decoded.getInitialCategory());
+                }
             } finally {
                 buf.release();
             }
@@ -59,8 +64,8 @@ class MarketGraphPacketAndSessionTest {
             emptyBuf.release();
         }
 
-        // Full 168-sample capacity
-        int cap = MarketPriceHistory.CAPACITY;
+        // Full stitched capacity
+        int cap = TieredHistoryBuffer.MAX_POINTS;
         long[] gTicks = new long[cap];
         float[] gPrices = new float[cap];
         long[] tTicks = new long[cap];
@@ -77,7 +82,7 @@ class MarketGraphPacketAndSessionTest {
         FriendlyByteBuf fullBuf = new FriendlyByteBuf(Unpooled.buffer());
         try {
             MarketGraphSeriesPacket.encode(full, fullBuf);
-            assertTrue(fullBuf.readableBytes() < 3000, "encoded full series should stay compact");
+            assertTrue(fullBuf.readableBytes() < 8000, "encoded full series should stay compact");
             MarketGraphSeriesPacket decoded = MarketGraphSeriesPacket.decode(fullBuf);
             assertEquals(0, fullBuf.readableBytes());
             assertArrayEquals(gTicks, decoded.getGlobalTicks());
@@ -99,7 +104,7 @@ class MarketGraphPacketAndSessionTest {
             buf.writeBoolean(false);
             buf.writeFloat(1.0f);
             buf.writeFloat(1.0f);
-            buf.writeVarInt(MarketPriceHistory.CAPACITY + 1);
+            buf.writeVarInt(TieredHistoryBuffer.MAX_POINTS + 1);
             assertThrows(IllegalArgumentException.class, () -> MarketGraphSeriesPacket.decode(buf));
         } finally {
             buf.release();
@@ -111,20 +116,20 @@ class MarketGraphPacketAndSessionTest {
         ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
         cache.applyCatalog(new MarketGraphCatalogPacket(
                 POS, "Oakville", "Emerald", 2000L,
-                List.of(new MarketGraphCatalogPacket.ItemSummary("wood", "minecraft:oak_log", "Oak Log", 0.25f, 0.28f))));
+                List.of(price("price:wood", 0.25f, 0.28f))));
 
         cache.applySeries(new MarketGraphSeriesPacket(
-                POS, "wood", 2000L, false, 0.25f, 0.28f,
+                POS, "price:wood", 2000L, false, 0.25f, 0.28f,
                 new long[] { 1000L, 2000L }, new float[] { 0.24f, 0.25f },
                 new long[] { 1000L, 2000L }, new float[] { 0.26f, 0.28f }));
 
         // Append duplicate tick (ignored) and new tick (appended)
         cache.applySeries(new MarketGraphSeriesPacket(
-                POS, "wood", 3000L, true, 0.30f, 0.32f,
+                POS, "price:wood", 3000L, true, 0.30f, 0.32f,
                 new long[] { 2000L, 3000L }, new float[] { 0.99f, 0.30f },
                 new long[] { 3000L }, new float[] { 0.32f }));
 
-        ClientMarketGraphCache.SeriesData series = cache.getSeries("wood");
+        ClientMarketGraphCache.SeriesData series = cache.getSeries("price:wood");
         assertNotNull(series);
         assertArrayEquals(new long[] { 1000L, 2000L, 3000L }, series.globalTicks());
         assertArrayEquals(new float[] { 0.24f, 0.25f, 0.30f }, series.globalPrices(), 1e-6f);
@@ -217,12 +222,12 @@ class MarketGraphPacketAndSessionTest {
         ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
         cache.applyCatalog(new MarketGraphCatalogPacket(
                 POS, "Oakville", "Emerald", 2000L,
-                List.of(new MarketGraphCatalogPacket.ItemSummary("wood", "minecraft:oak_log", "Oak Log", 0.25f, 0.28f))));
+                List.of(price("price:wood", 0.25f, 0.28f))));
 
         UUID townB = UUID.randomUUID();
         UUID townC = UUID.randomUUID();
         cache.applySeries(new MarketGraphSeriesPacket(
-                POS, "wood", 2000L, false, 0.25f, 0.28f,
+                POS, "price:wood", 2000L, false, 0.25f, 0.28f,
                 new long[] { 1000L, 2000L }, new float[] { 0.24f, 0.25f },
                 new long[] { 1000L, 2000L }, new float[] { 0.26f, 0.28f },
                 List.of(new MarketGraphSeriesPacket.OtherTownSeries(
@@ -231,7 +236,7 @@ class MarketGraphPacketAndSessionTest {
 
         // Append new sample for townB (plus duplicate tick ignored) and newly founded townC
         cache.applySeries(new MarketGraphSeriesPacket(
-                POS, "wood", 3000L, true, 0.30f, 0.32f,
+                POS, "price:wood", 3000L, true, 0.30f, 0.32f,
                 new long[] { 3000L }, new float[] { 0.30f },
                 new long[] { 3000L }, new float[] { 0.32f },
                 List.of(
@@ -242,7 +247,7 @@ class MarketGraphPacketAndSessionTest {
                                 townC, "Cedarport", 0.35f,
                                 new long[] { 3000L }, new float[] { 0.35f }))));
 
-        ClientMarketGraphCache.SeriesData series = cache.getSeries("wood");
+        ClientMarketGraphCache.SeriesData series = cache.getSeries("price:wood");
         assertNotNull(series);
         List<ClientMarketGraphCache.OtherTownSnapshot> others = series.otherTowns();
         assertEquals(2, others.size());
@@ -262,11 +267,12 @@ class MarketGraphPacketAndSessionTest {
         ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
         cache.applyCatalog(new MarketGraphCatalogPacket(
                 POS, "Oakville", "Emerald", 2000L,
-                List.of(new MarketGraphCatalogPacket.ItemSummary("money", "minecraft:emerald", "Town Treasury", 0.0f, 0.0f))));
+                List.of(new MarketGraphCatalogPacket.ItemSummary("stat:money", "minecraft:emerald", "Town Treasury", 0.0f, 0.0f,
+                        GraphCategory.STATS, "Emerald", false, true))));
 
         UUID townB = UUID.randomUUID();
         cache.applySeries(new MarketGraphSeriesPacket(
-                POS, "money", 2000L, false, 0.0f, 0.0f,
+                POS, "stat:money", 2000L, false, 0.0f, 0.0f,
                 new long[0], new float[0],
                 new long[] { 1000L, 2000L }, new float[] { 10.0f, 0.0f },
                 List.of(new MarketGraphSeriesPacket.OtherTownSeries(
@@ -274,19 +280,70 @@ class MarketGraphPacketAndSessionTest {
                         new long[] { 1000L, 2000L }, new float[] { 0.0f, 25.0f }))));
 
         cache.applySeries(new MarketGraphSeriesPacket(
-                POS, "money", 3000L, true, 0.0f, 0.0f,
+                POS, "stat:money", 3000L, true, 0.0f, 0.0f,
                 new long[0], new float[0],
                 new long[] { 3000L }, new float[] { 0.0f },
                 List.of(new MarketGraphSeriesPacket.OtherTownSeries(
                         townB, "Birchton", 0.0f,
                         new long[] { 3000L }, new float[] { 0.0f }))));
 
-        ClientMarketGraphCache.SeriesData series = cache.getSeries("money");
+        ClientMarketGraphCache.SeriesData series = cache.getSeries("stat:money");
         assertNotNull(series);
         assertEquals(0, series.globalTicks().length);
         assertArrayEquals(new long[] { 1000L, 2000L, 3000L }, series.townTicks());
         assertArrayEquals(new float[] { 10.0f, 0.0f, 0.0f }, series.townPrices(), 0.0f);
         assertEquals(1, series.otherTowns().size());
         assertArrayEquals(new float[] { 0.0f, 25.0f, 0.0f }, series.otherTowns().get(0).prices(), 0.0f);
+    }
+
+    private static MarketGraphCatalogPacket.ItemSummary price(String id, float global, float town) {
+        return new MarketGraphCatalogPacket.ItemSummary(id, "minecraft:oak_log", "Oak Log", global, town,
+                GraphCategory.PRICES, "Emerald", true, false);
+    }
+
+    @Test
+    void catalogPacketRoundTripsMetricFlags() {
+        MarketGraphCatalogPacket packet = new MarketGraphCatalogPacket(POS, "Oakville", "Emerald", 9L, List.of(
+                new MarketGraphCatalogPacket.ItemSummary("stat:happiness", "minecraft:sunflower", "Happiness",
+                        0f, 62f, GraphCategory.STATS, "%", false, true),
+                price("price:wood", 0.25f, 0.28f)));
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            MarketGraphCatalogPacket.encode(packet, buf);
+            MarketGraphCatalogPacket decoded = MarketGraphCatalogPacket.decode(buf);
+            assertEquals(0, buf.readableBytes());
+            assertEquals(packet.getItems(), decoded.getItems());
+        } finally {
+            buf.release();
+        }
+    }
+
+    @Test
+    void windowStartAndInitialMetric() {
+        assertEquals(Long.MIN_VALUE, MarketGraphSessionManager.windowStart(10_000L, MarketGraphRequestPacket.ALL_HISTORY));
+        assertEquals(Long.MIN_VALUE, MarketGraphSessionManager.windowStart(1_000L, 72_000L), "window longer than history");
+        assertEquals(10_000L - 3_600L, MarketGraphSessionManager.windowStart(10_000L, 3_600L));
+
+        List<MarketGraphCatalogPacket.ItemSummary> items = List.of(
+                new MarketGraphCatalogPacket.ItemSummary("stat:money", "", "Town Treasury", 0f, 5f,
+                        GraphCategory.STATS, "Emerald", false, true),
+                new MarketGraphCatalogPacket.ItemSummary("stock:wood", "", "Wood", 0f, 5f,
+                        GraphCategory.STOCK, "", false, true));
+        assertEquals("stock:wood", MarketGraphSessionManager.initialMetric(items, GraphCategory.STOCK));
+        assertEquals("stat:money", MarketGraphSessionManager.initialMetric(items, GraphCategory.PRICES),
+                "an empty tab falls back to the first metric");
+        assertNull(MarketGraphSessionManager.initialMetric(List.of(), GraphCategory.STATS));
+    }
+
+    @Test
+    void clientCacheTakesZeroRuleFromCatalog() {
+        ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
+        cache.applyCatalog(new MarketGraphCatalogPacket(POS, "Oakville", "Emerald", 1L, List.of(
+                new MarketGraphCatalogPacket.ItemSummary("stock:wood", "", "Wood", 0f, 0f,
+                        GraphCategory.STOCK, "", false, true),
+                price("price:wood", 0.25f, 0.28f))));
+        assertTrue(cache.allowsZero("stock:wood"));
+        assertFalse(cache.allowsZero("price:wood"));
+        assertNotNull(cache.getItem("stock:wood"));
     }
 }

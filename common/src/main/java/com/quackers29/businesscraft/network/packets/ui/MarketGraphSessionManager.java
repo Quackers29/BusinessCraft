@@ -1,22 +1,18 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
-import com.quackers29.businesscraft.config.EconomyConfig;
-import com.quackers29.businesscraft.core.ResourceId;
-import com.quackers29.businesscraft.economy.GlobalMarket;
-import com.quackers29.businesscraft.economy.MarketHistoryService;
-import com.quackers29.businesscraft.economy.MarketPriceHistory;
+import com.quackers29.businesscraft.economy.GraphCategory;
+import com.quackers29.businesscraft.economy.GraphHistory;
+import com.quackers29.businesscraft.economy.GraphMetric;
 import com.quackers29.businesscraft.economy.PriceHistoryBuffer;
-import com.quackers29.businesscraft.economy.ResourceRegistry;
-import com.quackers29.businesscraft.economy.ResourceType;
-import com.quackers29.businesscraft.mc.McIds;
+import com.quackers29.businesscraft.economy.TieredHistoryBuffer;
+import com.quackers29.businesscraft.economy.TownGraphMetrics;
+import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.network.LoadedTownAccess;
 import com.quackers29.businesscraft.network.ServerPacketGuards;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
-import com.quackers29.businesscraft.town.service.TownStockService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,13 +24,12 @@ import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Tracks active Market Graph viewer sessions on the server, rate-limits client selection requests,
- * validates town reach and trading state, and pushes incremental live updates when new samples arrive.
+ * Tracks open graph screens on the server, rate-limits their requests, checks town reach and
+ * metric availability, and pushes the newest sample to each viewer when one is taken.
  */
 public final class MarketGraphSessionManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(MarketGraphSessionManager.class);
@@ -44,9 +39,13 @@ public final class MarketGraphSessionManager {
     /** Maximum open/select requests accepted per player within {@link #RATE_WINDOW_MS}. */
     public static final int MAX_REQUESTS_PER_WINDOW = 12;
 
-    public record ViewerSession(BlockPos townPos, UUID townId, String selectedResourceId) {
+    public record ViewerSession(BlockPos townPos, UUID townId, String selectedResourceId, long windowTicks) {
+        public ViewerSession(BlockPos townPos, UUID townId, String selectedResourceId) {
+            this(townPos, townId, selectedResourceId, MarketGraphRequestPacket.ALL_HISTORY);
+        }
+
         public ViewerSession withResource(String resourceId) {
-            return new ViewerSession(townPos, townId, resourceId);
+            return new ViewerSession(townPos, townId, resourceId, windowTicks);
         }
     }
 
@@ -125,10 +124,6 @@ public final class MarketGraphSessionManager {
             closeSession(playerId);
             return;
         }
-        if (!EconomyConfig.get().tradingEnabled) {
-            closeSession(playerId);
-            return;
-        }
         if (!allowRequest(playerId, System.currentTimeMillis())) {
             LOGGER.debug("Rate-limited MarketGraphRequestPacket from {}", player.getName().getString());
             return;
@@ -148,35 +143,47 @@ public final class MarketGraphSessionManager {
         }
 
         long currentTick = player.serverLevel().getServer().overworld().getGameTime();
+        long window = packet.getWindowTicks();
         if (packet.getAction() == MarketGraphRequestPacket.Action.OPEN) {
             List<MarketGraphCatalogPacket.ItemSummary> items = buildCatalogItems(town);
-            String initialResource = items.isEmpty() ? null : items.get(0).resourceId();
-            SESSIONS.put(playerId, new ViewerSession(townPos, town.getId(), initialResource));
+            String initial = initialMetric(items, packet.getInitialCategory());
+            SESSIONS.put(playerId, new ViewerSession(townPos, town.getId(), initial, window));
 
             PlatformAccess.getNetworkMessages().sendToPlayer(
                     new MarketGraphCatalogPacket(townPos, town.getName(), resolveCurrencyName(), currentTick, items),
                     player);
 
-            if (initialResource != null) {
-                sendFullSeries(player, townPos, town, townManager, initialResource, currentTick);
+            if (initial != null) {
+                sendFullSeries(player, townPos, town, townManager, initial, currentTick, window);
             }
             return;
         }
 
         if (packet.getAction() == MarketGraphRequestPacket.Action.SELECT) {
-            String resourceId = ServerPacketGuards.sanitizeBoundedText(
+            String metricId = ServerPacketGuards.sanitizeBoundedText(
                     packet.getResourceId(), ServerPacketGuards.MAX_PACKET_STRING_LENGTH);
-            boolean valid = !resourceId.isEmpty()
-                    && (MarketHistoryService.isTreasuryResourceId(resourceId)
-                            || MarketHistoryService.allMarketResourceIds().contains(resourceId));
-            if (!valid) {
-                LOGGER.debug("Rejected unknown market graph item '{}' from {}",
-                        resourceId, player.getName().getString());
+            if (!isSelectable(metricId)) {
+                LOGGER.debug("Rejected unknown graph metric '{}' from {}", metricId, player.getName().getString());
                 return;
             }
-            SESSIONS.put(playerId, new ViewerSession(townPos, town.getId(), resourceId));
-            sendFullSeries(player, townPos, town, townManager, resourceId, currentTick);
+            SESSIONS.put(playerId, new ViewerSession(townPos, town.getId(), metricId, window));
+            sendFullSeries(player, townPos, town, townManager, metricId, currentTick, window);
         }
+    }
+
+    /** Whether a client may select {@code metricId} now (package-visible for tests). */
+    static boolean isSelectable(String metricId) {
+        return metricId != null && !metricId.isEmpty() && TownGraphMetrics.find(metricId) != null;
+    }
+
+    /** The first metric of {@code category}, else the first metric at all, else {@code null}. */
+    static String initialMetric(List<MarketGraphCatalogPacket.ItemSummary> items, GraphCategory category) {
+        for (MarketGraphCatalogPacket.ItemSummary item : items) {
+            if (item.category() == category) {
+                return item.resourceId();
+            }
+        }
+        return items.isEmpty() ? null : items.get(0).resourceId();
     }
 
     /**
@@ -187,11 +194,7 @@ public final class MarketGraphSessionManager {
         if (server == null || SESSIONS.isEmpty()) {
             return;
         }
-        if (!EconomyConfig.get().tradingEnabled) {
-            SESSIONS.clear();
-            return;
-        }
-        MarketPriceHistory history = MarketPriceHistory.get();
+        GraphHistory history = GraphHistory.get();
         Iterator<Map.Entry<UUID, ViewerSession>> it = SESSIONS.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<UUID, ViewerSession> entry = it.next();
@@ -206,8 +209,8 @@ public final class MarketGraphSessionManager {
                 it.remove();
                 continue;
             }
-            String resourceId = session.selectedResourceId();
-            if (resourceId == null || resourceId.isEmpty()) {
+            String metricId = session.selectedResourceId();
+            if (!isSelectable(metricId)) {
                 continue;
             }
             TownManager townManager = TownManager.get(player.serverLevel());
@@ -217,74 +220,57 @@ public final class MarketGraphSessionManager {
                 continue;
             }
 
-            boolean treasury = MarketHistoryService.isTreasuryResourceId(resourceId);
-            PriceHistoryBuffer townBuf = history.getTownSeries(session.townId(), resourceId);
-            PriceHistoryBuffer.Sample tLatest = townBuf == null ? null : townBuf.latest();
-
-            long[] gTicks;
-            float[] gPrices;
-            float currentGlobal;
-            float currentTown;
-            if (treasury) {
-                gTicks = new long[0];
-                gPrices = new float[0];
-                currentGlobal = 0.0f;
-                currentTown = safeNonNegative(MarketHistoryService.townTreasury(town));
-            } else {
-                GlobalMarket.SeriesSnapshot gLatest = GlobalMarket.get().latestHistoryOf(resourceId);
-                gTicks = gLatest.ticks();
-                gPrices = gLatest.prices();
-                currentGlobal = safePrice(MarketHistoryService.globalPrice(resourceId));
-                currentTown = safePrice(MarketHistoryService.townPrice(town, resourceId));
-            }
-            long[] tTicks = tLatest != null ? new long[] { tLatest.tick() } : new long[0];
-            float[] tPrices = tLatest != null ? new float[] { tLatest.price() } : new float[0];
-
+            TieredHistoryBuffer.Series global = latestOf(history.globalSeries(metricId));
+            TieredHistoryBuffer.Series own = latestOf(history.townSeries(session.townId(), metricId));
             List<MarketGraphSeriesPacket.OtherTownSeries> otherTowns = collectOtherTowns(
-                    townManager, town.getId(), resourceId, treasury, true);
+                    townManager, town.getId(), metricId, Long.MIN_VALUE, true);
 
             PlatformAccess.getNetworkMessages().sendToPlayer(
-                    new MarketGraphSeriesPacket(session.townPos(), resourceId, sampleTick, true,
-                            currentGlobal, currentTown, gTicks, gPrices, tTicks, tPrices, otherTowns),
+                    new MarketGraphSeriesPacket(session.townPos(), metricId, sampleTick, true,
+                            currentGlobal(metricId), currentTown(metricId, town),
+                            global.ticks(), global.values(), own.ticks(), own.values(), otherTowns),
                     player);
         }
     }
 
     private static void sendFullSeries(ServerPlayer player, BlockPos townPos, Town town,
-            TownManager townManager, String resourceId, long currentTick) {
-        boolean treasury = MarketHistoryService.isTreasuryResourceId(resourceId);
-        PriceHistoryBuffer townBuf = MarketPriceHistory.get().getTownSeries(town.getId(), resourceId);
-
-        long[] gTicks;
-        float[] gPrices;
-        float currentGlobal;
-        float currentTown;
-        if (treasury) {
-            gTicks = new long[0];
-            gPrices = new float[0];
-            currentGlobal = 0.0f;
-            currentTown = safeNonNegative(MarketHistoryService.townTreasury(town));
-        } else {
-            GlobalMarket.SeriesSnapshot globalSeries = GlobalMarket.get().historyOf(resourceId);
-            gTicks = globalSeries.ticks();
-            gPrices = globalSeries.prices();
-            currentGlobal = safePrice(MarketHistoryService.globalPrice(resourceId));
-            currentTown = safePrice(MarketHistoryService.townPrice(town, resourceId));
-        }
-        long[] tTicks = townBuf != null ? townBuf.copyTicks() : new long[0];
-        float[] tPrices = townBuf != null ? townBuf.copyPrices() : new float[0];
+            TownManager townManager, String metricId, long currentTick, long windowTicks) {
+        GraphHistory history = GraphHistory.get();
+        long minTick = windowStart(currentTick, windowTicks);
+        TieredHistoryBuffer.Series global = windowOf(history.globalSeries(metricId), minTick);
+        TieredHistoryBuffer.Series own = windowOf(history.townSeries(town.getId(), metricId), minTick);
 
         List<MarketGraphSeriesPacket.OtherTownSeries> otherTowns = collectOtherTowns(
-                townManager, town.getId(), resourceId, treasury, false);
+                townManager, town.getId(), metricId, minTick, false);
 
         PlatformAccess.getNetworkMessages().sendToPlayer(
-                new MarketGraphSeriesPacket(townPos, resourceId, currentTick, false,
-                        currentGlobal, currentTown, gTicks, gPrices, tTicks, tPrices, otherTowns),
+                new MarketGraphSeriesPacket(townPos, metricId, currentTick, false,
+                        currentGlobal(metricId), currentTown(metricId, town),
+                        global.ticks(), global.values(), own.ticks(), own.values(), otherTowns),
                 player);
     }
 
+    /** First tick inside a window ending at {@code nowTick} (package-visible for tests). */
+    static long windowStart(long nowTick, long windowTicks) {
+        if (windowTicks <= 0L || windowTicks == MarketGraphRequestPacket.ALL_HISTORY || windowTicks >= nowTick) {
+            return Long.MIN_VALUE;
+        }
+        return nowTick - windowTicks;
+    }
+
+    private static TieredHistoryBuffer.Series windowOf(TieredHistoryBuffer buffer, long minTick) {
+        return buffer == null ? TieredHistoryBuffer.Series.EMPTY : buffer.samplesSince(minTick);
+    }
+
+    private static TieredHistoryBuffer.Series latestOf(TieredHistoryBuffer buffer) {
+        PriceHistoryBuffer.Sample latest = buffer == null ? null : buffer.latest();
+        return latest == null
+                ? TieredHistoryBuffer.Series.EMPTY
+                : new TieredHistoryBuffer.Series(new long[] { latest.tick() }, new float[] { latest.price() });
+    }
+
     private static List<MarketGraphSeriesPacket.OtherTownSeries> collectOtherTowns(
-            TownManager townManager, UUID currentTownId, String resourceId, boolean treasury, boolean latestOnly) {
+            TownManager townManager, UUID currentTownId, String metricId, long minTick, boolean latestOnly) {
         if (townManager == null) {
             return List.of();
         }
@@ -301,93 +287,43 @@ public final class MarketGraphSessionManager {
                 .comparing((Town t) -> t.getName() != null ? t.getName() : "", String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(Town::getId));
 
-        MarketPriceHistory history = MarketPriceHistory.get();
+        GraphHistory history = GraphHistory.get();
         int limit = Math.min(others.size(), MarketGraphSeriesPacket.MAX_OTHER_TOWNS);
         List<MarketGraphSeriesPacket.OtherTownSeries> result = new ArrayList<>(limit);
         for (int i = 0; i < limit; i++) {
             Town other = others.get(i);
-            PriceHistoryBuffer buf = history.getTownSeries(other.getId(), resourceId);
-            long[] ticks;
-            float[] prices;
-            if (buf == null) {
-                ticks = new long[0];
-                prices = new float[0];
-            } else if (latestOnly) {
-                PriceHistoryBuffer.Sample latest = buf.latest();
-                ticks = latest != null ? new long[] { latest.tick() } : new long[0];
-                prices = latest != null ? new float[] { latest.price() } : new float[0];
-            } else {
-                ticks = buf.copyTicks();
-                prices = buf.copyPrices();
-            }
-            float curValue = treasury
-                    ? safeNonNegative(MarketHistoryService.townTreasury(other))
-                    : safePrice(MarketHistoryService.townPrice(other, resourceId));
+            TieredHistoryBuffer buffer = history.townSeries(other.getId(), metricId);
+            TieredHistoryBuffer.Series series = latestOnly ? latestOf(buffer) : windowOf(buffer, minTick);
             String name = other.getName() != null ? other.getName() : "";
-            result.add(new MarketGraphSeriesPacket.OtherTownSeries(other.getId(), name, curValue, ticks, prices));
+            result.add(new MarketGraphSeriesPacket.OtherTownSeries(other.getId(), name,
+                    currentTown(metricId, other), series.ticks(), series.values()));
         }
         return result;
     }
 
-    /** Builds the catalog list shown in the Market Graph (package-visible for tests). */
+    /** Builds the catalog list shown in the graph screen (package-visible for tests). */
     static List<MarketGraphCatalogPacket.ItemSummary> buildCatalogItems(Town town) {
-        Set<String> resourceIds = MarketHistoryService.allMarketResourceIds();
-        List<MarketGraphCatalogPacket.ItemSummary> items = new ArrayList<>(resourceIds.size() + 1);
-        for (String resourceId : resourceIds) {
-            float globalPrice = MarketHistoryService.globalPrice(resourceId);
-            if (!Float.isFinite(globalPrice) || globalPrice <= 0.0f) {
-                continue;
-            }
-            float townPrice = safePrice(MarketHistoryService.townPrice(town, resourceId));
-            ResourceId canonicalItem = resolveCanonicalItem(resourceId);
-            String itemIdStr = canonicalItem != null ? canonicalItem.toString() : "";
-            String displayName = resolveDisplayName(resourceId, canonicalItem);
+        List<MarketGraphCatalogPacket.ItemSummary> items = new ArrayList<>();
+        for (GraphMetric metric : TownGraphMetrics.catalog(town, GraphHistory.get())) {
             items.add(new MarketGraphCatalogPacket.ItemSummary(
-                    resourceId, itemIdStr, displayName, globalPrice, townPrice));
-        }
-        items.sort(Comparator.comparing(MarketGraphCatalogPacket.ItemSummary::displayName, String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(MarketGraphCatalogPacket.ItemSummary::resourceId));
-
-        // Pin Town Treasury at the top of the list so players can inspect and compare town money over time
-        String currencyId = MarketHistoryService.currencyResourceId();
-        if (currencyId != null && !currencyId.isEmpty()) {
-            ResourceId currencyItem = Currency.itemId();
-            String itemIdStr = currencyItem != null ? currencyItem.toString() : "";
-            float townTreasury = safeNonNegative(MarketHistoryService.townTreasury(town));
-            items.add(0, new MarketGraphCatalogPacket.ItemSummary(
-                    currencyId, itemIdStr, "Town Treasury", 0.0f, townTreasury));
+                    metric.id(), metric.iconItemId(), metric.displayName(),
+                    currentGlobal(metric.id()), currentTown(metric.id(), town),
+                    metric.category(), metric.unitLabel(), metric.hasGlobal(), metric.allowZero()));
         }
         return items;
     }
 
-    private static ResourceId resolveCanonicalItem(String resourceId) {
-        ResourceType type = ResourceRegistry.get(resourceId);
-        if (type != null && type.getCanonicalItemId() != null) {
-            return type.getCanonicalItemId();
-        }
-        return TownStockService.itemIdFor(resourceId);
+    private static float currentGlobal(String metricId) {
+        float value = TownGraphMetrics.globalValue(metricId);
+        return Float.isFinite(value) && value > 0.0f ? value : 0.0f;
     }
 
-    private static String resolveDisplayName(String resourceId, ResourceId canonicalItem) {
-        ResourceType type = ResourceRegistry.get(resourceId);
-        if (type != null && type.getDisplayName() != null && !type.getDisplayName().isBlank()) {
-            return type.getDisplayName();
-        }
-        if (canonicalItem != null && McIds.exists(canonicalItem)) {
-            return McIds.displayName(canonicalItem);
-        }
-        return resourceId;
+    private static float currentTown(String metricId, Town town) {
+        float value = TownGraphMetrics.townValue(metricId, town);
+        return Float.isFinite(value) && value >= 0.0f ? value : 0.0f;
     }
 
     private static String resolveCurrencyName() {
         return Currency.name();
-    }
-
-    private static float safePrice(float price) {
-        return Float.isFinite(price) && price > 0.0f ? price : 0.0f;
-    }
-
-    private static float safeNonNegative(float value) {
-        return Float.isFinite(value) && value >= 0.0f ? value : 0.0f;
     }
 }

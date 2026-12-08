@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
-import com.quackers29.businesscraft.economy.GlobalMarket;
-import com.quackers29.businesscraft.economy.TradeBudgetLedger;
+import com.quackers29.businesscraft.economy.HistoryTime;
 
 import java.util.List;
 import java.util.Locale;
@@ -15,9 +14,11 @@ public final class MarketGraphMath {
 
     /** Selectable client-side history windows. */
     public enum TimeRange {
-        DAY_1("1d", TradeBudgetLedger.TICKS_PER_DAY),
-        DAY_3("3d", TradeBudgetLedger.TICKS_PER_DAY * 3L),
-        DAY_7("7d", TradeBudgetLedger.TICKS_PER_DAY * 7L),
+        HOUR_1("1h", HistoryTime.TICKS_PER_HOUR),
+        HOUR_6("6h", HistoryTime.TICKS_PER_HOUR * 6L),
+        DAY_1("1d", HistoryTime.TICKS_PER_DAY),
+        DAY_7("7d", HistoryTime.TICKS_PER_DAY * 7L),
+        DAY_30("30d", HistoryTime.TICKS_PER_DAY * 30L),
         ALL("All", Long.MAX_VALUE);
 
         private final String label;
@@ -241,7 +242,7 @@ public final class MarketGraphMath {
         long hi = Math.max(maxTick, nowTick);
         long lo = minTick;
         if (hi <= lo) {
-            lo = hi - GlobalMarket.SAMPLE_INTERVAL_TICKS;
+            lo = hi - HistoryTime.TICKS_PER_MINUTE;
         }
         long span = hi - lo;
         long[] ticks = new long[count];
@@ -254,22 +255,27 @@ public final class MarketGraphMath {
         return new XAxis(lo, hi, ticks, labels);
     }
 
-    /** Formats a game-time tick relative to {@code nowTick} in in-game days/hours (e.g. "-2d", "-6h", "now"). */
+    /**
+     * Formats a tick relative to {@code nowTick} in real play time: "now", "-15m", "-3h", "-2d",
+     * "-2.5d".
+     */
     public static String formatRelativeTime(long tick, long nowTick) {
         long delta = Math.max(0L, nowTick - tick);
-        long hourTicks = GlobalMarket.SAMPLE_INTERVAL_TICKS;
-        long dayTicks = TradeBudgetLedger.TICKS_PER_DAY;
-        if (delta < hourTicks / 2L) {
+        long minute = HistoryTime.TICKS_PER_MINUTE;
+        long hour = HistoryTime.TICKS_PER_HOUR;
+        long day = HistoryTime.TICKS_PER_DAY;
+        if (delta < minute / 2L) {
             return "now";
         }
-        if (delta < dayTicks) {
-            long hours = Math.max(1L, Math.round((double) delta / hourTicks));
-            if (hours >= 24L) {
-                return "-1d";
-            }
-            return "-" + hours + "h";
+        if (delta < hour) {
+            long minutes = Math.max(1L, Math.round((double) delta / minute));
+            return minutes >= 60L ? "-1h" : "-" + minutes + "m";
         }
-        double days = (double) delta / dayTicks;
+        if (delta < day) {
+            long hours = Math.max(1L, Math.round((double) delta / hour));
+            return hours >= 24L ? "-1d" : "-" + hours + "h";
+        }
+        double days = (double) delta / day;
         double roundedHalf = Math.round(days * 2.0) / 2.0;
         if (Math.abs(roundedHalf - Math.rint(roundedHalf)) < 1e-6) {
             return "-" + Math.round(roundedHalf) + "d";
@@ -453,6 +459,21 @@ public final class MarketGraphMath {
     /** Formats a price cleanly across orders of magnitude (e.g. "0.0001", "0.05", "1.25", "12.5", "140"). */
     public static String formatPrice(float value) {
         return formatValue(value, false);
+    }
+
+    /**
+     * Formats a value with its unit: "%" and "m" attach directly ("62%", "14m"), other labels follow
+     * after a space ("12.5 Emeralds", "40 WU"), and an empty label gives a plain number.
+     */
+    public static String formatWithUnit(float value, boolean allowZero, String unitLabel) {
+        String number = formatValue(value, allowZero);
+        if ("-".equals(number) || unitLabel == null || unitLabel.isEmpty()) {
+            return number;
+        }
+        if ("%".equals(unitLabel) || "m".equals(unitLabel)) {
+            return number + unitLabel;
+        }
+        return number + " " + unitLabel;
     }
 
     /** Formats a value cleanly; when {@code allowZero} is true, {@code 0.0f} formats as {@code "0"} instead of {@code "-"}. */

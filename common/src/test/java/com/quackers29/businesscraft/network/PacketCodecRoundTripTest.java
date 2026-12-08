@@ -463,11 +463,12 @@ class PacketCodecRoundTripTest {
                 (a, b) -> assertEquals(a.getPos(), b.getPos()));
 
         addSample(m, MarketGraphRequestPacket.class,
-                () -> MarketGraphRequestPacket.select(POS_A, "wood"),
+                () -> MarketGraphRequestPacket.select(POS_A, "price:wood", 72_000L),
                 (a, b) -> {
                     assertEquals(a.getTownPos(), b.getTownPos());
                     assertEquals(a.getAction(), b.getAction());
                     assertEquals(a.getResourceId(), b.getResourceId());
+                    assertEquals(a.getWindowTicks(), b.getWindowTicks());
                 });
 
         // --- S2C ---
@@ -825,7 +826,8 @@ class PacketCodecRoundTripTest {
                 () -> new MarketGraphCatalogPacket(
                         POS_A, "Oakville", "Emerald", 48000L,
                         List.of(new MarketGraphCatalogPacket.ItemSummary(
-                                "wood", "minecraft:oak_log", "Oak Log", 0.25f, 0.28f))),
+                                "price:wood", "minecraft:oak_log", "Oak Log", 0.25f, 0.28f,
+                                com.quackers29.businesscraft.economy.GraphCategory.PRICES, "Emerald", true, false))),
                 (a, b) -> {
                     assertEquals(a.getTownPos(), b.getTownPos());
                     assertEquals(a.getTownName(), b.getTownName());
@@ -836,7 +838,7 @@ class PacketCodecRoundTripTest {
 
         addSample(m, MarketGraphSeriesPacket.class,
                 () -> new MarketGraphSeriesPacket(
-                        POS_A, "wood", 48000L, false, 0.27f, 0.30f,
+                        POS_A, "price:wood", 48000L, false, 0.27f, 0.30f,
                         new long[] { 46000L, 47000L, 48000L },
                         new float[] { 0.25f, 0.26f, 0.27f },
                         new long[] { 47000L, 48000L },

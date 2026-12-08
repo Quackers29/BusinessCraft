@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
+import com.quackers29.businesscraft.economy.GraphCategory;
 import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.api.DevShowcaseHooks;
 import com.quackers29.businesscraft.ui.grid.UIGridBuilder;
@@ -35,6 +36,9 @@ public class TownBottomBar {
         void onContractBoard();
 
         void onViewLeaderboard();
+
+        /** Opens the graph screen on {@code initialCategory}. */
+        void onViewGraphs(GraphCategory initialCategory);
     }
 
     static final String TRADING_DISABLED_TOOLTIP = "Trading is disabled in config";
@@ -176,19 +180,23 @@ public class TownBottomBar {
      * Configures buttons for the Overview tab.
      */
     private void configureOverviewButtons() {
+        bottomButtonsGrid = newBottomGrid(3);
         bottomButtonsGrid
                 .addButtonWithTooltip(0, 0, UiButtonIds.RANKING, "Ranking", "View town rankings",
                         v -> actionHandler.onViewLeaderboard(), UiTheme.BUTTON)
                 .addButtonWithTooltip(0, 1, UiButtonIds.MAP_VIEW, "Map View",
                         "View town map with surrounding areas",
-                        v -> actionHandler.onManagePlatforms(), UiTheme.BUTTON);
+                        v -> actionHandler.onManagePlatforms(), UiTheme.BUTTON)
+                .addButtonWithTooltip(0, 2, UiButtonIds.GRAPHS, "Graphs",
+                        "Graph population, tourists, happiness and more over time",
+                        v -> actionHandler.onViewGraphs(GraphCategory.STATS), UiTheme.BUTTON);
     }
 
     /**
      * Configures buttons for the Resources tab.
      */
     private void configureResourcesButtons() {
-        bottomButtonsGrid = newBottomGrid(3);
+        bottomButtonsGrid = newBottomGrid(4);
 
         if (actionHandler.isTradingEnabled()) {
             bottomButtonsGrid.addButtonWithTooltip(0, 0, UiButtonIds.TRADE, "Trade",
@@ -202,7 +210,9 @@ public class TownBottomBar {
                 .addButtonWithTooltip(0, 1, UiButtonIds.PAYMENT, "Payment", "View payment board and rewards",
                         v -> actionHandler.onManageStorage(), UiTheme.BUTTON)
                 .addButtonWithTooltip(0, 2, UiButtonIds.CONTRACTS, "Contracts", "View and manage contracts",
-                        v -> actionHandler.onContractBoard(), UiTheme.GOLD);
+                        v -> actionHandler.onContractBoard(), UiTheme.GOLD)
+                .addButtonWithTooltip(0, 3, UiButtonIds.GRAPHS, "Graphs", "Graph resource stock over time",
+                        v -> actionHandler.onViewGraphs(GraphCategory.STOCK), UiTheme.BUTTON);
     }
 
     /**

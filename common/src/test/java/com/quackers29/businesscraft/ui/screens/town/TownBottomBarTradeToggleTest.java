@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
+import com.quackers29.businesscraft.economy.GraphCategory;
 import com.quackers29.businesscraft.ui.util.UiButtonIds;
 import org.junit.jupiter.api.Test;
 
@@ -13,7 +14,13 @@ class TownBottomBarTradeToggleTest {
 
     private final List<String> actions = new ArrayList<>();
 
+    private final List<Object> graphCategories = new ArrayList<>();
+
     private TownBottomBar resourcesTab(boolean tradingEnabled) {
+        return tab("resources", tradingEnabled);
+    }
+
+    private TownBottomBar tab(String tab, boolean tradingEnabled) {
         TownBottomBar manager = new TownBottomBar((TownBottomBar.Actions) Proxy
                 .newProxyInstance(getClass().getClassLoader(),
                         new Class<?>[] { TownBottomBar.Actions.class }, (proxy, method, args) -> {
@@ -21,10 +28,13 @@ class TownBottomBarTradeToggleTest {
                                 return tradingEnabled;
                             }
                             actions.add(method.getName());
+                            if (method.getName().equals("onViewGraphs")) {
+                                graphCategories.add(args[0]);
+                            }
                             return null;
                         }));
         manager.updateScreenPosition(0, 0, 256, 200, 10, 30);
-        manager.updateBottomButtons("resources");
+        manager.updateBottomButtons(tab);
         return manager;
     }
 
@@ -43,5 +53,13 @@ class TownBottomBarTradeToggleTest {
 
         assertTrue(manager.getBottomButtonsGrid().invokeButtonById(UiButtonIds.TRADE));
         assertEquals(List.of("onTradeResources"), actions);
+    }
+
+    @Test
+    void graphsWorkWithTradingOffAndOpenOnTheTabsCategory() {
+        assertTrue(tab("resources", false).getBottomButtonsGrid().invokeButtonById(UiButtonIds.GRAPHS));
+        assertTrue(tab("overview", false).getBottomButtonsGrid().invokeButtonById(UiButtonIds.GRAPHS));
+        assertEquals(List.of("onViewGraphs", "onViewGraphs"), actions);
+        assertEquals(List.of(GraphCategory.STOCK, GraphCategory.STATS), graphCategories);
     }
 }

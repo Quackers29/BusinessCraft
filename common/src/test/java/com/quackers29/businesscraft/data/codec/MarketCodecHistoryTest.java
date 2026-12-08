@@ -1,20 +1,26 @@
 package com.quackers29.businesscraft.data.codec;
 
 import com.quackers29.businesscraft.economy.GlobalMarket;
-import com.quackers29.businesscraft.economy.MarketPriceHistory;
-import com.quackers29.businesscraft.economy.PriceSample;
+import com.quackers29.businesscraft.economy.GraphHistory;
+import com.quackers29.businesscraft.economy.HistoryTime;
+import com.quackers29.businesscraft.economy.TieredHistoryBuffer;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MarketCodecHistoryTest {
+    private static final UUID TOWN_A = UUID.fromString("11111111-2222-3333-4444-555555555555");
+    private static final UUID TOWN_B = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
 
     private GlobalMarket market;
 
@@ -30,101 +36,81 @@ class MarketCodecHistoryTest {
     }
 
     @Test
-    void roundTripsGlobalMarketHistoryAndTownSeriesWithoutKeyCollision() {
-        MarketPriceHistory source = new MarketPriceHistory(16);
-        UUID townA = UUID.fromString("11111111-2222-3333-4444-555555555555");
-        UUID townB = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-
-        source.recordTown(townA, "wood", 1000L, 0.0625f);
-        source.recordTown(townA, "wood", 2000L, 0.075f);
-        source.recordTown(townB, "iron", 2000L, 1200.0f);
-        source.setLastSampleTick(2000L);
-
-        List<PriceSample> globalSamples = List.of(
-                new PriceSample(1000L, Map.of("wood", 0.05f)),
-                new PriceSample(2000L, Map.of("wood", 0.0001f, "iron", 1234.567f)));
-        market.restore(Map.of("wood", 0.05f), Map.of(), Map.of("wood", 0.12), 2000L, globalSamples);
+    void roundTripsMarketStateAndEveryTierForStatsStockAndPrices() {
+        GraphHistory source = GraphHistory.createForTest();
+        // Three days at ten-minute steps fills fine, hourly and daily tiers
+        for (long tick = 0; tick <= 3 * HistoryTime.TICKS_PER_DAY; tick += 10 * HistoryTime.TICKS_PER_MINUTE) {
+            float wave = (tick % 13) / 13f;
+            source.recordTown(TOWN_A, "stat:money", tick, tick % 2 == 0 ? 0f : 125f);
+            source.recordTown(TOWN_A, "stock:wood", tick, 40f * wave);
+            source.recordTown(TOWN_A, "price:wood", tick, 0.0625f + wave);
+            source.recordGlobal("price:wood", tick, 0.05f + wave);
+        }
+        source.recordTown(TOWN_B, "stat:population", 1000L, 12f);
+        source.setLastSampleTick(3 * HistoryTime.TICKS_PER_DAY);
+        market.restore(Map.of("wood", 0.05f), Map.of(), Map.of("wood", 0.12), 2000L);
 
         CompoundTag tag = new CompoundTag();
         MarketCodec.write(market, source, tag);
 
         market.reset();
-        MarketPriceHistory restored = new MarketPriceHistory(16);
-        restored.recordTown(townB, "stale_world_item", 999L, 99.0f);
-
+        GraphHistory restored = GraphHistory.createForTest();
+        restored.recordTown(TOWN_B, "stat:stale", 999L, 99f);
         MarketCodec.read(market, restored, tag);
 
-        // Global market state + global history preserved intact
         assertEquals(0.05f, market.getBasePrice("wood"), 1e-6f);
         assertEquals(0.12, market.getPlayerOffset("wood"), 1e-9);
         assertEquals(2000L, market.getDecayedAt());
-        assertEquals(globalSamples, market.getHistory());
-        GlobalMarket.SeriesSnapshot woodGlobal = market.historyOf("wood");
-        assertArrayEquals(new long[] { 1000L, 2000L }, woodGlobal.ticks());
-        assertArrayEquals(new float[] { 0.05f, 0.0001f }, woodGlobal.prices(), 0.0f);
 
-        // Per-town history preserved with exact float precision
-        assertEquals(2000L, restored.getLastSampleTick());
-        assertNull(restored.getTownSeries(townB, "stale_world_item"), "existing state must be cleared on load");
-        assertArrayEquals(new long[] { 1000L, 2000L }, restored.getTownSeries(townA, "wood").copyTicks());
-        assertArrayEquals(new float[] { 0.0625f, 0.075f }, restored.getTownSeries(townA, "wood").copyPrices(), 0.0f);
-        assertArrayEquals(new float[] { 1200.0f }, restored.getTownSeries(townB, "iron").copyPrices(), 0.0f);
-        assertNull(restored.getTownSeries(townB, "wood"));
+        assertEquals(source.getLastSampleTick(), restored.getLastSampleTick());
+        assertNull(restored.townSeries(TOWN_B, "stat:stale"), "existing state is cleared on load");
+        for (String id : new String[] { "stat:money", "stock:wood", "price:wood" }) {
+            assertSameTiers(source.townSeries(TOWN_A, id), restored.townSeries(TOWN_A, id));
+        }
+        assertSameTiers(source.globalSeries("price:wood"), restored.globalSeries("price:wood"));
+        assertSameTiers(source.townSeries(TOWN_B, "stat:population"), restored.townSeries(TOWN_B, "stat:population"));
+        assertTrue(restored.townSeries(TOWN_A, "stat:money").allowZero());
+        assertEquals(false, restored.townSeries(TOWN_A, "price:wood").allowZero());
+    }
+
+    private static void assertSameTiers(TieredHistoryBuffer expected, TieredHistoryBuffer actual) {
+        assertArrayEquals(expected.fineTier().copyTicks(), actual.fineTier().copyTicks());
+        assertArrayEquals(expected.fineTier().copyPrices(), actual.fineTier().copyPrices(), 0f);
+        assertArrayEquals(expected.hourlyTier().copyTicks(), actual.hourlyTier().copyTicks());
+        assertArrayEquals(expected.hourlyTier().copyPrices(), actual.hourlyTier().copyPrices(), 0f);
+        assertArrayEquals(expected.dailyTier().copyTicks(), actual.dailyTier().copyTicks());
+        assertArrayEquals(expected.dailyTier().copyPrices(), actual.dailyTier().copyPrices(), 0f);
     }
 
     @Test
-    void absentTownHistoryFieldRestoresEmptyWithoutThrowing() {
-        MarketPriceHistory history = new MarketPriceHistory(8);
-        history.recordTown(UUID.randomUUID(), "wood", 1000L, 1.0f);
+    void absentHistoryRestoresEmpty() {
+        GraphHistory history = GraphHistory.createForTest();
+        history.recordTown(UUID.randomUUID(), "stat:population", 1000L, 1f);
         history.setLastSampleTick(1000L);
 
-        CompoundTag tagWithoutTownHistory = new CompoundTag();
+        CompoundTag tag = new CompoundTag();
         CompoundTag prices = new CompoundTag();
         prices.putFloat("wood", 2.0f);
-        tagWithoutTownHistory.put("prices", prices);
+        tag.put("prices", prices);
 
-        assertDoesNotThrow(() -> MarketCodec.read(market, history, tagWithoutTownHistory));
+        assertDoesNotThrow(() -> MarketCodec.read(market, history, tag));
         assertEquals(2.0f, market.getPrice("wood"), 1e-6f);
-        assertEquals(MarketPriceHistory.NO_SAMPLE_TICK, history.getLastSampleTick());
-        assertTrue(history.getTownSeriesMap().isEmpty());
+        assertEquals(GraphHistory.NO_SAMPLE_TICK, history.getLastSampleTick());
+        assertTrue(history.getTownSeries().isEmpty());
     }
 
     @Test
-    void malformedTownUuidIsSkippedCleanly() {
-        CompoundTag tag = new CompoundTag();
-        CompoundTag historyTag = new CompoundTag();
-        CompoundTag townsTag = new CompoundTag();
-        CompoundTag badTown = new CompoundTag();
-        CompoundTag series = new CompoundTag();
-        series.putLongArray("t", new long[] { 1000L });
-        series.putIntArray("p", new int[] { Float.floatToRawIntBits(1.0f) });
-        badTown.put("wood", series);
-        townsTag.put("not-a-uuid", badTown);
-        historyTag.put("towns", townsTag);
-        tag.put("townHistory", historyTag);
-
-        MarketPriceHistory history = new MarketPriceHistory(8);
-        assertDoesNotThrow(() -> MarketCodec.readHistory(history, tag));
-        assertTrue(history.getTownSeriesMap().isEmpty());
-    }
-
-    @Test
-    void roundTripsZeroValuedTownTreasuryHistory() {
-        MarketPriceHistory source = new MarketPriceHistory(16);
-        UUID townA = UUID.fromString("11111111-2222-3333-4444-555555555555");
-        source.recordTownNonNegative(townA, "money", 1000L, 0.0f);
-        source.recordTownNonNegative(townA, "money", 2000L, 125.0f);
-        source.recordTownNonNegative(townA, "money", 3000L, 0.0f);
-        source.setLastSampleTick(3000L);
-
+    void malformedTownUuidIsSkipped() {
+        GraphHistory source = GraphHistory.createForTest();
+        source.recordTown(TOWN_A, "stat:population", 1000L, 5f);
         CompoundTag tag = new CompoundTag();
         MarketCodec.writeHistory(source, tag);
+        CompoundTag towns = tag.getCompound("graphHistory").getCompound("towns");
+        towns.put("not-a-uuid", towns.getCompound(TOWN_A.toString()));
+        towns.remove(TOWN_A.toString());
 
-        MarketPriceHistory restored = new MarketPriceHistory(16);
-        MarketCodec.readHistory(restored, tag);
-
-        assertNotNull(restored.getTownSeries(townA, "money"));
-        assertArrayEquals(new long[] { 1000L, 2000L, 3000L }, restored.getTownSeries(townA, "money").copyTicks());
-        assertArrayEquals(new float[] { 0.0f, 125.0f, 0.0f }, restored.getTownSeries(townA, "money").copyPrices(), 0.0f);
+        GraphHistory restored = GraphHistory.createForTest();
+        assertDoesNotThrow(() -> MarketCodec.readHistory(restored, tag));
+        assertTrue(restored.getTownSeries().isEmpty());
     }
 }

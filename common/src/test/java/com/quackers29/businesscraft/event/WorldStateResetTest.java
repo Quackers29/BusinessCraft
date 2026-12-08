@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.event;
 
 import com.quackers29.businesscraft.economy.GlobalMarket;
-import com.quackers29.businesscraft.economy.MarketPriceHistory;
+import com.quackers29.businesscraft.economy.GraphHistory;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.town.TownManager;
 import net.minecraft.core.BlockPos;
@@ -29,7 +29,7 @@ class WorldStateResetTest {
     @AfterEach
     void tearDown() {
         GlobalMarket.get().unload();
-        MarketPriceHistory.get().unload();
+        GraphHistory.get().unload();
         PlatformPathSessions.clearAll();
         TownManager.clearInstances();
     }
@@ -38,10 +38,10 @@ class WorldStateResetTest {
     void serverStop_clearsStaticsWithoutDirtyingTheSavedMarket() {
         AtomicInteger dirtied = new AtomicInteger();
         GlobalMarket.get().setDirtyCallback(dirtied::incrementAndGet);
-        MarketPriceHistory.get().setDirtyCallback(dirtied::incrementAndGet);
+        GraphHistory.get().setDirtyCallback(dirtied::incrementAndGet);
         UUID town = UUID.randomUUID();
         GlobalMarket.get().setPrice("wood", 4f);
-        MarketPriceHistory.get().recordTown(town, "wood", 1000L, 4.2f);
+        GraphHistory.get().recordTown(town, "price:wood", 1000L, 4.2f);
         UUID player = UUID.randomUUID();
         PlatformPathSessions.begin(player, Level.OVERWORLD, BlockPos.ZERO, UUID.randomUUID());
         TownManager.createHeadless();
@@ -50,10 +50,10 @@ class WorldStateResetTest {
         WorldStateReset.onServerStopped();
         assertEquals(0, dirtied.get());
         GlobalMarket.get().setPrice("wood", 2f);
-        MarketPriceHistory.get().recordTown(town, "wood", 2000L, 2.1f);
+        GraphHistory.get().recordTown(town, "price:wood", 2000L, 2.1f);
 
         assertEquals(0, dirtied.get(), "the old world's save callback is dropped");
-        assertEquals(1, MarketPriceHistory.get().getTownSeries(town, "wood").size(),
+        assertEquals(1, GraphHistory.get().townSeries(town, "price:wood").samples().size(),
                 "old world history was cleared before new write");
         assertNull(PlatformPathSessions.get(player));
         assertTrue(TownManager.getAllInstances().isEmpty());

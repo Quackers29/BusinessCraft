@@ -18,6 +18,7 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 - Production, Upgrades and Resources screens show real recipe states, times, amounts and per-minute rates.
 - Reworked autonomous contract pricing and bidding, with `base_price` in `items.csv` and a separate courier job.
 - Rebuilt trade screen: buy and sell market items at town prices, within a daily emerald budget per town.
+- Town graphs from the Town Centre: stats, stock and prices over real minutes to months, compared across towns.
 - Destination towns get a small arrival bonus.
 - Tourists also board stopped boats and free seats on stopped Create contraptions (Create not yet verified in game).
 - Tourists spawn, board and arrive from loaded Platform Interfaces; the Town Centre chunk need not be loaded.
@@ -33,6 +34,13 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 - Many UI, persistence and loader-parity fixes. Full detail is under Unreleased.
 
 ## [Unreleased]
+
+### Town graphs: stats, stock and prices over real time
+- **Graphs button on the Town Centre.** Overview opens the graphs on **Stats** (Town Treasury, Population, Tourists, Total Arrivals, Happiness, Border Radius, Work Units, Research Speed); Resources opens them on **Stock** (every resource the town holds). The Trade window's **Market** button opens **Prices**. Stats and Stock work with `trading.enabled = false`.
+- **Real-time ranges.** `1h`, `6h`, `1d`, `7d`, `30d` and `All`, with labels in real minutes, hours and days (`-15m`, `-3h`, `-2d`) instead of Minecraft days. Values show their unit (`62%`, `14m`, `40 WU`, emeralds).
+- **About 90 days of history** at bounded size: every sample for 3 hours, then hourly points for 7 days, then daily points. Only the selected range is sent to the client.
+- **New setting `general.historySampleSeconds`** (default 60, 15–3600): real seconds between samples. Applies on `/bc reload` without clearing history.
+- **Graph history restarts after updating:** the save format changed and older history is not read.
 
 ### Resource display names & Town Treasury history graph
 - **Resource `display_name` everywhere in UI.** `ResourceRegistry` now reads the `display_name` column from `items.csv` and uses it across the Resources tab, Trade Desk, and Market Graph (showing `Raw Food`, `Rations`, `Meals`, `Wood`, `Tools`, etc. instead of raw canonical item names like `Apple`, `Bread`, `Cooked beef`, `Oak log`, or `Grindstone`).

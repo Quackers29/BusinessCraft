@@ -362,7 +362,7 @@ public class TownManager {
         java.util.List<UUID> removedIds = new java.util.ArrayList<>(savedData.getTowns().keySet());
         int count = savedData.clearTowns();
         for (UUID id : removedIds) {
-            com.quackers29.businesscraft.economy.MarketPriceHistory.get().removeTown(id);
+            com.quackers29.businesscraft.economy.GraphHistory.get().removeTown(id);
         }
         savedData.setDirty();
         return count;
@@ -381,7 +381,7 @@ public class TownManager {
 
     public void removeTown(UUID id) {
         if (savedData.removeTown(id) != null) {
-            com.quackers29.businesscraft.economy.MarketPriceHistory.get().removeTown(id);
+            com.quackers29.businesscraft.economy.GraphHistory.get().removeTown(id);
             savedData.setDirty();
         }
     }
@@ -406,9 +406,8 @@ public class TownManager {
             // One clock for the one market: the overworld's game time
             if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
                 long gameTime = level.getGameTime();
-                if (com.quackers29.businesscraft.economy.GlobalMarket.get().advanceTo(gameTime)) {
-                    com.quackers29.businesscraft.economy.MarketHistoryService.onGlobalSample(level, gameTime);
-                }
+                com.quackers29.businesscraft.economy.GlobalMarket.get().advanceTo(gameTime);
+                com.quackers29.businesscraft.economy.GraphHistoryService.tick(level, gameTime);
             }
         }
         // The multiplayer smoke seeds a fixed scene, then waits while two clients boot.

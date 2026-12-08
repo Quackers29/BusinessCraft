@@ -1,6 +1,6 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
-import com.quackers29.businesscraft.economy.MarketPriceHistory;
+import com.quackers29.businesscraft.economy.TieredHistoryBuffer;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
@@ -16,7 +16,7 @@ import java.util.UUID;
 /**
  * Server-to-client price history series for one selected market item (global, current town,
  * and all other towns). Uses delta-varlong encoding for timestamps and exact IEEE-754 floats
- * for prices, bounded by {@link MarketPriceHistory#CAPACITY} and {@link #MAX_OTHER_TOWNS}.
+ * for prices, bounded by {@link TieredHistoryBuffer#MAX_POINTS} and {@link #MAX_OTHER_TOWNS}.
  * <p>
  * When {@link #isAppend()} is {@code false}, the series replaces the client's cached buffer for this item.
  * When {@link #isAppend()} is {@code true}, the samples are appended as live updates while the screen stays open.
@@ -197,9 +197,9 @@ public class MarketGraphSeriesPacket implements BCPacket {
 
     private static int readSeriesLength(FriendlyByteBuf buf) {
         int len = buf.readVarInt();
-        if (len < 0 || len > MarketPriceHistory.CAPACITY) {
+        if (len < 0 || len > TieredHistoryBuffer.MAX_POINTS) {
             throw new IllegalArgumentException(
-                    "Market graph series length " + len + " out of bounds [0, " + MarketPriceHistory.CAPACITY + "]");
+                    "Market graph series length " + len + " out of bounds [0, " + TieredHistoryBuffer.MAX_POINTS + "]");
         }
         // Each sample requires at least 4 bytes for the float + 1 byte for its tick varlong
         if ((long) len * 5L > buf.readableBytes()) {
@@ -232,7 +232,7 @@ public class MarketGraphSeriesPacket implements BCPacket {
         if (ticks == null || prices == null) {
             return 0;
         }
-        return Math.min(Math.min(ticks.length, prices.length), MarketPriceHistory.CAPACITY);
+        return Math.min(Math.min(ticks.length, prices.length), TieredHistoryBuffer.MAX_POINTS);
     }
 
     private static long[] copyTail(long[] src, int len) {
