@@ -63,11 +63,54 @@ public class ResourceType {
         }
     }
 
+    /**
+     * One non-food entry from the {@code equivalents} column: {@code <item_id|#tag>[=<value>]}, where
+     * {@code value} is a positive decimal or {@code a/b} fraction (defaults to 1).
+     */
+    public record ListedEquivalent(ResourceId id, boolean tag, float value) {
+        /** Parses an entry; returns null when the item/tag id or optional value is invalid. */
+        public static ListedEquivalent parse(String entry) {
+            if (entry == null || entry.isBlank()) {
+                return null;
+            }
+            int eq = entry.indexOf('=');
+            String target = (eq < 0 ? entry : entry.substring(0, eq)).trim();
+            float value = 1.0f;
+            if (eq >= 0) {
+                value = parsePositiveNumber(entry.substring(eq + 1).trim());
+                if (!(value > 0) || Float.isInfinite(value)) {
+                    return null;
+                }
+            }
+            boolean isTag = target.startsWith("#");
+            String name = isTag ? target.substring(1) : target;
+            ResourceId id = name.isEmpty() ? null : ResourceId.tryParse(name);
+            return id == null ? null : new ListedEquivalent(id, isTag, value);
+        }
+
+        private static float parsePositiveNumber(String text) {
+            if (text.isEmpty()) {
+                return -1f;
+            }
+            try {
+                int slash = text.indexOf('/');
+                if (slash >= 0) {
+                    float num = Float.parseFloat(text.substring(0, slash).trim());
+                    float den = Float.parseFloat(text.substring(slash + 1).trim());
+                    return num > 0 && den > 0 ? num / den : -1f;
+                }
+                return Float.parseFloat(text);
+            } catch (NumberFormatException e) {
+                return -1f;
+            }
+        }
+    }
+
     private final String id;
     private final ResourceId canonicalItemId;
     /** Emeralds per unit from the {@code base_price} column; 0 when blank. */
     private final float basePrice;
-    /** Item ids and {@code #item} tags from the {@code equivalents} column, each worth one unit. */
+    /** Item ids and {@code #item} tags from the {@code equivalents} column, with optional {@code =value}. */
     private final List<String> listedEquivalents;
     private final Map<ResourceId, Float> equivalents = new HashMap<>();
     /** Items matched only by an {@code @food:} range; an item listed by id or tag elsewhere wins over them. */
@@ -128,29 +171,6 @@ public class ResourceType {
             return;
         }
 
-        for (ItemFacts item : allItems) {
-            ResourceId itemId = item.id();
-            if (itemId.equals(canonicalItemId))
-                continue;
-
-            // Heuristics for other resources
-            // This is "fuzzy" matching based on name
-            String path = itemId.path();
-            if (id.equals("iron")) {
-                if (path.contains("iron_ingot")) {
-                    equivalents.put(itemId, 1.0f);
-                } else if (path.contains("iron_nugget")) {
-                    equivalents.put(itemId, 1.0f / 9.0f);
-                } else if (path.contains("iron_block")) {
-                    equivalents.put(itemId, 9.0f);
-                }
-            } else if (id.equals("coal")) {
-                if (path.contains("coal") && !path.contains("block") && !path.contains("ore")) {
-                    equivalents.put(itemId, 1.0f);
-                }
-            }
-        }
-
         addListedEquivalents(allItems);
         addFoodRanges(canonical, allItems);
 
@@ -194,14 +214,17 @@ public class ResourceType {
             if (entry.startsWith(FOOD_RANGE_PREFIX)) {
                 continue;
             }
-            if (!entry.startsWith("#")) {
-                equivalents.putIfAbsent(ResourceId.parse(entry), 1.0f);
+            ListedEquivalent parsed = ListedEquivalent.parse(entry);
+            if (parsed == null) {
                 continue;
             }
-            ResourceId tag = ResourceId.parse(entry.substring(1));
+            if (!parsed.tag()) {
+                equivalents.putIfAbsent(parsed.id(), parsed.value());
+                continue;
+            }
             for (ItemFacts item : allItems) {
-                if (item.tags().contains(tag)) {
-                    equivalents.putIfAbsent(item.id(), 1.0f);
+                if (item.tags().contains(parsed.id())) {
+                    equivalents.putIfAbsent(item.id(), parsed.value());
                 }
             }
         }

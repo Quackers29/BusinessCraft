@@ -245,6 +245,36 @@ class TownContractComponentTest {
     }
 
     @Test
+    void consecutiveRelistPausesDoubleAndResetOnSale(@TempDir Path dir) {
+        try (Market market = new Market(dir)) {
+            ContractConfig.get().relistMaxFailures = 3;
+            ContractConfig.get().relistPauseMinutes = 20.0;
+            TownContractComponent seller = market.seller.getContracts();
+
+            // 1st pause: 20m
+            for (int i = 0; i < 3; i++) {
+                seller.recordAuctionResult("stone", false);
+            }
+            assertEquals(market.now[0] + 20 * 60_000L, seller.getRelistPausedUntil().get("stone"));
+
+            // 2nd pause without a sale: 40m
+            market.now[0] += 20 * 60_000L;
+            assertFalse(seller.isRelistPaused("stone"));
+            for (int i = 0; i < 3; i++) {
+                seller.recordAuctionResult("stone", false);
+            }
+            assertEquals(market.now[0] + 40 * 60_000L, seller.getRelistPausedUntil().get("stone"));
+
+            // A sale resets backoff back to 20m
+            seller.recordAuctionResult("stone", true);
+            for (int i = 0; i < 3; i++) {
+                seller.recordAuctionResult("stone", false);
+            }
+            assertEquals(market.now[0] + 20 * 60_000L, seller.getRelistPausedUntil().get("stone"));
+        }
+    }
+
+    @Test
     void aSaleClearsTheUnsoldCount(@TempDir Path dir) {
         try (Market market = new Market(dir)) {
             comp.recordAuctionResult("wood", false);

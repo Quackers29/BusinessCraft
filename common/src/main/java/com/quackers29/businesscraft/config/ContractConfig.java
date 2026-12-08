@@ -24,10 +24,10 @@ public final class ContractConfig implements ConfigDomain {
     public double maxBidMultiplier = 3.0;
     public double wantedBidMultiplier = 5.0;
     public int maxSellQuantity = 10000;
-    public double minSellPrice = 0.1;
+    public double minSellPrice = 0.05;
     /** Unsold auctions in a row before a town stops listing that resource for a while. 0 never pauses. */
     public int relistMaxFailures = 3;
-    /** How long a town waits before listing a resource again after relistMaxFailures unsold auctions. */
+    /** Base minutes a town waits before listing a resource again after relistMaxFailures unsold auctions; doubles on consecutive pauses without a sale (up to 16x). */
     public double relistPauseMinutes = 20.0;
     /** Share the asking price falls with each unsold auction of a resource in a row, down to the seller's cost. */
     public double relistPriceDrop = 0.1;
