@@ -195,13 +195,17 @@ public final class ProductionEvents {
         StringBuilder buyAt = new StringBuilder();
         StringBuilder sellAt = new StringBuilder();
         StringBuilder usePerHour = new StringBuilder();
+        StringBuilder prices = new StringBuilder();
         for (com.quackers29.businesscraft.economy.ResourceType type : ResourceRegistry.getAll()) {
             String id = type.getId();
             if (caps.length() > 0) {
                 caps.append(',');
                 buyAt.append(',');
                 sellAt.append(',');
+                prices.append(',');
             }
+            prices.append(id).append(':').append(Detail.number(significant(
+                    com.quackers29.businesscraft.economy.TownMarket.unitPrice(town, id), 4)));
             caps.append(id).append(':').append(Detail.number(Math.round(town.getStorageCap(id))));
             double[] targets = town.getReserves().targets(id);
             buyAt.append(id).append(':').append(Detail.number(Math.round(targets[0])));
@@ -226,6 +230,7 @@ public final class ProductionEvents {
         details.put("buy_at", buyAt.toString());
         details.put("sell_at", sellAt.toString());
         details.put("use_h", usePerHour.toString());
+        details.put("prices", prices.toString());
         TreeMap<String, Integer> levels = new TreeMap<>(town.getUpgrades().getUpgradeLevels());
         StringBuilder packed = new StringBuilder();
         for (Map.Entry<String, Integer> entry : levels.entrySet()) {
@@ -237,6 +242,16 @@ public final class ProductionEvents {
         details.put("levels", packed.toString());
         details.put("food_ceiling", foodCeiling(town));
         return details;
+    }
+
+    /** {@code value} rounded to {@code digits} significant digits. */
+    static double significant(double value, int digits) {
+        if (value == 0 || !Double.isFinite(value)) {
+            return value;
+        }
+        java.math.BigDecimal rounded = new java.math.BigDecimal(value)
+                .round(new java.math.MathContext(digits, java.math.RoundingMode.HALF_EVEN));
+        return rounded.doubleValue();
     }
 
     /**
