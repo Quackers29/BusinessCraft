@@ -28,7 +28,7 @@ BCV.Chart = (function () {
       self.drag = { startX: x, x: x, pan: e.shiftKey, view: self.hooks.view().slice() };
       e.preventDefault();
     });
-    window.addEventListener('mousemove', function (e) {
+    this.onWindowMove = function (e) {
       if (!self.drag) return;
       self.drag.x = self.localX(e);
       if (self.drag.pan) {
@@ -38,8 +38,8 @@ BCV.Chart = (function () {
       } else {
         self.draw();
       }
-    });
-    window.addEventListener('mouseup', function () {
+    };
+    this.onWindowUp = function () {
       if (!self.drag) return;
       var d = self.drag;
       self.drag = null;
@@ -50,7 +50,9 @@ BCV.Chart = (function () {
       } else {
         self.draw();
       }
-    });
+    };
+    window.addEventListener('mousemove', this.onWindowMove);
+    window.addEventListener('mouseup', this.onWindowUp);
     canvas.addEventListener('mousemove', function (e) {
       var x = self.localX(e);
       if (x < PAD.left || x > PAD.left + self.plotWidth()) {
@@ -75,6 +77,14 @@ BCV.Chart = (function () {
     canvas.addEventListener('dblclick', function () {
       self.hooks.setView(self.hooks.full().slice());
     });
+  };
+
+  Chart.prototype.destroy = function () {
+    if (this.onWindowMove) window.removeEventListener('mousemove', this.onWindowMove);
+    if (this.onWindowUp) window.removeEventListener('mouseup', this.onWindowUp);
+    this.onWindowMove = null;
+    this.onWindowUp = null;
+    this.drag = null;
   };
 
   /** Keeps a window inside the run and at least a minute wide. */
@@ -248,10 +258,18 @@ BCV.Chart = (function () {
       var colMin = 0;
       var colMax = 0;
       var lastY = 0;
+      function flushColumn() {
+        if (pen && column !== null && colMax - colMin > 0.5) {
+          ctx.lineTo(column, colMin);
+          ctx.lineTo(column, colMax);
+          ctx.lineTo(column, lastY);
+        }
+      }
       for (var i = 0; i < xs.length; i++) {
         if (xs[i] < view[0] && i + 1 < xs.length && xs[i + 1] < view[0]) continue;
         var value = ys[i];
         if (value === null || value === undefined || !isFinite(value)) {
+          flushColumn();
           pen = false;
           column = null;
           continue;
@@ -265,11 +283,7 @@ BCV.Chart = (function () {
           lastY = y;
           continue;
         }
-        if (pen && column !== null && colMax - colMin > 0.5) {
-          ctx.lineTo(column, colMin);
-          ctx.lineTo(column, colMax);
-          ctx.lineTo(column, lastY);
-        }
+        flushColumn();
         if (pen) ctx.lineTo(x, y);
         else ctx.moveTo(x, y);
         pen = true;
@@ -277,6 +291,7 @@ BCV.Chart = (function () {
         colMin = colMax = lastY = y;
         if (xs[i] > view[1]) break;
       }
+      flushColumn();
       ctx.stroke();
       // a point with no neighbour draws no segment: mark it
       ctx.fillStyle = line.colour;
@@ -340,7 +355,7 @@ BCV.Chart = (function () {
     var near = (view[1] - view[0]) / this.plotWidth() * 4;
     var markers = this.model.markers.filter(function (m) { return Math.abs(m.hours - hours) <= near; });
     var unit = this.model.unit;
-    var html = '<div class="time">' + BCV.time.label(hours, Math.min(view[1] - view[0], 6)) +
+    var html = '<div class="time">' + BCV.time.label(hours, view[1] - view[0]) +
       ' <span class="muted">(' + BCV.format.number(hours) + ' h)</span></div>';
     rows.slice(0, 24).forEach(function (row) {
       html += '<div class="line"><span class="swatch" style="background:' + row.colour + '"></span>' +

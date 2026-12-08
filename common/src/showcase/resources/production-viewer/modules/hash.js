@@ -3,13 +3,21 @@
 var BCV = globalThis.BCV = globalThis.BCV || {};
 
 BCV.hash = (function () {
+  function safeDecode(text) {
+    try {
+      return decodeURIComponent(text);
+    } catch (e) {
+      return text;
+    }
+  }
+
   function parse(hash) {
     var out = {};
     String(hash || '').replace(/^#/, '').split('&').forEach(function (part) {
       if (!part) return;
       var at = part.indexOf('=');
-      var key = decodeURIComponent(at < 0 ? part : part.slice(0, at));
-      out[key] = at < 0 ? '' : decodeURIComponent(part.slice(at + 1));
+      var key = safeDecode(at < 0 ? part : part.slice(0, at));
+      out[key] = at < 0 ? '' : part.slice(at + 1);
     });
     return out;
   }
@@ -20,7 +28,7 @@ BCV.hash = (function () {
     var data = state.data;
     var out = {};
     if (p.panels) {
-      var panels = p.panels.split(',').map(function (spec) {
+      var panels = safeDecode(p.panels).split(',').map(function (spec) {
         var at = spec.indexOf(':');
         return { category: spec.slice(0, at), metric: spec.slice(at + 1) };
       }).filter(function (panel) {
@@ -30,24 +38,30 @@ BCV.hash = (function () {
     }
     if (p.towns !== undefined) {
       var selected = {};
-      p.towns.split(',').forEach(function (name) {
+      p.towns.split(',').forEach(function (raw) {
+        var name = safeDecode(raw);
         if (data.townByName[name] !== undefined) selected[data.townByName[name]] = true;
       });
       out.selected = selected;
     }
     if (p.view) {
-      var range = p.view.split('-').map(Number);
-      if (range.length === 2 && range[1] > range[0]) {
-        out.view = [Math.max(state.full[0], range[0]), Math.min(state.full[1], range[1])];
+      var range = safeDecode(p.view).split('-').map(Number);
+      if (range.length === 2 && isFinite(range[0]) && isFinite(range[1]) && range[1] > range[0]) {
+        var a = Math.max(state.full[0], range[0]);
+        var b = Math.min(state.full[1], range[1]);
+        if (b - a >= 1 / 60) {
+          out.view = [a, b];
+        }
       }
     }
     if (p.overlays !== undefined) {
       var overlays = {};
       Object.keys(state.overlays).forEach(function (k) { overlays[k] = false; });
-      p.overlays.split(',').forEach(function (k) { if (k in overlays) overlays[k] = true; });
+      safeDecode(p.overlays).split(',').forEach(function (k) { if (k in overlays) overlays[k] = true; });
       out.overlays = overlays;
     }
-    if (p.group === 'kit' || p.group === 'biome') out.groupBy = p.group;
+    var group = p.group !== undefined ? safeDecode(p.group) : '';
+    if (group === 'kit' || group === 'biome') out.groupBy = group;
     return out;
   }
 

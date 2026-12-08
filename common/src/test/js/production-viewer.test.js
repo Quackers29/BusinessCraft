@@ -129,6 +129,19 @@ test('the address restores a view and ignores what the run does not have', () =>
   assert.equal(patch.groupBy, 'kit');
   Object.assign(state, patch);
   assert.deepEqual(plain(BCV.hash.patch(BCV.hash.build(state), state)), plain(patch), 'build and patch round-trip');
+
+  // Out-of-range view and malformed percent-encoding are ignored safely instead of inverting or throwing
+  assert.equal(BCV.hash.patch('#view=200-300&towns=%E0%A4%A', state).view, undefined);
+
+  // Town names containing commas round-trip cleanly
+  const commaData = new BCV.data.Dataset({
+    hours: [0, 10], towns: [{ name: 'North, East' }, { name: 'South' }],
+    resources: [], stats: [], series: [{}, {}]
+  });
+  const commaState = { data: commaData, full: [0, 10], view: [0, 10], panels: [], selected: { 0: true },
+    groupBy: 'biome', overlays: {} };
+  const rebuilt = BCV.hash.patch(BCV.hash.build(commaState), commaState);
+  assert.deepEqual(plain(rebuilt.selected), { 0: true });
 });
 
 test('a panel draws each selected town, its limits as overlays, and the compared run dashed by town name', () => {

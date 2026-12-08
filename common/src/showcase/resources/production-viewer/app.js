@@ -24,6 +24,7 @@
   BCV.hash.read(location.hash, store);
   var charts = [];
   function rebuildPanels() {
+    charts.forEach(function (chart) { chart.destroy(); });
     charts = BCV.panels.build(document.getElementById('panels'), store);
   }
   function redraw() {
@@ -42,7 +43,7 @@
     var has = function (k) { return changed.indexOf(k) >= 0; };
     if (has('groupBy')) BCV.controls.sidebar(document.getElementById('sidebar'), store);
     if (has('selected')) {
-      BCV.controls.sidebar(document.getElementById('sidebar'), store);
+      if (!has('groupBy')) BCV.controls.syncSelected(document.getElementById('sidebar'), store);
       BCV.controls.recipes(document.getElementById('recipes-body'), store);
     }
     if (has('view') || has('panels')) BCV.controls.toolbar(document.getElementById('toolbar'), store);

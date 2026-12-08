@@ -65,6 +65,7 @@ BCV.controls = (function () {
           var label = el('label', 'town');
           var box = el('input');
           box.type = 'checkbox';
+          box.dataset.townIndex = String(t);
           box.checked = !!store.get().selected[t];
           box.onchange = function () {
             var selected = Object.assign({}, store.get().selected);
@@ -238,5 +239,14 @@ BCV.controls = (function () {
     root.innerHTML = html + '</table>';
   }
 
-  return { sidebar: sidebar, toolbar: toolbar, header: header, recipes: recipes };
+  function syncSelected(root, store) {
+    var selected = store.get().selected;
+    var boxes = root.querySelectorAll('input[type="checkbox"][data-town-index]');
+    for (var i = 0; i < boxes.length; i++) {
+      var idx = Number(boxes[i].dataset.townIndex);
+      boxes[i].checked = !!selected[idx];
+    }
+  }
+
+  return { sidebar: sidebar, syncSelected: syncSelected, toolbar: toolbar, header: header, recipes: recipes };
 })();
