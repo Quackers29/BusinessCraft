@@ -50,12 +50,14 @@ class SimHarnessTest {
     void theTagTableAnswersVanillaTagsAndCanBeCleared() {
         try {
             BiomeRegistry.useTagTable(SimBiomeTags.VANILLA);
-            assertTrue(BiomeRegistry.isInTag("minecraft:taiga", "#minecraft:is_forest"));
+            assertTrue(BiomeRegistry.isInTag("minecraft:taiga", "#minecraft:is_taiga"));
+            assertFalse(BiomeRegistry.isInTag("minecraft:taiga", "#minecraft:is_forest"));
+            assertTrue(BiomeRegistry.isInTag("minecraft:forest", "#minecraft:is_forest"));
             assertTrue(BiomeRegistry.isInTag("minecraft:stony_peaks", "minecraft:is_mountain"));
             assertFalse(BiomeRegistry.isInTag("minecraft:plains", "#minecraft:is_forest"));
         } finally {
             BiomeRegistry.useTagTable(null);
         }
-        assertFalse(BiomeRegistry.isInTag("minecraft:taiga", "#minecraft:is_forest"));
+        assertFalse(BiomeRegistry.isInTag("minecraft:taiga", "#minecraft:is_taiga"));
     }
 }

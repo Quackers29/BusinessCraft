@@ -6,9 +6,9 @@ tourism,Tourist Gateway,"Early tourism focus",minecraft:plains,20,basic_settleme
 balanced,Balanced Hamlet,"Well-rounded option",minecraft:plains,40,basic_settlement;research_basic,pop:7;food:1100;wood:100;money:700;happiness:70
 lumber,Lumber Camp,"Classic wood-focused town",minecraft:plains,70,basic_settlement;woodcutting_basic;sawmill_basic,pop:8;food:800;wood:100;money:500;happiness:65
 
-# === Forest variants ===
-lumber,Lumber Camp,"Wood-focused forest town",#minecraft:is_forest,70,basic_settlement;woodcutting_basic,pop:8;food:800;wood:1800;money:500;happiness:65
-mystic,Mystic Glade,"Beautiful tourist attraction",#minecraft:is_forest,25,basic_settlement;tourism_basic,pop:6;food:1000;wood:1200;money:700;happiness:82
+# === Forest & Taiga variants ===
+lumber,Lumber Camp,"Wood-focused forest town",#minecraft:is_forest;#minecraft:is_taiga,70,basic_settlement;woodcutting_basic,pop:8;food:800;wood:1800;money:500;happiness:65
+mystic,Mystic Glade,"Beautiful tourist attraction",#minecraft:is_forest;#minecraft:is_taiga,25,basic_settlement;tourism_basic,pop:6;food:1000;wood:1200;money:700;happiness:82
 
 # === Desert ===
 oasis,Oasis Settlement,"Tourism in the desert",minecraft:desert,80,basic_settlement;tourism_basic,pop:5;food:500;wood:200;money:1000;happiness:60
