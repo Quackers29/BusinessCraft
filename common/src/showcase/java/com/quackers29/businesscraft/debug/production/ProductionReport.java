@@ -67,8 +67,11 @@ public final class ProductionReport {
         }
     }
 
+    /**
+     * @param viewer the interactive {@code production-viewer-*.html}, or null when it could not be written
+     */
     public record Result(Path report, Path timeSeries, Path contracts, List<Check> checks, Path metricsFile,
-            Map<String, Double> metrics, List<String> warnings) {
+            Map<String, Double> metrics, List<String> warnings, Path viewer) {
         public boolean allPassed() {
             return checks.stream().allMatch(Check::passed);
         }
@@ -93,26 +96,50 @@ public final class ProductionReport {
      */
     public static Result write(Path events, Path report, List<Check> extraChecks, long droppedShortStalls,
             long mergedWorkUnitChanges, Map<String, Double> runMetrics) throws IOException {
-        Model model = Model.read(events);
-        model.runMetrics.putAll(runMetrics);
-        model.eventsBytes = Files.size(events);
-        List<Check> checks = new ArrayList<>(model.checks());
-        checks.addAll(extraChecks);
+        Analysis analysis = analyse(events, extraChecks, runMetrics);
+        Model model = analysis.model();
+        List<Check> checks = analysis.checks();
+        Map<String, Double> metrics = analysis.metrics();
+        List<String> warnings = analysis.warnings();
         String base = report.getFileName().toString().replace("production-report-", "").replace(".md", "");
         Path series = report.resolveSibling("production-timeseries-" + base + ".csv");
         Path contracts = report.resolveSibling("production-contracts-" + base + ".csv");
         Path metricsFile = report.resolveSibling("production-metrics-" + base + ".csv");
         Files.writeString(series, model.timeSeriesCsv(), StandardCharsets.UTF_8);
         Files.writeString(contracts, model.contractsCsv(), StandardCharsets.UTF_8);
+        ProductionMetrics.write(metricsFile, metrics);
+        Path viewer = report.resolveSibling("production-viewer-" + base + ".html");
+        try {
+            long started = System.nanoTime();
+            ProductionHtmlViewer.write(viewer, analysis);
+            System.out.println("Production viewer: " + viewer.toAbsolutePath() + " ("
+                    + (System.nanoTime() - started) / 1_000_000 + " ms, " + Files.size(viewer) / 1024 + " KB)");
+        } catch (IOException | RuntimeException e) {
+            // The viewer is a convenience: a failure must not lose the report or its checks.
+            System.err.println("Production viewer not written: " + e);
+            viewer = null;
+        }
+        Files.writeString(report, model.markdown(events, checks, droppedShortStalls, mergedWorkUnitChanges,
+                series, contracts, warnings, viewer), StandardCharsets.UTF_8);
+        return new Result(report, series, contracts, checks, metricsFile, metrics, warnings, viewer);
+    }
+
+    /** A read event log with its checks, metrics and warnings: everything the report and viewer show. */
+    record Analysis(Model model, List<Check> checks, Map<String, Double> metrics, List<String> warnings) {
+    }
+
+    static Analysis analyse(Path events, List<Check> extraChecks, Map<String, Double> runMetrics) throws IOException {
+        Model model = Model.read(events);
+        model.runMetrics.putAll(runMetrics);
+        model.eventsBytes = Files.size(events);
+        List<Check> checks = new ArrayList<>(model.checks());
+        checks.addAll(extraChecks);
         Map<String, Double> metrics = ReportInsights.metrics(model, checks);
         EconomyInsights.metrics(model, metrics);
         List<String> warnings = new ArrayList<>(ReportInsights.warnings(model, metrics));
         EconomyInsights.warnings(model, metrics, warnings);
         metrics.put("warnings.count", (double) warnings.size());
-        ProductionMetrics.write(metricsFile, metrics);
-        Files.writeString(report, model.markdown(events, checks, droppedShortStalls, mergedWorkUnitChanges,
-                series, contracts, warnings), StandardCharsets.UTF_8);
-        return new Result(report, series, contracts, checks, metricsFile, metrics, warnings);
+        return new Analysis(model, checks, metrics, warnings);
     }
 
     // ---- model -----------------------------------------------------------------------------------
@@ -120,7 +147,7 @@ public final class ProductionReport {
     record Snap(long tick, long pop, double popCap, long wu, long wuCap, double happiness, int border,
             boolean borderCanGrow, Double foodCeiling, String research, Map<String, Integer> levels,
             Map<String, Double> stock, Map<String, Double> caps, Map<String, Double> escrow, String kit,
-            Map<String, Double> buyAt, Map<String, Double> sellAt, Map<String, Double> usePerHour, double wage) {
+            Map<String, Double> buyAt, Map<String, Double> sellAt, Map<String, Double> usePerHour, double wage, long tourists, long touristCap, Map<String, Double> prices) {
     }
 
     record Buy(long tick, String node, int level, Map<String, Double> cost, String score, String alt,
@@ -495,7 +522,9 @@ public final class ProductionReport {
                     d.getOrDefault("research", ""), levels, numbers(stock, ';', '='),
                     numbers(d.get("caps"), ',', ':'), numbers(d.get("escrow"), ',', ':'), d.getOrDefault("kit", ""),
                     numbers(d.get("buy_at"), ',', ':'), numbers(d.get("sell_at"), ',', ':'),
-                    numbers(d.get("use_h"), ',', ':'), parseDouble(d.getOrDefault("wage", "0")));
+                    numbers(d.get("use_h"), ',', ':'), parseDouble(d.getOrDefault("wage", "0")),
+                    parseLong(d.getOrDefault("tourists", "0")), parseLong(d.getOrDefault("tourist_cap", "0")),
+                    numbers(d.get("prices"), ',', ':'));
         }
 
         // ---- checks ------------------------------------------------------------------------------
@@ -700,11 +729,16 @@ public final class ProductionReport {
         }
 
         String markdown(Path events, List<Check> checks, long droppedShortStalls, long mergedWorkUnitChanges,
-                Path series, Path contracts, List<String> warnings) {
+                Path series, Path contracts, List<String> warnings, Path viewer) {
             StringBuilder md = new StringBuilder("# Production report\n\n");
             md.append("Built from `").append(events.getFileName()).append("` (").append(rows).append(" rows). ")
                     .append("Time series: `").append(series.getFileName()).append("`. Auctions: `")
-                    .append(contracts.getFileName()).append("`.\n\n");
+                    .append(contracts.getFileName()).append("`.");
+            if (viewer != null) {
+                md.append(" Charts: [`").append(viewer.getFileName()).append("`](").append(viewer.getFileName())
+                        .append(") (open in a browser).");
+            }
+            md.append("\n\n");
             md.append("Production-hours are real hours of play at default settings (72,000 ticks at time scale 1).\n\n");
             md.append("## Run\n\n");
             md.append("| | |\n|---|---|\n");

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+/*{{CSS}}*/
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="title"><span class="brand">BusinessCraft</span> <span id="run-title"></span></div>
+  <div id="run-badges"></div>
+  <div class="spacer"></div>
+  <label class="button" title="Load another production-viewer-*.html to overlay it (dashed) and compare metrics">
+    Compare run…<input id="compare-file" type="file" accept=".html,.json" hidden>
+  </label>
+  <button id="compare-clear" class="button" hidden>Clear compare</button>
+</header>
+<details id="run-details"><summary>Checks, warnings and run settings</summary><div id="run-body"></div></details>
+<div id="layout">
+  <aside id="sidebar"></aside>
+  <main id="main">
+    <div id="toolbar"></div>
+    <div id="panels"></div>
+    <div id="hint">Drag to zoom · wheel to zoom · shift-drag to pan · double-click to reset</div>
+    <details id="compare-details" hidden><summary>Compare: metric changes</summary><div id="compare-body"></div></details>
+    <details id="recipes-details"><summary>Recipes of the selected towns</summary><div id="recipes-body"></div></details>
+  </main>
+</div>
+<div id="tooltip" hidden></div>
+<div id="drop-hint" hidden>Drop a production viewer to compare</div>
+<script id="sim-data" type="application/json">{{DATA}}</script>
+<script>
+/*{{JS}}*/
+</script>
+</body>
+</html>
