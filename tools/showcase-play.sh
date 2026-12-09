@@ -16,7 +16,7 @@
 # on in this server's own config (<loader>/run-play-server/config), never in your normal config.
 # Nine towns on a 3x3 grid 26 blocks apart, each placed with one chosen biome kit (all seven
 # bundled kits appear) and then left alone; each has a sign. The world runs 20x faster
-# (ShowcaseProductionLayout.TIME_SCALE). On stop the event log writes production-report-*.md,
+# (ShowcaseProductionLayout.TIME_SCALE), and so do the Town Centre graphs (a graph hour is 3 real minutes). On stop the event log writes production-report-*.md,
 # a per-town time series and one row per auction next to the CSV. It also replaces that
 # server's items.csv, productions.csv, needs.csv, upgrades.csv, biomes.csv, kits.csv and tourist_trades.csv with the bundled copies, and
 # writes the production event CSV into showcase-output/<run>/production/. The game never

@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
+import com.quackers29.businesscraft.economy.HistoryTime;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.economy.GraphCategory;
@@ -142,7 +143,7 @@ public final class MarketGraphSessionManager {
             return;
         }
 
-        long currentTick = player.serverLevel().getServer().overworld().getGameTime();
+        long currentTick = HistoryTime.clock(player.serverLevel().getServer().overworld().getGameTime());
         long window = packet.getWindowTicks();
         if (packet.getAction() == MarketGraphRequestPacket.Action.OPEN) {
             List<MarketGraphCatalogPacket.ItemSummary> items = buildCatalogItems(town);

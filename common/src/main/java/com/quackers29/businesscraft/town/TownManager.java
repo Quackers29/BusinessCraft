@@ -407,7 +407,8 @@ public class TownManager {
             if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
                 long gameTime = level.getGameTime();
                 com.quackers29.businesscraft.economy.GlobalMarket.get().advanceTo(gameTime);
-                com.quackers29.businesscraft.economy.GraphHistoryService.tick(level, gameTime);
+                com.quackers29.businesscraft.economy.GraphHistoryService.tick(level,
+                        com.quackers29.businesscraft.economy.HistoryTime.clock(gameTime));
             }
         }
         // The multiplayer smoke seeds a fixed scene, then waits while two clients boot.
