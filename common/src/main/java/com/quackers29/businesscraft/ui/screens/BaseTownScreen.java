@@ -7,12 +7,9 @@ import com.quackers29.businesscraft.data.cache.TownDataCache;
 import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
 import com.quackers29.businesscraft.debug.DebugConfig;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
-import com.quackers29.businesscraft.ui.components.basic.BCComponent;
-import com.quackers29.businesscraft.ui.components.basic.BCPanel;
-import com.quackers29.businesscraft.ui.components.basic.UIComponent;
-import com.quackers29.businesscraft.ui.components.containers.BCTabPanel;
 import com.quackers29.businesscraft.ui.layout.TownScreenLayout;
 import com.quackers29.businesscraft.ui.modal.core.BCPopupScreen;
+import com.quackers29.businesscraft.ui.screens.town.TownTabController;
 import com.quackers29.businesscraft.ui.theme.UiTheme;
 import com.quackers29.businesscraft.ui.util.ScreenLifecycleGuard;
 import net.minecraft.client.Minecraft;
@@ -24,9 +21,6 @@ import net.minecraft.world.entity.player.Inventory;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Base class for town-related screens providing common functionality.
@@ -44,8 +38,6 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         return this.minecraft;
     }
 
-    // Common screen components
-    protected BCTabPanel tabPanel;
 
     // Popup management
     protected BCPopupScreen activePopup = null;
@@ -111,8 +103,8 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
      */
     protected abstract void createControllers();
 
-    /** Builds the tabs for the current layout. */
-    protected abstract BCTabPanel createTabPanel();
+    /** The tabs, built by {@link #createControllers()}. */
+    protected abstract TownTabController tabController();
 
     /** Draws the button row under the panel. Only called once the tabs exist. */
     protected abstract void renderBottomBar(GuiGraphics graphics, int mouseX, int mouseY);
@@ -125,12 +117,7 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         lifecycle.init(this::createControllers);
         super.init();
         applyTownLayout();
-
-        this.tabPanel = createTabPanel();
-
-        // Restore the last active tab after initialization
-        restoreActiveTab();
-
+        layoutTabs();
         onTownLayoutApplied();
     }
 
@@ -138,7 +125,7 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
     public void resize(Minecraft minecraft, int width, int height) {
         super.resize(minecraft, width, height);
         applyTownLayout();
-        repositionTabPanel();
+        layoutTabs();
         onTownLayoutApplied();
     }
 
@@ -162,12 +149,14 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         }
     }
 
-    protected void repositionTabPanel() {
-        if (tabPanel == null) {
+    /** Places the tab strip inside the panel padding. */
+    protected void layoutTabs() {
+        TownTabController tabs = tabController();
+        if (tabs == null) {
             return;
         }
         int pad = getScreenPadding();
-        tabPanel.position(getLeftPos() + pad, getTopPos() + pad);
+        tabs.layout(getLeftPos() + pad, getTopPos() + pad, getImageWidth() - pad * 2, getImageHeight() - pad * 2);
     }
 
     public int getTitleMarginAbove() {
@@ -192,20 +181,23 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
      * Saves the currently active tab for restoration after screen switches.
      */
     public void saveActiveTab() {
-        if (tabPanel != null && tabPanel.getActiveTabId() != null) {
-            TownTabMemory.remember(tabPanel.getActiveTabId());
+        TownTabController tabs = tabController();
+        if (tabs != null) {
+            tabs.rememberActive();
             DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Saved active tab: {}", TownTabMemory.get());
         }
     }
 
-    /**
-     * Restores the previously saved active tab.
-     */
-    private void restoreActiveTab() {
-        if (tabPanel != null) {
-            tabPanel.setActiveTab(TownTabMemory.get());
-            DebugConfig.debug(LOGGER, DebugConfig.UI_BASE_SCREEN, "Restored active tab: {}", TownTabMemory.get());
-        }
+    /** Id of the selected tab, or null before the tabs exist. */
+    public String getActiveTabId() {
+        TownTabController tabs = tabController();
+        return tabs == null ? null : tabs.activeId();
+    }
+
+    /** Selects a tab by id; false for an unknown id or before the tabs exist. */
+    public boolean setActiveTab(String id) {
+        TownTabController tabs = tabController();
+        return tabs != null && tabs.setActive(id);
     }
 
     public void playButtonClickSound() {
@@ -227,10 +219,6 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
 
     public BCPopupScreen getActivePopup() {
         return activePopup;
-    }
-
-    public BCTabPanel getTabPanel() {
-        return tabPanel;
     }
 
     public TownDataCacheManager getCacheManager() {
@@ -268,8 +256,9 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         refreshCachePeriodically();
         renderPanel(graphics);
 
-        if (tabPanel != null) {
-            tabPanel.render(graphics, tabPanel.getX(), tabPanel.getY(), mouseX, mouseY);
+        TownTabController tabs = tabController();
+        if (tabs != null) {
+            tabs.render(graphics, this.font, mouseX, mouseY);
             renderBottomBar(graphics, mouseX, mouseY);
         }
 
@@ -315,27 +304,14 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         return activePopup != null && activePopup.isVisible() ? activePopup : null;
     }
 
-    /** The visible components inside the selected tab. */
-    private List<BCComponent> activeTabChildren() {
-        List<BCComponent> children = new ArrayList<>();
-        BCPanel panel = tabPanel == null ? null : tabPanel.getTabPanel(tabPanel.getActiveTabId());
-        if (panel != null) {
-            for (UIComponent child : panel.getChildren()) {
-                if (child instanceof BCComponent component && component.isVisible()) {
-                    children.add(component);
-                }
-            }
-        }
-        return children;
-    }
-
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         BCPopupScreen popup = visiblePopup();
         if (popup != null && popup.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
-        if (tabPanel != null && tabPanel.mouseClicked(mouseX, mouseY, button)) {
+        TownTabController tabs = tabController();
+        if (tabs != null && tabs.mouseClicked(mouseX, mouseY, button, this::playButtonClickSound)) {
             return true;
         }
         if (clickBottomBar(mouseX, mouseY, button)) {
@@ -351,25 +327,17 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         if (popup != null && popup.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
             return true;
         }
-        if (tabPanel != null) {
-            // The resources list needs drags forwarded to its scrollbar
-            if ("resources".equals(tabPanel.getActiveTabId())) {
-                for (BCComponent child : activeTabChildren()) {
-                    if (child.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
-                        return true;
-                    }
-                }
-            }
-            if (tabPanel.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
-                return true;
-            }
+        TownTabController tabs = tabController();
+        if (tabs != null && tabs.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
+            return true;
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (tabPanel != null && tabPanel.mouseReleased(mouseX, mouseY, button)) {
+        TownTabController tabs = tabController();
+        if (tabs != null && tabs.mouseReleased(mouseX, mouseY, button)) {
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
@@ -381,12 +349,8 @@ public abstract class BaseTownScreen<T extends TownInterfaceMenu> extends Abstra
         if (popup != null && popup.mouseScrolled(mouseX, mouseY, delta)) {
             return true;
         }
-        for (BCComponent child : activeTabChildren()) {
-            if (child.mouseScrolled(mouseX, mouseY, delta)) {
-                return true;
-            }
-        }
-        if (tabPanel != null && tabPanel.mouseScrolled(mouseX, mouseY, delta)) {
+        TownTabController tabs = tabController();
+        if (tabs != null && tabs.mouseScrolled(mouseX, mouseY, delta)) {
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, delta);

@@ -41,8 +41,8 @@ public final class ShowcaseUiSnapshot {
     }
 
     private static String activeTab(Screen screen) {
-        if (screen instanceof TownInterfaceScreen town && town.getTabPanel() != null) {
-            String tab = town.getTabPanel().getActiveTabId();
+        if (screen instanceof TownInterfaceScreen town) {
+            String tab = town.getActiveTabId();
             return tab == null ? "" : tab;
         }
         return "";
@@ -55,8 +55,8 @@ public final class ShowcaseUiSnapshot {
             if (manager != null && manager.getBottomButtonsGrid() != null) {
                 ids.addAll(manager.getBottomButtonsGrid().buttonIds());
             }
-            if (town.getTabController() != null && town.getTabPanel() != null) {
-                Object tab = town.getTabController().getTab(town.getTabPanel().getActiveTabId());
+            if (town.getTabController() != null) {
+                Object tab = town.getTabController().active();
                 if (tab instanceof SettingsTab settings) {
                     ids.addAll(settings.showcaseButtonIds());
                 }

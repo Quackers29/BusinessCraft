@@ -7,7 +7,7 @@ import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataRequestPac
 import com.quackers29.businesscraft.network.packets.ui.OpenPaymentBoardPacket;
 import com.quackers29.businesscraft.network.packets.ui.OpenTradeMenuPacket;
 import com.quackers29.businesscraft.ui.modal.specialized.TownMapModal;
-import com.quackers29.businesscraft.ui.tabs.BaseTownTab;
+import com.quackers29.businesscraft.ui.tabs.TownTab;
 import com.quackers29.businesscraft.ui.util.ScreenNavigationHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -95,7 +95,7 @@ final class TownScreenActions implements TownBottomBar.Actions {
     /** Buttons without a screen-level action are handed to the active tab. */
     @Override
     public void onGenericAction(String action) {
-        BaseTownTab tab = screen.activeTab();
+        TownTab tab = screen.activeTab();
         if (tab == null) {
             screen.sendChatMessage("Action: " + action);
             return;

@@ -64,10 +64,10 @@ public final class ShowcaseNavigator {
         }
         if (step.startsWith("set-tab:")) {
             String tab = step.substring("set-tab:".length());
-            if (!(minecraft.screen instanceof TownInterfaceScreen screen) || screen.getTabPanel() == null) {
+            if (!(minecraft.screen instanceof TownInterfaceScreen screen) || screen.getActiveTabId() == null) {
                 return "town screen not open for set-tab";
             }
-            screen.getTabPanel().setActiveTab(tab);
+            screen.setActiveTab(tab);
             if (screen.getBottomBar() != null) {
                 screen.getBottomBar().updateBottomButtons(tab);
             }
@@ -173,10 +173,10 @@ public final class ShowcaseNavigator {
         }
         if (step.startsWith("wait-tab:")) {
             String tab = step.substring("wait-tab:".length());
-            if (!(minecraft.screen instanceof TownInterfaceScreen town) || town.getTabPanel() == null) {
+            if (!(minecraft.screen instanceof TownInterfaceScreen town)) {
                 return false;
             }
-            return tab.equals(town.getTabPanel().getActiveTabId());
+            return tab.equals(town.getActiveTabId());
         }
         if (step.startsWith("wait-for-trade-offer:")) {
             // Met once the server's offers have arrived and the row is selected
@@ -247,7 +247,7 @@ public final class ShowcaseNavigator {
         }
         if (screen instanceof TownInterfaceScreen townScreen) {
             if (id != null && id.startsWith("town.settings.") && townScreen.getTabController() != null) {
-                Object tab = townScreen.getTabController().getTab("settings");
+                Object tab = townScreen.getTabController().tab("settings");
                 if (tab instanceof SettingsTab settingsTab && settingsTab.showcaseInvokeButton(id)) {
                     return true;
                 }

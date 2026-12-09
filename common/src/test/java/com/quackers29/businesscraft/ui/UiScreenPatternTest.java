@@ -24,15 +24,7 @@ class UiScreenPatternTest {
     private static final Set<String> FROZEN_USERS = Set.of(
             "ui/modal/core/BCPopupScreen.java",
             "ui/modal/specialized/BCModalGridScreen.java",
-            "ui/screens/BaseTownScreen.java",
-            "ui/screens/town/TownInterfaceScreen.java",
-            "ui/screens/town/TownNamePopup.java",
-            "ui/screens/town/TownTabController.java",
-            "ui/tabs/BaseTownTab.java",
-            "ui/tabs/OverviewTab.java",
-            "ui/tabs/ProductionTab.java",
-            "ui/tabs/ResourcesTab.java",
-            "ui/tabs/SettingsTab.java");
+            "ui/screens/town/TownNamePopup.java");
 
     @Test
     void noNewCodeUsesTheRetainedWidgetTree() throws IOException {

@@ -304,6 +304,20 @@ public static UIGridBuilder create(int x, int y, int width, int height, int colu
         return grid;
     }
 
+    /** Moves the grid, keeping its rows and scroll position (screen resized). */
+    public void moveTo(int x, int y) {
+        state.x = x;
+        state.y = y;
+    }
+
+    public int x() {
+        return state.x;
+    }
+
+    public int y() {
+        return state.y;
+    }
+
     /**
      * Sets the current vertical scroll offset
      * 

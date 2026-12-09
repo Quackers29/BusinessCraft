@@ -3,12 +3,13 @@ package com.quackers29.businesscraft.ui.screens.town;
 import com.quackers29.businesscraft.menu.TownInterfaceMenu;
 import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.data.cache.TownDataCacheManager;
-import com.quackers29.businesscraft.ui.components.containers.BCTabPanel;
-import com.quackers29.businesscraft.ui.tabs.BaseTownTab;
 import com.quackers29.businesscraft.ui.screens.BaseTownScreen;
 import com.quackers29.businesscraft.ui.util.ChangeWatcher;
 import com.quackers29.businesscraft.ui.tabs.ProductionTab;
+import com.quackers29.businesscraft.ui.tabs.OverviewTab;
 import com.quackers29.businesscraft.ui.tabs.ResourcesTab;
+import com.quackers29.businesscraft.ui.tabs.SettingsTab;
+import com.quackers29.businesscraft.ui.tabs.TownTab;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -39,22 +40,24 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu> {
 
     @Override
     protected void createControllers() {
-        this.tabController = new TownTabController(this);
+        this.tabController = new TownTabController(List.of(
+                new OverviewTab(this), new ResourcesTab(this), new ProductionTab(this), new SettingsTab(this)));
+        this.tabController.restoreFromMemory();
         this.actions = new TownScreenActions(this);
         this.bottomBar = new TownBottomBar(actions);
     }
 
     @Override
-    protected BCTabPanel createTabPanel() {
-        return tabController.initializeTabs();
+    protected TownTabController tabController() {
+        return tabController;
     }
 
     @Override
     protected void onTownLayoutApplied() {
         if (bottomBar != null) {
             syncBottomBarLayout();
-            if (tabPanel != null) {
-                bottomBar.updateBottomButtons(tabPanel.getActiveTabId());
+            if (tabController != null) {
+                bottomBar.updateBottomButtons(tabController.activeId());
             }
         }
     }
@@ -76,7 +79,7 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu> {
     @Override
     protected void renderBottomBar(GuiGraphics graphics, int mouseX, int mouseY) {
         syncBottomBarLayout();
-        bottomBar.updateBottomButtons(tabPanel.getActiveTabId());
+        bottomBar.updateBottomButtons(tabController.activeId());
         bottomBar.render(graphics, mouseX, mouseY);
     }
 
@@ -100,9 +103,6 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu> {
     @Override
     protected void performAdditionalCleanup() {
         try {
-            if (tabController != null) {
-                tabController.cleanup();
-            }
             if (actions != null) {
                 actions.close();
             }
@@ -136,12 +136,9 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu> {
         return tabController;
     }
 
-    /** The tab object behind the selected tab, or null before the tabs exist. */
-    BaseTownTab activeTab() {
-        if (tabPanel == null || tabController == null || tabPanel.getActiveTabId() == null) {
-            return null;
-        }
-        return tabController.getTab(tabPanel.getActiveTabId());
+    /** The selected tab, or null before the tabs exist. */
+    TownTab activeTab() {
+        return tabController == null ? null : tabController.active();
     }
 
     /**
@@ -180,16 +177,11 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu> {
         return cacheManager.getTouristString();
     }
 
-    /**
-     * Force refresh the resources tab when resource changes are detected
-     * This can be called externally when resource updates occur
-     */
+    /** Storage closed: show the new amounts. The list keeps its scroll position. */
     public void forceRefreshResourcesTab() {
-        if (tabController != null) {
-            BaseTownTab resourcesTab = tabController.getTab("resources");
-            if (resourcesTab instanceof ResourcesTab) {
-                ((ResourcesTab) resourcesTab).forceRefresh();
-            }
+        TownTab resources = tabController == null ? null : tabController.tab("resources");
+        if (resources != null) {
+            resources.refresh();
         }
     }
 
@@ -215,7 +207,7 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu> {
         if (tabController == null) {
             return null;
         }
-        BaseTownTab tab = tabController.getTab("production");
+        TownTab tab = tabController.tab("production");
         return tab instanceof ProductionTab production ? production : null;
     }
 
@@ -230,7 +222,7 @@ public class TownInterfaceScreen extends BaseTownScreen<TownInterfaceMenu> {
 
             // Force refresh all tabs to show updated data
             if (tabController != null) {
-                tabController.forceRefreshAllTabs();
+                tabController.refreshAll();
             }
         }
     }

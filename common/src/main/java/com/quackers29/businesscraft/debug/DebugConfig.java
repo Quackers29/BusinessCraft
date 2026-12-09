@@ -23,9 +23,7 @@ public class DebugConfig {
     // UI Management Systems (Milestone 3)
     public static final boolean UI_MANAGERS = false;
     public static final boolean SEARCH_RADIUS_MANAGER = false;
-    public static final boolean UI_RESOURCES_TAB = false;
     public static final boolean UI_GRID_BUILDER = false;
-    public static final boolean UI_STANDARD_TAB_CONTENT = false;
 
     // Town & Data Systems (Milestone 3)
     public static final boolean TOWN_DATA_SYSTEMS = false;
