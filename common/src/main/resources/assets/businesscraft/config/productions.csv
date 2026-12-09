@@ -5,14 +5,14 @@ work_unit_production,Work Units,2,,,wu:0.2*pop,labour,
 farming,Farming,2,wu:1,,food:8,farming,40
 woodcutting,Woodcutting,4,wu:1,,wood:8,woodcutting,40
 quarrying,Quarrying,4,wu:1,,stone:8,mining,40
-coal_mining,Coal Mining,6,wu:2;planks:1,,coal:4,mining,20
-iron_mining,Iron Mining,10,wu:4;planks:2;coal:2,,iron:4,mining,10
-charcoal_kiln,Charcoal Kiln,10,wu:2;wood:12,,coal:3,woodcutting,10
-sawmill,Sawmill,10,wu:4;wood:8;money:1,reserve:wood>24h,planks:8,crafting,20
-bakery,Bakery,5,wu:1;food:4,,rations:4,cooking,20
-kitchen,Kitchen,10,wu:3;food:4;coal:1;money:1,,meals:4,cooking,10
-paper_mill,Paper Mill,10,wu:3;wood:6,,paper:6,crafting,10
-brickworks,Brickworks,10,wu:3;stone:8;coal:1,,bricks:6,crafting,10
-toolsmith,Toolsmith,20,wu:8;iron:3;planks:2;coal:2;money:2,,tools:1,crafting,5
+coal_mining,Coal Mining,6,wu:2;planks:1,,coal:4,mining,30
+iron_mining,Iron Mining,10,wu:4;planks:2;coal:2,,iron:4,mining,40
+charcoal_kiln,Charcoal Kiln,10,wu:2;wood:12,,coal:3,woodcutting,25
+sawmill,Sawmill,10,wu:4;wood:8;money:1,reserve:wood>24h,planks:8,crafting,30
+bakery,Bakery,5,wu:1;food:4,,rations:4,cooking,40
+kitchen,Kitchen,10,wu:3;food:4;coal:1;money:1,,meals:4,cooking,60
+paper_mill,Paper Mill,10,wu:3;wood:6,,paper:6,crafting,25
+brickworks,Brickworks,10,wu:3;stone:8;coal:1,,bricks:6,crafting,30
+toolsmith,Toolsmith,20,wu:8;iron:3;planks:2;coal:2;money:2,,tools:1,crafting,60
 taxes,Taxes,20,wu:0.05*pop,money<75%,money:0.5*pop,civic,
 border_expansion_production,Expand Border,60,,pop>80%pop_cap;crowding>1,border:1,growth,

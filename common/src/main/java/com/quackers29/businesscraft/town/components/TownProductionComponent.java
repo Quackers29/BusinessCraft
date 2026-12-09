@@ -211,7 +211,6 @@ public class TownProductionComponent implements TownComponent {
                 batchable.add(recipe); // gets labour below, once everything else has run
             } else {
                 processRecipe(recipe, 1, 0L);
-                clearRates();
             }
         }
         if (!batchable.isEmpty()) {
@@ -222,7 +221,26 @@ public class TownProductionComponent implements TownComponent {
         clearRates();
     }
 
-    private void clearRates() {
+    /**
+     * Runs {@code action} with the per-resource consumption/fallback rate cache enabled for this town,
+     * avoiding repeated full-recipe scans across a single contract or wants pass.
+     */
+    public void withCachedRates(Runnable action) {
+        if (cachingRates) {
+            action.run();
+            return;
+        }
+        cachingRates = true;
+        clearRates();
+        try {
+            action.run();
+        } finally {
+            cachingRates = false;
+            clearRates();
+        }
+    }
+
+    public void clearRates() {
         consumptionCache = null;
         fallbackCache = null;
     }
@@ -244,6 +262,7 @@ public class TownProductionComponent implements TownComponent {
         double best = Double.NaN;
         for (ProductionRecipe recipe : recipes) {
             double v = valuePerWorkUnit(recipe);
+            value.put(recipe.getId(), v);
             if (v != Double.MAX_VALUE && !(v <= best)) {
                 best = v;
             }
@@ -252,16 +271,23 @@ public class TownProductionComponent implements TownComponent {
             if (feedsShortUpkeep(recipe)) {
                 upkeepFirst.add(recipe);
             } else if (isStocked(recipe)) {
-                lastBatches.put(recipe.getId(), 0);
-                clearRates();
+                if (!Integer.valueOf(0).equals(lastBatches.put(recipe.getId(), 0))) {
+                    clearRates();
+                }
                 transitionStall(recipe.getId(), STOCKED_REASON);
             } else if (isCheaperToBuy(recipe)) {
-                lastBatches.put(recipe.getId(), 0);
-                clearRates();
+                if (!Integer.valueOf(0).equals(lastBatches.put(recipe.getId(), 0))) {
+                    clearRates();
+                }
                 transitionStall(recipe.getId(), CHEAPER_TO_BUY_REASON);
             } else {
-                value.put(recipe.getId(), valuePerWorkUnit(recipe));
                 ranked.add(recipe);
+            }
+        }
+        // Recompute values for ranked recipes only if any earlier recipe changed lastBatches and invalidated rates
+        if (consumptionCache == null && !ranked.isEmpty()) {
+            for (ProductionRecipe recipe : ranked) {
+                value.put(recipe.getId(), valuePerWorkUnit(recipe));
             }
         }
         // Stable sort: equal values keep file order
@@ -269,14 +295,12 @@ public class TownProductionComponent implements TownComponent {
         double marginal = Double.NaN;
         for (ProductionRecipe recipe : upkeepFirst) {
             int ran = processRecipe(recipe, recipe.getMaxBatches(), 0L);
-            clearRates();
             if (ran > 0) {
                 marginal = valuePerWorkUnit(recipe);
             }
         }
         for (ProductionRecipe recipe : ranked) {
             int ran = processRecipe(recipe, recipe.getMaxBatches(), held);
-            clearRates();
             if (ran > 0) {
                 marginal = value.get(recipe.getId()); // ranked order: the last one funded is the margin
             }

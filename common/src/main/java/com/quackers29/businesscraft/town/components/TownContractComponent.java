@@ -110,8 +110,11 @@ public class TownContractComponent implements TownComponent {
 
         lastContractCheckTime = currentTime;
 
-        tryCreateContract();
-        scanForBids(currentTime);
+        town.getProduction().withCachedRates(() -> {
+            tryCreateContract();
+            town.getProduction().clearRates();
+            scanForBids(currentTime);
+        });
     }
 
     private void processPendingBids(long currentTime) {
