@@ -6,9 +6,9 @@ import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.economy.GlobalMarket;
-import com.quackers29.businesscraft.economy.MarketHistoryService;
-import com.quackers29.businesscraft.economy.MarketPriceHistory;
-import com.quackers29.businesscraft.economy.PriceSample;
+import com.quackers29.businesscraft.economy.GraphHistory;
+import com.quackers29.businesscraft.economy.HistoryTime;
+import com.quackers29.businesscraft.economy.TownGraphMetrics;
 import com.quackers29.businesscraft.menu.TradeMenu;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
@@ -155,46 +155,59 @@ public final class ShowcaseSetup {
         });
     }
 
+    /** Samples seeded by {@link #seedMarketHistory}: one per 15 real minutes over 10 days. */
+    private static final int SEED_SAMPLES = 960;
+    private static final long SEED_STEP_TICKS = 15L * HistoryTime.TICKS_PER_MINUTE;
+
     /**
-     * Seeds deterministic 7-day hourly global + town price history for the showcase town:
-     * diverging sine/trend curves for wood, iron, and food, plus a flat line for stone.
+     * Seeds deterministic graph history for the showcase town: 10 days of samples every 15
+     * minutes, so every tier (fine, hourly, daily) is filled. Prices diverge per resource (coal is
+     * deliberately flat); stats and stock ramp up with a wobble and end at the town's live values.
      */
     private static void seedMarketHistory(MinecraftServer server, BlockPos townPos) {
         if (!(server.overworld().getBlockEntity(townPos) instanceof TownInterfaceEntity townInterface)
                 || townInterface.getTown() == null) {
-            LOGGER.warn("Showcase setup: no town for market history at {}", townPos);
+            LOGGER.warn("Showcase setup: no town for graph history at {}", townPos);
             return;
         }
         Town town = townInterface.getTown();
         UUID townId = town.getId();
         GlobalMarket market = GlobalMarket.get();
-        MarketPriceHistory townHistory = MarketPriceHistory.get();
+        GraphHistory history = GraphHistory.get();
 
-        int samples = GlobalMarket.MAX_SAMPLES;
-        long step = GlobalMarket.SAMPLE_INTERVAL_TICKS;
+        int samples = SEED_SAMPLES;
+        long step = SEED_STEP_TICKS;
         long endTick = Math.max(server.overworld().getGameTime(), (long) samples * step);
         long startTick = endTick - (long) (samples - 1) * step;
 
-        java.util.Set<String> listed = MarketHistoryService.allMarketResourceIds();
+        java.util.List<String> listed = TownGraphMetrics.priceResourceIds();
         java.util.Map<String, Float> basePrices = new java.util.HashMap<>();
-        for (String id : listed) {
-            basePrices.put(id, market.getBasePrice(id));
-        }
-
-        townHistory.removeTown(townId);
-        java.util.List<PriceSample> globalSamples = new java.util.ArrayList<>(samples);
-        java.util.Map<String, Float> finalGlobal = new java.util.HashMap<>(market.getPrices());
         java.util.Map<String, Float> liveTownRatio = new java.util.HashMap<>();
         for (String id : listed) {
-            float g = Math.max(0.01f, basePrices.getOrDefault(id, 1.0f));
-            float t = MarketHistoryService.townPrice(town, id);
+            float g = Math.max(0.01f, market.getBasePrice(id));
+            basePrices.put(id, g);
+            float t = TownGraphMetrics.townValue(TownGraphMetrics.PRICE_PREFIX + id, town);
             liveTownRatio.put(id, Float.isFinite(t) && t > 0.0f ? (t / g) : 1.0f);
         }
+        java.util.Map<String, Float> liveStats = new java.util.LinkedHashMap<>();
+        for (String id : TownGraphMetrics.statIds()) {
+            liveStats.put(id, TownGraphMetrics.townValue(id, town));
+        }
+        java.util.Map<String, Float> liveStock = new java.util.LinkedHashMap<>();
+        for (String id : TownGraphMetrics.stockResourceIds()) {
+            float held = TownGraphMetrics.townValue(TownGraphMetrics.STOCK_PREFIX + id, town);
+            if (held > 0.0f) {
+                liveStock.put(id, held);
+            }
+        }
 
+        history.removeTown(townId);
+        java.util.Map<String, Float> finalGlobal = new java.util.HashMap<>(market.getPrices());
         for (int i = 0; i < samples; i++) {
             long tick = startTick + (long) i * step;
             double frac = (double) i / (samples - 1);
-            java.util.Map<String, Float> snapshot = new java.util.HashMap<>();
+            // Curves were tuned for 168 points; keep their shape over the longer seed
+            double x = i * 168.0 / samples;
             for (String id : listed) {
                 float base = basePrices.getOrDefault(id, 1.0f);
                 float endTownRatio = liveTownRatio.getOrDefault(id, 1.0f);
@@ -202,24 +215,24 @@ public final class ShowcaseSetup {
                 float tPrice;
                 switch (id) {
                     case "iron" -> {
-                        double wave = 0.14 * Math.sin(i * 0.11) + 0.06 * Math.cos(i * 0.27) + 0.18 * (frac - 0.35);
+                        double wave = 0.14 * Math.sin(x * 0.11) + 0.06 * Math.cos(x * 0.27) + 0.18 * (frac - 0.35);
                         gPrice = Math.max(0.05f, (float) (base * (1.0 + wave)));
                         double townMult = 1.0 + (endTownRatio - 1.0) * (0.45 + 0.55 * frac)
-                                + 0.14 * Math.cos(i * 0.085 + 0.7) * (1.0 - 0.85 * Math.pow(frac, 4));
+                                + 0.14 * Math.cos(x * 0.085 + 0.7) * (1.0 - 0.85 * Math.pow(frac, 4));
                         tPrice = Math.max(0.05f, (float) (gPrice * townMult));
                     }
                     case "wood" -> {
-                        double wave = 0.12 * Math.sin(i * 0.09 + 1.0) - 0.08 * frac;
+                        double wave = 0.12 * Math.sin(x * 0.09 + 1.0) - 0.08 * frac;
                         gPrice = Math.max(0.02f, (float) (base * (1.0 + wave)));
                         double townMult = 1.0 + (endTownRatio - 1.0) * (0.5 + 0.5 * frac)
-                                - 0.12 * Math.sin(i * 0.14) * (1.0 - 0.85 * Math.pow(frac, 4));
+                                - 0.12 * Math.sin(x * 0.14) * (1.0 - 0.85 * Math.pow(frac, 4));
                         tPrice = Math.max(0.02f, (float) (gPrice * townMult));
                     }
                     case "food" -> {
-                        double wave = 0.10 * Math.cos(i * 0.13) + 0.12 * frac;
+                        double wave = 0.10 * Math.cos(x * 0.13) + 0.12 * frac;
                         gPrice = Math.max(0.02f, (float) (base * (1.0 + wave)));
                         double townMult = 1.0 + (endTownRatio - 1.0) * (0.5 + 0.5 * frac)
-                                + 0.11 * Math.sin(i * 0.07) * (1.0 - 0.85 * Math.pow(frac, 4));
+                                + 0.11 * Math.sin(x * 0.07) * (1.0 - 0.85 * Math.pow(frac, 4));
                         tPrice = Math.max(0.02f, (float) (gPrice * townMult));
                     }
                     case "coal" -> {
@@ -229,22 +242,40 @@ public final class ShowcaseSetup {
                     }
                     default -> {
                         int hash = Math.abs(id.hashCode() % 17) + 1;
-                        double wave = 0.07 * Math.sin(i * 0.08 + hash);
+                        double wave = 0.07 * Math.sin(x * 0.08 + hash);
                         gPrice = Math.max(0.01f, (float) (base * (1.0 + wave)));
                         tPrice = Math.max(0.01f, (float) (gPrice * endTownRatio));
                     }
                 }
-                snapshot.put(id, gPrice);
-                townHistory.recordTown(townId, id, tick, tPrice);
+                history.recordGlobal(TownGraphMetrics.PRICE_PREFIX + id, tick, gPrice);
+                history.recordTown(townId, TownGraphMetrics.PRICE_PREFIX + id, tick, tPrice);
                 if (i == samples - 1) {
                     finalGlobal.put(id, gPrice);
                 }
             }
-            globalSamples.add(new PriceSample(tick, snapshot));
+            int salt = 0;
+            for (java.util.Map.Entry<String, Float> stat : liveStats.entrySet()) {
+                history.recordTown(townId, stat.getKey(), tick, rampTo(stat.getValue(), x, frac, salt++));
+            }
+            for (java.util.Map.Entry<String, Float> stock : liveStock.entrySet()) {
+                history.recordTown(townId, TownGraphMetrics.STOCK_PREFIX + stock.getKey(), tick,
+                        rampTo(stock.getValue(), x, frac, salt++));
+            }
         }
 
-        townHistory.setLastSampleTick(endTick);
-        market.restore(finalGlobal, market.getVolumes(), java.util.Map.of(), endTick, globalSamples);
-        LOGGER.info("Showcase setup: seeded {} hourly market history samples for {}", samples, town.getName());
+        history.setLastSampleTick(endTick);
+        history.markDirty();
+        market.restore(finalGlobal, market.getVolumes(), java.util.Map.of(), endTick);
+        LOGGER.info("Showcase setup: seeded {} graph samples for {}", samples, town.getName());
+    }
+
+    /** A rising, wobbling curve that ends exactly at {@code end}. */
+    private static float rampTo(float end, double x, double frac, int salt) {
+        if (!Float.isFinite(end) || end <= 0.0f) {
+            return 0.0f;
+        }
+        double wobble = 0.12 * Math.sin(x * (0.06 + 0.01 * (salt % 5)) + salt) * (1.0 - Math.pow(frac, 6));
+        double level = 0.35 + 0.65 * frac;
+        return (float) Math.max(0.0, end * (level + wobble));
     }
 }

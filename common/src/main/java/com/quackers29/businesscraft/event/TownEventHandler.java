@@ -1,7 +1,6 @@
 package com.quackers29.businesscraft.event;
 
 import com.quackers29.businesscraft.api.PlatformAccess;
-import com.quackers29.businesscraft.economy.MarketHistoryService;
 import com.quackers29.businesscraft.network.packets.ui.MarketGraphSessionManager;
 import com.quackers29.businesscraft.town.viewmodel.MarketViewModelSyncHelper;
 import net.minecraft.core.BlockPos;
@@ -18,7 +17,7 @@ public class TownEventHandler {
 
     public static void initialize() {
         PlatformAccess.getEvents().registerPlayerLoginCallback(TownEventHandler::onPlayerLogin);
-        MarketHistoryService.setSampleListener(MarketGraphSessionManager::onNewSample);
+        com.quackers29.businesscraft.economy.GraphHistoryService.setSampleListener(MarketGraphSessionManager::onNewSample);
     }
 
     private static void onPlayerLogin(ServerPlayer player, ServerLevel level, BlockPos position) {

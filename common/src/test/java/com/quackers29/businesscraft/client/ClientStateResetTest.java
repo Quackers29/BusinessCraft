@@ -60,7 +60,8 @@ class ClientStateResetTest {
     void clearAllEmptiesClientMarketGraphCache() {
         ClientMarketGraphCache cache = ClientMarketGraphCache.getInstance();
         cache.applyCatalog(new MarketGraphCatalogPacket(BlockPos.ZERO, "Old World", "Emerald", 1000L,
-                List.of(new MarketGraphCatalogPacket.ItemSummary("wood", "minecraft:oak_log", "Oak Log", 0.25f, 0.25f))));
+                List.of(new MarketGraphCatalogPacket.ItemSummary("price:wood", "minecraft:oak_log", "Oak Log", 0.25f, 0.25f,
+                        com.quackers29.businesscraft.economy.GraphCategory.PRICES, "Emerald", true, false))));
 
         ClientStateReset.clearAll();
 

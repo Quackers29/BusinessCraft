@@ -14,6 +14,9 @@
     craftableTownInterface = true
     # List of random town names for auto-naming
     townNames = ["Riverside", "Hillcrest", "Meadowbrook", "Oakville", "Stonebridge", "Willowglen", "Sunnyvale", "Cedarwood", "Maplehaven", "Brookside", "Fairview", "Pinehurst", "Elmwood", "Greystone"]
+    # Real seconds between samples for the Town Centre graphs (stats, stock and prices), 15-3600.
+    # Older samples are kept as hourly and daily points, about 90 days in all.
+    historySampleSeconds = 60
 
 [platforms]
     # Highest search radius a platform may use, in blocks.

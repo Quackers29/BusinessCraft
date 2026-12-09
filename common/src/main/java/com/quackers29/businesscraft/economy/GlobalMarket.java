@@ -5,11 +5,7 @@ import com.quackers29.businesscraft.debug.DebugConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -17,10 +13,6 @@ import java.util.Map;
  * temporary offset from player trades ({@link MarketImpact}). {@link #getPrice} combines the two.
  */
 public class GlobalMarket {
-    /** Server game ticks between price history samples: one in-game hour. */
-    public static final long SAMPLE_INTERVAL_TICKS = 1000L;
-    /** Samples kept: seven in-game days. */
-    public static final int MAX_SAMPLES = 168;
     private static final long DECAY_INTERVAL_TICKS = 100L;
     private static final long NEVER = -1L;
 
@@ -36,7 +28,6 @@ public class GlobalMarket {
     private final Map<String, Float> prices = new HashMap<>();
     private final Map<String, Long> totalVolume = new HashMap<>();
     private final Map<String, Double> playerOffsets = new HashMap<>();
-    private final Deque<PriceSample> history = new ArrayDeque<>();
     private long decayedAt = NEVER;
     private Runnable dirtyCallback;
 
@@ -78,7 +69,6 @@ public class GlobalMarket {
         prices.clear();
         totalVolume.clear();
         playerOffsets.clear();
-        history.clear();
         decayedAt = NEVER;
     }
 
@@ -140,107 +130,22 @@ public class GlobalMarket {
     }
 
     /**
-     * Moves the market to a server game time: player offsets fade and, once per in-game hour, a
-     * price sample is recorded. Call every tick; it does little between intervals.
-     *
-     * @return {@code true} if a new hourly price sample was recorded on this call
+     * Moves the market to a server game time: player offsets fade. Call every tick; it does little
+     * between intervals. Graph history is sampled separately ({@link GraphHistoryService}).
      */
-    public boolean advanceTo(long gameTime) {
-        boolean changed = false;
+    public void advanceTo(long gameTime) {
         if (decayedAt == NEVER || gameTime < decayedAt) {
             decayedAt = gameTime;
         } else if (gameTime - decayedAt >= DECAY_INTERVAL_TICKS) {
             long elapsed = gameTime - decayedAt;
-            changed = !playerOffsets.isEmpty();
+            boolean changed = !playerOffsets.isEmpty();
             playerOffsets.replaceAll((id, offset) -> MarketImpact.decayed(offset, elapsed));
             playerOffsets.values().removeIf(offset -> offset == 0.0);
             decayedAt = gameTime;
-        }
-        boolean sampled = false;
-        PriceSample last = history.peekLast();
-        if (last == null || gameTime / SAMPLE_INTERVAL_TICKS > last.gameTime() / SAMPLE_INTERVAL_TICKS) {
-            sampled = sample(gameTime);
-            changed |= sampled;
-        }
-        if (changed) {
-            markDirty();
-        }
-        return sampled;
-    }
-
-    private boolean sample(long gameTime) {
-        Map<String, Float> now = new HashMap<>();
-        for (ResourceType type : ResourceRegistry.getAll()) {
-            if (isListed(type.getId())) {
-                now.put(type.getId(), getPrice(type.getId()));
+            if (changed) {
+                markDirty();
             }
         }
-        if (now.isEmpty()) {
-            return false;
-        }
-        addSample(new PriceSample(gameTime, now));
-        return true;
-    }
-
-    private void addSample(PriceSample sample) {
-        history.addLast(sample);
-        while (history.size() > MAX_SAMPLES) {
-            history.removeFirst();
-        }
-    }
-
-    /** Recorded price samples, oldest first. */
-    public List<PriceSample> getHistory() {
-        return new ArrayList<>(history);
-    }
-
-    /** Oldest-to-newest timestamps and prices for a single resource extracted from {@link #getHistory()}. */
-    public record SeriesSnapshot(long[] ticks, float[] prices) {
-    }
-
-    /** Extracts the recorded global history for {@code resourceId}, oldest first. */
-    public SeriesSnapshot historyOf(String resourceId) {
-        if (resourceId == null || resourceId.isEmpty() || history.isEmpty()) {
-            return new SeriesSnapshot(new long[0], new float[0]);
-        }
-        int count = 0;
-        for (PriceSample sample : history) {
-            Float p = sample.prices().get(resourceId);
-            if (p != null && Float.isFinite(p) && p > 0.0f) {
-                count++;
-            }
-        }
-        if (count == 0) {
-            return new SeriesSnapshot(new long[0], new float[0]);
-        }
-        long[] ticks = new long[count];
-        float[] vals = new float[count];
-        int i = 0;
-        for (PriceSample sample : history) {
-            Float p = sample.prices().get(resourceId);
-            if (p != null && Float.isFinite(p) && p > 0.0f) {
-                ticks[i] = sample.gameTime();
-                vals[i] = p;
-                i++;
-            }
-        }
-        return new SeriesSnapshot(ticks, vals);
-    }
-
-    /** Most recent recorded global sample for {@code resourceId}, or empty arrays if none. */
-    public SeriesSnapshot latestHistoryOf(String resourceId) {
-        if (resourceId == null || resourceId.isEmpty()) {
-            return new SeriesSnapshot(new long[0], new float[0]);
-        }
-        PriceSample last = history.peekLast();
-        if (last == null) {
-            return new SeriesSnapshot(new long[0], new float[0]);
-        }
-        Float p = last.prices().get(resourceId);
-        if (p == null || !Float.isFinite(p) || p <= 0.0f) {
-            return new SeriesSnapshot(new long[0], new float[0]);
-        }
-        return new SeriesSnapshot(new long[] { last.gameTime() }, new float[] { p });
     }
 
     /** The server game time offsets were last faded at, or -1 before the first tick. */
@@ -287,7 +192,7 @@ public class GlobalMarket {
 
     /** Replaces the contents with stored data, without flagging it for saving. */
     public void restore(Map<String, Float> storedPrices, Map<String, Long> storedVolume,
-            Map<String, Double> storedOffsets, long storedDecayedAt, List<PriceSample> storedHistory) {
+            Map<String, Double> storedOffsets, long storedDecayedAt) {
         // Clear existing data first to prevent cross-world contamination
         clear();
         // Enforce the price floor on load to fix corrupted data
@@ -295,7 +200,6 @@ public class GlobalMarket {
         totalVolume.putAll(storedVolume);
         playerOffsets.putAll(storedOffsets);
         decayedAt = storedDecayedAt;
-        storedHistory.forEach(this::addSample);
         LOGGER.info("GlobalMarket loaded - {} prices, {} volume entries", prices.size(), totalVolume.size());
     }
 }

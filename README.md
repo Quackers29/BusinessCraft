@@ -17,7 +17,7 @@ BusinessCraft gives your transport networks—minecarts, boats, and Create train
 | ![Town Overview screen showing waiting tourists, recent arrivals, and notoriety](docs/images/town-overview.png) | ![Platform Interface screen showing path, search radius, spread, and AUTO destination mode](docs/images/platform-interface.png) |
 | **Tourist Profile & Trades** | **Autonomous Production & Research** |
 | ![Tourist trade screen showing rank, distance travelled, Travel Ticket, and biome deals](docs/images/tourist-screen.png) | ![Production tab showing live recipes and detailed rate tooltip](docs/images/town-production.png) |
-| **Town Trade Desk** | **7-Day Market Price Graph** |
+| **Town Trade Desk** | **Town Graphs** |
 | ![Town Trade Desk showing sell and buy panels, town vs global prices, and daily budget](docs/images/trade-desk.png) | ![Market Graph plotting global price index against town mid-price with hover tooltip](docs/images/market-graph.png) |
 
 ---
@@ -45,7 +45,7 @@ BusinessCraft gives your transport networks—minecarts, boats, and Create train
 
 ### Contracts, Couriers & Global Market
 - **Inter-town sell contracts** (enabled by default): Towns auction surplus stock to each other on a shared **Contract Board** (Auction, Active, History). Players can accept courier jobs to physically haul enchanted cargo packages for the emerald courier fee, or let fallback "snail mail" deliver over a slower timer.
-- **Dynamic Global Market & Price History:** Completed auctions, unbid listings, and player trades move a shared global price index, with 7 in-game days of hourly global and per-town price history plotted on the **Market Graph**.
+- **Dynamic Global Market & Town Graphs:** Completed auctions, unbid listings, and player trades move a shared global price index. The **Graphs** screen plots each town's stats (treasury, population, tourists, happiness and more), stock and prices over real minutes to months, and compares towns.
 - **Manual Player Trading** (enabled by default): Buy from a town's stock or sell listed market items (and tag/saturation equivalents like modded logs, planks, and foods) at live local prices with a per-player daily emerald budget per town. Can be toggled off in config.
 
 ---

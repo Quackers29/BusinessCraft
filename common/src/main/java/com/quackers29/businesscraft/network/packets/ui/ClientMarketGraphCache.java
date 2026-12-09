@@ -1,7 +1,7 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
 import com.quackers29.businesscraft.client.ClientStateReset;
-import com.quackers29.businesscraft.economy.MarketPriceHistory;
+import com.quackers29.businesscraft.economy.TieredHistoryBuffer;
 import com.quackers29.businesscraft.economy.PriceHistoryBuffer;
 import net.minecraft.core.BlockPos;
 
@@ -15,7 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Client-side cache of the currently viewed town's Market Graph catalog and fetched item series.
+ * Client-side cache of the currently viewed town's graph catalog and fetched metric series.
  * Cleared automatically on disconnect via {@link ClientStateReset}.
  */
 public final class ClientMarketGraphCache {
@@ -38,7 +38,7 @@ public final class ClientMarketGraphCache {
         private static final class OtherTownEntry {
             final UUID townId;
             String townName;
-            final PriceHistoryBuffer buffer = new PriceHistoryBuffer(MarketPriceHistory.CAPACITY);
+            final PriceHistoryBuffer buffer = new PriceHistoryBuffer(TieredHistoryBuffer.MAX_POINTS);
             float currentPrice;
 
             OtherTownEntry(UUID townId, String townName, float currentPrice) {
@@ -48,8 +48,8 @@ public final class ClientMarketGraphCache {
             }
         }
 
-        private final PriceHistoryBuffer global = new PriceHistoryBuffer(MarketPriceHistory.CAPACITY);
-        private final PriceHistoryBuffer town = new PriceHistoryBuffer(MarketPriceHistory.CAPACITY);
+        private final PriceHistoryBuffer global = new PriceHistoryBuffer(TieredHistoryBuffer.MAX_POINTS);
+        private final PriceHistoryBuffer town = new PriceHistoryBuffer(TieredHistoryBuffer.MAX_POINTS);
         private final Map<UUID, OtherTownEntry> otherTowns = new LinkedHashMap<>();
         private float currentGlobalPrice;
         private float currentTownPrice;
@@ -205,8 +205,7 @@ public final class ClientMarketGraphCache {
         }
         currentGameTick = Math.max(currentGameTick, packet.getCurrentGameTick());
         SeriesData data = seriesByResource.computeIfAbsent(packet.getResourceId(), id -> new SeriesData());
-        boolean allowZero = com.quackers29.businesscraft.economy.MarketHistoryService
-                .isTreasuryResourceId(packet.getResourceId());
+        boolean allowZero = allowsZero(packet.getResourceId());
         if (packet.isAppend()) {
             data.append(packet.getCurrentGlobalPrice(), packet.getCurrentTownPrice(),
                     packet.getGlobalTicks(), packet.getGlobalPrices(),
@@ -231,13 +230,32 @@ public final class ClientMarketGraphCache {
             if (item.resourceId().equals(resourceId)) {
                 if (item.currentGlobalPrice() != globalPrice || item.currentTownPrice() != townPrice) {
                     List<MarketGraphCatalogPacket.ItemSummary> updated = new ArrayList<>(items);
-                    updated.set(i, new MarketGraphCatalogPacket.ItemSummary(
-                            item.resourceId(), item.itemId(), item.displayName(), globalPrice, townPrice));
+                    updated.set(i, item.withValues(globalPrice, townPrice));
                     items = Collections.unmodifiableList(updated);
                 }
                 return;
             }
         }
+    }
+
+    /** Whether {@code metricId}'s series keeps zero values, from the catalog (prices never do). */
+    public boolean allowsZero(String metricId) {
+        for (MarketGraphCatalogPacket.ItemSummary item : items) {
+            if (item.resourceId().equals(metricId)) {
+                return item.allowZero();
+            }
+        }
+        return com.quackers29.businesscraft.economy.TownGraphMetrics.allowsZero(metricId);
+    }
+
+    /** The catalog entry for {@code metricId}, or {@code null}. */
+    public MarketGraphCatalogPacket.ItemSummary getItem(String metricId) {
+        for (MarketGraphCatalogPacket.ItemSummary item : items) {
+            if (item.resourceId().equals(metricId)) {
+                return item;
+            }
+        }
+        return null;
     }
 
     public BlockPos getTownPos() {

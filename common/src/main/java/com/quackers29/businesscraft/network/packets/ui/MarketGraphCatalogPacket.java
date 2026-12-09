@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.network.packets.ui;
 
+import com.quackers29.businesscraft.economy.GraphCategory;
 import com.quackers29.businesscraft.network.BCPacket;
 import com.quackers29.businesscraft.network.ClientPacketDispatcher;
 import com.quackers29.businesscraft.network.PacketContext;
@@ -12,9 +13,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Server-to-client item catalog sent when a player opens the Market Graph screen.
- * Contains every market item's id, canonical icon item id, server-resolved display name,
- * and current global and town price indices.
+ * Server-to-client catalog sent when a player opens the graph screen: every graphable metric
+ * (stats, stock, prices) with its tab, icon, name, unit, flags and current values.
  */
 public class MarketGraphCatalogPacket implements BCPacket {
 
@@ -23,7 +23,21 @@ public class MarketGraphCatalogPacket implements BCPacket {
             String itemId,
             String displayName,
             float currentGlobalPrice,
-            float currentTownPrice) {
+            float currentTownPrice,
+            GraphCategory category,
+            String unitLabel,
+            boolean hasGlobal,
+            boolean allowZero) {
+        public ItemSummary {
+            category = category != null ? category : GraphCategory.STATS;
+            unitLabel = unitLabel != null ? unitLabel : "";
+        }
+
+        /** Same entry with new current values. */
+        public ItemSummary withValues(float global, float town) {
+            return new ItemSummary(resourceId, itemId, displayName, global, town, category, unitLabel,
+                    hasGlobal, allowZero);
+        }
     }
 
     private final BlockPos townPos;
@@ -54,7 +68,11 @@ public class MarketGraphCatalogPacket implements BCPacket {
             String displayName = buf.readUtf(ServerPacketGuards.MAX_PACKET_STRING_LENGTH);
             float globalPrice = buf.readFloat();
             float townPrice = buf.readFloat();
-            list.add(new ItemSummary(resourceId, itemId, displayName, globalPrice, townPrice));
+            GraphCategory category = buf.readEnum(GraphCategory.class);
+            String unitLabel = buf.readUtf(ServerPacketGuards.MAX_PACKET_STRING_LENGTH);
+            byte flags = buf.readByte();
+            list.add(new ItemSummary(resourceId, itemId, displayName, globalPrice, townPrice, category, unitLabel,
+                    (flags & 1) != 0, (flags & 2) != 0));
         }
         this.items = Collections.unmodifiableList(list);
     }
@@ -76,6 +94,10 @@ public class MarketGraphCatalogPacket implements BCPacket {
                     ServerPacketGuards.MAX_PACKET_STRING_LENGTH), ServerPacketGuards.MAX_PACKET_STRING_LENGTH);
             buf.writeFloat(item.currentGlobalPrice());
             buf.writeFloat(item.currentTownPrice());
+            buf.writeEnum(item.category());
+            buf.writeUtf(ServerPacketGuards.sanitizeBoundedText(item.unitLabel(),
+                    ServerPacketGuards.MAX_PACKET_STRING_LENGTH), ServerPacketGuards.MAX_PACKET_STRING_LENGTH);
+            buf.writeByte((item.hasGlobal() ? 1 : 0) | (item.allowZero() ? 2 : 0));
         }
     }
 

@@ -84,6 +84,16 @@ public final class PriceHistoryBuffer {
         return true;
     }
 
+    /** Overwrites the newest sample's tick and value; does nothing when empty. */
+    public void replaceLatest(long tick, float value) {
+        if (size == 0) {
+            return;
+        }
+        int idx = indexAt(size - 1);
+        ticks[idx] = tick;
+        prices[idx] = value;
+    }
+
     /** Most recent sample, or {@code null} when empty. */
     public Sample latest() {
         if (size == 0) {
