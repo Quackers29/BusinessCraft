@@ -477,12 +477,12 @@ public final class Showcase {
 
     /** True once the town screen is open on this shot's tab. A tab change waits one tick so it draws. */
     private static boolean tabReady(Minecraft minecraft, PlannedShot shot) {
-        if (!(minecraft.screen instanceof TownInterfaceScreen screen) || screen.getTabPanel() == null) {
+        if (!(minecraft.screen instanceof TownInterfaceScreen screen) || screen.getActiveTabId() == null) {
             return false;
         }
         String want = tabFor(shot.name);
-        if (!want.equals(screen.getTabPanel().getActiveTabId())) {
-            screen.getTabPanel().setActiveTab(want);
+        if (!want.equals(screen.getActiveTabId())) {
+            screen.setActiveTab(want);
             return false;
         }
         return true;
@@ -498,8 +498,8 @@ public final class Showcase {
     }
 
     private static void showTab(Minecraft minecraft, String tab) {
-        if (minecraft.screen instanceof TownInterfaceScreen screen && screen.getTabPanel() != null) {
-            screen.getTabPanel().setActiveTab(tab);
+        if (minecraft.screen instanceof TownInterfaceScreen screen && screen.getActiveTabId() != null) {
+            screen.setActiveTab(tab);
             return;
         }
         BlockPos pos = townPos;

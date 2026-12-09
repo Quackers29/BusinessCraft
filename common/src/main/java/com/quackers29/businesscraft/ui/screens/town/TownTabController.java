@@ -1,212 +1,127 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
-import com.quackers29.businesscraft.ui.theme.UiTheme;
-import com.quackers29.businesscraft.ui.components.containers.BCTabPanel;
-import com.quackers29.businesscraft.ui.tabs.BaseTownTab;
-import com.quackers29.businesscraft.ui.tabs.OverviewTab;
-import com.quackers29.businesscraft.ui.tabs.ResourcesTab;
-import com.quackers29.businesscraft.ui.tabs.ProductionTab;
-import com.quackers29.businesscraft.ui.tabs.SettingsTab;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.network.chat.Component;
+import com.quackers29.businesscraft.ui.screens.TownTabMemory;
+import com.quackers29.businesscraft.ui.tabs.TownTab;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+
+import java.util.List;
 
 /**
- * Manages tab creation, life cycle, and configuration for the Town Interface.
+ * The Town Centre tabs: their order, which one is selected, where the strip
+ * sits, and input routing between the strip and the selected tab.
  */
 public class TownTabController {
+    private final List<TownTab> tabs;
+    private String activeId;
+    private int x;
+    private int y;
+    private int width;
+    private int height;
 
-    private final TownInterfaceScreen screen;
-    private BCTabPanel tabPanel;
-
-    // Tab instances for lifecycle management
-    private OverviewTab overviewTab;
-    private ResourcesTab resourcesTab;
-    private ProductionTab productionTab;
-    private SettingsTab settingsTab;
-
-    TownTabController(TownInterfaceScreen screen) {
-        this.screen = screen;
+    public TownTabController(List<TownTab> tabs) {
+        if (tabs.isEmpty()) {
+            throw new IllegalArgumentException("at least one tab");
+        }
+        this.tabs = List.copyOf(tabs);
+        this.activeId = this.tabs.get(0).id();
     }
 
-    /**
-     * Initializes the tab panel and all tabs.
-     * 
-     * @return The configured tab panel
-     */
-    public BCTabPanel initializeTabs() {
-        // Create and configure the tab panel
-        createTabPanel();
-
-        // Create all tabs
-        createAllTabs();
-
-        // Set default active tab
-        setDefaultActiveTab();
-
-        // Initialize the tab panel
-        initializeTabPanel();
-
-        return tabPanel;
-    }
-
-    /**
-     * Creates and configures the tab panel with proper dimensions and styling.
-     */
-    private void createTabPanel() {
-        // Calculate screen dimensions and padding
-        int screenPadding = screen.getScreenPadding();
-        int screenContentWidth = screen.getImageWidth() - (screenPadding * 2);
-        int screenContentHeight = screen.getImageHeight() - (screenPadding * 2);
-
-        // Create tab panel with proper dimensions, positioned with padding
-        this.tabPanel = new BCTabPanel(screenContentWidth, screenContentHeight, 20);
-        this.tabPanel.position(
-                screen.getLeftPos() + screenPadding,
-                screen.getTopPos() + screenPadding);
-
-        // Set tab styling with theme colors
-        this.tabPanel.withTabStyle(UiTheme.BUTTON, UiTheme.SECTION, UiTheme.TEXT)
-                .withTabBorder(true, UiTheme.BORDER)
-                .withContentStyle(UiTheme.PANEL, UiTheme.BORDER);
-    }
-
-    /**
-     * Creates all tab instances and adds them to the tab panel.
-     */
-    private void createAllTabs() {
-        // Calculate tab content dimensions
-        int tabWidth = this.tabPanel.getWidth();
-        int tabHeight = this.tabPanel.getHeight() - 20; // Account for tab header
-
-        // Create and configure each tab
-        createOverviewTab(tabWidth, tabHeight);
-        createResourcesTab(tabWidth, tabHeight);
-        createProductionTab(tabWidth, tabHeight);
-        createSettingsTab(tabWidth, tabHeight);
-    }
-
-    /**
-     * Generic method to create and configure a tab.
-     * 
-     * @param tabId       The tab identifier
-     * @param tabTitle    The tab display title
-     * @param tabInstance The tab instance to configure
-     */
-    private void createTab(String tabId, String tabTitle, BaseTownTab tabInstance) {
-        // Initialize the tab
-        tabInstance.init(screen::addRenderableWidget);
-
-        // Add the tab to the tab panel
-        tabPanel.addTab(tabId, Component.literal(tabTitle), tabInstance.getPanel());
-    }
-
-    /**
-     * Creates and configures the Overview tab.
-     */
-    private void createOverviewTab(int width, int height) {
-        overviewTab = new OverviewTab(screen, width, height);
-        createTab("overview", "Overview", overviewTab);
-    }
-
-    /**
-     * Creates and configures the Resources tab.
-     */
-    private void createResourcesTab(int width, int height) {
-        resourcesTab = new ResourcesTab(screen, width, height);
-        createTab("resources", "Resources", resourcesTab);
-    }
-
-    /**
-     * Creates and configures the Production tab.
-     */
-    private void createProductionTab(int width, int height) {
-        productionTab = new ProductionTab(screen, width, height);
-        createTab("production", "Production", productionTab);
-    }
-
-    /**
-     * Creates and configures the Settings tab.
-     */
-    private void createSettingsTab(int width, int height) {
-        settingsTab = new SettingsTab(screen, width, height);
-        createTab("settings", "Settings", settingsTab);
-    }
-
-    /**
-     * Sets the default active tab to Overview.
-     */
-    private void setDefaultActiveTab() {
-        // Make sure Overview is the default active tab
-        if (this.tabPanel.getActiveTabId() == null) {
-            this.tabPanel.setActiveTab("overview");
+    /** Selects the remembered tab, or the first tab if that id is unknown. */
+    public void restoreFromMemory() {
+        if (!setActive(TownTabMemory.get())) {
+            activeId = tabs.get(0).id();
         }
     }
 
-    /**
-     * Initializes the tab panel with widget registration.
-     */
-    private void initializeTabPanel() {
-        // Initialize the tab panel
-        this.tabPanel.init(screen::addRenderableWidget);
+    public void rememberActive() {
+        TownTabMemory.remember(activeId);
     }
 
-    /**
-     * Gets a specific tab instance by ID.
-     * 
-     * @param tabId The tab ID
-     * @return The tab instance, or null if not found
-     */
-    public BaseTownTab getTab(String tabId) {
-        switch (tabId) {
-            case "overview":
-                return overviewTab;
-            case "resources":
-                return resourcesTab;
-            case "production":
-                return productionTab;
-            case "settings":
-                return settingsTab;
-            default:
-                return null;
+    /** Places the strip: its top-left corner and the full size including the content frame. */
+    public void layout(int x, int y, int width, int height) {
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+    }
+
+    public List<TownTab> tabs() {
+        return tabs;
+    }
+
+    public TownTab tab(String id) {
+        for (TownTab tab : tabs) {
+            if (tab.id().equals(id)) {
+                return tab;
+            }
+        }
+        return null;
+    }
+
+    public String activeId() {
+        return activeId;
+    }
+
+    public TownTab active() {
+        return tab(activeId);
+    }
+
+    /** Selects a tab by id; false (and nothing changes) for an unknown id. */
+    public boolean setActive(String id) {
+        if (id == null || tab(id) == null) {
+            return false;
+        }
+        activeId = id;
+        return true;
+    }
+
+    public TownTab.Area contentArea() {
+        return TownTabStrip.contentArea(x, y, width, height);
+    }
+
+    public void render(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
+        TownTabStrip.render(graphics, font, x, y, width, height, tabs, activeId, mouseX, mouseY);
+        TownTab tab = active();
+        if (tab != null) {
+            tab.render(graphics, contentArea(), mouseX, mouseY);
         }
     }
 
-    /**
-     * Forces a refresh of all tabs.
-     * Useful when data has changed and all tabs need to update their display.
-     */
-    public void forceRefreshAllTabs() {
-        // Refresh overview tab
-        if (overviewTab != null) {
-            overviewTab.update();
-        }
-
-        // Refresh resources tab
-        if (resourcesTab != null) {
-            resourcesTab.forceRefresh();
-        }
-
-        // Refresh production tab
-        if (productionTab != null) {
-            productionTab.update();
-        }
-
-        // Refresh settings tab
-        if (settingsTab != null) {
-            settingsTab.update();
-        }
+    /** Index of the tab header under the point, or -1. */
+    public int headerAt(double mouseX, double mouseY) {
+        return TownTabStrip.indexAt(x, y, width, tabs.size(), mouseX, mouseY);
     }
 
-    /**
-     * Cleans up tab resources when the screen is closed.
-     */
-    public void cleanup() {
-        // Clean up tab instances
-        overviewTab = null;
-        resourcesTab = null;
-        productionTab = null;
-        settingsTab = null;
+    /** A click on a header selects that tab; anything else goes to the selected tab. */
+    public boolean mouseClicked(double mouseX, double mouseY, int button, Runnable clickSound) {
+        int index = headerAt(mouseX, mouseY);
+        if (index >= 0) {
+            activeId = tabs.get(index).id();
+            clickSound.run();
+            return true;
+        }
+        TownTab tab = active();
+        return tab != null && contentArea().contains(mouseX, mouseY) && tab.mouseClicked(mouseX, mouseY, button);
+    }
 
-        tabPanel = null;
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        TownTab tab = active();
+        return tab != null && tab.mouseScrolled(mouseX, mouseY, delta);
+    }
+
+    /** Drags always go to the selected tab, so a scrollbar keeps following the mouse outside the frame. */
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        TownTab tab = active();
+        return tab != null && tab.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        TownTab tab = active();
+        return tab != null && tab.mouseReleased(mouseX, mouseY, button);
+    }
+
+    public void refreshAll() {
+        tabs.forEach(TownTab::refresh);
     }
 }

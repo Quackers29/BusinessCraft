@@ -35,6 +35,11 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Town Centre tabs
+- **Scroll position kept.** The Resources list no longer jumps back to the top after you close Storage or rename the town, and the tabs keep their scroll when the window is resized.
+- **Tab click sound.** Clicking a Town Centre tab plays the normal button click.
+- **Tooltips stay on screen.** On small windows, Production and Resources tooltips no longer run off the bottom of the screen.
+
 ### Town graphs: stats, stock and prices over real time
 - **Graphs button on the Town Centre.** Overview opens the graphs on **Stats** (Town Treasury, Population, Tourists, Total Arrivals, Happiness, Border Radius, Work Units, Research Speed); Resources opens them on **Stock** (every resource the town holds). The Trade window's **Market** button opens **Prices**. Stats and Stock work with `trading.enabled = false`.
 - **Real-time ranges.** `1h`, `6h`, `1d`, `7d`, `30d` and `All`, with labels in real minutes, hours and days (`-15m`, `-3h`, `-2d`) instead of Minecraft days. Values show their unit (`62%`, `14m`, `40 WU`, emeralds).
