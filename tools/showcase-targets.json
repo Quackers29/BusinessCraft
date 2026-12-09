@@ -16,7 +16,7 @@
     {"match": "PaymentBoard", "targets": ["route:town/payment"]},
     {"match": "ContractBoard|ContractDetail|/contract/|ContractSync|ContractList", "targets": ["route:town/contracts", "route:town/contract-detail"]},
     {"match": "/economy/|TradeResource|BuyResource|/Trade(Desk|Menu|Offers|Button|SellPanel|BuyPanel|Pricing|Limit)|TradingViewModel|MarketViewModel|BCModalInventory", "targets": ["route:town/trade", "mode:testbed trade-contract"]},
-    {"match": "MarketGraph|GraphHistory|GraphMetric|GraphCategory|TieredHistoryBuffer|HistoryTime|PriceHistoryBuffer|TownBottomBar", "targets": ["route:town/market-graph", "route:town/graphs-stats", "route:town/graphs-stock"]},
+    {"match": "MarketGraph|GraphHistory|GraphMetric|GraphCategory|TieredHistoryBuffer|HistoryTime|PriceHistoryBuffer|TownBottomBar", "targets": ["route:town/market-graph", "route:town/graphs-stats", "route:town/graphs-stock", "route:town/resources"]},
     {"match": "VisitHistory", "targets": ["route:town/visitor-history"]},
     {"match": "TownNamePopup|SetTownName", "targets": ["route:town/edit-name"]},
     {"match": "/platform/|/block/.*Platform|block/entity/Platform|menu/Platform|network/packets/platform/|PlatformInterface|PlatformManagement", "targets": ["route:platform", "mode:platform"]},

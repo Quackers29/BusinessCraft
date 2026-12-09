@@ -155,6 +155,14 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-market-graph:120",
                 "select-market-item:price:iron",
                 "wait-for-market-graph:120")));
+        routes.add(new ShowcaseRoute("town/resources", List.of(
+                "setup:world",
+                "setup:trading-on",
+                "setup:trade-stock",
+                "open-town",
+                "wait-for-screen:TownInterfaceScreen:120",
+                "set-tab:resources",
+                "wait-tab:resources")));
         routes.add(new ShowcaseRoute("town/graphs-stats", List.of(
                 "setup:world",
                 "setup:trading-off",

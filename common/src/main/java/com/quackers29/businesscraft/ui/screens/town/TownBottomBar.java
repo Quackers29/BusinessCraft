@@ -86,7 +86,8 @@ public class TownBottomBar {
     }
 
     private UIGridBuilder newBottomGrid(int columns) {
-        int buttonPanelWidth = this.screenWidth - 40;
+        // Four buttons need the extra width: "Contracts" is 49px of text.
+        int buttonPanelWidth = this.screenWidth - (columns >= 4 ? 16 : 40);
         int buttonPanelHeight = this.bottomRowHeight;
         int buttonPanelX = this.screenLeftPos + (this.screenWidth - buttonPanelWidth) / 2;
         int buttonPanelY = buttonPanelY();
@@ -103,7 +104,7 @@ public class TownBottomBar {
                 .withBackgroundColor(UiTheme.PANEL)
                 .withBorderColor(UiTheme.BORDER)
                 .withMargins(horizontalMargin, verticalMargin)
-                .withSpacing(columns == 3 ? 10 : 20, 0)
+                .withSpacing(columns >= 4 ? 4 : columns == 3 ? 10 : 20, 0)
                 .withRowHeight(rowHeight);
     }
 
