@@ -11,6 +11,7 @@ Starter wiki pages for players:
 - [[Guides/Platform Interfaces|Platform Interfaces]]
 - [[Guides/AUTO Routes|AUTO Routes]]
 - [[Guides/Payment Board Payouts|Payment Board Payouts]]
+- [[Guides/Configuring the Economy|Configuring the Economy]] — server & modpack economy guide (diagrams, worked examples, CSV/TOML snippets)
 
 ## Areas
 - **[[Economy/Economy Overview|Economy]]** — tourist payments, milestones, global market, resources (graphs: [[Economy/Town Graphs|Town Graphs]]; reserves: [[Economy/Reserves|Reserves]]; biomes: [[Economy/Biomes and Kits|Biomes and Kits]]; labour: [[Economy/Labour|Labour]]; prices: [[Economy/Make or Buy|Make or Buy]]; needs: [[Economy/Needs|Needs]]; goods: [[Economy/Supply Chain|Supply Chain]])

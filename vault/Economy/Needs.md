@@ -42,7 +42,7 @@ flowchart LR
 ## How needs run
 - Every need runs as an upkeep recipe named `need_id` (group `upkeep`) before every recipe of `productions.csv`. It needs no research. `input:`/`speed:` effects can target it (`input:diet:food:1.5`, `input:#upkeep:*:0.9`), and it counts in rates, reserves, `surplus:` conditions and the production report like any recipe.
 - **Planned tier:** a town plans on (rates, reserves, wanted goods, the production screen) the first tier whose resource it holds a cycle of or has a recipe for, else the last tier. It keeps `economy.needFallbackShare` (0.5) of the next tier it can get in reserve too, so a late shipment does not leave it with nothing. A desert town's `input:diet:*:1.25` makes every diet tier dearer.
-- A batchable recipe that makes something a need uses, while the town holds less than its buy target, gets labour first ([[Economy/Labour|Labour]]).
+- A batchable recipe that makes something a need uses, while the town holds less than `economy.upkeepEmergencyHours` (12) of reserve, gets labour first ([[Economy/Labour|Labour]]).
 
 ## Happiness
 A tier is worth `unmet + (happiness - unmet) x share`, where share is the town's stock of the tier's resource against its buy target ([[Economy/Reserves|Reserves]]), at most 1; a need gives its best tier. The needs add up with Basic Settlement's 55; taxes take `production.taxHappinessPenalty` (3) while collected, and visiting tourists add on top. Growth needs more than 60 and speeds up with happiness (`pop:0.0004*happiness` a minute: 0.024 at 60, 0.04 at 100). With no needs at all happiness is left as it is.

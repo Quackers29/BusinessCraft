@@ -10,13 +10,13 @@ tags:
 ## Batches
 - `max_batches` in `productions.csv` (blank = 1) is how many batches one cycle may run. A batch is the recipe's inputs and outputs once; three batches use and make three times as much.
 - Recipes that already scale with population or fire once (food upkeep, growth, work units, taxes, tourism, border) leave it blank so they never multiply population or money.
-- Bundled: farming 40, woodcutting 40, sawmill 20.
+- Bundled `max_batches`: farming 40, woodcutting 40, quarrying 40, iron mining 40, bakery 40, coal mining 30, sawmill 30, brickworks 30, charcoal kiln 25, paper mill 25, kitchen 60, toolsmith 60.
 
 ## The allocator (each production step)
 1. Recipes outside the allocator run first, in file order: work units are made, taxes collected, food eaten.
 2. **Upkeep first (emergency)** — a batchable recipe that makes something a need uses ([[Economy/Needs|Needs]], e.g. food for `diet`) while the town holds less than `economy.upkeepEmergencyHours` (12) of it gets labour before anything else, whatever it costs, and may use every work unit. Between 12 hours and the buy target ([[Economy/Reserves|Reserves]]) the town buys it or makes it as the market says.
 3. **Stocked** — a batchable recipe whose item outputs are all above the sell target, and not on sale (an open auction that is not paused), gets no labour. It waits with its progress. The production screen shows it as "Stocked".
-4. **Cheaper to buy** — a batchable recipe whose batch costs more than `economy.makeOrBuyMargin` (1.1) times what its goods are worth at the town's local prices gets no labour; the town bids for the goods instead. The production screen shows it as "Buying". As the town runs short its local price rises (up to 1.5x), so it makes the goods again once nobody sells them cheaper.
+4. **Cheaper to buy** — a batchable recipe whose batch costs more than `economy.makeOrBuyMargin` (1.1) times what its goods are worth at the town's local prices gets no labour while the town already holds its buy target or another town has the good on auction (or a purchase is in transit); the town bids for the goods instead. The production screen shows it as "Buying". As the town runs short its local price rises (up to 1.5x), so it makes the goods again once nobody sells them cheaper.
 5. **Ranked** — the rest are ranked by value added per work unit at the town's own prices: `(price of one batch's outputs - price of its item inputs) / its work units`. A recipe that takes no work units ranks first. The ranking is worked out fresh every step.
 6. In that order each recipe completing a cycle runs as many batches as it can pay for, up to `max_batches`. The first batch may use any work unit; batches past the first leave `production.labourReservePercent` (25%) of the work unit cap unspent, for upkeep, taxes and research.
 
@@ -47,7 +47,7 @@ Use and production rates (reserves, `surplus:`, the Resources tab) count each ba
 | Plains, sunflower plains | x0.4 | x2.5 | x3 | x1 |
 | Forests | x2.5 | x0.4 | x2.5 | x1 |
 | Mountains | x3 | x1 | x0.4 | x1 |
-| Desert, badlands | x3 | x3 | x1 | x0.5 |
+| Desert, badlands | x3 | x3 | x2 | x0.4 |
 
 ## Taxes
 Taxes (`money:0.5*pop` every 20 minutes) cost a little labour (`wu:0.05*pop`, the collectors) and, while collected, `production.taxHappinessPenalty` (3) happiness. They are only collected while money is under 75% of its cap (`money<75%`), so a town with nothing to spend does not tax.

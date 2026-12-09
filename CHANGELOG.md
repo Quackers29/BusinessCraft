@@ -35,6 +35,10 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Economy documentation, diagrams & modpack guide (economy step 8)
+- **New guide: `vault/Guides/Configuring the Economy.md`.** End-to-end server-owner and modpack-author guide with Mermaid diagrams (three-tier supply chain and biome strengths, villager need ladders, per-step multi-batch labour allocator and shadow-wage loop, make-or-buy trade cycle), worked numerical examples (shadow wages and reservation prices, reserve-hours and local pricing, starter/mid/late happiness math), and copy-pasteable CSV/TOML snippets.
+- **Refreshed economy vault pages.** Brought `Economy Overview`, `Biomes and Kits`, `Labour`, `Supply Chain`, `Reserves`, `Make or Buy`, `Needs`, `Production Overview`, `Trade Overview`, `Config Overview`, and `Home` in line with Steps 6b, 7, relist-pause backoff, tiered real-time graph history, and Tier 2/3 batch-capacity tuning.
+
 ### Economy balance: Tier 2/3 batch capacities, Dry lands crafting edge & faster ticks
 - **Higher Tier 2/3 `max_batches` in `productions.csv`.** Raised batch limits on `toolsmith` (5 → 60), `kitchen` (10 → 60), `bakery` (20 → 40), `iron_mining` (10 → 40), `brickworks` (10 → 30), `coal_mining` (20 → 30), `sawmill` (20 → 30), `paper_mill` (10 → 25), and `charcoal_kiln` (10 → 25) so larger towns can actually convert spare work units into high-tier `meals`, `tools`, `bricks`, `planks`, and `iron` instead of stalling at fixed low-population caps.
 - **Dry lands crafting specialty in `biomes.csv`.** Adjusted Dry lands (`minecraft:desert`, `#minecraft:is_badlands`) to `input:#crafting:wu:0.4` (matching the 0.4× edge of Plains, Forest, and Mountains) and `input:#mining:wu:2`, so desert towns clearly specialise in crafting rather than competing with mountains on mining.
