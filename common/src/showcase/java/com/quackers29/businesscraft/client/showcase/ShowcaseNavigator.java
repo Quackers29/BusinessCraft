@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.client.showcase;
 
+import com.quackers29.businesscraft.economy.GraphCategory;
+
 import com.quackers29.businesscraft.ui.modal.specialized.BCModalInventoryScreen;
 import com.quackers29.businesscraft.block.TownInterfaceBlock;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
@@ -101,6 +103,14 @@ public final class ShowcaseNavigator {
         if ("open-market-graph".equals(step)) {
             if (!(minecraft.screen instanceof BCModalInventoryScreen trade) || !trade.showcaseOpenMarketGraph()) {
                 return "could not open market graph from trade screen";
+            }
+            return null;
+        }
+        if (step.startsWith("select-graph-category:")) {
+            String category = step.substring("select-graph-category:".length());
+            if (!(minecraft.screen instanceof MarketGraphScreen graph)
+                    || !graph.showcaseSelectCategory(GraphCategory.valueOf(category))) {
+                return "could not select graph category: " + category;
             }
             return null;
         }

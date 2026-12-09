@@ -9,13 +9,7 @@ tags:
 **TL;DR**: The server samples every town's stats, stock and market prices every `general.historySampleSeconds` (60 real seconds by default), keeps each line at three resolutions (every sample, hourly, daily) for about 90 real days, and sends a line only to players who have the graph screen open.
 
 ## Opening the graphs
-| From | Button | Opens on |
-|---|---|---|
-| Town Centre, Overview tab | **Graphs** | Stats |
-| Town Centre, Resources tab | **Graphs** | Stock |
-| Trade window | **Market** | Prices |
-
-The graph screen has three tabs: **Stats**, **Stock** and **Prices**. Prices is greyed out when `trading.enabled` is false; Stats and Stock always work. Back `<` and Esc return to where you came from.
+The **Market** button in the Trade window header (Town Centre, Resources tab, **Trade**) opens the graph screen on **Prices**. It has three tabs: **Stats**, **Stock** and **Prices**. Back `<` and Esc return to the Trade window. With `trading.enabled = false` the Trade button is greyed out, so the graphs cannot be opened.
 
 Range buttons show the last `1h`, `6h`, `1d`, `7d`, `30d` or `All`. Times are real play time: X-axis and hover labels read `now`, `-15m`, `-3h`, `-2d`. A closed world's time does not count, so there are no gaps for time the server was off.
 

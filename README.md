@@ -45,7 +45,7 @@ BusinessCraft gives your transport networks—minecarts, boats, and Create train
 
 ### Contracts, Couriers & Global Market
 - **Inter-town sell contracts** (enabled by default): Towns auction surplus stock to each other on a shared **Contract Board** (Auction, Active, History). Players can accept courier jobs to physically haul enchanted cargo packages for the emerald courier fee, or let fallback "snail mail" deliver over a slower timer.
-- **Dynamic Global Market & Town Graphs:** Completed auctions, unbid listings, and player trades move a shared global price index. The **Graphs** screen plots each town's stats (treasury, population, tourists, happiness and more), stock and prices over real minutes to months, and compares towns.
+- **Dynamic Global Market & Town Graphs:** Completed auctions, unbid listings, and player trades move a shared global price index. The graph screen (**Market** in the Trade window) plots each town's stats (treasury, population, tourists, happiness and more), stock and prices over real minutes to months, and compares towns.
 - **Manual Player Trading** (enabled by default): Buy from a town's stock or sell listed market items (and tag/saturation equivalents like modded logs, planks, and foods) at live local prices with a per-player daily emerald budget per town. Can be toggled off in config.
 
 ---

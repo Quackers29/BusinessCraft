@@ -163,31 +163,8 @@ public final class ShowcaseRouteRegistry {
                 "wait-for-screen:TownInterfaceScreen:120",
                 "set-tab:resources",
                 "wait-tab:resources")));
-        routes.add(new ShowcaseRoute("town/graphs-stats", List.of(
-                "setup:world",
-                "setup:trading-off",
-                "setup:market-history",
-                "open-town",
-                "wait-for-screen:TownInterfaceScreen:120",
-                "set-tab:overview",
-                "wait-tab:overview",
-                "press-button:id:" + UiButtonIds.GRAPHS,
-                "wait-for-screen:MarketGraphScreen:120",
-                "wait-for-market-graph:120",
-                "select-market-item:stat:population",
-                "wait-for-market-graph:120")));
-        routes.add(new ShowcaseRoute("town/graphs-stock", List.of(
-                "setup:world",
-                "setup:trading-on",
-                "setup:trade-stock",
-                "setup:market-history",
-                "open-town",
-                "wait-for-screen:TownInterfaceScreen:120",
-                "set-tab:resources",
-                "wait-tab:resources",
-                "press-button:id:" + UiButtonIds.GRAPHS,
-                "wait-for-screen:MarketGraphScreen:120",
-                "wait-for-market-graph:120")));
+        routes.add(new ShowcaseRoute("town/graphs-stats", graphCategoryRoute("STATS", "stat:population")));
+        routes.add(new ShowcaseRoute("town/graphs-stock", graphCategoryRoute("STOCK", null)));
         routes.add(new ShowcaseRoute("town/trade-disabled", List.of(
                 "setup:world",
                 "setup:trading-off",
@@ -281,5 +258,30 @@ public final class ShowcaseRouteRegistry {
         steps.add("set-tab:" + tabId);
         steps.add("wait-tab:" + tabId);
         return new ShowcaseRoute(routeName, List.copyOf(steps));
+    }
+
+    /** Trade window, Market, then one category tab of the graph screen, optionally one line selected. */
+    private static List<String> graphCategoryRoute(String category, String metricId) {
+        List<String> steps = new java.util.ArrayList<>(List.of(
+                "setup:world",
+                "setup:trading-on",
+                "setup:trade-stock",
+                "setup:market-history",
+                "open-town",
+                "wait-for-screen:TownInterfaceScreen:120",
+                "set-tab:resources",
+                "wait-tab:resources",
+                "press-button:id:" + UiButtonIds.TRADE,
+                "wait-for-screen:BCModalInventoryScreen:120",
+                "open-market-graph",
+                "wait-for-screen:MarketGraphScreen:120",
+                "wait-for-market-graph:120",
+                "select-graph-category:" + category,
+                "wait-for-market-graph:120"));
+        if (metricId != null) {
+            steps.add("select-market-item:" + metricId);
+            steps.add("wait-for-market-graph:120");
+        }
+        return List.copyOf(steps);
     }
 }

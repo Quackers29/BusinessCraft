@@ -1,6 +1,5 @@
 package com.quackers29.businesscraft.ui.screens.town;
 
-import com.quackers29.businesscraft.economy.GraphCategory;
 import com.quackers29.businesscraft.api.PlatformAccess;
 import com.quackers29.businesscraft.network.packets.ui.ClientTownMapCache;
 import com.quackers29.businesscraft.network.packets.ui.LeaderboardDataRequestPacket;
@@ -61,15 +60,6 @@ final class TownScreenActions implements TownBottomBar.Actions {
     public void onViewLeaderboard() {
         attempt("Unable to open ranking", () -> PlatformAccess.getNetworkMessages()
                 .sendToServer(new LeaderboardDataRequestPacket(screen.getMenu().getTownName())));
-    }
-
-    @Override
-    public void onViewGraphs(GraphCategory initialCategory) {
-        attempt("Unable to open graphs", () -> {
-            screen.saveActiveTab();
-            screen.getMinecraft().setScreen(new MarketGraphScreen(screen, screen.getMenu().getBlockPos(),
-                    initialCategory, "Back"));
-        });
     }
 
     @Override

@@ -9,7 +9,6 @@ public final class UiButtonIds {
     public static final String TRADE = "town.bottom.trade";
     public static final String PAYMENT = "town.bottom.payment";
     public static final String CONTRACTS = "town.bottom.contracts";
-    public static final String GRAPHS = "town.bottom.graphs";
     public static final String EDIT_NAME = "town.bottom.edit_name";
     public static final String PRODUCTION = "town.bottom.production";
     public static final String UPGRADES = "town.bottom.upgrades";
