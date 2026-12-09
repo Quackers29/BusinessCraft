@@ -14,17 +14,17 @@ tags:
 | Recipe | Cycle (minutes) | Per cycle |
 |---|---|---|
 | Food consumption | 20 | eats 1 food per villager |
-| Population growth | 1 | +0.025 villagers (1 per 2 days) while happy (over 60), under `pop_cap`, and either the farms make more food than the town eats or it holds more than 24 hours of food ([[Economy/Reserves|reserve]]) |
+| Population growth | 1 | `+0.0004 × happiness` villagers (`+0.024` at 60 to `+0.04` at 100) while happy (`happiness>60`) and under `pop_cap` |
 | Tourism | 3 | 1 visitor |
-| Work units | 2 | 0.4 per villager |
+| Work units | 2 | 0.2 per villager |
 | Farming | 2 | 1 work unit into 8 food per batch, up to 40 batches ([[Economy/Labour|Labour]]) |
 | Woodcutting | 4 | 1 work unit into 8 wood per batch, up to 40 batches |
-| Sawmill | 10 | 4 work units, 8 wood, 1 emerald into 8 planks per batch, up to 20 batches, while the town holds more than 24 hours of wood |
+| Sawmill | 10 | 4 work units, 8 wood, 1 emerald into 8 planks per batch, up to 30 batches, while the town holds more than 24 hours of wood |
 | Taxes | 20 | 0.05 work units into 0.5 emerald per villager, only while money is under 75% of its cap; costs 3 happiness while collected |
 | Expand border | 60 | +1, only while crowded |
 
 - **No Deadlocks** — `basic_settlement` makes work units as well as granting farming, so a town with empty stores and no trade can always farm again. Population growth uses a one-minute cycle with a fractional output so that a nearly full food store only slows it. Every upgrade cost fits in the base storage of 2000 (the first ten levels of the endless pop cap upgrade included).
-- **Farm Ceiling and Bought Food** — One batch of farming feeds about `80 × (1 + 0.5 × farming_advanced level)` villagers, and a cycle runs up to 40 batches when the town has the labour ([[Economy/Labour|Labour]]). While food is under its buy target farming gets labour before every other batchable recipe. A town short of labour grows on stored and bought food: it bids for food at auction once stock is under its buy target (48 hours of food), and stops growing at 24 hours ([[Economy/Reserves|Reserves]]); when food runs out it starves back toward what its farms feed.
+- **Farm Ceiling and Bought Food** — One batch of farming feeds about `80 × (1 + 0.5 × farming_advanced level)` villagers, and a cycle runs up to 40 batches when the town has the labour ([[Economy/Labour|Labour]]). While food is under `economy.upkeepEmergencyHours` (12 hours of reserve) farming gets labour before every other batchable recipe. A town short of labour grows on stored and bought food: it bids for food at auction once stock is under its buy target (48 hours of food), and stalls growth when falling food drags happiness to 60 or below ([[Economy/Needs|Needs]]); when food runs out it starves back toward what its farms feed.
 - **Work Units** — Every producing recipe consumes them. A work unit recipe fills up to `wu_cap` and stalls only when the cap is full. Batchable recipes share them by value per work unit; one short of labour waits with its progress ([[Economy/Labour|Labour]]).
 - **Fractional Amounts** — Recipes with fractional inputs or outputs carry the remainder between cycles (saved with the town), so 0.4 per cycle yields two units every five cycles. A fractional upgrade cost is rounded up to a whole unit; costs in `wu` are paid from work units.
 - **Cadence** — Recipes, tourist generation and research advance once every 20 ticks with the elapsed time credited at once. Time past a completed recipe cycle carries into the next, and a cycle shorter than a step completes several times in it (inputs, conditions and output room are checked for each); cycles that could not run are not banked. A `surplus:` condition is answered once per resource per step. Partial steps are not saved.
@@ -61,4 +61,4 @@ Town AI scores every available upgrade through a small pipeline in `town/ai/prio
 - **Adding a rule** — Implement `ResearchRule` or `ResearchAdjustment` and list it in `ResearchPipeline.standard()`.
 
 ## How it connects
-Production recipes run on a town's progress clock, scaling outputs with population, happiness, and upgrades ([[Town/Town Overview|Town]]). Upgrade nodes unlock permanent or repeatable stat improvements. Feature toggles in [[Config/Config Overview|Config]] gate research shopping lists and biome-kit starting production stock when disabled.
+Production recipes run on a town's progress clock, scaling outputs with population, happiness, and upgrades ([[Town/Town Overview|Town]]). Upgrade nodes unlock permanent or repeatable stat improvements. Feature toggles in [[Config/Config Overview|Config]] gate research shopping lists and biome-kit starting production stock when disabled. For full economy diagrams, worked math, and modpack snippets, see [[Guides/Configuring the Economy|Configuring the Economy]].

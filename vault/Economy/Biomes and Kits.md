@@ -14,9 +14,9 @@ tags:
 | Land | Cheaper | Dearer |
 |---|---|---|
 | Plains | farming x0.4 | woodcutting x2.5, mining x3 |
-| Forest (`#minecraft:is_forest`) | woodcutting and charcoal kiln x0.4 | farming x2.5, mining x2.5 |
+| Forest (`#minecraft:is_forest`, `#minecraft:is_taiga`) | woodcutting and charcoal kiln x0.4 | farming x2.5, mining x2.5 |
 | Mountains (`#minecraft:is_mountain`) | mining x0.4 (quarry, coal, iron) | farming x3 |
-| Dry lands (desert, badlands) | crafting x0.5 (paper mill, brickworks, toolsmith) | farming x3, woodcutting x3, every diet tier x1.25 |
+| Dry lands (desert, badlands) | crafting x0.4 (sawmill, paper mill, brickworks, toolsmith) | farming x3, woodcutting x3, mining x2, every diet tier x1.25 |
 
 The Mining Outpost kit (mountains) starts with a quarry.
 

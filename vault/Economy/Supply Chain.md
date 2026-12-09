@@ -57,7 +57,7 @@ flowchart LR
 | Meals | cooked beef | Kitchen | diet (best tier) |
 | Tools | grindstone | Toolsmith | civic, Better Tools (every recipe needs 10% less labour) |
 
-Selling bread at a trade desk credits Rations; any other food item counts as Raw Food. Custom stackable items to replace the placeholders are planned (M7.18). `/bc validate` warns when an `items.csv` item does not stack.
+At a trade desk or input slot, vanilla and modded foods match tiers by hunger + saturation score via `@food:<min>..<max>` in `items.csv` (raw food 2–8 plus wheat, rations 8–15, meals 15+ plus pumpkin pie; harmful food is refused; explicit item ids/tags win over ranges). Custom stackable items to replace the placeholders are planned (M7.18). `/bc validate` warns when an `items.csv` item does not stack.
 
 ## Research
 Recipes are unlocked by research in `upgrades.csv`; mid and late upgrades cost refined goods and emeralds (for example Pop Cap Upgrade: planks, bricks, emeralds; Kitchen: bricks, planks, emeralds). A town that cannot make a cost buys it ([[Economy/Make or Buy|Make or Buy]]).

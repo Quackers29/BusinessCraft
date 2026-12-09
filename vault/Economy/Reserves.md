@@ -25,10 +25,10 @@ Both stay within `economy.reserveMaxCapPercent` (90%) of the storage cap, and th
 - **Selling** — It lists stock above its sell target while the net rate is not negative, down to halfway between the two targets.
 - **Town prices** — The town's price factor is 1.0 between the buy and sell targets, rising to 1.5 at empty and falling to 0.5 at the cap.
 - **Need happiness** — Each need of `needs.csv` gives its best tier's happiness once the town holds the buy target of that tier's resource, proportionally less below it ([[Economy/Needs|Needs]]).
-- **Recipe conditions** — `reserve:<resource>>Nh` passes while the reserve is above N hours (`productions.csv`, [[Config/Config Overview|Config]]). `min` and `excess` in a condition mean the buy and sell targets. Bundled: population grows on a food surplus or more than 24 hours of food; the sawmill runs while more than 24 hours of wood are held.
+- **Recipe conditions** — `reserve:<resource>>Nh` passes while the reserve is above N hours (`productions.csv`, [[Config/Config Overview|Config]]). `min` and `excess` in a condition mean the buy and sell targets. Bundled: the sawmill runs while more than 24 hours of wood are held (`reserve:wood>24h`).
 
 ## Relist pause
-An auction that ends with no bid counts as unsold. After `contracts.relistMaxFailures` (3) unsold auctions of one resource in a row, the town stops listing it for `contracts.relistPauseMinutes` (20). A sale clears the count. Counts and pauses are saved with the town. 0 failures turns the pause off.
+An auction that ends with no bid counts as unsold. After `contracts.relistMaxFailures` (3) unsold auctions of one resource in a row, the town stops listing it for `contracts.relistPauseMinutes` (20), doubling the pause on consecutive unsold pauses (`1x -> 2x -> 4x -> 8x -> 16x`). Any sale resets the count and backoff. Counts and pauses are saved with the town. 0 failures turns the pause off.
 
 ## Treasury
 Money is not in the shared store: a full treasury never makes the research AI buy `storage_cap_all`. Only `storage_cap_money` raises the money cap.
