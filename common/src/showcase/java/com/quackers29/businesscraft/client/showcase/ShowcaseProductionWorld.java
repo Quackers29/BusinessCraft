@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.client.showcase;
 
+import com.quackers29.businesscraft.economy.HistoryTime;
 import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.config.ProductionConfig;
@@ -29,7 +30,8 @@ import java.util.UUID;
  * {@code [research]} and {@code [contracts]} switched on: each town is placed the way a player places a
  * Town Centre, with its chosen biome kit, and then left alone. The time scale
  * ({@link ShowcaseProductionLayout#TIME_SCALE}) is applied in memory at build time; {@code /bc reload}
- * would put the toml values back.
+ * would put the toml values back. The graph clock ({@link HistoryTime#setClockScale}) runs at the same
+ * scale, so the Town Centre graphs sample and label time in production hours.
  */
 final class ShowcaseProductionWorld {
     private static final Logger LOGGER = LoggerFactory.getLogger("BusinessCraft/PlayProduction");
@@ -45,6 +47,8 @@ final class ShowcaseProductionWorld {
         }
         ShowcaseTownNames.reset();
         ProductionTimeScale.apply(ShowcaseProductionLayout.TIME_SCALE);
+        // Graphs keep pace with the economy: a graph hour is one production hour.
+        HistoryTime.setClockScale(Math.round(ShowcaseProductionLayout.TIME_SCALE));
         for (ShowcaseProductionLayout.TownSpec spec : ShowcaseProductionLayout.TOWNS) {
             BiomeRegistry.BiomeKit kit = BiomeRegistry.findExactKit(spec.biome(), spec.kit());
             if (kit == null) {
@@ -56,6 +60,7 @@ final class ShowcaseProductionWorld {
         }
         Map<String, String> run = new LinkedHashMap<>(ProductionTimeScale.Settings.current().describe());
         run.put("time_scale", Double.toString(ShowcaseProductionLayout.TIME_SCALE));
+        run.put("graph_clock_scale", Long.toString(HistoryTime.clockScale()));
         run.put("spacing", Integer.toString(ShowcaseProductionLayout.SPACING));
         run.put("source", "live");
         ProductionEvents.runInfo(run);
