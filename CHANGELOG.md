@@ -35,6 +35,13 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Economy balance: Tier 2/3 batch capacities, Dry lands crafting edge & faster ticks
+- **Higher Tier 2/3 `max_batches` in `productions.csv`.** Raised batch limits on `toolsmith` (5 → 60), `kitchen` (10 → 60), `bakery` (20 → 40), `iron_mining` (10 → 40), `brickworks` (10 → 30), `coal_mining` (20 → 30), `sawmill` (20 → 30), `paper_mill` (10 → 25), and `charcoal_kiln` (10 → 25) so larger towns can actually convert spare work units into high-tier `meals`, `tools`, `bricks`, `planks`, and `iron` instead of stalling at fixed low-population caps.
+- **Dry lands crafting specialty in `biomes.csv`.** Adjusted Dry lands (`minecraft:desert`, `#minecraft:is_badlands`) to `input:#crafting:wu:0.4` (matching the 0.4× edge of Plains, Forest, and Mountains) and `input:#mining:wu:2`, so desert towns clearly specialise in crafting rather than competing with mountains on mining.
+- **Faster production/contract/wants rate caching.** Reused per-town consumption/fallback rate caches across non-mutating recipe checks, `TownContractComponent.tick()`, and `Town.calculateWants()`.
+- In the 300-hour simulation: work units at cap dropped from 27.3% → **6.7%**, money at cap dropped from 20.4% → **2.6%** (0 economy warnings), **12 of 12 towns** specialise in their land's edge (up from 10 of 12), auctions won rose from 2,186 → **2,831** (10 of 11 goods trading, including `meals`), Tier 3 `diet` (`meals`) rose 31.7% → **86.8%**, Tier 3 `civic` (`tools`) rose 32.5% → **85.4%**, and headless tick speed increased ~27% (1,944 → 2,464 ticks/s).
+- Delete the old `productions.csv` and `biomes.csv` to get the new defaults.
+
 ### Town Centre tabs
 - **Scroll position kept.** The Resources list no longer jumps back to the top after you close Storage or rename the town, and the tabs keep their scroll when the window is resized.
 - **Tab click sound.** Clicking a Town Centre tab plays the normal button click.

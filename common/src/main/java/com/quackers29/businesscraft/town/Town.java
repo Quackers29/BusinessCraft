@@ -232,44 +232,46 @@ public class Town implements ITownDataProvider, com.quackers29.businesscraft.tow
     }
 
     public void calculateWants() {
-        wantedResources.clear();
-        // Materials stalled recipes lack and the town cannot make fast enough (economy step 4)
-        if (ProductionConfig.get().enabled && ProductionConfig.get().wantStalledInputs) {
-            wantedResources.putAll(production.stalledMaterialWants());
-        }
-        if (!ResearchConfig.get().enabled) {
-            return;
-        }
-        String bestNodeId = com.quackers29.businesscraft.town.ai.TownResearchAI.getBestUpgradeTarget(this);
+        production.withCachedRates(() -> {
+            wantedResources.clear();
+            // Materials stalled recipes lack and the town cannot make fast enough (economy step 4)
+            if (ProductionConfig.get().enabled && ProductionConfig.get().wantStalledInputs) {
+                wantedResources.putAll(production.stalledMaterialWants());
+            }
+            if (!ResearchConfig.get().enabled) {
+                return;
+            }
+            String bestNodeId = com.quackers29.businesscraft.town.ai.TownResearchAI.getBestUpgradeTarget(this);
 
-        // If we are already researching the best target, we don't "want" resources for
-        // it (we already paid)
-        if (bestNodeId != null && bestNodeId.equals(upgrades.getCurrentResearchNode())) {
-            bestNodeId = null;
-        }
+            // If we are already researching the best target, we don't "want" resources for
+            // it (we already paid)
+            if (bestNodeId != null && bestNodeId.equals(upgrades.getCurrentResearchNode())) {
+                bestNodeId = null;
+            }
 
-        if (bestNodeId != null) {
-            List<com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount> costs = upgrades
-                    .getUpgradeCost(bestNodeId);
-            for (com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount ra : costs) {
-                // Skip non-consumable stats like tourism
-                if (ra.resourceId.startsWith("tourism_"))
-                    continue;
+            if (bestNodeId != null) {
+                List<com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount> costs = upgrades
+                        .getUpgradeCost(bestNodeId);
+                for (com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount ra : costs) {
+                    // Skip non-consumable stats like tourism
+                    if (ra.resourceId.startsWith("tourism_"))
+                        continue;
 
-                com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
-                        .get(ra.resourceId);
-                if (type == null)
-                    continue;
+                    com.quackers29.businesscraft.economy.ResourceType type = com.quackers29.businesscraft.economy.ResourceRegistry
+                            .get(ra.resourceId);
+                    if (type == null)
+                        continue;
 
-                long stored = getResourceCount(ra.resourceId);
-                long needed = (long) Math.ceil(ra.amount);
-                if (stored < needed) {
-                    // Store as negative value representing the deficit (Want: -100 means we need
-                    // 100 more)
-                    wantedResources.merge(ra.resourceId, stored - needed, Math::min);
+                    long stored = getResourceCount(ra.resourceId);
+                    long needed = (long) Math.ceil(ra.amount);
+                    if (stored < needed) {
+                        // Store as negative value representing the deficit (Want: -100 means we need
+                        // 100 more)
+                        wantedResources.merge(ra.resourceId, stored - needed, Math::min);
+                    }
                 }
             }
-        }
+        });
     }
 
     public Map<String, Long> getWantedResources() {
