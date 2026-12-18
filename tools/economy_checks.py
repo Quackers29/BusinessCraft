@@ -11,10 +11,12 @@ def read_rows(path):
     return rows
 
 
-def config_coverage(directory, ranking=None):
+def config_coverage(directory, ranking=None, probe=None):
     settings = read_rows(directory / "settings.csv")
     scenarios = read_rows(directory / "scenarios.csv")
     keys = {s["key"] for s in settings}
+    if probe is not None and probe not in keys:
+        raise ValueError(f"unknown setting {probe}")
     if len(keys) != len(settings):
         raise ValueError("duplicate settings in inventory")
     focused = defaultdict(list)
@@ -40,7 +42,8 @@ def config_coverage(directory, ranking=None):
         key = setting["key"]
         trials = tested[key]
         accepted = setting["accepted"].split("|") if setting["accepted"] else []
-        if ranking is not None and sorted(t["individualValue"] for t in trials) != sorted(accepted):
+        expected = accepted if probe is None or probe == key else []
+        if ranking is not None and sorted(t["individualValue"] for t in trials) != sorted(expected):
             raise ValueError(f"sweep did not match inventory for {key}")
         effects = [t["individualValue"] for t in trials if int(t["casesAffected"]) > 0]
         cases = focused.get(key, [])
@@ -72,6 +75,10 @@ def config_coverage(directory, ranking=None):
         writer = csv.DictWriter(stream, fieldnames=settings[0], lineterminator="\n")
         writer.writeheader()
         writer.writerows(settings)
-    return dict(keys=len(keys), eligible=sum(bool(s["accepted"]) for s in settings),
-                scenarios=len(scenarios), focusedKeys=len(focused), status=counts,
-                conditional=conditional, componentOnly=component_only, unresolved=unresolved)
+    result = dict(keys=len(keys), eligible=sum(bool(s["accepted"]) for s in settings),
+                  scenarios=len(scenarios), focusedKeys=len(focused), status=counts,
+                  conditional=conditional, componentOnly=component_only, unresolved=unresolved)
+    if probe is not None:
+        result["probe"] = next(s for s in settings if s["key"] == probe)
+        result["observations"] = focused.get(probe, [])
+    return result

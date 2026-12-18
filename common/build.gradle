@@ -42,7 +42,11 @@ sourceSets.test.runtimeClasspath += showcaseSourceSet.output
 test {
     useJUnitPlatform()
     if (providers.gradleProperty('diagnoseEconomy').isPresent()) {
-        def reportDir = layout.buildDirectory.dir('verification/config')
+        boolean prototype = providers.gradleProperty('diagnoseEconomy').get() == 'prototype'
+        if (prototype) {
+            useJUnitPlatform { excludeTags 'balance-policy' }
+        }
+        def reportDir = layout.buildDirectory.dir(prototype ? 'verification/prototype' : 'verification/config')
         systemProperty 'businesscraft.configEvidence', reportDir.get().asFile.absolutePath
         outputs.dir(reportDir)
         outputs.upToDateWhen { false }

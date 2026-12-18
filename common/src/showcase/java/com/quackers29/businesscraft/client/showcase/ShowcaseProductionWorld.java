@@ -5,6 +5,7 @@ import com.quackers29.businesscraft.block.entity.TownInterfaceEntity;
 import com.quackers29.businesscraft.config.ContractConfig;
 import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.config.ResearchConfig;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.debug.production.ProductionEvent;
@@ -14,6 +15,8 @@ import com.quackers29.businesscraft.debug.production.ProductionEvents;
 import com.quackers29.businesscraft.debug.production.ProductionTimeScale;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
 import com.quackers29.businesscraft.economy.ResourceType;
+import com.quackers29.businesscraft.entity.TouristEntity;
+import com.quackers29.businesscraft.init.CommonModEntityTypes;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.world.BiomeRegistry;
@@ -69,12 +72,35 @@ final class ShowcaseProductionWorld implements ProductionEventListener {
         LOGGER.info("PLAY_RAIL_PASS segments={} visits={} deliveries={} research={}", links, arrivals, deliveries, research);
     }
 
+    /** Entity construction needs loader registries. Only run on the isolated network server,
+     * before any town starts producing riders. Neither probe entity enters the world. */
+    private static void verifyTouristExpiry(ServerLevel level) {
+        TouristConfig saved = TouristConfig.get();
+        try {
+            for (int minutes : new int[] {0, 2}) {
+                TouristConfig probe = new TouristConfig();
+                probe.expiryMinutes = minutes;
+                TouristConfig.use(probe);
+                int actual = new TouristEntity(CommonModEntityTypes.TOURIST.get(), level).getExpiryTicks();
+                int expected = minutes == 0 ? -1 : 2400;
+                if (actual != expected) {
+                    throw new IllegalStateException("tourists.touristExpiryMinutes=" + minutes
+                            + " expected " + expected + " ticks, got " + actual);
+                }
+            }
+        } finally {
+            TouristConfig.use(saved);
+        }
+        LOGGER.info("PLAY_EXPIRY_PASS minutes=0,2 ticks=-1,2400");
+    }
+
     /** Places every town at height {@code surface}. Returns the summary for the ready file. */
     String build(ServerLevel level, int surface, ProductionRailPlan plan) {
         if (!ProductionConfig.get().enabled || !ResearchConfig.get().enabled || !ContractConfig.get().enabled) {
             throw new IllegalStateException("[production], [research] and [contracts] must be enabled in "
                     + "businesscraft.toml; start this world with: bash tools/showcase-play.sh start --production");
         }
+        if (plan != null) verifyTouristExpiry(level);
         ShowcaseTownNames.reset();
         ProductionTimeScale.apply(ShowcaseProductionLayout.TIME_SCALE);
         // Graphs keep pace with the economy: a graph hour is one production hour.

@@ -1,17 +1,24 @@
 package com.quackers29.businesscraft.debug.production;
 
 import com.quackers29.businesscraft.config.DomainConfigs;
-import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.contract.CourierFixture;
+import com.quackers29.businesscraft.config.TouristConfig;
 import com.quackers29.businesscraft.entity.TouristExpiry;
+import com.quackers29.businesscraft.platform.DestinationMode;
+import com.quackers29.businesscraft.platform.Platform;
 import com.quackers29.businesscraft.platform.PlatformLearnedRoutes;
 import com.quackers29.businesscraft.production.ProductionRegistry;
+import com.quackers29.businesscraft.testutil.BareWorld;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
+import com.quackers29.businesscraft.testutil.RegistryFields;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.data.TouristAlightDecision;
+import com.quackers29.businesscraft.town.data.TouristDestinationLearning;
 import com.quackers29.businesscraft.town.data.VisitBuffer;
 import com.quackers29.businesscraft.town.data.VisitorProcessingHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 
 import java.io.IOException;
@@ -154,18 +161,10 @@ final class SettingScenarios {
                 (ComponentInput) () -> TouristExpiry.initialTicks(TouristConfig.get().expiryMinutes),
                 new Sample(0.0, TouristExpiry.NEVER), new Sample(2.0, 2400)));
         cases.add(new Scenario("route memory", "tourists.autoScoreHalfLifeMinutes", Map.of(), "score after 2 min",
-                (ComponentInput) () -> {
-                    var routes = new PlatformLearnedRoutes();
-                    routes.recordSuccess(FAR, 0, 8, 0, 12, 0.01);
-                    routes.applyDecay(2400, TouristConfig.get().scoreHalfLifeTicks(), 2, 0.01);
-                    return routes.totalScoreFor(Set.of(FAR), ORIGIN);
-                }, new Sample(1.0, 2), new Sample(2.0, 4)));
-        cases.add(new Scenario("confident route", "tourists.autoMaxLearnedShare", Map.of(), "learned share",
-                (ComponentInput) () -> {
-                    var routes = new PlatformLearnedRoutes();
-                    routes.recordSuccess(FAR, 0, 8, 0, 12, 0.01);
-                    return routes.effectiveLearnedShare(TouristConfig.get().autoMaxLearnedShare, 2, Set.of(FAR), ORIGIN);
-                }, new Sample(0.2, 0.2), new Sample(0.8, 0.8)));
+                () -> autoRoute(true), new Sample(1.0, 2), new Sample(2.0, 4)));
+        cases.add(new Scenario("confident route", "tourists.autoMaxLearnedShare",
+                Map.of("tourists.autoRandomness", 0.0), "uses learned destination",
+                () -> autoRoute(false), new Sample(0.2, 0), new Sample(0.8, 1)));
         cases.add(new Scenario("unequal scores", "tourists.autoRandomness",
                 Map.of("tourists.autoDistanceBias", 0.0), "weaker route selected", SettingScenarios::weakerChosen,
                 new Sample(0.0, 0), new Sample(1.0, 1)));
@@ -182,6 +181,28 @@ final class SettingScenarios {
                 Map.of("tourists.autoRideOnBaseChance", 1.0), "alight",
                 () -> TouristAlightDecision.shouldAlightAtOpenStop(NEAR, ORIGIN, 1000, 1,
                         RandomSource.create(42)) ? 1 : 0, new Sample(1, 1), new Sample(2, 0)));
+    }
+
+    private static double autoRoute(boolean decay) {
+        var level = BareWorld.level(null);
+        TownManager manager = TownManager.createHeadless();
+        try {
+            RegistryFields.<Map<ServerLevel, TownManager>>get(TownManager.class, "INSTANCES").put(level, manager);
+            manager.addExistingTown(new Town(ORIGIN, new BlockPos(0, 64, 0), "Start"));
+            manager.addExistingTown(new Town(FAR, new BlockPos(1000, 64, 0), "End"));
+            Platform platform = new Platform();
+            platform.setDestinationMode(DestinationMode.AUTO);
+            var routes = platform.getLearnedRoutes();
+            routes.recordSuccess(FAR, 0, 8, 0, 12, 0.01);
+            level.gameTime = decay ? 2400 : 0;
+            UUID chosen = TouristDestinationLearning.selectAutoDestination(level, platform, ORIGIN, new Random(42));
+            if (decay) return routes.totalScoreFor(Set.of(FAR), ORIGIN);
+            if (FAR.equals(chosen)) return 1;
+            assertEquals(new UUID(0, 0), chosen);
+            return 0;
+        } finally {
+            TownManager.clearInstances();
+        }
     }
 
     private static double weakerChosen() {

@@ -1,10 +1,13 @@
 package com.quackers29.businesscraft.debug.production;
 
-import com.quackers29.businesscraft.config.ContractConfig;
+import com.quackers29.businesscraft.contract.ContractBoard;
 import com.quackers29.businesscraft.contract.ContractPricing;
+import com.quackers29.businesscraft.contract.SellContract;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.components.TownProductionComponent;
+import com.quackers29.businesscraft.util.BcRandom;
 
 import java.util.List;
 import java.util.Map;
@@ -32,13 +35,38 @@ final class MarketScenarios {
         return town;
     }
 
+    private static double firstLot() {
+        Town town = settlement(1000);
+        TownManager manager = TownManager.createHeadless();
+        try {
+            BcRandom.reseed(21);
+            manager.addExistingTown(town);
+            ContractBoard board = ContractBoard.headless(id -> manager.getTown(id));
+            manager.attachHeadlessContracts(board);
+            town.addResource("wood", 500);
+            town.getContracts().restoreLastContractCheckTime(-1000000L);
+            town.getContracts().tick();
+            var lots = board.getContracts().stream().filter(SellContract.class::isInstance)
+                    .map(SellContract.class::cast).filter(c -> c.getResourceId().equals("wood")).toList();
+            assertEquals(1, lots.size());
+            long sold = lots.get(0).getQuantity();
+            assertEquals(sold, town.getEscrowResourceCount("wood"));
+            assertEquals(500 - sold, town.getResourceCount("wood"));
+            return sold;
+        } finally {
+            TownManager.clearInstances();
+            BcRandom.reset();
+        }
+    }
+
     static void addTo(List<Scenario> cases) {
         cases.add(new Scenario("cheap stock", "contracts.minSellPrice", Map.of(), "asking price",
                 () -> ContractPricing.sellUnitPrice(0.01f, 1, 0), new Sample(0.25, 0.25), new Sample(0.5, 0.5)));
-        cases.add(new Scenario("experienced seller", "contracts.maxSellQuantity", Map.of(), "lot size",
-                (ComponentInput) () -> ContractPricing.lotLimit(12, ContractConfig.get().maxSellQuantity),
-                new Sample(100, 100), new Sample(500, 500)));
-        cases.add(new Scenario("quarters full", "contracts.distressStoragePercent",
+        cases.add(new Scenario("first listing", "contracts.maxSellQuantity",
+                Map.of("contracts.enabled", true, "contracts.maxActivePerTown", 5,
+                        "economy.reserveFloorLow", 10, "economy.reserveFloorHigh", 50), "lot size",
+                MarketScenarios::firstLot, new Sample(10, 10), new Sample(20, 20)));
+        cases.add(new Scenario("three quarters full", "contracts.distressStoragePercent",
                 Map.of("economy.reserveFloorLow", 1, "economy.reserveFloorHigh", 10, "economy.distressSelling", true),
                 "pressure", () -> {
                     Town town = settlement(100);

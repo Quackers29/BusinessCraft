@@ -4,6 +4,33 @@ import tempfile
 import unittest
 
 from economy_checks import config_coverage
+from economy_selection import selection
+
+
+class SelectionTests(unittest.TestCase):
+    def test_change_follows_test_helpers_and_includes_new_tests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "common/src/test/java"
+            folder.mkdir(parents=True)
+            (folder / "Fixture.java").write_text("class Fixture { Fare fare; }", encoding="utf-8")
+            (folder / "TripTest.java").write_text("class TripTest { @Test void trip() { new Fixture(); } }",
+                                                encoding="utf-8")
+            (folder / "NewTest.java").write_text("class NewTest { @TestFactory Object cases() {} }",
+                                               encoding="utf-8")
+            paths = ["common/src/main/java/Fare.java", "common/src/test/java/NewTest.java"]
+            plan = selection(root, paths, ["*SmokeTest"])
+            self.assertEqual({"*.NewTest", "*.TripTest", "*SmokeTest"}, set(plan["filters"]))
+            unknown = selection(root, ["common/src/main/java/Unknown.java"], ["*SmokeTest"])
+            self.assertEqual("all common", unknown["scope"])
+            self.assertEqual([], unknown["filters"])
+
+    def test_csv_adds_simulation_and_build_files_widen_to_all(self):
+        csv_path = "common/src/main/resources/pack/new.csv"
+        self.assertIn("*.debug.production.*", selection(Path(), [csv_path], [])["filters"])
+        self.assertEqual("all common", selection(Path(), ["build.gradle"], [])["scope"])
+        self.assertTrue(selection(Path(), ["fabric/build.gradle"], [])["notes"])
+        self.assertEqual(["*SmokeTest"], selection(Path(), ["TESTING_PLAN.md"], ["*SmokeTest"])["filters"])
 
 
 class CoverageTests(unittest.TestCase):
@@ -45,6 +72,16 @@ class CoverageTests(unittest.TestCase):
         result = config_coverage(self.out, self.ranking)
         self.assertEqual(["untested"], result["componentOnly"])
         self.assertEqual(["conditional"], result["conditional"])
+
+    def test_single_setting_does_not_claim_the_rest_were_tested(self):
+        self.ranking.write_text("phase,candidate,individualKey,individualValue,casesAffected\n"
+                                "train,1,conditional,3,0\n", encoding="utf-8")
+        coverage = config_coverage(self.out, self.ranking, "conditional")
+        self.assertEqual("focused effect", coverage["probe"]["status"])
+        self.assertEqual(2, coverage["status"]["awaiting sweep"])
+        self.assertEqual([], coverage["unresolved"])
+        with self.assertRaisesRegex(ValueError, "unknown setting"):
+            config_coverage(self.out, self.ranking, "removed")
 
     def test_missing_or_duplicate_trials_are_not_zero_effects(self):
         with self.ranking.open("a", encoding="utf-8") as stream:

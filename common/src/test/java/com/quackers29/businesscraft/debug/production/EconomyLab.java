@@ -115,11 +115,14 @@ class EconomyLab {
         }
 
         String decision = candidates.size() == 1 ? "matrix only" : "keep defaults";
+        boolean measureOnly = Boolean.getBoolean("lab.measureOnly");
         if (candidates.size() > 1) {
             overview.append(unchanged).append(" of ").append(candidates.size() - 1)
                     .append(" alternatives left all tracked gameplay metrics unchanged in training\n");
         }
-        if (best.id != 0) {
+        if (measureOnly) {
+            decision = "measurement only";
+        } else if (best.id != 0) {
             Trial reference = evaluate("holdout", 0, candidates.get(0), validation, null);
             Trial finalist = evaluate("holdout", best.id, candidates.get(best.id), validation, reference);
             overview.append(String.format(Locale.ROOT, "Holdout (1x, %sh, %d worlds) %.5f -> %.5f  safe=%s%n",

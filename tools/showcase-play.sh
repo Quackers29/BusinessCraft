@@ -446,6 +446,10 @@ do_start() {
         trap 'do_stop || true' EXIT
         while server_running && (( SECONDS < deadline )); do
             if grep -q 'PLAY_RAIL_PASS segments=' "$SERVER_DIR/logs/latest.log"; then
+                if [[ -n "$RAIL_PLAN" ]] && ! grep 'PLAY_EXPIRY_PASS ' "$SERVER_DIR/logs/latest.log"; then
+                    echo "NETWORK FAIL - missing tourist lifetime check" >&2
+                    return 1
+                fi
                 grep -E 'PLAY_RAIL_(VISIT|PASS)' "$SERVER_DIR/logs/latest.log"
                 result=0
                 break

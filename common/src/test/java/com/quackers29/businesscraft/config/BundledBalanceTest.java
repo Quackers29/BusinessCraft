@@ -1,6 +1,7 @@
 package com.quackers29.businesscraft.config;
 
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
+import com.quackers29.businesscraft.data.codec.TownCodec;
 import com.quackers29.businesscraft.data.parsers.Effect;
 import com.quackers29.businesscraft.production.ProductionRecipe;
 import com.quackers29.businesscraft.production.NeedsRegistry;
@@ -8,6 +9,7 @@ import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.components.TownUpgradeComponent;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.TestFactory;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeNode;
@@ -31,7 +33,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** The numbers in the bundled CSVs: every cost fits in storage, and the default pace is slow. */
+/** Discover gameplay rules from the bundled data. Keep provisional balance targets separately selectable. */
 class BundledBalanceTest {
     /** Levels of an endless upgrade that must be payable without any storage upgrade. */
     private static final int ENDLESS_LEVELS_AT_BASE_CAP = 10;
@@ -67,66 +69,114 @@ class BundledBalanceTest {
 
     @TestFactory
     Stream<DynamicTest> eachUpgradeChargesExactlyOnceAndHonoursItsLimit() {
-        return UpgradeRegistry.getAll().stream().map(node -> DynamicTest.dynamicTest(node.getId(), () -> {
-            Town town = new Town(new UUID(0, 1), BlockPos.ZERO, "Research");
-            var upgrades = town.getUpgrades();
-            String id = node.getId();
-            Map<String, Integer> prerequisites = new TreeMap<>();
-            for (String pre : node.getPrereqNodes()) {
-                if (UpgradeNode.isBiomePrereq(pre)) {
-                    town.setBiome(pre.substring(UpgradeNode.BIOME_PREREQ.length()));
-                } else {
-                    assertNotNull(UpgradeRegistry.get(pre), pre);
-                    prerequisites.put(pre, 1);
-                }
-            }
-            // Install prerequisites directly so a grant cannot pre-unlock the node under test.
-            upgrades.restore(prerequisites, null, 0, 0, Map.of());
-            upgrades.refreshModifiers();
-            int limit = node.isRepeatable() ? node.getMaxRepeats() : 1;
-            int levels = limit == -1 ? 5 : Math.min(limit, 10);
-            for (int level = 1; level <= levels; level++) {
-                var costs = upgrades.getUpgradeCost(id);
-                for (ResourceAmount cost : costs) {
-                    assertFalse(TownUpgradeComponent.isRequirement(cost.resourceId),
-                            "Provide a non-consumed requirement fixture for " + cost.resourceId);
-                    setStock(town, cost.resourceId, (long) cost.amount);
-                }
-                for (ResourceAmount missing : costs) {
-                    if (missing.amount > 0) {
-                        setStock(town, missing.resourceId, (long) missing.amount - 1);
-                        upgrades.startResearch(id);
-                        assertNull(upgrades.getCurrentResearchNode(), missing.resourceId);
-                        setStock(town, missing.resourceId, (long) missing.amount);
-                        for (ResourceAmount untouched : costs) {
-                            assertEquals(untouched.amount, town.getStock(untouched.resourceId));
-                        }
-                    }
-                }
-                upgrades.startResearch(id);
-                assertEquals(id, upgrades.getCurrentResearchNode());
-                for (ResourceAmount cost : costs) {
-                    assertEquals(0f, town.getStock(cost.resourceId), cost.resourceId);
-                }
-                upgrades.completeResearch();
-                upgrades.completeResearch();
-                assertEquals(level, upgrades.getUpgradeLevel(id));
-            }
-            if (limit == levels) {
-                var costs = upgrades.getUpgradeCost(id);
-                costs.forEach(cost -> setStock(town, cost.resourceId, (long) cost.amount));
-                upgrades.startResearch(id);
-                assertNull(upgrades.getCurrentResearchNode());
-                costs.forEach(cost -> assertEquals(cost.amount, town.getStock(cost.resourceId)));
-            }
-        }));
+        return UpgradeRegistry.getAll().stream().map(node -> DynamicTest.dynamicTest(node.getId(), () -> verifyUpgrade(node)));
     }
 
-    private static void setStock(Town town, String resource, long amount) {
-        if ("wu".equals(resource)) {
-            town.setWorkUnits(amount);
-        } else {
-            town.addResource(resource, amount - town.getResourceCount(resource));
+    @Test
+    void futureUpgradeCanMixPaymentWithNonConsumableRequirements() throws Exception {
+        env.writeCsv("upgrades.csv",
+                "node_id,category,display_name,repeat,prereq_nodes,benefit_description,research_minutes,required_items,effects\n"
+                + "mixed,test,Mixed,max=2;cost=2;benefit=1,,Probe,1,"
+                + "wood:10;pop:4;happiness:30;tourist:3;tourism:8;tourism_dist:450,stat:happiness:5\n");
+        UpgradeRegistry.load();
+        var node = UpgradeRegistry.get("mixed");
+        assertNotNull(node);
+        assertEquals(6, node.getCosts().size());
+        assertEquals(2, node.getMaxRepeats());
+        verifyUpgrade(node);
+    }
+
+    private static void verifyUpgrade(UpgradeNode node) {
+        Town town = new Town(new UUID(0, 1), BlockPos.ZERO, "Research");
+        var upgrades = town.getUpgrades();
+        String id = node.getId();
+        Map<String, Integer> prerequisites = new TreeMap<>();
+        for (String pre : node.getPrereqNodes()) {
+            if (UpgradeNode.isBiomePrereq(pre)) {
+                town.setBiome(pre.substring(UpgradeNode.BIOME_PREREQ.length()));
+            } else {
+                assertNotNull(UpgradeRegistry.get(pre), pre);
+                prerequisites.put(pre, 1);
+            }
+        }
+        // Install prerequisites directly so a grant cannot pre-unlock the node under test.
+        upgrades.restore(prerequisites, null, 0, 0, Map.of());
+        upgrades.refreshModifiers();
+        int limit = node.isRepeatable() ? node.getMaxRepeats() : 1;
+        int levels = limit == -1 ? 5 : Math.min(limit, 10);
+        for (int level = 1; level <= levels; level++) {
+            var costs = town.getUpgrades().getUpgradeCost(id);
+            for (ResourceAmount absent : costs) {
+                if (absent.amount <= 0) continue;
+                Town shortTown = fund(town, costs, absent);
+                shortTown.getUpgrades().startResearch(id);
+                assertNull(shortTown.getUpgrades().getCurrentResearchNode(), absent.resourceId);
+                assertStock(shortTown, costs, absent, false);
+            }
+            town = fund(town, costs, null);
+            upgrades = town.getUpgrades();
+            upgrades.startResearch(id);
+            assertEquals(id, upgrades.getCurrentResearchNode());
+            assertStock(town, costs, null, true);
+            upgrades.completeResearch();
+            upgrades.completeResearch();
+            assertEquals(level, upgrades.getUpgradeLevel(id));
+        }
+        if (limit == levels) {
+            // The hypothetical next level is forbidden. Its scaled happiness may exceed the
+            // stat's physical limit. Real, attainable levels above still have to fit exactly.
+            var costs = town.getUpgrades().getUpgradeCost(id).stream()
+                    .map(cost -> "happiness".equals(cost.resourceId) && cost.amount > 100
+                            ? new ResourceAmount("happiness", 100) : cost).toList();
+            town = fund(town, costs, null);
+            town.getUpgrades().startResearch(id);
+            assertNull(town.getUpgrades().getCurrentResearchNode());
+            assertStock(town, costs, null, false);
+        }
+    }
+
+    private static Town fund(Town town, List<ResourceAmount> costs, ResourceAmount absent) {
+        // Seed cumulative counters through their save representation. A failed attempt gets
+        // its own town, so a partial charge or grant cannot be hidden by refilling it.
+        var tag = TownCodec.write(town);
+        for (ResourceAmount cost : costs) {
+            long amount = (long) cost.amount - (cost == absent ? 1 : 0);
+            switch (cost.resourceId) {
+                case "tourism" -> tag.putLong("totalTouristsArrived", amount);
+                case "tourism_dist" -> tag.putDouble("totalTouristDistance", amount);
+            }
+        }
+        town = TownCodec.read(tag);
+        for (ResourceAmount cost : costs) {
+            int amount = (int) cost.amount - (cost == absent ? 1 : 0);
+            String resource = cost.resourceId;
+            switch (resource) {
+                case "tourism", "tourism_dist" -> { }
+                case "tourist" -> {
+                    town.setPendingTouristSpawns(0);
+                    town.setTouristCount(amount);
+                }
+                case "pop" -> town.setPopulation(amount);
+                case "happiness" -> town.setHappiness(amount - town.getUpgrades().getModifier("happiness")
+                        - town.getVisitorCheer());
+                case "wu" -> town.setWorkUnits(amount);
+                default -> town.addResource(resource, amount - town.getResourceCount(resource));
+            }
+        }
+        assertStock(town, costs, absent, false);
+        return town;
+    }
+
+    private static void assertStock(Town town, List<ResourceAmount> costs, ResourceAmount absent, boolean paid) {
+        for (ResourceAmount cost : costs) {
+            boolean requirement = switch (cost.resourceId) {
+                case "pop", "happiness", "tourist", "tourism", "tourism_dist" -> true;
+                default -> false;
+            };
+            assertEquals(requirement, TownUpgradeComponent.isRequirement(cost.resourceId), cost.resourceId);
+            boolean consumed = paid && !requirement;
+            float expected = consumed ? 0 : cost.amount - (cost == absent ? 1 : 0);
+            assertEquals(expected, town.getStock(cost.resourceId), 1e-4f, cost.resourceId);
         }
     }
 
@@ -159,6 +209,7 @@ class BundledBalanceTest {
     }
 
     @Test
+    @Tag("balance-policy")
     void noUpgradeCostExceedsTheStorageCap() {
         List<String> tooDear = new ArrayList<>();
         for (UpgradeNode node : UpgradeRegistry.getAll()) {
@@ -168,6 +219,7 @@ class BundledBalanceTest {
             int levels = node.getMaxRepeats() == -1 ? ENDLESS_LEVELS_AT_BASE_CAP : node.getMaxRepeats();
             for (int level = 0; level < levels; level++) {
                 for (ResourceAmount cost : node.getCosts()) {
+                    if (TownUpgradeComponent.isRequirement(cost.resourceId)) continue;
                     double amount = Math.ceil(cost.amount * Math.pow(node.getCostMultiplier(), level));
                     if (amount > baseCap(cost.resourceId)) {
                         tooDear.add(node.getId() + " level " + (level + 1) + ": " + cost.resourceId + " " + amount);
@@ -179,6 +231,7 @@ class BundledBalanceTest {
     }
 
     @Test
+    @Tag("balance-policy")
     void recipeBatchesAndStartingStockFitTheStorageCap() {
         for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
             for (ResourceAmount input : recipe.getInputs()) {
@@ -196,6 +249,7 @@ class BundledBalanceTest {
     }
 
     @Test
+    @Tag("balance-policy")
     void defaultTimingsAreRealMinutes() {
         for (ProductionRecipe recipe : ProductionRegistry.getAll()) {
             assertTrue(recipe.getBaseCycleTimeMinutes() >= 1f, recipe.getId());
