@@ -338,6 +338,12 @@ public final class ProductionEvents {
                 subject == null ? "" : subject, amount, details, stock);
     }
 
+    public static void touristArrival(Town town, Town origin, double distance, long credited) {
+        ProductionEventBus.post(() -> event(town, ProductionEvent.TOURIST_ARRIVAL, origin.getName(), 1.0,
+                Detail.of(Map.of("distance", Detail.number(distance), "credit", Long.toString(credited))),
+                stock(town, Set.of("money"))));
+    }
+
     private static Set<String> union(Map<String, Long> inputs, Map<String, Long> outputs) {
         java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
         if (inputs != null) {

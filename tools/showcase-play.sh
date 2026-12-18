@@ -4,6 +4,7 @@
 #
 #   bash tools/showcase-play.sh start [forge|fabric] [--client]   # server only; --client also opens one
 #   bash tools/showcase-play.sh start --production [forge|fabric] # production world, event log on
+#   bash tools/showcase-play.sh verify-rail [forge|fabric]        # isolated server, check both lines and stop
 #   bash tools/showcase-play.sh client                            # open a dev client on the running server
 #   bash tools/showcase-play.sh status                            # running? loader, port, how to join, logs
 #   bash tools/showcase-play.sh stop                              # save and stop what this script launched
@@ -42,6 +43,7 @@ source "$ROOT/tools/showcase-output-lib.sh"
 SESSION_FILE="${SHOWCASE_OUTPUT_ROOT:-$ROOT/showcase-output}/play-session.env"
 PLAY_NAME="${BC_PLAY_NAME:-BC_Player}"
 READY_TIMEOUT=480
+VERIFY_RAIL=0
 
 usage() {
     sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//' >&2
@@ -367,6 +369,9 @@ do_start() {
     trap 'exit 130' INT TERM
 
     SERVER_DIR="$ROOT/$loader/run-play-server"
+    if [[ "$VERIFY_RAIL" == 1 ]]; then
+        SERVER_DIR="$RUN_DIR/server"
+    fi
     CLIENT_DIR="$ROOT/$loader/run-play-client"
     local server_spec="$RUN_DIR/server-command.json"
     local smoke_mode="play"
@@ -377,6 +382,9 @@ do_start() {
     printf 'eula=true\n' >"$SERVER_DIR/eula.txt"
     write_server_config "$scenario" "$SERVER_DIR"
     write_server_properties "$SERVER_DIR/server.properties" "$PORT"
+    if [[ "$VERIFY_RAIL" == 1 ]]; then
+        echo "server-ip=127.0.0.1" >>"$SERVER_DIR/server.properties"
+    fi
     rm -rf "$SERVER_DIR/world"
     cp -a "$template" "$SERVER_DIR/world"
     rm -f "$SERVER_DIR/world/session.lock" "$SERVER_DIR/showcase-play-ready.json" "$SERVER_DIR/logs/latest.log"
@@ -425,6 +433,22 @@ do_start() {
         launch_client || echo "The client did not start; the server keeps running" >&2
     fi
 
+    if [[ "$VERIFY_RAIL" == 1 ]]; then
+        local deadline=$((SECONDS + 180)) result=1
+        trap 'do_stop || true' EXIT
+        while server_running && (( SECONDS < deadline )); do
+            if grep -q 'PLAY_RAIL_PASS segments=' "$SERVER_DIR/logs/latest.log"; then
+                grep -E 'PLAY_RAIL_(VISIT|PASS)' "$SERVER_DIR/logs/latest.log"
+                result=0
+                break
+            fi
+            sleep 1
+        done
+        if (( result != 0 )); then
+            echo "RAIL FAIL - missing completed rides. See $RUN_DIR/logs/server.log" >&2
+        fi
+        return "$result"
+    fi
     START_BEGUN=0
     trap - EXIT
     echo
@@ -606,6 +630,14 @@ if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
 fi
 
 case "${1:-}" in
+    verify-rail)
+        [[ $# -le 2 && "${2:-forge}" =~ ^(forge|fabric)$ ]] || usage
+        VERIFY_RAIL=1
+        mkdir -p "$ROOT/common/build"
+        SHOWCASE_OUTPUT_ROOT="$(mktemp -d "$ROOT/common/build/rail-check.XXXXXXXX")"
+        SESSION_FILE="$SHOWCASE_OUTPUT_ROOT/play-session.env"
+        do_start "${2:-forge}"
+        ;;
     start) shift; do_start "$@" ;;
     client) do_client ;;
     status) do_status ;;

@@ -118,6 +118,10 @@ final class SimReload {
     static Map<String, String> state(Town town) {
         Map<String, String> out = new TreeMap<>(ProductionEvents.snapshotDetails(town));
         out.put("name", town.getName());
+        out.put("tourists_active", Long.toString(town.getTouristCount()));
+        out.put("tourists_pending", Integer.toString(town.getPendingTouristSpawns()));
+        out.put("arrivals", Long.toString(town.getTotalTouristsArrived()));
+        out.put("visitor_distance", Double.toString(town.getTotalTouristDistance()));
         out.put("position", town.getPosition().toShortString());
         out.put("stock", new TreeMap<>(town.getAllResources()).toString());
         out.put("escrow_all", new TreeMap<>(town.getEscrowedResources()).toString());

@@ -18,6 +18,19 @@ class ProductionMetricsTest {
     Path temp;
 
     @Test
+    void sharesUsePercentagePointsEvenWhenTheDefaultAbsoluteWindowWouldHideACollapse() throws Exception {
+        Path file = temp.resolve("shares.csv");
+        var before = Map.of("land.specialised_share", 0.83, "blocked.mill.stocked", 0.0);
+        ProductionMetrics.writeBaseline(file, before, "shares");
+        var baseline = ProductionMetrics.readBaseline(file);
+        assertTrue(ProductionMetrics.drift(Map.of("land.specialised_share", 0.84,
+                "blocked.mill.stocked", 0.01), baseline).isEmpty());
+        assertEquals(2, ProductionMetrics.drift(Map.of("land.specialised_share", 0.0,
+                "blocked.mill.stocked", 0.25), baseline).size());
+        assertTrue(!ProductionMetrics.withinTolerance(Double.POSITIVE_INFINITY, 0, 5, 1));
+    }
+
+    @Test
     void aBaselineAcceptsSmallChangesAndFlagsLargeOnes() throws Exception {
         Path file = temp.resolve("b.csv");
         ProductionMetrics.writeBaseline(file, Map.of("pop.end_total", 1000.0, "contracts.listed", 10.0,

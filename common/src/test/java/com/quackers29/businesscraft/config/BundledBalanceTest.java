@@ -3,6 +3,12 @@ package com.quackers29.businesscraft.config;
 import com.quackers29.businesscraft.data.parsers.DataParser.ResourceAmount;
 import com.quackers29.businesscraft.data.parsers.Effect;
 import com.quackers29.businesscraft.production.ProductionRecipe;
+import com.quackers29.businesscraft.production.NeedsRegistry;
+import com.quackers29.businesscraft.town.Town;
+import com.quackers29.businesscraft.town.components.TownUpgradeComponent;
+import net.minecraft.core.BlockPos;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.TestFactory;
 import com.quackers29.businesscraft.production.ProductionRegistry;
 import com.quackers29.businesscraft.production.UpgradeNode;
 import com.quackers29.businesscraft.production.UpgradeRegistry;
@@ -18,6 +24,10 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,6 +40,95 @@ class BundledBalanceTest {
     Path tempDir;
 
     private ProductionTestEnv env;
+
+    @TestFactory
+    Stream<DynamicTest> recipeAmountsAtDifferentTownSizes() {
+        return ProductionRegistry.getAll().stream().flatMap(recipe -> NeedsRegistry.variants(recipe).stream())
+                .map(recipe -> DynamicTest.dynamicTest(recipe.getId() + " " + recipe.getDisplayName(), () -> {
+                    for (int population : List.of(1, 5, 100, 1000)) {
+                        Town town = new Town(new UUID(0, population), BlockPos.ZERO, "Probe");
+                        town.getUpgrades().unlockNode("basic_settlement");
+                        town.setPopulation(population);
+                        town.setHappiness(80);
+                        var production = town.getProduction();
+                        float minutes = production.getCycleMinutes(recipe);
+                        assertTrue(Float.isFinite(minutes) && minutes > 0, "cycle at " + population);
+                        for (ResourceAmount input : recipe.getInputs()) {
+                            float amount = production.resolveInputAmount(recipe, input);
+                            assertTrue(Float.isFinite(amount) && amount >= 0, input.resourceId + " at " + population);
+                        }
+                        for (ResourceAmount output : recipe.getOutputs()) {
+                            float amount = production.resolveOutputAmount(recipe, output);
+                            assertTrue(Float.isFinite(amount) && amount >= 0, output.resourceId + " at " + population);
+                        }
+                    }
+                }));
+    }
+
+    @TestFactory
+    Stream<DynamicTest> eachUpgradeChargesExactlyOnceAndHonoursItsLimit() {
+        return UpgradeRegistry.getAll().stream().map(node -> DynamicTest.dynamicTest(node.getId(), () -> {
+            Town town = new Town(new UUID(0, 1), BlockPos.ZERO, "Research");
+            var upgrades = town.getUpgrades();
+            String id = node.getId();
+            Map<String, Integer> prerequisites = new TreeMap<>();
+            for (String pre : node.getPrereqNodes()) {
+                if (UpgradeNode.isBiomePrereq(pre)) {
+                    town.setBiome(pre.substring(UpgradeNode.BIOME_PREREQ.length()));
+                } else {
+                    assertNotNull(UpgradeRegistry.get(pre), pre);
+                    prerequisites.put(pre, 1);
+                }
+            }
+            // Install prerequisites directly so a grant cannot pre-unlock the node under test.
+            upgrades.restore(prerequisites, null, 0, 0, Map.of());
+            upgrades.refreshModifiers();
+            int limit = node.isRepeatable() ? node.getMaxRepeats() : 1;
+            int levels = limit == -1 ? 5 : Math.min(limit, 10);
+            for (int level = 1; level <= levels; level++) {
+                var costs = upgrades.getUpgradeCost(id);
+                for (ResourceAmount cost : costs) {
+                    assertFalse(TownUpgradeComponent.isRequirement(cost.resourceId),
+                            "Provide a non-consumed requirement fixture for " + cost.resourceId);
+                    setStock(town, cost.resourceId, (long) cost.amount);
+                }
+                for (ResourceAmount missing : costs) {
+                    if (missing.amount > 0) {
+                        setStock(town, missing.resourceId, (long) missing.amount - 1);
+                        upgrades.startResearch(id);
+                        assertNull(upgrades.getCurrentResearchNode(), missing.resourceId);
+                        setStock(town, missing.resourceId, (long) missing.amount);
+                        for (ResourceAmount untouched : costs) {
+                            assertEquals(untouched.amount, town.getStock(untouched.resourceId));
+                        }
+                    }
+                }
+                upgrades.startResearch(id);
+                assertEquals(id, upgrades.getCurrentResearchNode());
+                for (ResourceAmount cost : costs) {
+                    assertEquals(0f, town.getStock(cost.resourceId), cost.resourceId);
+                }
+                upgrades.completeResearch();
+                upgrades.completeResearch();
+                assertEquals(level, upgrades.getUpgradeLevel(id));
+            }
+            if (limit == levels) {
+                var costs = upgrades.getUpgradeCost(id);
+                costs.forEach(cost -> setStock(town, cost.resourceId, (long) cost.amount));
+                upgrades.startResearch(id);
+                assertNull(upgrades.getCurrentResearchNode());
+                costs.forEach(cost -> assertEquals(cost.amount, town.getStock(cost.resourceId)));
+            }
+        }));
+    }
+
+    private static void setStock(Town town, String resource, long amount) {
+        if ("wu".equals(resource)) {
+            town.setWorkUnits(amount);
+        } else {
+            town.addResource(resource, amount - town.getResourceCount(resource));
+        }
+    }
 
     @BeforeAll
     static void boot() {

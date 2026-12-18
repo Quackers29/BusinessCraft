@@ -41,6 +41,9 @@ sourceSets.test.runtimeClasspath += showcaseSourceSet.output
 
 test {
     useJUnitPlatform()
+    if (providers.gradleProperty('quickEconomy').isPresent()) {
+        filter { excludeTestsMatching '*.IsolatedTownPaceTest' }
+    }
     testLogging {
         events "passed", "skipped", "failed"
     }
@@ -63,6 +66,33 @@ test {
     systemProperty 'businesscraft.productionSim.baselineDir', productionBaselines
     if (System.getProperty('businesscraft.productionSim.updateBaseline') != null) {
         systemProperty 'businesscraft.productionSim.updateBaseline', System.getProperty('businesscraft.productionSim.updateBaseline')
+    }
+}
+
+tasks.register('economyLab', Test) {
+    group = 'verification'
+    description = 'Compare town networks and validate economy candidates on held-out seeds. See tools/economy-lab.md.'
+    useJUnitPlatform()
+    filter { includeTestsMatching 'com.quackers29.businesscraft.debug.production.EconomyLab.run' }
+    String experiment = System.getProperty('lab.name', '')
+    if (experiment && !(experiment ==~ /[a-zA-Z0-9_-]+/)) {
+        throw new GradleException('lab.name must use letters, digits, dashes or underscores')
+    }
+    def labDir = layout.buildDirectory.dir(experiment ? "economy-lab/${experiment}" : 'economy-lab')
+    systemProperty 'lab.output', labDir.get().asFile.absolutePath
+    System.properties.each { k, v ->
+        if (k.toString().startsWith('lab.') && k != 'lab.output') {
+            systemProperty k.toString(), v.toString()
+        }
+    }
+    outputs.upToDateWhen { false }
+    maxHeapSize = '2g'
+    testLogging {
+        events 'failed'
+        exceptionFormat = 'full'
+    }
+    doLast {
+        logger.lifecycle(labDir.get().file('summary.txt').asFile.text.trim())
     }
 }
 

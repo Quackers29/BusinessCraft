@@ -46,8 +46,18 @@ public final class ProductionMetrics {
     }
 
     static boolean withinTolerance(double expected, double actual, double pct, double abs) {
+        if (!Double.isFinite(expected) || !Double.isFinite(actual)) {
+            return false;
+        }
         double diff = Math.abs(actual - expected);
         return diff <= abs || diff <= Math.abs(expected) * pct / 100.0;
+    }
+
+    private static Tolerance defaults(String key, double value) {
+        if (key.contains("share") || key.startsWith("blocked.")) {
+            return new Tolerance(value, 0, 0.02);
+        }
+        return new Tolerance(value, DEFAULT_TOLERANCE_PCT, DEFAULT_TOLERANCE_ABS);
     }
 
     // ---- files -----------------------------------------------------------------------------------
@@ -110,8 +120,9 @@ public final class ProductionMetrics {
             }
             String[] parts = trimmed.split(",");
             double value = Double.parseDouble(parts[1]);
-            double pct = parts.length > 2 && !parts[2].isBlank() ? Double.parseDouble(parts[2]) : DEFAULT_TOLERANCE_PCT;
-            double abs = parts.length > 3 && !parts[3].isBlank() ? Double.parseDouble(parts[3]) : DEFAULT_TOLERANCE_ABS;
+            Tolerance fallback = defaults(parts[0], value);
+            double pct = parts.length > 2 && !parts[2].isBlank() ? Double.parseDouble(parts[2]) : fallback.pct();
+            double abs = parts.length > 3 && !parts[3].isBlank() ? Double.parseDouble(parts[3]) : fallback.abs();
             out.put(parts[0], new Tolerance(value, pct, abs));
         }
         return out;
@@ -132,10 +143,13 @@ public final class ProductionMetrics {
             if (ungated(entry.getKey())) {
                 continue;
             }
-            Tolerance kept = previous.get(entry.getKey());
+            if (!Double.isFinite(entry.getValue())) {
+                throw new IllegalArgumentException("Non-finite baseline metric " + entry.getKey());
+            }
+            Tolerance kept = previous.getOrDefault(entry.getKey(), defaults(entry.getKey(), entry.getValue()));
             out.append(entry.getKey()).append(',').append(Detail.number(entry.getValue())).append(',')
-                    .append(Detail.number(kept == null ? DEFAULT_TOLERANCE_PCT : kept.pct())).append(',')
-                    .append(Detail.number(kept == null ? DEFAULT_TOLERANCE_ABS : kept.abs())).append('\n');
+                    .append(Detail.number(kept.pct())).append(',')
+                    .append(Detail.number(kept.abs())).append('\n');
         }
         Files.createDirectories(file.getParent());
         Files.writeString(file, out.toString(), StandardCharsets.UTF_8);
@@ -184,7 +198,7 @@ public final class ProductionMetrics {
                 continue;
             }
             boolean beyond = !ungated(key) && (a == null || b == null
-                    || !withinTolerance(a, b, DEFAULT_TOLERANCE_PCT, DEFAULT_TOLERANCE_ABS));
+                    || !defaults(key, a).accepts(b));
             String[] row = {key, a == null ? "-" : Detail.number(a), b == null ? "-" : Detail.number(b),
                     a == null || b == null ? "-" : signed(b - a), a == null || b == null ? "-" : percent(a, b),
                     beyond ? "**yes**" : ""};
@@ -192,8 +206,8 @@ public final class ProductionMetrics {
         }
         StringBuilder md = new StringBuilder("# Production comparison\n\n");
         md.append("Before: `").append(beforeLabel).append("`  \nAfter: `").append(afterLabel).append("`\n\n");
-        md.append(flagged.size()).append(" metrics moved beyond ").append(Detail.number(DEFAULT_TOLERANCE_PCT))
-                .append("% (and ").append(Detail.number(DEFAULT_TOLERANCE_ABS)).append(" absolute), ")
+        md.append(flagged.size()).append(" metrics moved beyond default tolerance (2 percentage points for shares, ")
+                .append("otherwise 5% and 1 absolute), ")
                 .append(changed.size()).append(" changed less, ").append(same).append(" unchanged.\n\n");
         md.append("| Metric | Before | After | Change | Change % | Beyond tolerance |\n|---|---|---|---|---|---|\n");
         for (List<String[]> rows : List.of(flagged, changed)) {

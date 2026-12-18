@@ -1,5 +1,7 @@
 package com.quackers29.businesscraft.debug.production;
 
+import com.quackers29.businesscraft.client.showcase.ShowcaseProductionLayout;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -39,8 +41,21 @@ public final class ProductionSimSuite {
     // ---- single run with baseline ----------------------------------------------------------------
 
     public static Path baselineFile(Path dir, ProductionSimulation.Request request) {
+        String suffix = "";
+        int spacing = request.profile() == ProductionSimulation.Profile.WIDE
+                ? ProductionSimulation.WIDE_SPACING : ShowcaseProductionLayout.SPACING;
+        if (request.effectiveSpacing() != spacing) {
+            suffix += "-spacing" + request.effectiveSpacing();
+        }
+        if (request.reloadAtHours() != request.productionHours() / 2) {
+            suffix += "-reload" + Double.toString(request.reloadAtHours());
+        }
+        if (!request.overrides().isEmpty()) {
+            suffix += "-" + java.util.UUID.nameUUIDFromBytes(new java.util.TreeMap<>(request.overrides())
+                    .toString().getBytes(StandardCharsets.UTF_8));
+        }
         return dir.resolve(request.profile().id() + "-" + Detail.number(request.productionHours()) + "h-t"
-                + Detail.number(request.timeScale()) + "-s" + request.seed() + ".csv");
+                + Detail.number(request.timeScale()) + "-s" + request.seed() + suffix + ".csv");
     }
 
     /**
@@ -58,6 +73,9 @@ public final class ProductionSimSuite {
         }
         Path baseline = baselineFile(baselineDir, request);
         if (update) {
+            if (!failures.isEmpty()) {
+                return new Outcome(failures, tables);
+            }
             ProductionMetrics.writeBaseline(baseline, result.report().metrics(), describe(request));
             System.out.println("Production baseline written: " + baseline.toAbsolutePath());
             return new Outcome(failures, tables);

@@ -30,6 +30,7 @@ public final class ProductionEvent {
     public static final String MARKET_SNAPSHOT = "market_snapshot";
     /** A simulated player sold to or bought from a town; {@code delta} is the town's change per resource. */
     public static final String PLAYER_TRADE = "player_trade";
+    public static final String TOURIST_ARRIVAL = "tourist_arrival";
     /** A town stopped listing a resource after unsold auctions in a row; {@code unsold} is how many. */
     public static final String RELIST_PAUSED = "relist_paused";
     /** A town's asking price or bid against its own cost of making the goods (economy step 3). */

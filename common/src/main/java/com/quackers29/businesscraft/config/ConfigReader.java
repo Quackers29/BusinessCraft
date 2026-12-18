@@ -67,7 +67,7 @@ public final class ConfigReader {
         if (raw == null) {
             return fallback;
         }
-        if (raw instanceof Number value) {
+        if (raw instanceof Number value && value.doubleValue() == value.intValue()) {
             return value.intValue();
         }
         return invalid(key, fallback);
@@ -94,11 +94,9 @@ public final class ConfigReader {
         if (raw == null) {
             return fallback;
         }
-        if (raw instanceof Number value) {
-            return value.doubleValue();
-        }
         try {
-            return Double.parseDouble(String.valueOf(raw));
+            double value = raw instanceof Number n ? n.doubleValue() : Double.parseDouble(String.valueOf(raw));
+            return Double.isFinite(value) ? value : invalid(key, fallback);
         } catch (NumberFormatException e) {
             return invalid(key, fallback);
         }
@@ -156,6 +154,9 @@ public final class ConfigReader {
             int number;
             if (value instanceof Number numeric) {
                 number = numeric.intValue();
+                if (numeric.doubleValue() != number) {
+                    return invalid(key, fallback.clone());
+                }
             } else {
                 try {
                     number = Integer.parseInt(String.valueOf(value));
@@ -175,12 +176,15 @@ public final class ConfigReader {
     /** The entries of an array of tables; empty when absent. */
     public List<Map<?, ?>> tables(String key) {
         List<Map<?, ?>> tables = new ArrayList<>();
-        if (source.apply(key) instanceof List<?> list) {
+        Object raw = source.apply(key);
+        if (raw instanceof List<?> list) {
             for (Object entry : list) {
                 if (entry instanceof Map<?, ?> table) {
                     tables.add(table);
                 }
             }
+        } else if (raw != null) {
+            return invalid(key, List.of());
         }
         return tables;
     }

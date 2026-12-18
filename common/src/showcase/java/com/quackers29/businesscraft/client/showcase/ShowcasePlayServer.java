@@ -520,6 +520,11 @@ public final class ShowcasePlayServer {
     private static final class Line {
         final ShowcasePlayLayout.Segment segment;
         UUID cart;
+        UUID passenger;
+        long previousVisits;
+        double previousDistance;
+        boolean reachedStation;
+        boolean verified;
         Phase phase = Phase.WAITING;
         int timer;
 
@@ -570,6 +575,18 @@ public final class ShowcasePlayServer {
                     line.timer = 0;
                 }
                 if (++line.timer >= DWELL_TICKS) {
+                    line.passenger = cart.getPassengers().stream()
+                            .filter(p -> p instanceof TouristEntity tourist
+                                    && TOWN_IDS.get(line.segment.from()).equals(tourist.getOriginTownId()))
+                            .map(Entity::getUUID).findFirst().orElse(null);
+                    Town destination = TownManager.get(level).getTown(TOWN_IDS.get(line.segment.to()));
+                    if (destination == null) {
+                        line.passenger = null;
+                    } else {
+                        line.previousVisits = destination.getTotalTouristsArrived();
+                        line.previousDistance = destination.getTotalTouristDistance();
+                    }
+                    line.reachedStation = false;
                     LOGGER.info("PLAY_DEPART {}->{} passengers={}", ShowcasePlayLayout.TOWNS.get(line.segment.from()).name(),
                             ShowcasePlayLayout.TOWNS.get(line.segment.to()).name(), cart.getPassengers().size());
                     cart.setDeltaMovement(0, 0, -CART_SPEED);
@@ -581,6 +598,8 @@ public final class ShowcasePlayServer {
                     line.phase = Phase.WAITING;
                     line.timer = 0;
                 } else if (cart.getZ() <= arriveZ) {
+                    line.reachedStation = line.passenger != null
+                            && cart.getPassengers().stream().anyMatch(p -> p.getUUID().equals(line.passenger));
                     cart.setPos(x, cart.getY(), arriveZ);
                     cart.setDeltaMovement(0, 0, 0);
                     line.phase = Phase.ARRIVED;
@@ -592,6 +611,18 @@ public final class ShowcasePlayServer {
                 }
             }
             case ARRIVED -> {
+                if (line.reachedStation && !line.verified && level.getEntity(line.passenger) == null) {
+                    Town destination = TownManager.get(level).getTown(TOWN_IDS.get(line.segment.to()));
+                    double travelled = destination == null ? 0 : destination.getTotalTouristDistance() - line.previousDistance;
+                    if (destination != null && destination.getTotalTouristsArrived() > line.previousVisits && travelled > 0) {
+                        line.verified = true;
+                        LOGGER.info("PLAY_RAIL_VISIT {}->{} passenger={} distance={}", line.segment.from(),
+                                line.segment.to(), line.passenger, travelled);
+                        if (LINES.stream().allMatch(l -> l.verified)) {
+                            LOGGER.info("PLAY_RAIL_PASS segments={}", LINES.size());
+                        }
+                    }
+                }
                 boolean empty = cart == null || cart.getPassengers().isEmpty();
                 if (++line.timer >= ARRIVAL_TICKS || (empty && line.timer >= 60)) {
                     if (cart != null) {

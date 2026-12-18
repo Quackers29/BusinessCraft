@@ -174,7 +174,12 @@ public final class ProductionSimulation {
     }
 
     public static Result run(Request request) throws IOException {
+        return run(request, null);
+    }
+
+    static Result run(Request request, SimTransit transit) throws IOException {
         if (request == null || !(request.productionHours() > 0) || !(request.timeScale() > 0)
+                || !Double.isFinite(request.productionHours()) || !Double.isFinite(request.timeScale())
                 || request.outputDir() == null) {
             throw new IllegalArgumentException("production hours, time scale and output directory are required");
         }
@@ -185,8 +190,6 @@ public final class ProductionSimulation {
         boot();
         Files.createDirectories(request.outputDir());
         Path configDir = Files.createTempDirectory("businesscraft-sim-config");
-        copyBundledCsvs(configDir.resolve("businesscraft"));
-        SimOverrides.applyCsv(configDir.resolve("businesscraft"), request.overrides());
 
         PlatformHelper previousPlatform = PlatformAccess.platform;
         RegistryHelper previousRegistry = PlatformAccess.registry;
@@ -197,6 +200,8 @@ public final class ProductionSimulation {
         int border = GeneralConfig.get().defaultBorderRadius;
         ProductionTimeScale.Settings timing = ProductionTimeScale.Settings.current();
         Map<String, ?> recipes = copyMap(ProductionRegistry.class, "RECIPES");
+        Map<String, ?> needs = copyMap(com.quackers29.businesscraft.production.NeedsRegistry.class, "NEEDS");
+        var effects = com.quackers29.businesscraft.world.BiomeEffects.getAll();
         Map<String, ?> nodes = copyMap(UpgradeRegistry.class, "NODES");
         Map<String, ?> resources = copyMap(ResourceRegistry.class, "RESOURCES");
         Map<String, List<?>> kits = copyKitMap();
@@ -206,6 +211,8 @@ public final class ProductionSimulation {
         ProductionEventLog log = null;
         Map<String, Object> configBefore = Map.of();
         try {
+            copyBundledCsvs(configDir.resolve("businesscraft"));
+            SimOverrides.applyCsv(configDir.resolve("businesscraft"), request.overrides());
             PlatformAccess.platform = new SimPlatform(configDir);
             PlatformAccess.registry = new SimRegistry();
             ResourceRegistry.load();
@@ -221,8 +228,14 @@ public final class ProductionSimulation {
             ContractConfig.get().enabled = true;
             ProductionConfig.get().eventLog = true;
             GeneralConfig.get().defaultBorderRadius = ShowcaseProductionLayout.BORDER_RADIUS;
-            ProductionTimeScale.apply(request.timeScale());
             configBefore = SimOverrides.applyConfig(request.overrides());
+            // Tick-driven systems need acceleration. Millisecond timers (including fixed bid
+            // delays, relisting and courier grace) already share the accelerated GameClock.
+            ProductionTimeScale.Settings base = ProductionTimeScale.Settings.current();
+            ProductionTimeScale.Settings scaled = ProductionTimeScale.scaled(base, request.timeScale());
+            ProductionConfig.get().speedMultiplier = scaled.productionSpeed();
+            ResearchConfig.get().speedMultiplier = scaled.researchSpeed();
+            ProductionConfig.get().dailyTickInterval = scaled.dailyTickInterval();
 
             BcRandom.reseed(request.seed());
             GlobalMarket.get().reset();
@@ -242,6 +255,10 @@ public final class ProductionSimulation {
             run.put("spacing", Integer.toString(request.effectiveSpacing()));
             run.put("seed", Long.toString(request.seed()));
             run.put("source", "headless");
+            if (transit != null) {
+                run.put("network", transit.network().name());
+                run.put("clustered", Boolean.toString(transit.clustered()));
+            }
             run.put("profile", request.profile().id());
             run.put("reload_at_hours", Double.toString(Math.max(0, request.reloadAtHours())));
             request.overrides().forEach((k, v) -> run.put("override " + k, v));
@@ -254,8 +271,11 @@ public final class ProductionSimulation {
                 }
                 UUID id = UUID.nameUUIDFromBytes(("businesscraft:showcase:" + spec.name())
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                Town town = new Town(id, new BlockPos(spec.dx(request.effectiveSpacing()), 64,
-                        spec.dz(request.effectiveSpacing())), spec.name());
+                int x = spec.dx(request.effectiveSpacing());
+                if (transit != null && transit.clustered() && spec.column() >= 2) {
+                    x += 10 * request.effectiveSpacing();
+                }
+                Town town = new Town(id, new BlockPos(x, 64, spec.dz(request.effectiveSpacing())), spec.name());
                 manager.addExistingTown(town);
                 town.setBiome(biome);
                 town.setBiomeVariant(kit.variantName);
@@ -277,13 +297,16 @@ public final class ProductionSimulation {
             long maxOpen = 0;
             long started = System.nanoTime();
             for (long tick = 1; tick <= ticks; tick++) {
-                millis[0] = tick * MILLIS_PER_TICK;
+                millis[0] = Math.round(tick * (double) MILLIS_PER_TICK * request.timeScale());
                 ProductionEventContext.setGameTick(tick);
                 GlobalMarket.get().advanceTo(tick);
                 for (Town town : towns) {
                     town.tick();
                 }
                 board.tick(null);
+                if (transit != null) {
+                    transit.tick(millis[0], towns);
+                }
                 if (players != null) {
                     players.tick(tick, towns);
                 }
@@ -303,6 +326,9 @@ public final class ProductionSimulation {
             double seconds = Math.max(1e-9, (System.nanoTime() - started) / 1.0e9);
             extra.add(0, escrowMatchesOpenContracts(towns, board));
             Map<String, Double> runMetrics = new TreeMap<>();
+            if (transit != null) {
+                extra.add(transit.check(towns, runMetrics));
+            }
             runMetrics.put("perf.wall_seconds", seconds);
             runMetrics.put("perf.ticks_per_second", ticks / seconds);
             runMetrics.put("run.max_open_contracts", (double) maxOpen);
@@ -337,6 +363,8 @@ public final class ProductionSimulation {
             GeneralConfig.get().defaultBorderRadius = border;
             timing.install();
             restoreMap(ProductionRegistry.class, "RECIPES", recipes);
+            restoreMap(com.quackers29.businesscraft.production.NeedsRegistry.class, "NEEDS", needs);
+            com.quackers29.businesscraft.world.BiomeEffects.use(effects);
             restoreMap(UpgradeRegistry.class, "NODES", nodes);
             restoreMap(ResourceRegistry.class, "RESOURCES", resources);
             restoreKitMap(kits);

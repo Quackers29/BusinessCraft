@@ -62,11 +62,31 @@ class ProductionSimulationTest {
         assertTrue(result.report().allPassed(), () -> "hard checks failed: " + result.report().failures());
     }
 
-    /**
-     * The regression gate: two production-hours of the natural profile, saved and reloaded half way, must
-     * match the committed baseline. After an intended economy change, rerun with
-     * {@code -Dbusinesscraft.productionSim.updateBaseline=true} and commit the new baseline.
-     */
+    @Test
+    void passengerServicesMoveRealProductionAcrossReload() throws Exception {
+        var request = new ProductionSimulation.Request(0.6, 20, 29, 120, temp.resolve("none"))
+                .withReloadAt(0.3);
+        var control = ProductionSimulation.run(request, new SimTransit(SimTransit.Network.NONE, false)).report();
+        var direct = ProductionSimulation.run(request.withOutputDir(temp.resolve("direct")),
+                new SimTransit(SimTransit.Network.DIRECT, false)).report();
+        assertTrue(control.allPassed(), () -> control.failures().toString());
+        assertTrue(direct.allPassed(), () -> direct.failures().toString());
+        assertEquals(0.0, control.metrics().get("transit.arrivals"));
+        assertTrue(direct.metrics().get("transit.arrivals") > 0);
+        assertTrue(direct.metrics().get("transit.treasury") > 0);
+        assertTrue(direct.metrics().get("completions.tourism") > control.metrics().get("completions.tourism"));
+    }
+
+    @Test
+    void baselineIdentityIncludesLayoutReloadAndOverrides() {
+        var base = new ProductionSimulation.Request(2, 20, 29, 26, temp).withReloadAt(1);
+        var wide = new ProductionSimulation.Request(2, 20, 29, 120, temp).withReloadAt(1);
+        assertEquals(4, java.util.stream.Stream.of(base, wide, base.withReloadAt(0),
+                        base.withOverrides(Map.of("config:economy.wage", "1")))
+                .map(r -> ProductionSimSuite.baselineFile(temp, r)).distinct().count());
+    }
+
+    /** The natural profile must match its two-hour baseline across a mid-run reload. */
     @Test
     void theShortRunMatchesItsBaseline() throws Exception {
         ProductionSimulation.Request request = new ProductionSimulation.Request(BASELINE_HOURS,

@@ -183,6 +183,8 @@ public final class ProductionReport {
         double contractSpent;
         double courierFees;
         double playerMoney;
+        double tourismMoney;
+        long arrivals;
         /** running sum of every resource's flows (recipes, research, contracts, player trades) in file order */
         final Map<String, Double> flow = new TreeMap<>();
         Map<String, Double> flowAtFirstSnap;
@@ -390,6 +392,13 @@ public final class ProductionReport {
                         }
                     }
                 }
+                case ProductionEvent.TOURIST_ARRIVAL -> {
+                    double credit = parseDouble(details.get("credit"));
+                    town.arrivals++;
+                    town.tourismMoney += credit;
+                    town.moneyRunning += credit;
+                    town.flow(CURRENCY, credit);
+                }
                 case ProductionEvent.PLAYER_TRADE -> {
                     Map<String, Double> delta = numbers(details.get("delta"), ',', ':');
                     delta.forEach(town::flow);
@@ -593,10 +602,10 @@ public final class ProductionReport {
             checks.add(Check.of("winning_bids_meet_ask", underAsk, "every won auction paid at least its asking price"));
             checks.add(Check.of("stock_reconciles", stockMismatches(),
                     "every resource's held + escrowed stock changed by exactly what recipes, research, contracts"
-                            + " and player trades moved"));
+                            + ", tourist rewards and player trades moved"));
             checks.add(Check.of("money_reconciles", moneyMismatches(),
                     "each town's money (held + escrowed) changed by exactly taxes - recipe inputs - research"
-                            + " + sales - purchases - courier fees + player trades"));
+                            + " + sales - purchases - courier fees + tourist rewards + player trades"));
             return checks;
         }
 
@@ -1060,8 +1069,8 @@ public final class ProductionReport {
 
         private void money(StringBuilder md) {
             md.append("## Money\n\n");
-            md.append("| Town | Start | End (held + escrow) | Cap | Taxes | Recipe inputs | Research | Sales | Purchases | Courier fees | Player trades | At cap | Peak over cap |\n");
-            md.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+            md.append("| Town | Start | End (held + escrow) | Cap | Taxes | Recipe inputs | Research | Sales | Purchases | Courier fees | Player trades | Tourism | At cap | Peak over cap |\n");
+            md.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
             for (TownData town : towns.values()) {
                 if (town.snaps.isEmpty()) {
                     continue;
@@ -1088,6 +1097,7 @@ public final class ProductionReport {
                         .append(Detail.number(round(town.contractSpent))).append(" | ")
                         .append(Detail.number(round(town.courierFees))).append(" | ")
                         .append(Detail.number(round(town.playerMoney))).append(" | ")
+                        .append(Detail.number(round(town.tourismMoney))).append(" | ")
                         .append(pct((double) atCap / town.snaps.size())).append(" | ")
                         .append(peakOver > 0 ? Detail.number(round(peakOver)) : "-").append(" |\n");
             }
@@ -1259,12 +1269,13 @@ public final class ProductionReport {
                 }
             }
             md.append("- Never produced or traded: ").append(neverMade.isEmpty() ? "none" : String.join(", ", neverMade))
-                    .append(". Iron and coal have no recipe; only players bring them in.\n");
+                    .append(".\n");
             long couriers = auctions.values().stream()
                     .filter(a -> !a.carrier.isEmpty() && !"snail_mail".equals(a.carrier)).count();
             md.append("- Auctions carried by a player courier: ").append(couriers)
                     .append(". With no players every won auction goes by snail mail.\n");
-            md.append("- Tourist fares: none. Nobody carries tourists, so towns fill to their tourist cap and stop.\n\n");
+            md.append("- Recorded tourist arrivals: ").append(towns.values().stream().mapToLong(t -> t.arrivals).sum())
+                    .append("\n\n");
         }
     }
 

@@ -95,7 +95,11 @@ final class SimOverrides {
                 before.put(key, field.get(holder));
                 field.set(holder, convert(field.getType(), entry.getValue()));
             } catch (ReflectiveOperationException | StringIndexOutOfBoundsException e) {
+                restoreConfig(before);
                 throw new IllegalArgumentException("Unknown config override " + entry.getKey(), e);
+            } catch (RuntimeException e) {
+                restoreConfig(before);
+                throw e;
             }
         }
         return before;
