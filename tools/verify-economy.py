@@ -11,6 +11,7 @@ import time
 import xml.etree.ElementTree as ET
 
 from economy_checks import config_coverage
+from economy_graph import observed_report, write_report
 from economy_selection import changed_files, selection
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +20,7 @@ OUT = BUILD / "verification"
 QUICK = ("*.config.*", "*.debug.production.*", "*.economy.*", "*.contract.*", "*.production.*",
          "*.town.components.*", "*.town.data.*")
 LAB = BUILD / "economy-lab"
-DIAGNOSE = ("*.GeneratedConfigTest", "*.BundledBalanceTest", "*.AdaptiveCoverageTest", "*.EconomyLabTest")
+DIAGNOSE = ("*.GeneratedConfigTest", "*.BundledBalanceTest", "*.AdaptiveCoverageTest", "*.EconomyLabTest", "*.CatalogTest")
 
 
 def lab_result(directory):
@@ -49,6 +50,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--quick", action="store_true", help="focus on config and economy packages")
     mode.add_argument("--diagnose", action="store_true", help="discover settings and test conditional effects")
+    mode.add_argument("--catalog", action="store_true", help="export and analyse the loaded economy rules only")
     mode.add_argument("--mutations", action="store_true", help="verify targeted checks against isolated faults")
     mode.add_argument("--changed", metavar="REV", nargs="?", const="HEAD",
                       help="select common tests from tracked and new files compared to REV (default HEAD)")
@@ -64,10 +66,12 @@ def main():
         (OUT / "deep.json").write_text('{"status":"incomplete"}\n', encoding="utf-8")
     if args.probe is not None and not re.fullmatch(r"[a-zA-Z0-9_]+\.[a-zA-Z0-9_.-]+", args.probe):
         parser.error("--probe needs one section.key")
-    prototype = bool(args.diagnose or args.probe)
+    prototype = bool(args.diagnose or args.probe or args.catalog)
     experiment = "probe-key" if args.probe else "verification"
     lab_dir = LAB / experiment
     filters = DIAGNOSE if prototype else QUICK if args.quick else args.tests or []
+    if args.catalog:
+        filters = ["*.CatalogTest"]
     plan = None
     if args.changed is not None:
         try:
@@ -89,7 +93,11 @@ def main():
         command.append("-PdiagnoseEconomy=prototype" if prototype else "-PdiagnoseEconomy=full")
         directory = OUT / ("prototype" if prototype else "config")
         directory.mkdir(parents=True, exist_ok=True)
-        for name in ("settings.csv", "scenarios.csv", "coverage.csv"):
+        files = ["catalog.json", "fixture-before.json", "fixture-after.json", "paths.csv", "observed.csv",
+                 "transactions.json"]
+        if not args.catalog:
+            files.extend(["settings.csv", "scenarios.csv", "coverage.csv"])
+        for name in files:
             (directory / name).write_text("", encoding="utf-8")
     for pattern in filters:
         command.extend(["--tests", pattern])
@@ -108,8 +116,8 @@ def main():
     log = OUT / "gradle.log"
     start = time.monotonic()
     with log.open("wb") as stream:
-        if args.deep or plan is not None:
-            checks = [sys.executable, "tools/test_economy_checks.py"]
+        if args.deep or prototype or plan is not None:
+            checks = [sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_economy*.py"]
             check_status = subprocess.run(checks, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT).returncode
             if check_status:
                 error = dict(status="fail", command=checks, log=str(log.relative_to(ROOT)))
@@ -157,9 +165,19 @@ def main():
             if args.deep or args.probe:
                 result["lab"] = lab_result(lab_dir)
                 ranking = lab_dir / "ranking.csv"
-            coverage = config_coverage(directory, ranking, args.probe)
-            coverage["path"] = str((directory / "coverage.csv").relative_to(ROOT))
-            result["coverage"] = coverage
+            if not args.catalog:
+                coverage = config_coverage(directory, ranking, args.probe)
+                coverage["path"] = str((directory / "coverage.csv").relative_to(ROOT))
+                result["coverage"] = coverage
+            graph = write_report(directory)
+            graph["path"] = str((directory / "paths.csv").relative_to(ROOT))
+            graph["snapshot"] = str((directory / "catalog.json").relative_to(ROOT))
+            result["graph"] = graph
+            if ranking:
+                observed = observed_report(directory, lab_dir, graph["transactions"])
+                observed["path"] = str((directory / "observed.csv").relative_to(ROOT))
+                observed["base"] = str(lab_dir.relative_to(ROOT))
+                result["observations"] = observed
         except (OSError, KeyError, ValueError, csv.Error) as exc:
             ok = False
             result.update(status="fail", evidenceError=str(exc))
@@ -174,6 +192,19 @@ def main():
         print(f"MUTATIONS  {m['total'] - len(m['missed'])}/{m['total']} detected  {m['evidence']}")
         for name, outcome in m["missed"].items():
             print(f"FAULT  {name}  {outcome}")
+    if "graph" in result:
+        g = result["graph"]
+        print(f"CONTENT  {g['starts']} starts  {g['rules']} rules  {len(g['gaps'])} blocked facts  "
+              f"{len(g['cycles'])} cycles  {len(g['notes'])} notes  {g['path']}")
+        print(f"TRANSACTIONS  {sum(g['transactions'].values())} cases on {len(g['transactions'])} recipes  "
+              f"{len(g['unsupported'])} outside fixture scope")
+    if "observations" in result:
+        o = result["observations"]
+        print(f"OBSERVED  {o['observed']}/{o['targets']} completion IDs  "
+              f"{len(o['representatives'])}/{o['controls']} controls cover those IDs  "
+              f"{len(o['unmapped']) + len(o['outsideModel'])} discrepancies  {o['path']}")
+        if o["neither"]:
+            print(f"NO CONTROL OR TRANSACTION  {len(o['neither'])} IDs  {', '.join(o['neither'][:4])}")
     if "coverage" in result:
         c = result["coverage"]
         print(f"CONFIG  {c['keys']} keys  {c['eligible']} eligible  "

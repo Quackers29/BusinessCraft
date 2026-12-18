@@ -38,6 +38,30 @@ A passing test run can still reject a tuning change. The last lines of `--deep` 
 
 JUnit discovers config keys from the real writer and checks malformed values, fallback isolation and boolean changes. Bundled recipes and need tiers get amount and cycle probes at four populations. Each upgrade gets research checks for missing inputs, payment, completion and repeat limits. The tests distinguish consumed items from population, happiness, active tourists, visits and travel distance. They also check that a failed attempt leaves every input untouched. Adding a setting cannot tell the runner what gameplay outcome its author intended. Add an assertion for that rule.
 
+## Inspect content and change dependencies
+
+```bash
+python3 tools/verify-economy.py --catalog
+python3 tools/economy_graph.py --start 'standard@*' --why resource:tools
+python3 tools/economy_graph.py --start 'standard@*' --why resource:tools --disable run:recipe:sawmill --no-imports
+python3 tools/economy_graph.py --risks --limit 5
+cp common/build/verification/prototype/catalog.json common/build/before.json
+# After editing content or replacing the adapter, regenerate the snapshot.
+python3 tools/verify-economy.py --catalog
+python3 tools/economy_graph.py --against common/build/before.json
+```
+
+`--catalog`, `--diagnose` and `--probe` refresh the prototype snapshot. For a deep run pass `--input common/build/verification/config/catalog.json`. Queries use local Python only. Use `--json` for structured output, `--remove FACT` to withdraw a starting fact or `--assume FACT` to supply one. These experiments leave the game and its config untouched. `--risks` counts start and fact pairs affected by single rule removals, including internal unlocks. `--against` reports direct edits and access or chosen-provider changes across shared starts.
+
+The [snapshot contract](testlab/README.md) distinguishes local, conditional, externally supplied and blocked dependencies. `paths.csv` records one row per start and fact, alternative providers, direct guards and cycle membership. Starts use applied kits with production and research enabled, one sample per biome selector. Wildcards use plains and tags use the first matching headless biome in sorted order. Positive recipe modifiers are potential unlocks. A reference price suggests possible supply from outside. The graph cannot guarantee a seller, delivery, guard satisfaction or affordable production. Tourist offers are player-facing metadata.
+
+`transactions.json` records generated checks. Unsupported recipes carry a reason. These cases exercise the transaction independently of the unlock path and timing.
+
+* Unguarded conversions use disjoint stocks with positive integer amounts up to six digits, including labour. Tests grant the recipe, bypass allocation and advance the final step with exact funding and each input one unit short. They check readiness, stock changes and codec reloads.
+* Need tests sample a population above the exemption threshold in multiples of 100. Supported tiers use distinct registered items with whole charges at that population. Tests cover exemption at the threshold, exact payment and reload for each tier, fallback with higher tiers one item short, and the shortage status when no tier is affordable. They do not measure long-term starvation or happiness.
+
+`--probe` and `--deep` also write `observed.csv`. Each row lists possible starting states by path type, actual control runs with at least one completion, a sample metrics path relative to the experiment and the isolated transaction count. Need tiers share a completion ID. No control observations are attributed to a particular kit. See `observations` in the verdict for unseen IDs, discrepancies, IDs without either kind of execution evidence and a short list of controls covering the observed IDs. No worlds are removed from the suite. Only use evidence for the mode that wrote the passing verdict.
+
 ## Compare networks
 
 ```bash

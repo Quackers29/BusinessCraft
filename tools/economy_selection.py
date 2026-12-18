@@ -25,7 +25,8 @@ def selection(root, paths, smoke):
     for name in paths:
         path = PurePosixPath(name)
         if name in {"tools/verify-economy.py", "tools/economy_selection.py", "tools/economy_checks.py",
-                    "tools/test_economy_checks.py"}:
+                    "tools/test_economy_checks.py", "tools/test_economy_graph.py", "tools/economy_graph.py",
+                    "tools/testlab/graph.py", "tools/testlab/observations.py", "tools/testlab/__init__.py"}:
             continue  # The runner executes its Python checks before selection-based JVM tests.
         if path.suffix.lower() in {".md", ".txt"} and not name.startswith("common/src/"):
             continue
