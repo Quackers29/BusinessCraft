@@ -41,12 +41,23 @@ sourceSets.test.runtimeClasspath += showcaseSourceSet.output
 
 test {
     useJUnitPlatform()
+    if (providers.gradleProperty('contractWalk').isPresent()) {
+        def walkId = System.getProperty('walk.id', 'local')
+        if (!(walkId ==~ /[a-zA-Z0-9_-]+/)) throw new GradleException('Invalid walk ID')
+        systemProperty 'walk.output', layout.buildDirectory.dir("verification/contracts/$walkId").get().asFile.absolutePath
+        ['seed', 'steps', 'replay'].each { key ->
+            def value = System.getProperty("walk.${key}")
+            if (value != null) systemProperty "walk.${key}", value
+        }
+        outputs.upToDateWhen { false }
+    }
     if (providers.gradleProperty('diagnoseEconomy').isPresent()) {
-        boolean prototype = providers.gradleProperty('diagnoseEconomy').get() == 'prototype'
-        if (prototype) {
+        def mode = providers.gradleProperty('diagnoseEconomy').get()
+        if (mode == 'prototype' || mode == 'verify') {
             useJUnitPlatform { excludeTags 'balance-policy' }
         }
-        def reportDir = layout.buildDirectory.dir(prototype ? 'verification/prototype' : 'verification/config')
+        def reportDir = layout.buildDirectory.dir(mode == 'verify' ? 'verification/verify' :
+                mode == 'prototype' ? 'verification/prototype' : 'verification/config')
         systemProperty 'businesscraft.configEvidence', reportDir.get().asFile.absolutePath
         outputs.dir(reportDir)
         outputs.upToDateWhen { false }

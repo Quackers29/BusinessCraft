@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import uuid
 import xml.etree.ElementTree as ET
 
 from economy_checks import config_coverage
@@ -49,6 +50,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--quick", action="store_true", help="focus on config and economy packages")
+    mode.add_argument("--verify", action="store_true", help="common checks and content evidence without tuning or provisional balance policy")
+    mode.add_argument("--stateful", action="store_true", help="exercise the contract board with seeded sequences")
+    parser.add_argument("--seed", type=int, help="one signed 64-bit seed for --stateful")
+    parser.add_argument("--steps", type=int, help="actions per seed for --stateful")
+    parser.add_argument("--replay", type=Path, help="replay a saved contract action trace with --stateful")
     mode.add_argument("--diagnose", action="store_true", help="discover settings and test conditional effects")
     mode.add_argument("--catalog", action="store_true", help="export and analyse the loaded economy rules only")
     mode.add_argument("--mutations", action="store_true", help="verify targeted checks against isolated faults")
@@ -59,6 +65,16 @@ def main():
     mode.add_argument("--tests", action="append", help="pass a Gradle test filter, repeat as needed")
     parser.add_argument("--offline", action="store_true", help="require cached dependencies")
     args = parser.parse_args()
+    if (args.seed is not None or args.steps is not None or args.replay) and not args.stateful:
+        parser.error("--seed, --steps and --replay require --stateful")
+    if args.replay and (args.seed is not None or args.steps is not None):
+        parser.error("a replay already specifies all actions")
+    if args.seed is not None and not -(2**63) <= args.seed < 2**63:
+        parser.error("use a signed 64-bit seed")
+    if args.steps is not None and not 1 <= args.steps <= 10000:
+        parser.error("use 1 to 10000 actions per seed")
+    if args.replay and not args.replay.is_file():
+        parser.error(f"missing replay file {args.replay}")
     OUT.mkdir(parents=True, exist_ok=True)
     verdict = OUT / "result.json"
     verdict.write_text('{"status":"incomplete"}\n', encoding="utf-8")
@@ -72,6 +88,8 @@ def main():
     filters = DIAGNOSE if prototype else QUICK if args.quick else args.tests or []
     if args.catalog:
         filters = ["*.CatalogTest"]
+    if args.stateful:
+        filters = ["*.ContractWalkTest.campaign", "*.StatefulWalkTest"]
     plan = None
     if args.changed is not None:
         try:
@@ -81,6 +99,8 @@ def main():
         plan = selection(ROOT, paths, DIAGNOSE)
         plan["base"] = revision
         filters = plan["filters"]
+        if filters:
+            filters.extend(["*.ContractWalkTest", "*.StatefulWalkTest"])
         print(f"CHANGES  {len(paths)} files  {plan['scope']}  {len(filters)} filters", flush=True)
         for note in plan["notes"] + plan["reasons"][:2]:
             print(note, flush=True)
@@ -89,9 +109,18 @@ def main():
         command.append("--offline")
     if args.quick:
         command.append("-PquickEconomy")
-    if prototype or args.deep:
-        command.append("-PdiagnoseEconomy=prototype" if prototype else "-PdiagnoseEconomy=full")
-        directory = OUT / ("prototype" if prototype else "config")
+    walk = None
+    if args.stateful or args.deep or args.verify or plan is not None or args.quick:
+        walk = OUT / "contracts" / uuid.uuid4().hex
+        command.extend(["-PcontractWalk", "-Dwalk.id=" + walk.name])
+        for key, value in (("seed", args.seed), ("steps", args.steps),
+                           ("replay", args.replay.resolve() if args.replay else None)):
+            if value is not None:
+                command.append(f"-Dwalk.{key}={value}")
+    if prototype or args.deep or args.verify:
+        tag = "prototype" if prototype else "verify" if args.verify else "full"
+        command.append("-PdiagnoseEconomy=" + tag)
+        directory = OUT / ("config" if args.deep else tag)
         directory.mkdir(parents=True, exist_ok=True)
         files = ["catalog.json", "fixture-before.json", "fixture-after.json", "paths.csv", "observed.csv",
                  "transactions.json"]
@@ -116,7 +145,7 @@ def main():
     log = OUT / "gradle.log"
     start = time.monotonic()
     with log.open("wb") as stream:
-        if args.deep or prototype or plan is not None:
+        if args.deep or args.verify or prototype or plan is not None:
             checks = [sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_economy*.py"]
             check_status = subprocess.run(checks, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT).returncode
             if check_status:
@@ -159,7 +188,26 @@ def main():
         if not faults or missed:
             ok = False
             result["status"] = "fail"
-    if ok and (prototype or args.deep):
+    if walk:
+        evidence = walk / "summary.json"
+        try:
+            report = json.loads(evidence.read_text(encoding="utf-8"))
+            report["evidence"] = str(evidence.relative_to(ROOT))
+            result["contracts"] = report
+            if report["status"] == "fail":
+                ok = False
+                result["status"] = "fail"
+                trace = (walk / "reduced.json").relative_to(ROOT)
+                report["replay"] = f"python3 tools/verify-economy.py --stateful --replay {trace}"
+                print(f"REPLAY  {report['replay']}")
+            elif report["status"] != "pass" or not report["actions"]:
+                raise ValueError("invalid stateful verdict")
+        except (OSError, KeyError, ValueError) as exc:
+            if ok:
+                ok = False
+                result.update(status="fail", evidenceError=str(exc))
+                print(f"EVIDENCE ERROR  {exc}")
+    if ok and (prototype or args.deep or args.verify):
         try:
             ranking = None
             if args.deep or args.probe:
@@ -187,6 +235,9 @@ def main():
         (OUT / "deep.json").write_text(verdict.read_text(encoding="utf-8"), encoding="utf-8")
     print(f"{result['status'].upper()}  {total} tests  {len(failures)} failures  {skipped} skipped  "
           f"{elapsed}s  {verdict.relative_to(ROOT)}")
+    if "contracts" in result:
+        c = result["contracts"]
+        print(f"CONTRACTS  {c['status']}  {c['actions']} actions  {c['evidence']}")
     if "mutations" in result:
         m = result["mutations"]
         print(f"MUTATIONS  {m['total'] - len(m['missed'])}/{m['total']} detected  {m['evidence']}")
