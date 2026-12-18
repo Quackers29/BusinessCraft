@@ -24,7 +24,7 @@ public final class AmountExpression {
 
     @FunctionalInterface
     private interface Factor {
-        float value(Variables variables);
+        double value(Variables variables);
     }
 
     private static final String POP_PREFIX = "pop*";
@@ -70,7 +70,7 @@ public final class AmountExpression {
             return Variables::happiness;
         }
         try {
-            float constant = Float.parseFloat(term);
+            double constant = Double.parseDouble(term);
             return variables -> constant;
         } catch (NumberFormatException notANumber) {
             if (term.equalsIgnoreCase("wu")) {
@@ -89,10 +89,11 @@ public final class AmountExpression {
         if (factors == null) {
             return 0f;
         }
-        float result = 1.0f;
+        // Round only the final product. Rounding 0.15 first makes 100 villagers require more than 15 bricks.
+        double result = 1.0;
         for (Factor factor : factors) {
             result *= factor.value(variables);
         }
-        return result;
+        return (float) result;
     }
 }

@@ -45,6 +45,14 @@ class AmountExpressionTest {
     }
 
     @Test
+    void wholeCostsDoNotRequireAnExtraItemAtTheStockBoundary() {
+        Values values = new Values();
+        values.population = 100;
+        assertEquals(15f, AmountExpression.parse("bricks", "0.15*pop").evaluate(values));
+        assertEquals(15.01f, AmountExpression.parse("bricks", "0.1501*pop").evaluate(values));
+    }
+
+    @Test
     void populationMarkerOnTheIdMultipliesByPopulation() {
         for (String id : new String[] { "pop*food", "food*pop" }) {
             ResourceAmount amount = new ResourceAmount(id, "2");
