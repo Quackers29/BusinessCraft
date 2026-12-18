@@ -160,6 +160,31 @@ class ContractMissingTownTest {
     }
 
     @Test
+    void refundedBidNeverWinsFreeCargoWhenTheLeaderLeaves() {
+        SellContract sc = list();
+        board.addBid(sc.getId(), bidderB.getId(), 32f, null);
+        board.addBid(sc.getId(), bidderA.getId(), 39f, null);
+        board.cancelContractsForTown(bidderA.getId());
+        assertEquals(100, emeralds(bidderB));
+        expireAndTick(sc);
+        expireAndTick(sc);
+        expireAndTick(sc);
+        assertEquals(0, bidderB.getResourceCount(resourceId));
+        assertEquals(QUANTITY, seller.getResourceCount(resourceId));
+        assertNull(board.getContract(sc.getId()));
+    }
+
+    @Test
+    void savedUnfundedBidCannotDisplaceAFundedOffer() {
+        SellContract sc = list();
+        board.addBid(sc.getId(), bidderB.getId(), 15f, null);
+        sc.addBid(bidderA.getId(), bidderA.getName(), 30f); // stale record from a previous refund
+        expireAndTick(sc);
+        assertEquals(bidderB.getId(), sc.getWinningTownId());
+        assertEquals(15, emeralds(seller));
+    }
+
+    @Test
     void cancellingARemovedBidderWithdrawsOnlyItsBid() {
         SellContract sc = list();
         board.addBid(sc.getId(), bidderB.getId(), 5f, null);

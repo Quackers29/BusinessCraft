@@ -162,6 +162,7 @@ public class ContractBoard {
                     releaseEscrow(town(townId), escrow.total());
                 }
                 sc.removeBid(townId);
+                discardRefundedLeaders(sc);
                 markDirty();
             }
         }
@@ -510,12 +511,23 @@ public class ContractBoard {
         }
     }
 
+    // Outbid offers remain visible in the bid history after their funds are returned.
+    // A withdrawal or a saved auction can bring one of those offers back to the top.
+    private static void discardRefundedLeaders(SellContract sc) {
+        UUID leader = sc.getHighestBidder();
+        while (leader != null && sc.getBidEscrow(leader) == null) {
+            sc.removeBid(leader);
+            leader = sc.getHighestBidder();
+        }
+    }
+
     private void closeAuctions() {
         List<Contract> contractsCopy = new ArrayList<>(contracts);
 
         for (Contract contract : contractsCopy) {
             if (contract instanceof SellContract sc) {
                 if (sc.isExpired() && !sc.isCompleted() && sc.getWinningTownId() == null) {
+                    discardRefundedLeaders(sc);
                     if (!sc.getBids().isEmpty()) {
                         UUID highestBidder = sc.getHighestBidder();
                         float highestBid = sc.getHighestBid();
