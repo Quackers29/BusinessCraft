@@ -21,7 +21,7 @@ final class LabSettings {
         return result;
     }
 
-    static void install(Map<String, Number> patch) {
+    static void install(Map<String, ?> patch) {
         DomainConfigs.load(new ConfigReader(key -> null));
         var expected = read();
         expected.putAll(patch);
@@ -29,42 +29,64 @@ final class LabSettings {
         DomainConfigs.load(reader);
         Map<String, Object> loaded = read();
         if (!reader.problems().isEmpty() || !loaded.equals(expected)) {
+            var differences = expected.keySet().stream()
+                    .filter(k -> !java.util.Objects.equals(expected.get(k), loaded.get(k)))
+                    .map(k -> k + " read back as " + loaded.get(k)).toList();
             DomainConfigs.reset();
-            throw new IllegalArgumentException("Config rejected or clamped " + patch + " " + reader.problems());
+            throw new IllegalArgumentException("Config rejected or clamped " + patch + " "
+                    + (reader.problems().isEmpty() ? differences : reader.problems()));
         }
     }
 
-    /** Vary one saved number at a time. Ignore invalid neighbours, including coupled limits. */
+    record Setting(String key, Object initial, String exclusion, List<Number> accepted, List<String> skipped) {}
+
+    /** Keep reasons for every excluded key and candidate. Only this method defines automatic search eligibility. */
+    static Setting inspect(String key, Object initial) {
+        if (!(initial instanceof Integer || initial instanceof Double)) {
+            return new Setting(key, initial, "no numeric generator for type", List.of(), List.of());
+        }
+        if (!SECTIONS.contains(key.split("\\.")[0])) {
+            return new Setting(key, initial, "outside simulated sections", List.of(), List.of());
+        }
+        List<Number> accepted = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        for (int sign : List.of(-1, 1)) {
+            Number value;
+            if (initial instanceof Integer n) {
+                long next = n.longValue() + sign * Math.max(1L, Math.abs(n.longValue()) / 4);
+                if (next > Integer.MAX_VALUE || next < Integer.MIN_VALUE) {
+                    skipped.add(next + " outside integer range");
+                    continue;
+                }
+                value = (int) next;
+            } else {
+                double base = (Double) initial;
+                value = base + sign * (base == 0 ? 0.25 : Math.abs(base) / 4);
+            }
+            if (!Double.isFinite(value.doubleValue()) || value.doubleValue() <= 0 || value.equals(initial)) {
+                skipped.add(value + " outside positive search range or unchanged");
+                continue;
+            }
+            try {
+                install(Map.of(key, value));
+                accepted.add(value);
+            } catch (IllegalArgumentException rejected) {
+                skipped.add(rejected.getMessage());
+            }
+        }
+        return new Setting(key, initial, accepted.isEmpty() ? "no isolated neighbour" : "", accepted, skipped);
+    }
+
     static List<Map<String, Number>> probe(String selector) {
-        install(Map.of());
         List<Map<String, Number>> rows = new ArrayList<>();
         rows.add(Map.of());
         try {
+            install(Map.of());
             for (var pair : read().entrySet()) {
                 String key = pair.getKey();
-                String section = key.split("\\.")[0];
-                if (!SECTIONS.contains(section) || !(pair.getValue() instanceof Number n)
-                        || !(selector.equals("*") || selector.equals(section + ".*") || selector.equals(key))) {
-                    continue;
-                }
-                for (int sign : List.of(-1, 1)) {
-                    double base = n.doubleValue();
-                    double sample = base + sign * (base == 0 ? 0.25 : base / 4);
-                    Number value;
-                    if (n instanceof Integer) {
-                        value = n.intValue() + sign * Math.max(1, n.intValue() / 4);
-                    } else {
-                        value = sample;
-                    }
-                    if (value.doubleValue() <= 0) {
-                        continue;
-                    }
-                    Map<String, Number> patch = Map.of(key, value);
-                    try {
-                        install(patch);
-                        rows.add(patch);
-                    } catch (IllegalArgumentException rejected) {
-                        // An upper/lower bound or linked default prevents this particular probe.
+                if (selector.equals("*") || selector.equals(key.split("\\.")[0] + ".*") || selector.equals(key)) {
+                    for (Number value : inspect(key, pair.getValue()).accepted()) {
+                        rows.add(Map.of(key, value));
                     }
                 }
             }

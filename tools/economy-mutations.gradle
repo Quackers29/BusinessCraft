@@ -1,0 +1,102 @@
+// Opt-in fault injection. Each altered class lives in build/ and precedes the originals
+// on one fresh test worker's classpath. The normal source sets are never changed.
+import groovy.json.JsonOutput
+import groovy.xml.XmlSlurper
+
+def suite = 'com.quackers29.businesscraft.debug.production.AdaptiveCoverageTest'
+def faults = [
+    FareThreshold: ['town/data/VisitorProcessingHelper',
+        'averageDistance < EconomyConfig.get().minPayoutDistance',
+        'averageDistance <= EconomyConfig.get().minPayoutDistance', 'inclusive threshold'],
+    DoubleCredit: ['town/data/VisitorProcessingHelper',
+        'ArrivalReward.grant(thisTown, record.getOriginTownId(), payment)',
+        'ArrivalReward.grant(thisTown, record.getOriginTownId(), payment * 2)', 'destination share'],
+    LostBias: ['platform/PlatformLearnedRoutes',
+        'double bias = TouristConfig.get().autoDistanceBias', 'double bias = 0', 'matched decisions'],
+    ResearchFloor: ['town/components/TownUpgradeComponent',
+        '(float) ResearchConfig.get().minSpeedModifier', '0.0f', 'penalised research'],
+    StarvationFloor: ['town/components/TownProductionComponent',
+        'Math.min(ProductionConfig.get().starvationPopulationLoss, aboveThreshold)',
+        'ProductionConfig.get().starvationPopulationLoss', 'upkeep floor'],
+    CourierFloor: ['contract/ContractBoard',
+        'Math.max(distanceDuration, hopperFloor)', 'distanceDuration', 'loading floor']
+]
+
+def control = tasks.named('test', Test)
+def workers = [:]
+faults.each { id, spec ->
+    def (target, before, after, scenario) = spec
+    def relative = "com/quackers29/businesscraft/${target}.java"
+    def original = file("src/main/java/${relative}")
+    def root = layout.buildDirectory.dir("economy-mutations/${id}")
+    def sourceFile = root.map { it.file("source/${relative}") }
+    def generate = tasks.register("generateFault${id}") {
+        inputs.file(original)
+        inputs.property('before', before)
+        inputs.property('after', after)
+        outputs.file(sourceFile)
+        doLast {
+            String code = original.getText('UTF-8')
+            if (code.count(before) != 1 || before == after) {
+                throw new GradleException("Invalid mutation ${id}. Review the substitution in ${target}")
+            }
+            def copy = sourceFile.get().asFile
+            copy.parentFile.mkdirs()
+            copy.setText(code.replace(before, after), 'UTF-8')
+        }
+    }
+    def compileFault = tasks.register("compileFault${id}", JavaCompile) {
+        dependsOn generate, tasks.named('classes')
+        source sourceFile
+        classpath = sourceSets.main.output + sourceSets.main.compileClasspath
+        destinationDirectory.set(root.map { it.dir('classes') })
+        options.encoding = 'UTF-8'
+        options.compilerArgs.add('-proc:none')
+    }
+    workers[id] = tasks.register("verifyFault${id}", Test) {
+        dependsOn control, compileFault
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = files(compileFault.flatMap { it.destinationDirectory }) + sourceSets.test.runtimeClasspath
+        useJUnitPlatform()
+        filter { includeTestsMatching suite }
+        // The aggregate task checks the specific failed assertion in the XML.
+        ignoreFailures = true
+        outputs.upToDateWhen { false }
+    }
+}
+
+def cases = { task ->
+    def xml = task.get().reports.junitXml.outputLocation.file("TEST-${suite}.xml").get().asFile
+    new XmlSlurper().parse(xml).testcase
+}
+tasks.register('economyMutationChecks') {
+    group = 'verification'
+    description = 'Check that isolated gameplay faults are detected by the intended scenarios.'
+    dependsOn workers.values()
+    doLast {
+        def baseline = cases(control)
+        def names = baseline.collect { it.@name.text() }.sort()
+        if (!names || baseline.any { it.failure.size() || it.skipped.size() || it.error.size() }) {
+            throw new GradleException('Mutation checks need a passing control suite')
+        }
+        def results = workers.collect { id, worker ->
+            def trial = cases(worker)
+            def failures = trial.findAll { it.failure.size() }
+            def expected = faults[id][3]
+            def invalid = trial.collect { it.@name.text() }.sort() != names ||
+                    trial.any { it.skipped.size() || it.error.size() } ||
+                    failures.any { it.failure.@type.text() != 'org.opentest4j.AssertionFailedError' }
+            def detected = failures.any { it.@name.text().endsWith(' ' + expected) &&
+                    it.failure.@message.text().startsWith('org.opentest4j.AssertionFailedError: ' + expected + ' ') }
+            def status = invalid ? 'invalid' : detected ? 'detected' : failures.size() ? 'unexpected' : 'survived'
+            [id: id, scenario: expected, status: status, failedTests: failures.collect { it.@name.text() },
+             evidence: "common/build/test-results/verifyFault${id}/TEST-${suite}.xml"]
+        }
+        def report = layout.buildDirectory.file('verification/mutations.json').get().asFile
+        report.parentFile.mkdirs()
+        report.setText(JsonOutput.prettyPrint(JsonOutput.toJson(results)) + '\n', 'UTF-8')
+        def missed = results.findAll { it.status != 'detected' }
+        if (missed) throw new GradleException("Review mutation checks ${missed*.id} in ${report}")
+        logger.lifecycle("Detected ${results.size()} isolated faults")
+    }
+}

@@ -41,6 +41,12 @@ sourceSets.test.runtimeClasspath += showcaseSourceSet.output
 
 test {
     useJUnitPlatform()
+    if (providers.gradleProperty('diagnoseEconomy').isPresent()) {
+        def reportDir = layout.buildDirectory.dir('verification/config')
+        systemProperty 'businesscraft.configEvidence', reportDir.get().asFile.absolutePath
+        outputs.dir(reportDir)
+        outputs.upToDateWhen { false }
+    }
     if (providers.gradleProperty('quickEconomy').isPresent()) {
         filter { excludeTestsMatching '*.IsolatedTownPaceTest' }
     }
@@ -60,6 +66,10 @@ def productionSimProperties = { Test task, Map defaults ->
     }
 }
 def productionBaselines = file('src/test/resources/production-baselines').absolutePath
+
+if (providers.gradleProperty('economyMutations').isPresent()) {
+    apply from: rootProject.file('tools/economy-mutations.gradle')
+}
 
 test {
     // The short production run in :common:test is checked against its committed baseline.

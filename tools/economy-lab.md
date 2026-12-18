@@ -6,12 +6,24 @@ Run these commands from the repository root in Bash with Java 17. They use the l
 
 ```bash
 python3 tools/verify-economy.py --quick
+python3 tools/verify-economy.py --diagnose
+python3 tools/verify-economy.py --mutations
 python3 tools/verify-economy.py
 python3 tools/verify-economy.py --deep
 python3 tools/verify-economy.py --tests '*ProductionSimulationTest'
 ```
 
-The quick command selects configuration, economy, contract, production, town component and visitor tests, excluding the long isolated-town pace test. The second runs all common tests. Both print one summary and at most five failures. Read `common/build/verification/result.json` for test names, XML paths and the exact Gradle invocation. Full output is in `gradle.log`. The task entry points are skipped in the regular suite.
+The quick command selects configuration, economy, contract, production, town component and visitor tests, excluding the long isolated-town pace test. With no mode selected the runner runs all common tests. Read `common/build/verification/result.json` for test names, XML paths and the exact Gradle invocation. Full output is in `gradle.log`. The task entry points are skipped in the regular suite.
+
+Use `--diagnose` during content development. It discovers saved keys and runs generated config and bundled data checks plus small paired scenarios. The two sides share explicit conditions and vary one setting. The fixtures are examples of behaviour, independent of the balance you want to ship. See `common/build/verification/config/` after a successful diagnostic or deep run.
+
+* `settings.csv` lists the config type, default, reader check, valid independent neighbours and exclusions. Automatic search currently tries positive neighbours. A zero setting can still have a focused test.
+* `scenarios.csv` lists the exact inputs and observations. For a new behaviour, register a pair in `SettingScenarios.all()`. Use `ComponentInput` if the fixture supplies a config value to a component itself. The scenario checks both expected results, including pairs that should remain equal.
+* `coverage.csv` combines these observations by key. Only a deep run includes world effects. Candidate numbers link to `ranking.csv` and `impact.csv`. An unresolved key has no observed change in these tests. A key can have both a world and a focused effect. The status reports the strongest evidence and the individual columns retain both.
+
+Use `--mutations` to validate the tests themselves. It runs an unmodified control and recompiles one altered class at a time under `common/build/economy-mutations/`. Each altered class is visible to one test worker. Expected failures appear in the Gradle log. Check the overall exit status and `common/build/verification/mutations.json` for the verdict. A surviving fault, wrong assertion, changed test list or invalid source replacement needs investigation. Add cases in `tools/economy-mutations.gradle`. These are selected faults, not a project-wide mutation score.
+
+The Python reporting helpers have standalone tests. Run `python3 tools/test_economy_checks.py` after editing them.
 
 Use `--deep` to run all common tests plus the automatic numeric probes. Training compares a clustered rail line and a fully connected network over one production hour on seed 29. Any finalist and the defaults then run for four hours at normal speed on seeds 97 and 101 across four layouts, including disconnected and sparse worlds. Results land in `common/build/economy-lab/verification`. These checks take longer. Review suggested changes over longer horizons before adopting them.
 

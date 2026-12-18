@@ -98,7 +98,7 @@ class EconomyLab {
         Files.writeString(trials, "phase,candidate,settings,seed,world,hours,timeScale,score,safe,violations,population,minPopulation,"
                 + "listed,delivered,stalls,research,arrivals,distance,treasury,report\n");
         Files.writeString(output.resolve("ranking.csv"),
-                "phase,candidate,settings,meanScore,safe,casesAffected,metricsChanged\n");
+                "phase,candidate,settings,meanScore,safe,casesAffected,metricsChanged,individualKey,individualValue\n");
         Files.writeString(output.resolve("impact.csv"),
                 "phase,candidate,metric,casesChanged,appeared,disappeared,meanDelta,minDelta,maxDelta\n");
         Files.writeString(output.resolve("experiment.txt"), "hours=" + hours + "\nscale=" + scale + "\nholdoutScale=1"
@@ -221,7 +221,9 @@ class EconomyLab {
             if (phase.equals("train") && impact.affected == 0) unchanged++;
             Files.writeString(output.resolve("impact.csv"), impact.csv(phase, id), StandardOpenOption.APPEND);
         }
-        append("ranking.csv", phase, id, patch, mean, safe, impact.affected, impact.changes.size());
+        append("ranking.csv", phase, id, patch, mean, safe, impact.affected, impact.changes.size(),
+                patch.size() == 1 ? patch.keySet().iterator().next() : "",
+                patch.size() == 1 ? patch.values().iterator().next() : "");
         return new Trial(id, mean, safe, samples);
     }
 

@@ -20,12 +20,24 @@ class EconomyLabTest {
 
     @Test
     void buildsUniqueTypedCandidatesAndAlwaysKeepsTheControlFirst() {
-        var rows = LabSettings.grid("economy.reserveBuyHours=24,48,48/production.labourReservePercent=25,35");
-        assertEquals(4, rows.size());
-        assertEquals(Map.of("economy.reserveBuyHours", 48.0, "production.labourReservePercent", 25), rows.get(0));
+        LabSettings.install(Map.of());
+        var current = LabSettings.read();
+        var rows = LabSettings.grid("economy.payoutCurveExponent=1,2,2/production.labourReservePercent=25,35");
+        var control = Map.of("economy.payoutCurveExponent", current.get("economy.payoutCurveExponent"),
+                "production.labourReservePercent", current.get("production.labourReservePercent"));
+        assertEquals(control, rows.get(0));
+        assertEquals(rows.size(), rows.stream().distinct().count());
+        var expected = new java.util.HashSet<Map<String, ?>>();
+        expected.add(control);
+        for (double exponent : List.of(1.0, 2.0)) {
+            for (int reserve : List.of(25, 35)) {
+                expected.add(Map.of("economy.payoutCurveExponent", exponent, "production.labourReservePercent", reserve));
+            }
+        }
+        assertEquals(expected, new java.util.HashSet<>(rows));
         assertEquals("# Review and merge these keys into the existing sections.\n\n[economy]\n"
-                + "reserveBuyHours = 24.0\n\n[production]\nlabourReservePercent = 35\n",
-                LabSettings.toml(rows.get(2)));
+                + "payoutCurveExponent = 2.0\n\n[production]\nlabourReservePercent = 35\n",
+                LabSettings.toml(Map.of("economy.payoutCurveExponent", 2.0, "production.labourReservePercent", 35)));
     }
 
     @Test
@@ -46,14 +58,13 @@ class EconomyLabTest {
         assertTrue(rows.get(0).isEmpty());
         assertTrue(rows.stream().anyMatch(row -> row.containsKey("economy.reserveBuyHours")));
         assertTrue(rows.stream().skip(1).allMatch(row -> row.size() == 1));
-        assertEquals(List.of(Map.of(), Map.of("production.labourReservePercent", 19),
-                Map.of("production.labourReservePercent", 31)), LabSettings.probe("production.labourReservePercent"));
+        assertEquals(List.of(19, 31), LabSettings.inspect("production.labourReservePercent", 25).accepted());
         assertThrows(IllegalArgumentException.class, () -> LabSettings.probe("unknown.*"));
     }
 
     @Test
     void willNotScoreClampedUnknownOrNonFiniteValues() {
-        for (String spec : List.of("economy.reserveBuyHours=0", "economy.reserveBuyHours=150",
+        for (String spec : List.of("economy.reserveBuyHours=0", "economy.reserveBuyHours=150/economy.reserveSellHours=100",
                 "economy.wage=NaN", "economy.fake=99", "economy.wage=2/economy.wage=1",
                 "production.labourReservePercent=110", "production.labourReservePercent=0.5")) {
             assertThrows(IllegalArgumentException.class, () -> LabSettings.grid(spec), spec);

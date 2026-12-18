@@ -9,12 +9,15 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+from economy_checks import config_coverage
+
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "common" / "build"
 OUT = BUILD / "verification"
 QUICK = ("*.config.*", "*.debug.production.*", "*.economy.*", "*.contract.*", "*.production.*",
          "*.town.components.*", "*.town.data.*")
 LAB = BUILD / "economy-lab" / "verification"
+DIAGNOSE = ("*GeneratedConfigTest", "*BundledBalanceTest", "*AdaptiveCoverageTest", "*EconomyLabTest")
 
 
 def lab_result():
@@ -41,19 +44,26 @@ def lab_result():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quick", action="store_true", help="focus on config and economy packages")
-    parser.add_argument("--deep", action="store_true", help="run the full suite and probe numeric economy settings")
-    parser.add_argument("--tests", action="append", help="pass a Gradle test filter, repeat as needed")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--quick", action="store_true", help="focus on config and economy packages")
+    mode.add_argument("--diagnose", action="store_true", help="discover settings and test conditional effects")
+    mode.add_argument("--mutations", action="store_true", help="verify targeted checks against isolated faults")
+    mode.add_argument("--deep", action="store_true", help="run the full suite and probe numeric economy settings")
+    mode.add_argument("--tests", action="append", help="pass a Gradle test filter, repeat as needed")
     parser.add_argument("--offline", action="store_true", help="require cached dependencies")
     args = parser.parse_args()
-    if sum(map(bool, (args.quick, args.deep, args.tests))) > 1:
-        parser.error("choose one of --quick, --deep or --tests")
-    filters = QUICK if args.quick else args.tests or []
+    filters = DIAGNOSE if args.diagnose else QUICK if args.quick else args.tests or []
     command = ["bash", "./gradlew", ":common:test", "--console=plain"]
     if args.offline:
         command.append("--offline")
     if args.quick:
         command.append("-PquickEconomy")
+    if args.diagnose or args.deep:
+        command.append("-PdiagnoseEconomy")
+        directory = OUT / "config"
+        directory.mkdir(parents=True, exist_ok=True)
+        for name in ("settings.csv", "scenarios.csv", "coverage.csv"):
+            (directory / name).write_text("", encoding="utf-8")
     if args.deep:
         command.extend([":common:economyLab", "-Dlab.name=verification", "-Dlab.probe=*",
                         "-Dlab.hours=1", "-Dlab.worlds=26c-chain,120-direct", "-Dlab.holdout=97,101",
@@ -62,6 +72,9 @@ def main():
         command.extend(["--tests", pattern])
 
     OUT.mkdir(parents=True, exist_ok=True)
+    if args.mutations:
+        command.extend(["--tests", "*AdaptiveCoverageTest", "-PeconomyMutations", ":common:economyMutationChecks"])
+        (OUT / "mutations.json").write_text("[]\n", encoding="utf-8")
     log = OUT / "gradle.log"
     verdict = OUT / "result.json"
     verdict.write_text('{"status":"incomplete"}\n', encoding="utf-8")
@@ -90,11 +103,40 @@ def main():
     ok = status == 0 and not failures and total > skipped
     result = dict(status="pass" if ok else "fail", total=total, skipped=skipped, failures=failures,
                   seconds=elapsed, command=command, log=str(log.relative_to(ROOT)))
-    if ok and args.deep:
-        result["lab"] = lab_result()
+    if args.mutations:
+        evidence = OUT / "mutations.json"
+        faults = json.loads(evidence.read_text(encoding="utf-8"))
+        missed = {f["id"]: f["status"] for f in faults if f["status"] != "detected"}
+        result["mutations"] = dict(total=len(faults), missed=missed, evidence=str(evidence.relative_to(ROOT)))
+        if not faults or missed:
+            ok = False
+            result["status"] = "fail"
+    if ok and (args.diagnose or args.deep):
+        try:
+            if args.deep:
+                result["lab"] = lab_result()
+            coverage = config_coverage(directory, LAB / "ranking.csv" if args.deep else None)
+            coverage["path"] = str((directory / "coverage.csv").relative_to(ROOT))
+            result["coverage"] = coverage
+        except (OSError, KeyError, ValueError, csv.Error) as exc:
+            ok = False
+            result.update(status="fail", evidenceError=str(exc))
+            print(f"EVIDENCE ERROR  {exc}")
     verdict.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"{result['status'].upper()}  {total} tests  {len(failures)} failures  {skipped} skipped  "
           f"{elapsed}s  {verdict.relative_to(ROOT)}")
+    if "mutations" in result:
+        m = result["mutations"]
+        print(f"MUTATIONS  {m['total'] - len(m['missed'])}/{m['total']} detected  {m['evidence']}")
+        for name, outcome in m["missed"].items():
+            print(f"FAULT  {name}  {outcome}")
+    if "coverage" in result:
+        c = result["coverage"]
+        print(f"CONFIG  {c['keys']} keys  {c['eligible']} eligible  "
+              f"{c['scenarios']} scenarios on {c['focusedKeys']} keys  {c['path']}")
+        if args.deep:
+            print(f"EFFECT  {c['status']['world effect']} in sweep  {len(c['conditional'])} only in focused "
+                  f"checks  {len(c['componentOnly'])} component only  {len(c['unresolved'])} unresolved")
     if "lab" in result:
         lab = result["lab"]
         print(f"LAB  {lab['runs']} runs  {lab['alternatives']} alternatives  "

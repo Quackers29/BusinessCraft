@@ -19,6 +19,8 @@ Run from the repository root in Bash or WSL with Java 17 and Python 3. Add `--of
 | Purpose | Command |
 | --- | --- |
 | Fast feedback on economy-related work | `python3 tools/verify-economy.py --quick` |
+| Inspect settings, bundled data and conditional behaviours | `python3 tools/verify-economy.py --diagnose` |
+| Verify fault detection using disposable builds | `python3 tools/verify-economy.py --mutations` |
 | Focus on one affected class | `python3 tools/verify-economy.py --tests '*ProductionSimulationTest'` |
 | All common tests | `python3 tools/verify-economy.py` |
 | Common tests plus automated search and validation | `python3 tools/verify-economy.py --deep` |
@@ -47,6 +49,12 @@ Initial reference branch `codex/economy-lab`, commits `73133793` and `605747d9`,
 **Know the boundaries.** Eight network behaviours are available headlessly. Chain, islands, bypass and columns also have physical rail layouts. Headless passengers follow schedules. Freight follows contract delivery rules independently of passenger rail. A codec reload retains the simulation's trip schedule in memory. A physical run checks a completed ride per link, freight delivery and research completion. Sustained traffic, learned routing, full process restarts and player-operated freight need their own evidence.
 
 ## First suggested project
+
+**Development context.** The economy and production data are early prototypes. Prioritise checks that survive changing defaults, new resources and different designs. Treat balance comparisons as experimental observations. Keep rule fixtures explicit, separate from the current pack's values, and report untested behaviour without calling it broken.
+
+**Implemented first pass.** Run `python3 tools/verify-economy.py --diagnose` for the config inventory and targeted tests. Only `--deep` joins world observations. See [the scenario providers](common/src/test/java/com/quackers29/businesscraft/debug/production/SettingScenarios.java) and [market fixtures](common/src/test/java/com/quackers29/businesscraft/debug/production/MarketScenarios.java). [Fault injection](tools/economy-mutations.gradle) checks the intended assertions against six separately compiled faults.
+
+Read `common/build/verification/config/coverage.csv` for one row per saved key. Use `scenarios.csv` for the exact conditions, measurements and connection to gameplay. A component input supplied by a test still needs proof that its caller passes it correctly. Missing effects remain open questions. The scenarios are currently registered in code and inexpensive enough to run together. Generating new preconditions automatically, selecting higher-cost escalations and shrinking failures remain open projects.
 
 **Teach the lab to investigate settings that appear to do nothing.** In the reference deep run, 48 of 104 alternatives produced no measured gameplay change across two short scenarios. That could reflect missing preconditions, rounding, an insensitive metric, insufficient time, a path the simulator bypasses or a defect. Count alternatives separately from unique keys.
 
