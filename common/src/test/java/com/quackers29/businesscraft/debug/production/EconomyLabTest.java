@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.debug.production;
 
+import com.quackers29.businesscraft.client.showcase.ProductionRailPlan;
 import com.quackers29.businesscraft.config.DomainConfigs;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +26,18 @@ class EconomyLabTest {
         assertEquals("# Review and merge these keys into the existing sections.\n\n[economy]\n"
                 + "reserveBuyHours = 24.0\n\n[production]\nlabourReservePercent = 35\n",
                 LabSettings.toml(rows.get(2)));
+    }
+
+    @Test
+    void pairedImpactCountsOffsettingEffectsAndIgnoresPerformanceNoise() {
+        LabImpact result = new LabImpact();
+        var before = Map.of("pop", 10.0, "perf.wall_seconds", 1.0);
+        result.compare(before, Map.of("pop", 9.0));
+        result.compare(before, Map.of("pop", 11.0, "extra", 0.0));
+        result.compare(before, Map.of("pop", 10.0, "perf.wall_seconds", 8.0));
+        assertEquals(2, result.affected);
+        assertEquals(2, result.changes.size());
+        assertEquals("train,1,extra,1,1,0,,,\ntrain,1,pop,2,0,0,0,-1,1\n", result.csv("train", 1));
     }
 
     @Test
@@ -73,9 +86,31 @@ class EconomyLabTest {
     }
 
     @Test
+    void physicalLayoutsHaveStraightNonOverlappingLinksAndUniquePlatforms() {
+        var sizes = Map.of("chain", 11, "columns", 8, "bypass", 8, "islands", 10);
+        for (var topology : sizes.entrySet()) {
+            for (String spacing : List.of("26", "26c", "120", "300")) {
+                String name = spacing + "-" + topology.getKey();
+                var plan = ProductionRailPlan.live(name);
+                assertEquals(name, plan.toString());
+                var links = plan.links();
+                assertEquals(topology.getValue(), links.size());
+                assertEquals(links.size(), links.stream().map(ProductionRailPlan.Link::from).distinct().count());
+                assertEquals(links.size(), links.stream().map(ProductionRailPlan.Link::to).distinct().count());
+                for (var link : links) {
+                    assertTrue(plan.x(link.from()) == plan.x(link.to()) ^ plan.z(link.from()) == plan.z(link.to()));
+                    assertTrue(plan.length(link) > 2 * ProductionRailPlan.STOP_OFFSET);
+                }
+            }
+        }
+        assertThrows(IllegalArgumentException.class, () -> ProductionRailPlan.live("26-direct"));
+        assertThrows(IllegalArgumentException.class, () -> ProductionRailPlan.live("120c-chain"));
+    }
+
+    @Test
     void worldNamesSpecifyNetworkAndGeometry() {
-        assertEquals(new EconomyLab.World(26, true, SimTransit.Network.LOCAL), EconomyLab.World.parse("26c-local"));
-        assertThrows(IllegalArgumentException.class, () -> EconomyLab.World.parse("19-hub"));
-        assertThrows(IllegalArgumentException.class, () -> EconomyLab.World.parse("26c-random"));
+        assertEquals(new ProductionRailPlan(26, true, ProductionRailPlan.Network.LOCAL), ProductionRailPlan.parse("26c-local"));
+        assertThrows(IllegalArgumentException.class, () -> ProductionRailPlan.parse("19-hub"));
+        assertThrows(IllegalArgumentException.class, () -> ProductionRailPlan.parse("26c-random"));
     }
 }

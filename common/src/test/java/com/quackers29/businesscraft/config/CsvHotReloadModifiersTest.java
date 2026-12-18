@@ -13,14 +13,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.nio.file.StandardWatchEventKinds;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** M2.4: a hot-reloaded CSV changes the modifiers of towns that are already loaded. */
@@ -32,7 +30,6 @@ class CsvHotReloadModifiersTest {
     Path dir;
 
     private ProductionTestEnv env;
-    private final List<FutureTask<?>> scheduled = Collections.synchronizedList(new ArrayList<>());
 
     @BeforeAll
     static void boot() {
@@ -57,7 +54,7 @@ class CsvHotReloadModifiersTest {
     }
 
     @Test
-    void editingUpgradesCsvRecalculatesLoadedTowns() throws IOException {
+    void editingUpgradesCsvRecalculatesLoadedTowns() throws Exception {
         upgrades("stat:pop_cap:5;stat:happiness:3");
         ConfigLoader.loadConfig();
 
@@ -69,23 +66,22 @@ class CsvHotReloadModifiersTest {
         assertEquals(15f, town.getUpgrades().getModifier("pop_cap"));
         int revision = town.getRevision();
 
-        ConfigurationService service = new ConfigurationService((task, delay) -> {
-            FutureTask<?> future = new FutureTask<>(task, null);
-            scheduled.add(future);
-            return future;
-        });
+        // Exercise a single real filesystem edit. A synthetic second notification can cancel
+        // the watcher task between scheduling and execution. Run the callback on this thread.
+        var queue = new LinkedBlockingQueue<Runnable>();
+        var previous = DomainConfigs.reloadExecutor();
+        ConfigurationService service = new ConfigurationService();
         try {
+            DomainConfigs.setReloadExecutor(queue::add);
             ConfigLoader.registerWithHotReload(service, dir);
             upgrades("stat:pop_cap:20");
-            service.fileChanged(env.businesscraftDir().resolve("upgrades.csv"), StandardWatchEventKinds.ENTRY_MODIFY);
-            // The live WatchService can schedule another debounce task if loadConfig writes a
-            // file (for example installing a missing CSV). Drain by index so that addition
-            // does not throw ConcurrentModificationException.
-            for (int i = 0; i < scheduled.size() && i < 16; i++) {
-                scheduled.get(i).run();
-            }
+            Runnable reload = queue.poll(20, TimeUnit.SECONDS);
+            assertNotNull(reload, "upgrades.csv edit did not schedule a reload");
+            assertEquals(15f, town.getUpgrades().getModifier("pop_cap"), "reload waits for the game thread");
+            reload.run();
         } finally {
             service.shutdown();
+            DomainConfigs.setReloadExecutor(previous);
         }
 
         assertEquals(30f, town.getUpgrades().getModifier("pop_cap"), "flat bonus kept, node effect replaced");

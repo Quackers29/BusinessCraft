@@ -123,12 +123,13 @@ public final class ShowcasePlayServer {
             return;
         }
         if (ready) {
+            if (!LINES.isEmpty()) {
+                dispatch(level);
+            }
             if (PRODUCTION) {
                 if (level.getGameTime() % PRODUCTION_REPORT_TICKS == 0) {
                     productionWorld.report(level);
                 }
-            } else {
-                dispatch(level);
             }
         }
     }
@@ -151,7 +152,8 @@ public final class ShowcasePlayServer {
         String detail;
         if (PRODUCTION) {
             productionWorld = new ShowcaseProductionWorld();
-            detail = productionWorld.build(level, surface);
+            String plan = System.getProperty(ProductionRailPlan.PROPERTY);
+            detail = productionWorld.build(level, surface, plan == null ? null : ProductionRailPlan.live(plan));
             viewX = ShowcaseProductionLayout.VIEW_DX + 0.5;
             viewZ = ShowcaseProductionLayout.VIEW_DZ + 0.5;
         } else {
@@ -185,7 +187,10 @@ public final class ShowcasePlayServer {
         int rails = 0;
         for (ShowcasePlayLayout.Segment segment : ShowcasePlayLayout.SEGMENTS) {
             rails += layTrack(level, segment);
-            LINES.add(new Line(segment));
+            int x = ShowcasePlayLayout.trackX(segment.from());
+            LINES.add(new Line(segment.from(), segment.to(),
+                    new BlockPos(x, surface, ShowcasePlayLayout.departZ(segment)),
+                    new BlockPos(x, surface, ShowcasePlayLayout.arriveZ(segment))));
         }
         rails += layStub(level, ShowcasePlayLayout.PINEWOOD);
 
@@ -517,9 +522,77 @@ public final class ShowcasePlayServer {
     }
 
     /** One scripted cart on one segment: wait for boarding, run to the next town, drop it, repeat. */
+    // A diagonal platform can spawn a passenger in a chunk touched by neither track.
+    // Merely loading the chunk leaves that passenger frozen before its first ground check.
+    private static void keepTicking(ServerLevel level, BlockPos a, BlockPos b, int padding) {
+        int minX = (Math.min(a.getX(), b.getX()) - padding) >> 4;
+        int minZ = (Math.min(a.getZ(), b.getZ()) - padding) >> 4;
+        int maxX = (Math.max(a.getX(), b.getX()) + padding) >> 4;
+        int maxZ = (Math.max(a.getZ(), b.getZ()) + padding) >> 4;
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                level.setChunkForced(x, z, true);
+            }
+        }
+    }
+
+    /** Each link gets its own track and train. The town's platform spans its two track ends. */
+    static String buildNetwork(ServerLevel level, ProductionRailPlan plan, List<BlockPos> positions, List<UUID> ids) {
+        TOWN_POS.addAll(positions);
+        TOWN_IDS.addAll(ids);
+        BlockPos[] departure = new BlockPos[ids.size()];
+        BlockPos[] arrival = new BlockPos[ids.size()];
+        UUID[] targets = new UUID[ids.size()];
+        int rails = 0;
+        for (var link : plan.links()) {
+            BlockPos origin = positions.get(link.from());
+            BlockPos destination = positions.get(link.to());
+            Direction direction = Direction.getNearest(destination.getX() - origin.getX(), 0,
+                    destination.getZ() - origin.getZ());
+            BlockPos start = origin.relative(direction, ProductionRailPlan.STOP_OFFSET);
+            BlockPos end = destination.relative(direction.getOpposite(), ProductionRailPlan.STOP_OFFSET);
+            int length = start.distManhattan(end);
+            if (departure[link.from()] != null || arrival[link.to()] != null
+                    || !start.relative(direction, length).equals(end)) {
+                throw new IllegalStateException("Invalid straight track " + link);
+            }
+            departure[link.from()] = start;
+            arrival[link.to()] = end;
+            targets[link.from()] = ids.get(link.to());
+            keepTicking(level, start, end, 0);
+            for (int i = 0; i <= length; i++) {
+                BlockPos at = start.relative(direction, i);
+                rail(level, at);
+                rails++;
+            }
+            level.setBlock(end.relative(direction), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+            LINES.add(new Line(link.from(), link.to(), start, end));
+        }
+        int platforms = 0;
+        for (int i = 0; i < ids.size(); i++) {
+            if (departure[i] == null && arrival[i] == null) continue;
+            BlockPos pos = positions.get(i);
+            TownInterfaceEntity town = MultiplayerSmokeServer.townEntity(level, pos);
+            BlockPos start = departure[i] == null ? pos : departure[i];
+            BlockPos end = arrival[i] == null ? pos : arrival[i];
+            keepTicking(level, start, end, ShowcasePlayLayout.LINE_RADIUS);
+            placePlatform(level, town, pos, pos.offset(2, 0, 2), Direction.WEST, start, end,
+                    ShowcasePlayLayout.LINE_RADIUS, 0, DestinationMode.SPECIFIC, true, targets[i]);
+            town.setTouristSpawningEnabled(departure[i] != null);
+            town.setChanged();
+            town.syncPlatforms();
+            platforms++;
+        }
+        return "network=" + plan + " platforms=" + platforms + " rails=" + rails + " lines=" + LINES.size();
+    }
+
     private static final class Line {
-        final ShowcasePlayLayout.Segment segment;
-        UUID cart;
+        final int from;
+        final int to;
+        final BlockPos start;
+        final BlockPos end;
+        final Direction direction;
+        Minecart cart;
         UUID passenger;
         long previousVisits;
         double previousDistance;
@@ -528,14 +601,24 @@ public final class ShowcasePlayServer {
         Phase phase = Phase.WAITING;
         int timer;
 
-        Line(ShowcasePlayLayout.Segment segment) {
-            this.segment = segment;
+        Line(int from, int to, BlockPos start, BlockPos end) {
+            this.from = from;
+            this.to = to;
+            this.start = start;
+            this.end = end;
+            this.direction = Direction.getNearest(end.getX() - start.getX(), 0, end.getZ() - start.getZ());
         }
     }
 
     private static void dispatch(ServerLevel level) {
         for (Line line : LINES) {
             step(level, line);
+        }
+        if (PRODUCTION) {
+            if (LINES.stream().allMatch(l -> l.verified)) {
+                productionWorld.verifyNetwork(level, LINES.size());
+            }
+            return; // Production towns must generate every rider themselves.
         }
         if (level.getGameTime() % 1200 == 0) {
             StringBuilder report = new StringBuilder();
@@ -560,26 +643,45 @@ public final class ShowcasePlayServer {
         }
     }
 
+    private static String townName(int index) {
+        return PRODUCTION ? ShowcaseProductionLayout.TOWNS.get(index).name() : ShowcasePlayLayout.TOWNS.get(index).name();
+    }
+
     private static void step(ServerLevel level, Line line) {
-        double x = ShowcasePlayLayout.trackX(line.segment.from()) + 0.5;
-        double departZ = ShowcasePlayLayout.departZ(line.segment) + 0.5;
-        double arriveZ = ShowcasePlayLayout.arriveZ(line.segment) + 0.5;
-        Entity entity = line.cart == null ? null : level.getEntity(line.cart);
-        Minecart cart = entity instanceof Minecart found && found.isAlive() ? found : null;
+        if (PRODUCTION && line.verified && line.cart == null) return;
+        int dx = line.direction.getStepX();
+        int dz = line.direction.getStepZ();
+        // UUID lookups can miss an accepted entity during asynchronous chunk loading.
+        // Retain the actual train so a second tick cannot manufacture a duplicate.
+        Minecart cart = line.cart != null && line.cart.isAlive() ? line.cart : null;
         switch (line.phase) {
             case WAITING -> {
                 if (cart == null) {
-                    cart = new Minecart(level, x, surface, departZ);
-                    level.addFreshEntity(cart);
-                    line.cart = cart.getUUID();
+                    if (!level.isPositionEntityTicking(line.start)) return;
+                    cart = new Minecart(level, line.start.getX() + 0.5, surface, line.start.getZ() + 0.5);
+                    if (!level.addFreshEntity(cart)) return;
+                    line.cart = cart;
                     line.timer = 0;
                 }
-                if (++line.timer >= DWELL_TICKS) {
+                if (PRODUCTION) {
+                    cart.setDeltaMovement(0, 0, 0);
+                    cart.setPos(line.start.getX() + 0.5, cart.getY(), line.start.getZ() + 0.5);
+                }
+                if (++line.timer >= (PRODUCTION ? 20 : DWELL_TICKS)) {
                     line.passenger = cart.getPassengers().stream()
                             .filter(p -> p instanceof TouristEntity tourist
-                                    && TOWN_IDS.get(line.segment.from()).equals(tourist.getOriginTownId()))
+                                    && TOWN_IDS.get(line.from).equals(tourist.getOriginTownId())
+                                    && (!PRODUCTION || TOWN_IDS.get(line.to).equals(tourist.getDestinationTownId())))
                             .map(Entity::getUUID).findFirst().orElse(null);
-                    Town destination = TownManager.get(level).getTown(TOWN_IDS.get(line.segment.to()));
+                    if (PRODUCTION && line.passenger == null) {
+                        if (line.timer % 400 == 0) {
+                            Town origin = TownManager.get(level).getTown(TOWN_IDS.get(line.from));
+                            LOGGER.info("PLAY_RAIL_WAIT {}->{} pending={} active={} cart={}", line.from, line.to,
+                                    origin.getPendingTouristSpawns(), origin.getTouristCount(), cart.getPassengers());
+                        }
+                        return;
+                    }
+                    Town destination = TownManager.get(level).getTown(TOWN_IDS.get(line.to));
                     if (destination == null) {
                         line.passenger = null;
                     } else {
@@ -587,9 +689,9 @@ public final class ShowcasePlayServer {
                         line.previousDistance = destination.getTotalTouristDistance();
                     }
                     line.reachedStation = false;
-                    LOGGER.info("PLAY_DEPART {}->{} passengers={}", ShowcasePlayLayout.TOWNS.get(line.segment.from()).name(),
-                            ShowcasePlayLayout.TOWNS.get(line.segment.to()).name(), cart.getPassengers().size());
-                    cart.setDeltaMovement(0, 0, -CART_SPEED);
+                    LOGGER.info("PLAY_DEPART {}->{} passengers={}", townName(line.from),
+                            townName(line.to), cart.getPassengers().size());
+                    cart.setDeltaMovement(dx * CART_SPEED, 0, dz * CART_SPEED);
                     line.phase = Phase.MOVING;
                 }
             }
@@ -597,34 +699,37 @@ public final class ShowcasePlayServer {
                 if (cart == null) {
                     line.phase = Phase.WAITING;
                     line.timer = 0;
-                } else if (cart.getZ() <= arriveZ) {
+                } else if (dx * (line.end.getX() + 0.5 - cart.getX())
+                        + dz * (line.end.getZ() + 0.5 - cart.getZ()) <= 0.02) {
                     line.reachedStation = line.passenger != null
                             && cart.getPassengers().stream().anyMatch(p -> p.getUUID().equals(line.passenger));
-                    cart.setPos(x, cart.getY(), arriveZ);
+                    cart.setPos(line.end.getX() + 0.5, cart.getY(), line.end.getZ() + 0.5);
                     cart.setDeltaMovement(0, 0, 0);
                     line.phase = Phase.ARRIVED;
                     line.timer = 0;
-                    LOGGER.info("PLAY_ARRIVE at {} passengers={}", ShowcasePlayLayout.TOWNS.get(line.segment.to()).name(),
+                    LOGGER.info("PLAY_ARRIVE at {} passengers={}", townName(line.to),
                             cart.getPassengers().size());
                 } else {
-                    cart.setDeltaMovement(0, cart.getDeltaMovement().y, -CART_SPEED);
+                    cart.setDeltaMovement(dx * CART_SPEED, cart.getDeltaMovement().y, dz * CART_SPEED);
                 }
             }
             case ARRIVED -> {
                 if (line.reachedStation && !line.verified && level.getEntity(line.passenger) == null) {
-                    Town destination = TownManager.get(level).getTown(TOWN_IDS.get(line.segment.to()));
+                    Town destination = TownManager.get(level).getTown(TOWN_IDS.get(line.to));
                     double travelled = destination == null ? 0 : destination.getTotalTouristDistance() - line.previousDistance;
-                    if (destination != null && destination.getTotalTouristsArrived() > line.previousVisits && travelled > 0) {
+                    if (destination != null && destination.getTotalTouristsArrived() > line.previousVisits && travelled > 0
+                            && destination.getVisitHistory().stream().anyMatch(
+                                    visit -> TOWN_IDS.get(line.from).equals(visit.getOriginTownId()))) {
                         line.verified = true;
-                        LOGGER.info("PLAY_RAIL_VISIT {}->{} passenger={} distance={}", line.segment.from(),
-                                line.segment.to(), line.passenger, travelled);
-                        if (LINES.stream().allMatch(l -> l.verified)) {
+                        LOGGER.info("PLAY_RAIL_VISIT {}->{} passenger={} distance={}", line.from,
+                                line.to, line.passenger, travelled);
+                        if (!PRODUCTION && LINES.stream().allMatch(l -> l.verified)) {
                             LOGGER.info("PLAY_RAIL_PASS segments={}", LINES.size());
                         }
                     }
                 }
                 boolean empty = cart == null || cart.getPassengers().isEmpty();
-                if (++line.timer >= ARRIVAL_TICKS || (empty && line.timer >= 60)) {
+                if (++line.timer >= ARRIVAL_TICKS || (empty && line.timer >= 60 && (!PRODUCTION || line.verified))) {
                     if (cart != null) {
                         cart.ejectPassengers();
                         cart.discard();

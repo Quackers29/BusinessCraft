@@ -7,6 +7,9 @@ import com.quackers29.businesscraft.config.ProductionConfig;
 import com.quackers29.businesscraft.config.ResearchConfig;
 import com.quackers29.businesscraft.contract.Contract;
 import com.quackers29.businesscraft.contract.ContractBoard;
+import com.quackers29.businesscraft.debug.production.ProductionEvent;
+import com.quackers29.businesscraft.debug.production.ProductionEventBus;
+import com.quackers29.businesscraft.debug.production.ProductionEventListener;
 import com.quackers29.businesscraft.debug.production.ProductionEvents;
 import com.quackers29.businesscraft.debug.production.ProductionTimeScale;
 import com.quackers29.businesscraft.economy.ResourceRegistry;
@@ -33,14 +36,41 @@ import java.util.UUID;
  * would put the toml values back. The graph clock ({@link HistoryTime#setClockScale}) runs at the same
  * scale, so the Town Centre graphs sample and label time in production hours.
  */
-final class ShowcaseProductionWorld {
+final class ShowcaseProductionWorld implements ProductionEventListener {
     private static final Logger LOGGER = LoggerFactory.getLogger("BusinessCraft/PlayProduction");
 
     private final List<UUID> ids = new ArrayList<>();
     private final List<BlockPos> positions = new ArrayList<>();
+    private int deliveries;
+    private int research;
+    private int arrivals;
+    private boolean finished;
+
+    @Override
+    public void onEvent(ProductionEvent event) {
+        switch (event.eventType()) {
+            case ProductionEvent.CONTRACT_DELIVERED -> deliveries++;
+            case ProductionEvent.RESEARCH_COMPLETED -> research++;
+            case ProductionEvent.TOURIST_ARRIVAL -> arrivals += event.amount().intValue();
+        }
+    }
+
+    void verifyNetwork(ServerLevel level, int links) {
+        if (finished) return;
+        if (deliveries == 0 || research == 0 || arrivals < links) {
+            if (level.getGameTime() % 400 == 0) {
+                LOGGER.info("PLAY_NETWORK_WAIT visits={} deliveries={} research={}", arrivals, deliveries, research);
+            }
+            return;
+        }
+        snapshot(level);
+        finished = true;
+        ProductionEventBus.remove(this);
+        LOGGER.info("PLAY_RAIL_PASS segments={} visits={} deliveries={} research={}", links, arrivals, deliveries, research);
+    }
 
     /** Places every town at height {@code surface}. Returns the summary for the ready file. */
-    String build(ServerLevel level, int surface) {
+    String build(ServerLevel level, int surface, ProductionRailPlan plan) {
         if (!ProductionConfig.get().enabled || !ResearchConfig.get().enabled || !ContractConfig.get().enabled) {
             throw new IllegalStateException("[production], [research] and [contracts] must be enabled in "
                     + "businesscraft.toml; start this world with: bash tools/showcase-play.sh start --production");
@@ -54,14 +84,22 @@ final class ShowcaseProductionWorld {
             if (kit == null) {
                 throw new IllegalStateException("kits.csv has no kit named " + spec.kit() + " for " + spec.biome());
             }
-            BlockPos pos = new BlockPos(spec.dx(), surface, spec.dz());
+            int index = positions.size();
+            BlockPos pos = plan == null ? new BlockPos(spec.dx(), surface, spec.dz())
+                    : new BlockPos(plan.x(index), surface, plan.z(index));
+            if (plan != null) {
+                level.setChunkForced(pos.getX() >> 4, pos.getZ() >> 4, true);
+            }
             positions.add(pos);
             ids.add(MultiplayerSmokeServer.placeTown(level, pos, spec.name(), kit));
         }
         Map<String, String> run = new LinkedHashMap<>(ProductionTimeScale.Settings.current().describe());
         run.put("time_scale", Double.toString(ShowcaseProductionLayout.TIME_SCALE));
         run.put("graph_clock_scale", Long.toString(HistoryTime.clockScale()));
-        run.put("spacing", Integer.toString(ShowcaseProductionLayout.SPACING));
+        run.put("spacing", Integer.toString(plan == null ? ShowcaseProductionLayout.SPACING : plan.spacing()));
+        if (plan != null) {
+            plan.describe(run);
+        }
         run.put("source", "live");
         ProductionEvents.runInfo(run);
         StringBuilder detail = new StringBuilder("production=on research=on contracts=on towns=").append(ids.size())
@@ -88,6 +126,10 @@ final class ShowcaseProductionWorld {
             entity.setChanged();
         }
         snapshot(level);
+        if (plan != null) {
+            ProductionEventBus.add(this);
+            return detail + " " + ShowcasePlayServer.buildNetwork(level, plan, positions, ids);
+        }
         return detail + " layout=" + ShowcaseProductionLayout.summary();
     }
 

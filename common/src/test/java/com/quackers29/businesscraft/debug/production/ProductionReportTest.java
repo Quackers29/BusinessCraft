@@ -35,6 +35,36 @@ class ProductionReportTest {
     }
 
     @Test
+    void visitLogRejectsUnscheduledArrivalsAndShortFares() throws Exception {
+        rows.add(row(0, "", "", ProductionEvent.RUN_INFO, "run",
+                "source=live;routes=A>B;minimum_fare_distance=100", ""));
+        snapshot(0, "A", "a", "money=0", "money:100", "");
+        snapshot(0, "B", "b", "money=0", "money:100", "");
+        rows.add(Csv.row("", "1", "A", "a", ProductionEvent.TOURIST_ARRIVAL, "b", "2",
+                "distance=25;fare=1;credit=0", ""));
+        var result = write();
+        assertFailed(result, "tourist_routes");
+        assertFailed(result, "tourist_fares");
+    }
+
+    @Test
+    void aBatchCountsEachRiderButCreditsTheTownOnlyOnce() throws Exception {
+        rows.add(row(0, "", "", ProductionEvent.RUN_INFO, "run",
+                "network=CHAIN;source=headless;routes=A>B;minimum_fare_distance=100", ""));
+        snapshot(0, "A", "a", "money=0", "money:100", "");
+        snapshot(0, "B", "b", "money=5", "money:100", "");
+        rows.add(Csv.row("", "1", "B", "b", ProductionEvent.TOURIST_ARRIVAL, "a", "3",
+                "distance=500;fare=15;credit=1", ""));
+        snapshot(100, "B", "b", "money=6", "money:100", "");
+        var result = write();
+        assertTrue(result.allPassed(), result.failures().toString());
+        assertEquals(3, result.metrics().get("visits.route.A.B"));
+        assertEquals(1500, result.metrics().get("visits.distance"));
+        assertEquals(15, result.metrics().get("visits.fares"));
+        assertEquals(1, result.metrics().get("visits.treasury"));
+    }
+
+    @Test
     void moneyThatAppearsFromNowhereFails() throws Exception {
         snapshot(0, "A", "a", "money=100", "money:1000", "");
         recipe(10, "A", "a", "taxes", "", "money:5");

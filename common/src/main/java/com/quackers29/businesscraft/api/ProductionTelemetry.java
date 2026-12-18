@@ -43,6 +43,10 @@ public interface ProductionTelemetry {
     default void townCreated(Town town) {
     }
 
+    default void touristArrival(Town destination, java.util.UUID origin, int riders, double distance, int fare,
+            long credited) {
+    }
+
     default void population(Town town, long from, long to) {
     }
 

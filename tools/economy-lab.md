@@ -7,10 +7,15 @@ Run these commands from the repository root in Bash with Java 17. They use the l
 ```bash
 python3 tools/verify-economy.py --quick
 python3 tools/verify-economy.py
+python3 tools/verify-economy.py --deep
 python3 tools/verify-economy.py --tests '*ProductionSimulationTest'
 ```
 
 The quick command selects configuration, economy, contract, production, town component and visitor tests, excluding the long isolated-town pace test. The second runs all common tests. Both print one summary and at most five failures. Read `common/build/verification/result.json` for test names, XML paths and the exact Gradle invocation. Full output is in `gradle.log`. The task entry points are skipped in the regular suite.
+
+Use `--deep` to run all common tests plus the automatic numeric probes. Training compares a clustered rail line and a fully connected network over one production hour on seed 29. Any finalist and the defaults then run for four hours at normal speed on seeds 97 and 101 across four layouts, including disconnected and sparse worlds. Results land in `common/build/economy-lab/verification`. These checks take longer. Review suggested changes over longer horizons before adopting them.
+
+A passing test run can still reject a tuning change. The last lines of `--deep` show the finalist, the decision and up to two failed checks. The JSON verdict includes every failed holdout check under `lab.violations`.
 
 JUnit discovers config keys from the real writer and checks malformed values, fallback isolation and boolean changes. Bundled recipes and need tiers get amount and cycle probes at four populations. Each upgrade gets research checks for missing inputs, payment, completion and repeat limits. The tests flag new types or costs that need a fixture. Adding a setting cannot tell the runner what gameplay outcome its author intended. Add an assertion for that rule.
 
@@ -30,8 +35,14 @@ Each case creates twelve kit-only towns, uses the real production, research, con
 | local | Each half of the map has its own routes. |
 | hub | Spokes serve the first town. The hub rotates through spokes. |
 | direct | Each origin rotates through every other town. |
+| chain | One directed path crosses all twelve towns, reversing direction in alternate columns. |
+| islands | Two six-town lines. The crossing between the halves is absent. |
+| bypass | One nine-town line. Three towns in the last column have no train service. |
+| columns | Four separate three-town lines. |
 
 Each served origin has one seat every two simulated minutes. Travel follows a rectangular grid at six blocks per second plus arrival dwell. The model uses naturally produced tourists, the distance cap, visit buffer, actual arrival rewards and a separate treasury ledger entry. It reconciles departures, in-flight counts, recorded visits, distance and town stock. The service schedule and trips stay in memory during the town reload. Freight uses the game's contract delivery rules independently of passenger lines.
+
+Chain, islands, bypass and columns share their town positions and directed routes with the live rail tests. The headless trip uses the track length between stops seven blocks inside each town. A live tourist also moves while boarding. Allow for differences in measured distance, spawn timing and individual fares. A stop that terminates a line receives passengers but has no departures.
 
 Runs default to two production hours at 20× with seed 29. The headless clock advances all millisecond timers together, including bid scans, delays, auctions and relisting. Tick-based sampling and AI decisions can still differ at accelerated speeds. Repeat important results with `-Dlab.scale=1` and longer horizons. The live production showcase has its own timing path.
 
@@ -42,6 +53,7 @@ Runs default to two production hours at 20× with seed 29. The headless clock ad
 ./gradlew :common:economyLab -Dlab.name=sensitivity '-Dlab.probe=economy.*' \
   -Dlab.worlds=120-direct -Dlab.hours=1
 ./gradlew :common:economyLab -Dlab.name=reserves -Dlab.seeds=29,41 -Dlab.holdout=97,101 \
+  -Dlab.holdoutHours=4 -Dlab.holdoutWorlds=26-none,26c-chain,120-direct,300-direct \
   -Dlab.grid=economy.reserveBuyHours=24,48/economy.reserveSellHours=72,120
 ```
 
@@ -50,7 +62,17 @@ Use real TOML keys. Choose one of the following modes.
 * `lab.probe` tries one number at a time, roughly a quarter either side of its default. It skips invalid neighbours and settings that would silently change another value. Use a key, a section wildcard, or a quoted `*` for all supported sections.
 * `lab.grid` tries a cross product of up to 128 combinations. Each axis is a list of values, separated from other axes by a slash. The lab rejects invalid, unknown, duplicate or clamped settings. It always adds the control if absent.
 
-Both modes cover numeric settings under economy, production, contracts, research and tourists. Explicit seeds are comma-separated. Keep holdout seeds separate from training. Budget one simulation for each combination of candidate, world and training seed, plus the control and winning candidate on every holdout case if a candidate qualifies.
+Both modes cover numeric settings under economy, production, contracts, research and tourists. Explicit seeds are comma-separated. Keep holdout seeds separate from training. Budget one simulation for each combination of candidate, world and training seed, plus the control and winning candidate on every holdout case if a candidate qualifies. Unless specified, `lab.holdoutHours` and `lab.holdoutWorlds` inherit the training duration and layouts. Every comparison within a phase uses the same duration and layouts for both sides.
+
+An unchanged result applies only to the scenarios tested. Scheduled trains bypass learned route choice, so check `PlatformLearnedRoutesTest` for distance bias. The linear fare curve ignores the power curve's reference settings. To exercise those settings together, try the following experiment.
+
+```bash
+./gradlew :common:economyLab -Dlab.name=fares -Dlab.worlds=300-direct \
+  -Dlab.grid=economy.payoutCurveExponent=2/economy.payoutReferenceBlocks=750,1000,1250 \
+  -Dlab.weights=transit.treasury=1
+```
+
+This example deliberately maximises tourism income to reveal sensitivity. A higher treasury balance alone says little about overall game balance.
 
 The example objective rewards the fraction of listings delivered by the end of the run and subtracts material stalls, wasted research and mean time at the money cap. Higher scores win. Change the objective with signed weights, for example `-Dlab.weights=delivery_share=1,stalls.material_share=-2`. Use stable keys present in every run's metrics CSV. Scores are raw weighted sums. Short experiments penalise deliveries still travelling when the simulation stops.
 
@@ -61,7 +83,8 @@ A candidate must improve the mean score and retain at least 95% of total and min
 Look under `common/build/economy-lab/` or its `lab.name` subdirectory. A name reuses that experiment's summary files. Individual event logs can be large.
 
 * `summary.txt` shows the decision and per-world control means. `experiment.txt` records settings.
-* `ranking.csv` shows scores and safety. `trials.csv` links each world and seed to its report, event log directory, metrics and HTML viewer.
+* `ranking.csv` shows scores, safety, affected cases and the number of changed gameplay metrics. `impact.csv` compares each changed metric to matched controls, including mean and range of paired differences. An absent metric is listed as appearing or disappearing. Unchanged results apply only to these cases. An untested gameplay path or a short time horizon can mask an effect.
+* `trials.csv` lists individual guard violations and links each world and seed to its report. Multi-candidate searches default to `-Dlab.evidence=compact`, which computes the same checks and metrics in memory and writes only a small verdict and metrics CSV per case. Repeating a compact run replaces those two files. Change `lab.name` to keep a separate experiment. Use `-Dlab.evidence=full` to retain event logs, time series, contracts, summaries and the HTML viewer. Full evidence is the default for a single control.
 * `replay.txt` contains a focused command when a simulation fails. It reruns the case with its controls in a separate experiment called replay.
 * `suggested.toml` is created only after a validated improvement. Review the keys before merging. No server config or bundled defaults are changed.
 
@@ -72,6 +95,12 @@ The separate `./gradlew :common:productionSim` command checks the 300-hour produ
 ```bash
 bash tools/showcase-play.sh verify-rail forge
 bash tools/showcase-play.sh verify-rail fabric
+bash tools/showcase-play.sh verify-network forge 26c-chain
+bash tools/showcase-play.sh verify-network fabric 26c-islands
+bash tools/showcase-play.sh verify-network forge 120-columns
+bash tools/showcase-play.sh verify-network fabric 26c-bypass
 ```
 
-This starts a loopback-only dedicated server in a fresh directory under `common/build/rail-check.*`, using the showcase template. It places the four-town tour, stations, rails and scripted minecarts. Each segment must carry the same tourist from departure to arrival and record a new visit with positive distance after the passenger disappears. The command times out after 180 seconds of ride observation, stops its server and retains logs and the save. This seeded tour validates actual entity travel. Use the headless cases for balance comparisons.
+`verify-rail` starts a loopback-only dedicated server in a fresh directory under `common/build/rail-check.*`, using the showcase template. It places the four-town tour, stations, rails and scripted minecarts. Each segment must carry the same tourist from departure to arrival and record a new visit with positive distance after the passenger disappears. The command times out after 180 seconds of ride observation, stops its server and retains logs and the save. This seeded tour validates actual entity travel. Use the headless cases for balance comparisons.
+
+`verify-network` uses a fresh production world with the twelve starting kits. It accepts the four physical layouts above, spacing 26–300, and a maximum of 600 blocks between connected towns. The default is `120-chain`. It keeps the platform areas and tracks ticking, waits for actual tourist boarding, checks each passenger through arrival, and requires freight delivery and completed research within 240 seconds after setup. The server shuts down and the launcher checks the final accounting report. Each scheduled link must record exactly one passenger, with no visits on disconnected routes. The event log includes origin IDs, batched rider counts, measured distances, fares and actual credits to treasury. Inspect the printed run directory's `production` subdirectory if any check fails.

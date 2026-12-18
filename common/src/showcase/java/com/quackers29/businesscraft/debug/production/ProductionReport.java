@@ -130,8 +130,29 @@ public final class ProductionReport {
 
     static Analysis analyse(Path events, List<Check> extraChecks, Map<String, Double> runMetrics) throws IOException {
         Model model = Model.read(events);
-        model.runMetrics.putAll(runMetrics);
         model.eventsBytes = Files.size(events);
+        return analyse(model, extraChecks, runMetrics);
+    }
+
+    /** Use the same checks and scoring as a full CSV run, retaining only the metric table and verdict. */
+    static Result compact(Model model, Path report, List<Check> extra, Map<String, Double> metrics) throws IOException {
+        model.closeOpenStalls();
+        Analysis analysis = analyse(model, extra, metrics);
+        Path table = report.resolveSibling(report.getFileName().toString()
+                .replace("production-report-", "production-metrics-").replace(".md", ".csv"));
+        ProductionMetrics.write(table, analysis.metrics());
+        StringBuilder text = new StringBuilder("# Economy checks\n\n");
+        for (Check check : analysis.checks()) {
+            text.append(check.passed() ? "- PASS " : "- FAIL ").append(check.name())
+                    .append(" — ").append(check.detail()).append('\n');
+        }
+        analysis.warnings().forEach(w -> text.append("- Warning — ").append(w).append('\n'));
+        Files.writeString(report, text);
+        return new Result(report, null, null, analysis.checks(), table, analysis.metrics(), analysis.warnings(), null);
+    }
+
+    private static Analysis analyse(Model model, List<Check> extraChecks, Map<String, Double> runMetrics) {
+        model.runMetrics.putAll(runMetrics);
         List<Check> checks = new ArrayList<>(model.checks());
         checks.addAll(extraChecks);
         Map<String, Double> metrics = ReportInsights.metrics(model, checks);
@@ -185,6 +206,8 @@ public final class ProductionReport {
         double playerMoney;
         double tourismMoney;
         long arrivals;
+        double visitorDistance;
+        long fares;
         /** running sum of every resource's flows (recipes, research, contracts, player trades) in file order */
         final Map<String, Double> flow = new TreeMap<>();
         Map<String, Double> flowAtFirstSnap;
@@ -230,6 +253,8 @@ public final class ProductionReport {
     static final class Model {
         final Map<String, String> run = new LinkedHashMap<>();
         final Map<String, TownData> towns = new LinkedHashMap<>();
+        final Map<String, Long> visitsByRoute = new TreeMap<>();
+        final List<String> invalidFares = new ArrayList<>();
         final Map<String, Auction> auctions = new LinkedHashMap<>();
         final List<Object[]> market = new ArrayList<>();
         /** Times a town stopped listing a resource after unsold auctions in a row, by resource. */
@@ -394,7 +419,23 @@ public final class ProductionReport {
                 }
                 case ProductionEvent.TOURIST_ARRIVAL -> {
                     double credit = parseDouble(details.get("credit"));
-                    town.arrivals++;
+                    long riders = parseLong(row.get(6));
+                    town.arrivals += riders;
+                    double distance = parseDouble(details.get("distance"));
+                    long fare = parseLong(details.getOrDefault("fare", "0"));
+                    town.visitorDistance += riders * distance;
+                    town.fares += fare;
+                    TownData origin = towns.get(subject);
+                    String route = (origin == null ? subject : origin.name) + ">" + town.name;
+                    visitsByRoute.merge(route, riders, Long::sum);
+                    if (run.containsKey("minimum_fare_distance")) {
+                        boolean payable = distance > 0 && distance >= parseDouble(run.get("minimum_fare_distance"));
+                        if (riders < 1 || distance < 0 || fare < 0 || payable != (fare > 0)
+                                || credit < 0 || credit > fare) {
+                            invalidFares.add(route + " distance=" + distance + " riders=" + riders + " fare="
+                                    + fare + " credit=" + credit + " @" + tick);
+                        }
+                    }
                     town.tourismMoney += credit;
                     town.moneyRunning += credit;
                     town.flow(CURRENCY, credit);
@@ -540,6 +581,24 @@ public final class ProductionReport {
 
         List<Check> checks() {
             List<Check> checks = new ArrayList<>();
+            if (run.containsKey("routes")) {
+                Set<String> routes = new TreeSet<>();
+                if (!run.get("routes").isEmpty()) {
+                    routes.addAll(List.of(run.get("routes").split(",")));
+                }
+                List<String> violations = new ArrayList<>();
+                for (String route : visitsByRoute.keySet()) {
+                    if (!routes.contains(route)) violations.add("unexpected arrival " + route);
+                }
+                if ("live".equals(run.get("source"))) {
+                    for (String route : routes) {
+                        long count = visitsByRoute.getOrDefault(route, 0L);
+                        if (count != 1) violations.add(route + " expected one ride, got " + count);
+                    }
+                }
+                checks.add(Check.of("tourist_routes", violations, "visits match the scheduled routes"));
+                checks.add(Check.of("tourist_fares", invalidFares, "fare thresholds and treasury credits respected"));
+            }
             checks.add(Check.of("no_negative_stock", negativeStock, "no stock or stat went below 0"));
             List<String> overCap = new ArrayList<>();
             List<String> happiness = new ArrayList<>();

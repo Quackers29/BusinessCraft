@@ -261,7 +261,11 @@ public class VisitorProcessingHelper {
                 // Calculate payment based on travel distance
                 int payment = calculatePayment(visitBuffer, record);
 
+                long before = thisTown.getResourceCount("money");
                 ArrivalReward.grant(thisTown, record.getOriginTownId(), payment);
+                com.quackers29.businesscraft.api.ProductionTelemetry.get().touristArrival(thisTown,
+                        record.getOriginTownId(), record.getCount(), averageDistance, payment,
+                        thisTown.getResourceCount("money") - before);
 
                 // Check for milestone achievements and deliver rewards (using distance from
                 // before payment clearing)

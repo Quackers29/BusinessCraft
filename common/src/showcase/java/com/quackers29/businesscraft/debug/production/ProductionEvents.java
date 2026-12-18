@@ -338,9 +338,11 @@ public final class ProductionEvents {
                 subject == null ? "" : subject, amount, details, stock);
     }
 
-    public static void touristArrival(Town town, Town origin, double distance, long credited) {
-        ProductionEventBus.post(() -> event(town, ProductionEvent.TOURIST_ARRIVAL, origin.getName(), 1.0,
-                Detail.of(Map.of("distance", Detail.number(distance), "credit", Long.toString(credited))),
+    public static void touristArrival(Town town, java.util.UUID origin, int riders, double distance, int fare,
+            long credited) {
+        ProductionEventBus.post(() -> event(town, ProductionEvent.TOURIST_ARRIVAL, origin.toString(), (double) riders,
+                Detail.of(Map.of("distance", Detail.number(distance), "credit", Long.toString(credited),
+                        "fare", Integer.toString(fare))),
                 stock(town, Set.of("money"))));
     }
 

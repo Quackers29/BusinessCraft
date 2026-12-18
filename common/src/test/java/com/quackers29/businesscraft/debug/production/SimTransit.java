@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.debug.production;
 
+import com.quackers29.businesscraft.client.showcase.ProductionRailPlan;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.data.VisitBuffer;
 import com.quackers29.businesscraft.town.data.VisitorProcessingHelper;
@@ -16,14 +17,11 @@ import java.util.PriorityQueue;
  * Integer indices survive the mid-run replacement of all Town objects by the save codec.
  */
 final class SimTransit {
-    enum Network { NONE, LOCAL, HUB, DIRECT }
-
     private static final long HEADWAY_MS = 120_000;
     private static final double SPEED = 6.0;
     private record Trip(long due, int from, int to, double distance) {}
 
-    private final Network network;
-    private final boolean clustered;
+    final ProductionRailPlan plan;
     private final PriorityQueue<Trip> trips = new PriorityQueue<>(Comparator.comparingLong(Trip::due)
             .thenComparingInt(Trip::from).thenComparingInt(Trip::to));
     private final VisitorProcessingHelper visitors = new VisitorProcessingHelper();
@@ -34,35 +32,16 @@ final class SimTransit {
     private long credited;
     private double distance;
 
-    SimTransit(Network network, boolean clustered) {
-        this.network = network;
-        this.clustered = clustered;
-    }
-
-    Network network() {
-        return network;
-    }
-
-    boolean clustered() {
-        return clustered;
+    SimTransit(ProductionRailPlan plan) {
+        this.plan = plan;
     }
 
     private void connect(List<Town> towns) {
-        int maxX = towns.stream().mapToInt(t -> t.getPosition().getX()).max().orElseThrow();
-        for (int from = 0; from < towns.size(); from++) {
-            List<Integer> stops = new ArrayList<>();
-            boolean left = towns.get(from).getPosition().getX() <= maxX / 2;
-            for (int to = 0; to < towns.size(); to++) {
-                if (from != to && switch (network) {
-                    case NONE -> false;
-                    case LOCAL -> left == (towns.get(to).getPosition().getX() <= maxX / 2);
-                    case HUB -> from == 0 || to == 0;
-                    case DIRECT -> true;
-                }) {
-                    stops.add(to);
-                }
-            }
-            routes.add(stops);
+        for (int i = 0; i < towns.size(); i++) {
+            routes.add(new ArrayList<>());
+        }
+        for (var link : plan.links()) {
+            routes.get(link.from()).add(link.to());
         }
     }
 
@@ -81,7 +60,6 @@ final class SimTransit {
             long before = destination.getResourceCount("money");
             visitors.flushVisitBuffer(buffer, destination, null, destination.getPosition());
             long delta = destination.getResourceCount("money") - before;
-            ProductionEvents.touristArrival(destination, origin, trip.distance, delta);
             credited += delta;
             distance += trip.distance;
             arrived++;
@@ -101,6 +79,9 @@ final class SimTransit {
             var start = origin.getPosition();
             var end = towns.get(to).getPosition();
             double length = start.distManhattan(end);
+            if (plan.network().physical()) {
+                length -= 2 * ProductionRailPlan.STOP_OFFSET;
+            }
             long travel = (long) Math.ceil(length * 1000 / SPEED);
             long dwell = VisitorProcessingHelper.ARRIVAL_DWELL_TICKS * 50L;
             origin.addPendingTouristSpawns(-1);

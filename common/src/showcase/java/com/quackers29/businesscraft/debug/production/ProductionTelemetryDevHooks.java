@@ -40,6 +40,12 @@ public final class ProductionTelemetryDevHooks implements ProductionTelemetry {
     }
 
     @Override
+    public void touristArrival(Town destination, java.util.UUID origin, int riders, double distance, int fare,
+            long credited) {
+        ProductionEvents.touristArrival(destination, origin, riders, distance, fare, credited);
+    }
+
+    @Override
     public void population(Town town, long from, long to) {
         ProductionEvents.population(town, from, to);
     }

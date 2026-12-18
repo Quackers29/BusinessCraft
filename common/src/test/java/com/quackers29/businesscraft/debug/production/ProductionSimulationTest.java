@@ -1,5 +1,6 @@
 package com.quackers29.businesscraft.debug.production;
 
+import com.quackers29.businesscraft.client.showcase.ProductionRailPlan;
 import com.quackers29.businesscraft.client.showcase.ShowcaseProductionLayout;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -66,15 +67,44 @@ class ProductionSimulationTest {
     void passengerServicesMoveRealProductionAcrossReload() throws Exception {
         var request = new ProductionSimulation.Request(0.6, 20, 29, 120, temp.resolve("none"))
                 .withReloadAt(0.3);
-        var control = ProductionSimulation.run(request, new SimTransit(SimTransit.Network.NONE, false)).report();
+        var control = ProductionSimulation.run(request, new SimTransit(ProductionRailPlan.parse("120-none"))).report();
         var direct = ProductionSimulation.run(request.withOutputDir(temp.resolve("direct")),
-                new SimTransit(SimTransit.Network.DIRECT, false)).report();
+                new SimTransit(ProductionRailPlan.parse("120-direct"))).report();
         assertTrue(control.allPassed(), () -> control.failures().toString());
         assertTrue(direct.allPassed(), () -> direct.failures().toString());
         assertEquals(0.0, control.metrics().get("transit.arrivals"));
         assertTrue(direct.metrics().get("transit.arrivals") > 0);
         assertTrue(direct.metrics().get("transit.treasury") > 0);
         assertTrue(direct.metrics().get("completions.tourism") > control.metrics().get("completions.tourism"));
+    }
+
+    @Test
+    void compactModeAgreesWithFullReplayAndRespectsDisconnectedTowns() throws Exception {
+        var request = new ProductionSimulation.Request(0.7, 20, 29, 26, temp.resolve("full")).withReloadAt(0.35);
+        var plan = ProductionRailPlan.parse("26c-bypass");
+        var full = ProductionSimulation.run(request, new SimTransit(plan), false).report();
+        Path dir = temp.resolve("compact");
+        var fast = ProductionSimulation.run(request.withOutputDir(dir), new SimTransit(plan), true).report();
+        assertTrue(fast.allPassed(), fast.failures().toString());
+        assertEquals(full.checks(), fast.checks());
+        Map<String, Double> expected = new LinkedHashMap<>(full.metrics());
+        Map<String, Double> actual = new LinkedHashMap<>(fast.metrics());
+        expected.keySet().removeIf(k -> k.startsWith("perf."));
+        actual.keySet().removeIf(k -> k.startsWith("perf."));
+        assertEquals(expected, actual);
+        assertEquals(8, actual.get("visits.routes_served"));
+        assertEquals(actual.get("transit.arrivals"), actual.get("visits.arrivals"));
+        assertEquals(actual.get("transit.treasury"), actual.get("visits.treasury"));
+        assertTrue(actual.get("visits.fares") > 0);
+        for (String town : List.of("Highmark", "Gateway", "Goldport")) {
+            assertEquals(0, actual.get("town." + town + ".arrivals"));
+        }
+        var rerun = ProductionSimulation.run(request.withOutputDir(dir), new SimTransit(plan), true).report();
+        assertEquals(fast.report(), rerun.report());
+        assertEquals(fast.metricsFile(), rerun.metricsFile());
+        try (var files = Files.list(dir)) {
+            assertEquals(Set.of(fast.report(), fast.metricsFile()), Set.copyOf(files.toList()));
+        }
     }
 
     @Test

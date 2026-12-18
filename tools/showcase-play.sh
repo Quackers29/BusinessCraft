@@ -5,6 +5,7 @@
 #   bash tools/showcase-play.sh start [forge|fabric] [--client]   # server only; --client also opens one
 #   bash tools/showcase-play.sh start --production [forge|fabric] # production world, event log on
 #   bash tools/showcase-play.sh verify-rail [forge|fabric]        # isolated server, check both lines and stop
+#   bash tools/showcase-play.sh verify-network [forge|fabric] [120-chain] # production network
 #   bash tools/showcase-play.sh client                            # open a dev client on the running server
 #   bash tools/showcase-play.sh status                            # running? loader, port, how to join, logs
 #   bash tools/showcase-play.sh stop                              # save and stop what this script launched
@@ -15,8 +16,8 @@
 # --client (or run 'client' later); join from your own launcher, or with ./gradlew runClient.
 # --production builds a different world: [production], [research] and [contracts] are switched
 # on in this server's own config (<loader>/run-play-server/config), never in your normal config.
-# Nine towns on a 3x3 grid 26 blocks apart, each placed with one chosen biome kit (all seven
-# bundled kits appear) and then left alone; each has a sign. The world runs 20x faster
+# Twelve towns on a 4x3 grid, each with a biome kit and sign. The default spacing is 26 blocks.
+# verify-network also builds a rail layout with the requested spacing. The world runs 20x faster
 # (ShowcaseProductionLayout.TIME_SCALE), and so do the Town Centre graphs (a graph hour is 3 real minutes). On stop the event log writes production-report-*.md,
 # a per-town time series and one row per auction next to the CSV. It also replaces that
 # server's items.csv, productions.csv, needs.csv, upgrades.csv, biomes.csv, kits.csv and tourist_trades.csv with the bundled copies, and
@@ -44,6 +45,7 @@ SESSION_FILE="${SHOWCASE_OUTPUT_ROOT:-$ROOT/showcase-output}/play-session.env"
 PLAY_NAME="${BC_PLAY_NAME:-BC_Player}"
 READY_TIMEOUT=480
 VERIFY_RAIL=0
+RAIL_PLAN=""
 
 usage() {
     sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//' >&2
@@ -407,6 +409,9 @@ do_start() {
             --sysprop "businesscraft.debug.productionEventLogDir=$LOG_DIR"
         )
     fi
+    if [[ -n "$RAIL_PLAN" ]]; then
+        prod_props+=(--sysprop "businesscraft.showcase.railPlan=$RAIL_PLAN")
+    fi
     setsid python3 "$ROOT/tools/mp-smoke-launch.py" "$server_spec" --working-dir "$SERVER_DIR" \
         --xmx 2048m "${prod_props[@]}" --append-arg nogui <>"$fifo" >"$server_console" 2>&1 &
     SERVER_PID=$!
@@ -435,6 +440,9 @@ do_start() {
 
     if [[ "$VERIFY_RAIL" == 1 ]]; then
         local deadline=$((SECONDS + 180)) result=1
+        if [[ -n "$RAIL_PLAN" ]]; then
+            deadline=$((SECONDS + 240))
+        fi
         trap 'do_stop || true' EXIT
         while server_running && (( SECONDS < deadline )); do
             if grep -q 'PLAY_RAIL_PASS segments=' "$SERVER_DIR/logs/latest.log"; then
@@ -445,15 +453,43 @@ do_start() {
             sleep 1
         done
         if (( result != 0 )); then
-            echo "RAIL FAIL - missing completed rides. See $RUN_DIR/logs/server.log" >&2
+            echo "RAIL FAIL - incomplete scenario. See $RUN_DIR/logs/server.log" >&2
+            return 1
         fi
-        return "$result"
+        do_stop
+        trap - EXIT
+        if [[ -n "$RAIL_PLAN" ]]; then
+            verify_network_report "$LOG_DIR"
+        fi
+        return 0
     fi
     START_BEGUN=0
     trap - EXIT
     echo
     echo "Showcase is running ($(( SECONDS - began ))s since start)."
     print_status_body
+}
+
+# Require a clean final ledger in addition to the server's live passenger and completion checks.
+verify_network_report() {
+    local dir="$1"
+    local -a files=("$dir"/production-metrics-*.csv)
+    if [[ ${#files[@]} -ne 1 || ! -s "${files[0]}" ]]; then
+        echo "NETWORK FAIL - missing or ambiguous metrics in $dir" >&2
+        return 1
+    fi
+    awk -F, '
+        { m[$1]=$2 }
+        END {
+            if (m["checks.failed"] != "0" || m["visits.arrivals"]+0 < 1 || m["visits.distance"]+0 <= 0 ||
+                    m["contracts.delivered"]+0 < 1 || m["research.bought"]+0 < 1 || m["completions.tourism"]+0 < 1) {
+                print "NETWORK FAIL - inspect " FILENAME
+                exit 1
+            }
+            printf "NETWORK PASS  towns=%d  arrivals=%d  fares=%d  deliveries=%d  research_started=%d\n",
+                m["run.towns"], m["visits.arrivals"], m["visits.fares"], m["contracts.delivered"], m["research.bought"]
+        }
+    ' "${files[0]}"
 }
 
 # Opens one dev client against the recorded server. Needs a loaded session with a running server.
@@ -630,13 +666,23 @@ if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
 fi
 
 case "${1:-}" in
-    verify-rail)
-        [[ $# -le 2 && "${2:-forge}" =~ ^(forge|fabric)$ ]] || usage
+    verify-rail|verify-network)
+        [[ "${2:-forge}" =~ ^(forge|fabric)$ ]] || usage
+        if [[ "$1" == verify-network ]]; then
+            RAIL_PLAN="${3:-120-chain}"
+            [[ $# -le 3 && "$RAIL_PLAN" =~ ^[0-9]{2,3}c?-(chain|columns|bypass|islands)$ ]] || usage
+        else
+            [[ $# -le 2 ]] || usage
+        fi
         VERIFY_RAIL=1
         mkdir -p "$ROOT/common/build"
         SHOWCASE_OUTPUT_ROOT="$(mktemp -d "$ROOT/common/build/rail-check.XXXXXXXX")"
         SESSION_FILE="$SHOWCASE_OUTPUT_ROOT/play-session.env"
-        do_start "${2:-forge}"
+        if [[ -n "$RAIL_PLAN" ]]; then
+            do_start "${2:-forge}" --production
+        else
+            do_start "${2:-forge}"
+        fi
         ;;
     start) shift; do_start "$@" ;;
     client) do_client ;;

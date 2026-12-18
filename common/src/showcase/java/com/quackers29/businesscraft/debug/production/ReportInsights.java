@@ -232,6 +232,14 @@ final class ReportInsights {
         Map<String, Double> out = new TreeMap<>();
         out.put("run.production_hours", round(m.hours(m.lastTick)));
         out.put("run.towns", (double) m.towns.size());
+        if (m.rowsByType.containsKey(ProductionEvent.TOURIST_ARRIVAL) || m.run.containsKey("network")) {
+            out.put("visits.arrivals", m.towns.values().stream().mapToDouble(t -> t.arrivals).sum());
+            out.put("visits.distance", round(m.towns.values().stream().mapToDouble(t -> t.visitorDistance).sum()));
+            out.put("visits.fares", m.towns.values().stream().mapToDouble(t -> t.fares).sum());
+            out.put("visits.routes_served", (double) m.visitsByRoute.size());
+            m.visitsByRoute.forEach((route, count) -> out.put("visits.route." + route.replace(">", "."), count.doubleValue()));
+            out.put("visits.treasury", m.towns.values().stream().mapToDouble(t -> t.tourismMoney).sum());
+        }
         out.put("run.events_rows", (double) m.rows);
         for (Map.Entry<String, Long> entry : m.rowsByType.entrySet()) {
             out.put("run.rows." + entry.getKey(), (double) entry.getValue());

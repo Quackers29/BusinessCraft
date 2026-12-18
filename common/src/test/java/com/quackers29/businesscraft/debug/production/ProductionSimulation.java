@@ -178,6 +178,10 @@ public final class ProductionSimulation {
     }
 
     static Result run(Request request, SimTransit transit) throws IOException {
+        return run(request, transit, false);
+    }
+
+    static Result run(Request request, SimTransit transit, boolean compact) throws IOException {
         if (request == null || !(request.productionHours() > 0) || !(request.timeScale() > 0)
                 || !Double.isFinite(request.productionHours()) || !Double.isFinite(request.timeScale())
                 || request.outputDir() == null) {
@@ -248,7 +252,8 @@ public final class ProductionSimulation {
             ContractBoard board = ContractBoard.headless(id -> manager.getTown(id));
             manager.attachHeadlessContracts(board);
 
-            log = ProductionEventLog.open(request.outputDir());
+            log = ProductionEventLog.open(request.outputDir(),
+                    compact ? ProductionEventLog.Mode.COMPACT : ProductionEventLog.Mode.FULL);
             ProductionEventContext.setGameTick(0L);
             Map<String, String> run = new LinkedHashMap<>(ProductionTimeScale.Settings.current().describe());
             run.put("time_scale", Double.toString(request.timeScale()));
@@ -256,8 +261,7 @@ public final class ProductionSimulation {
             run.put("seed", Long.toString(request.seed()));
             run.put("source", "headless");
             if (transit != null) {
-                run.put("network", transit.network().name());
-                run.put("clustered", Boolean.toString(transit.clustered()));
+                transit.plan.describe(run);
             }
             run.put("profile", request.profile().id());
             run.put("reload_at_hours", Double.toString(Math.max(0, request.reloadAtHours())));
@@ -271,11 +275,10 @@ public final class ProductionSimulation {
                 }
                 UUID id = UUID.nameUUIDFromBytes(("businesscraft:showcase:" + spec.name())
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                int x = spec.dx(request.effectiveSpacing());
-                if (transit != null && transit.clustered() && spec.column() >= 2) {
-                    x += 10 * request.effectiveSpacing();
-                }
-                Town town = new Town(id, new BlockPos(x, 64, spec.dz(request.effectiveSpacing())), spec.name());
+                int index = towns.size();
+                int x = transit == null ? spec.dx(request.effectiveSpacing()) : transit.plan.x(index);
+                int z = transit == null ? spec.dz(request.effectiveSpacing()) : transit.plan.z(index);
+                Town town = new Town(id, new BlockPos(x, 64, z), spec.name());
                 manager.addExistingTown(town);
                 town.setBiome(biome);
                 town.setBiomeVariant(kit.variantName);
@@ -338,10 +341,9 @@ public final class ProductionSimulation {
                 runMetrics.put("run.player_purchases", (double) players.purchases);
             }
 
-            ProductionEventLog.close();
-            ProductionReport.Result report = ProductionReport.write(log.eventsPath(), log.reportPath(),
-                    extra, log.droppedShortStalls(), log.mergedWorkUnitChanges(), runMetrics);
-            Result result = new Result(log.eventsPath(), log.summaryCsvPath(), log.summaryMarkdownPath(), report,
+            ProductionReport.Result report = log.finish(extra, runMetrics);
+            Result result = new Result(compact ? null : log.eventsPath(), compact ? null : log.summaryCsvPath(),
+                    compact ? null : log.summaryMarkdownPath(), report,
                     ticks, request.seed());
             log = null;
             return result;

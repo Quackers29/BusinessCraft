@@ -60,6 +60,9 @@ public final class ProductionEventLog implements ProductionEventListener {
 
     private static ProductionEventLog openLog;
 
+    enum Mode { LIVE, FULL, COMPACT }
+    private final Mode mode;
+    private final ProductionReport.Model model;
     private final Path directory;
     private final Path eventsFile;
     private final String stamp;
@@ -73,7 +76,9 @@ public final class ProductionEventLog implements ProductionEventListener {
     private long droppedShortStalls;
     private long mergedWorkUnitChanges;
 
-    private ProductionEventLog(Path directory, String stamp) {
+    private ProductionEventLog(Path directory, String stamp, Mode mode) {
+        this.mode = mode;
+        this.model = mode == Mode.COMPACT ? new ProductionReport.Model() : null;
         this.directory = directory;
         this.stamp = stamp;
         this.eventsFile = directory.resolve("production-events-" + stamp + ".csv");
@@ -154,20 +159,26 @@ public final class ProductionEventLog implements ProductionEventListener {
         return root.resolve("businesscraft-debug");
     }
 
-    public static synchronized ProductionEventLog open(Path directory) throws IOException {
+    public static ProductionEventLog open(Path directory) throws IOException {
+        return open(directory, Mode.LIVE);
+    }
+
+    static synchronized ProductionEventLog open(Path directory, Mode mode) throws IOException {
         close();
         Files.createDirectories(directory);
-        String stamp = STAMP.format(Instant.now());
-        ProductionEventLog log = new ProductionEventLog(directory, stamp);
-        log.stream = new java.io.FileOutputStream(log.eventsFile.toFile());
-        log.writer = new BufferedWriter(new OutputStreamWriter(log.stream, StandardCharsets.UTF_8));
-        log.writer.write(Csv.row(COLUMNS.toArray(String[]::new)));
-        log.writer.newLine();
-        log.writer.flush();
-        log.stream.getFD().sync();
+        // Each compact case already has a unique directory. Reuse both paths on every sweep.
+        String stamp = mode == Mode.COMPACT ? "compact" : STAMP.format(Instant.now());
+        ProductionEventLog log = new ProductionEventLog(directory, stamp, mode);
+        if (mode != Mode.COMPACT) {
+            log.stream = new java.io.FileOutputStream(log.eventsFile.toFile());
+            log.writer = new BufferedWriter(new OutputStreamWriter(log.stream, StandardCharsets.UTF_8));
+            log.writer.write(Csv.row(COLUMNS.toArray(String[]::new)));
+            log.writer.newLine();
+            if (mode == Mode.LIVE) log.sync();
+        }
         ProductionEventBus.add(log);
         openLog = log;
-        LOGGER.info("Production event log: {}", log.eventsFile.toAbsolutePath());
+        if (mode != Mode.COMPACT) LOGGER.info("Production event log: {}", log.eventsFile.toAbsolutePath());
         return log;
     }
 
@@ -176,8 +187,11 @@ public final class ProductionEventLog implements ProductionEventListener {
         if (log == null) {
             return;
         }
-        openLog = null;
-        log.closeAndSummarize();
+        try {
+            log.finish(List.of(), Map.of());
+        } catch (IOException | RuntimeException e) {
+            LOGGER.error("Failed to close production event log", e);
+        }
     }
 
     /**
@@ -258,26 +272,29 @@ public final class ProductionEventLog implements ProductionEventListener {
     }
 
     private void write(ProductionEvent event) {
+        String[] row = {
+                mode == Mode.COMPACT ? "" : REAL_TIME.format(Instant.now()),
+                Long.toString(event.gameTick()), event.townName(), event.townId(), event.eventType(),
+                event.subjectId(), event.amount() == null ? "" : Detail.number(event.amount()),
+                event.details(), event.stock()
+        };
+        if (model != null) {
+            model.absorb(List.of(row));
+            return;
+        }
         try {
-            writer.write(Csv.row(
-                    REAL_TIME.format(Instant.now()),
-                    Long.toString(event.gameTick()),
-                    event.townName(),
-                    event.townId(),
-                    event.eventType(),
-                    event.subjectId(),
-                    event.amount() == null ? "" : Detail.number(event.amount()),
-                    event.details(),
-                    event.stock()));
+            writer.write(Csv.row(row));
             writer.newLine();
-            writer.flush();
-            rowsSinceSync++;
-            if (rowsSinceSync >= 25) {
-                stream.getFD().sync();
-                rowsSinceSync = 0;
+            if (mode == Mode.LIVE) {
+                writer.flush();
+                if (++rowsSinceSync >= 25) {
+                    stream.getFD().sync();
+                    rowsSinceSync = 0;
+                }
             }
             absorb(event);
         } catch (IOException e) {
+            if (mode != Mode.LIVE) throw new java.io.UncheckedIOException(e);
             LOGGER.error("Failed to write production event {}", event.eventType(), e);
         }
     }
@@ -376,35 +393,26 @@ public final class ProductionEventLog implements ProductionEventListener {
         }
     }
 
-    private void closeAndSummarize() {
-        if (closed) {
-            return;
+    /** Complete one run exactly once. Callers that know final board state add their checks here. */
+    ProductionReport.Result finish(List<ProductionReport.Check> extra, Map<String, Double> metrics) throws IOException {
+        synchronized (ProductionEventLog.class) {
+            if (openLog != this || closed) throw new IllegalStateException("Log is not active");
+            openLog = null;
+            ProductionEventBus.remove(this);
+            closed = true;
         }
-        ProductionEventBus.remove(this);
-        flushHeld();
-        closed = true;
-        try {
-            writeSummaries();
-        } catch (IOException e) {
-            LOGGER.error("Failed to write production event summary", e);
+        try (BufferedWriter output = writer) {
+            flushHeld();
         }
-        try {
-            if (writer != null) {
-                writer.flush();
-                writer.close();
-            }
-        } catch (IOException e) {
-            LOGGER.error("Failed to close production event log", e);
+        if (model != null) {
+            return ProductionReport.compact(model, reportPath(), extra, metrics);
         }
-        writer = null;
-        stream = null;
-        try {
-            ProductionReport.write(eventsFile, reportPath(), List.of(), droppedShortStalls, mergedWorkUnitChanges);
-            LOGGER.info("Production report: {}", reportPath().toAbsolutePath());
-        } catch (IOException | RuntimeException e) {
-            LOGGER.error("Failed to write production report", e);
-        }
+        writeSummaries();
+        ProductionReport.Result report = ProductionReport.write(eventsFile, reportPath(), extra,
+                droppedShortStalls, mergedWorkUnitChanges, metrics);
+        LOGGER.info("Production report: {}", reportPath().toAbsolutePath());
         LOGGER.info("Production event log closed: {}", eventsFile.toAbsolutePath());
+        return report;
     }
 
     private void writeSummaries() throws IOException {
