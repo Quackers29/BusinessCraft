@@ -8,11 +8,11 @@ This is a living engineering direction. The examples below are a starting point.
 
 1. Check the branch, working tree, current source and actual test results. This plan records a point in time. If it disagrees with the implementation, investigate and correct it. Keep unrelated work intact.
 2. Read the [verification runner](tools/verify-economy.py) and the relevant code below. Use the [economy lab guide](tools/economy-lab.md) for command examples. Check the current Gradle tasks before assuming a command still works.
-3. Establish a baseline for the area being changed. Pick the most consequential uncovered behaviour or reproducible failure. The [first suggested project](#first-suggested-project) is ready to start.
+3. Establish a baseline for the area being changed. Pick the most consequential uncovered behaviour or reproducible failure. Read [the current handoff](#handoff-for-the-next-contributor) and pick the smallest experiment that would answer the open question.
 4. Close one useful loop at a time. Demonstrate the gap, implement the test or simulation, prove it detects a relevant failure, run the appropriate wider checks, and keep a small replayable regression. Continue into the next useful improvement when authorised.
 5. Update [the handoff](#handoff-for-the-next-contributor) with evidence, remaining uncertainty and the best next experiment. Keep this file concise enough to hand to another AI. Store bulky output under the build directory.
 
-### Commands available at the initial handoff
+### Current entry points
 
 Run from the repository root in Bash or WSL with Java 17 and Python 3. Add `--offline` to the Python runner when Gradle dependencies are cached.
 
@@ -20,6 +20,8 @@ Run from the repository root in Bash or WSL with Java 17 and Python 3. Add `--of
 | --- | --- |
 | Fast feedback on economy-related work | `python3 tools/verify-economy.py --quick` |
 | Inspect settings, bundled data and conditional behaviours | `python3 tools/verify-economy.py --diagnose` |
+| Choose common tests from edited and new files | `python3 tools/verify-economy.py --changed` |
+| Measure one setting during a redesign | `python3 tools/verify-economy.py --probe contracts.maxSellQuantity` |
 | Verify fault detection using disposable builds | `python3 tools/verify-economy.py --mutations` |
 | Focus on one affected class | `python3 tools/verify-economy.py --tests '*ProductionSimulationTest'` |
 | All common tests | `python3 tools/verify-economy.py` |
@@ -46,22 +48,24 @@ Initial reference branch `codex/economy-lab`, commits `73133793` and `605747d9`,
 | Physical worlds | [ProductionRailPlan](common/src/showcase/java/com/quackers29/businesscraft/client/showcase/ProductionRailPlan.java) shares geometry and routes between the lab and [showcase server](common/src/showcase/java/com/quackers29/businesscraft/client/showcase/ShowcasePlayServer.java). [Launcher](tools/showcase-play.sh) manages setup, observation and shutdown. |
 | Other integration surfaces | Inspect the existing [showcase runner](tools/showcase-run.sh), [multiplayer smoke tests](tools/multiplayer-smoke.sh) and [Gradle tasks](common/build.gradle) before building another harness. |
 
-**Know the boundaries.** Eight network behaviours are available headlessly. Chain, islands, bypass and columns also have physical rail layouts. Headless passengers follow schedules. Freight follows contract delivery rules independently of passenger rail. A codec reload retains the simulation's trip schedule in memory. A physical run checks a completed ride per link, freight delivery and research completion. Sustained traffic, learned routing, full process restarts and player-operated freight need their own evidence.
+**Know the boundaries.** Eight network behaviours are available headlessly. Chain, islands, bypass and columns also have physical rail layouts. Headless passengers follow schedules. Freight follows contract delivery rules independently of passenger rail. A codec reload retains the simulation's trip schedule in memory. A physical network run also checks tourist lifetime at construction, a completed ride per link, freight delivery and research completion. Sustained traffic, learned routing, full process restarts and player-operated freight need their own evidence.
 
-## First suggested project
+## Adaptive coverage and conditional scenarios
 
 **Development context.** The economy and production data are early prototypes. Prioritise checks that survive changing defaults, new resources and different designs. Treat balance comparisons as experimental observations. Keep rule fixtures explicit, separate from the current pack's values, and report untested behaviour without calling it broken.
 
-**Implemented first pass.** Run `python3 tools/verify-economy.py --diagnose` for the config inventory and targeted tests. Only `--deep` joins world observations. See [the scenario providers](common/src/test/java/com/quackers29/businesscraft/debug/production/SettingScenarios.java) and [market fixtures](common/src/test/java/com/quackers29/businesscraft/debug/production/MarketScenarios.java). [Fault injection](tools/economy-mutations.gradle) checks the intended assertions against six separately compiled faults.
+**Implemented first pass.** Run `python3 tools/verify-economy.py --diagnose` for the config inventory and targeted tests. `--probe` adds two short worlds for a single eligible key. `--deep` joins the full sweep. See [the scenario providers](common/src/test/java/com/quackers29/businesscraft/debug/production/SettingScenarios.java) and [market fixtures](common/src/test/java/com/quackers29/businesscraft/debug/production/MarketScenarios.java). [Fault injection](tools/economy-mutations.gradle) checks the intended assertions against six separately compiled faults.
 
-Read `common/build/verification/config/coverage.csv` for one row per saved key. Use `scenarios.csv` for the exact conditions, measurements and connection to gameplay. A component input supplied by a test still needs proof that its caller passes it correctly. Missing effects remain open questions. The scenarios are currently registered in code and inexpensive enough to run together. Generating new preconditions automatically, selecting higher-cost escalations and shrinking failures remain open projects.
+Read `common/build/verification/config/coverage.csv` after `--deep` for one row per saved key. Prototype runs use `common/build/verification/prototype/coverage.csv`. Use `scenarios.csv` for the exact conditions, measurements and connection to gameplay. A component input supplied by a test still needs proof that its caller passes it correctly. Missing effects remain open questions. The scenarios are currently registered in code and inexpensive enough to run together. Generating new preconditions automatically, selecting higher-cost escalations and shrinking failures remain open projects.
 
-**Teach the lab to investigate settings that appear to do nothing.** In the reference deep run, 48 of 104 alternatives produced no measured gameplay change across two short scenarios. That could reflect missing preconditions, rounding, an insensitive metric, insufficient time, a path the simulator bypasses or a defect. Count alternatives separately from unique keys.
+The prototype commands `--diagnose` and `--probe` intentionally leave out the three provisional starter storage and pacing tests. These stay in the full suite. Keep cost, conservation, progression, parser and save invariants active as balance changes. Use `--changed [REV]` for feedback on an edit. [Selection](tools/economy_selection.py) follows type references through test helpers and falls back to the common suite for unmapped changes. It cannot certify indirect dependencies or loader integration.
 
-1. Derive a coverage inventory from the real config writer and registries. Join it to probe eligibility, attempted values, reload results and measured effects. Include keys filtered out before a trial, with the reason. Keep separate evidence for parsing, exercising a code path and observing a gameplay change.
+**How to extend the investigation.** In the reference deep run, 48 of 104 alternatives produced no measured gameplay change across two short scenarios. That could reflect missing preconditions, rounding, an insensitive metric, insufficient time, a path the simulator bypasses or a defect. Count alternatives separately from unique keys.
+
+1. Keep deriving a coverage inventory from the real config writer and registries. Join it to probe eligibility, attempted values, reload results and measured effects. Include keys filtered out before a trial, with the reason. Keep separate evidence for parsing, exercising a code path and observing a gameplay change.
 2. Add small reusable scenario providers that declare the conditions they create, the behaviour they exercise, relevant metrics and a cost estimate. Discover applicable cases from actual data. Allow explicit rules when meaning cannot be inferred from a type or name.
-3. Start with the fare curve. At exponent 1 the linear formula ignores the reference distance. Hold the exponent at 2 and vary only the reference distance. Keep seeds, routes, passenger opportunities and time equal. Check the payout formula at the reference point and the resulting treasury flow. Distinguish rounding, free short trips and capped credits.
-4. Try learned destinations next. Scheduled transit bypasses destination choice. Exercise `PlatformLearnedRoutes` with equal learned scores, controlled randomness and unequal distances. Check how a bias change alters the distribution across matched decisions. Validate the actual boarding path separately.
+3. Follow the fare curve example. At exponent 1 the linear formula ignores the reference distance. Hold the exponent at 2 and vary only the reference distance. Keep seeds, routes, passenger opportunities and time equal. Check the payout formula at the reference point and the resulting treasury flow. Distinguish rounding, free short trips and capped credits.
+4. Compare learned destinations under controlled conditions. Scheduled transit bypasses destination choice. Exercise `PlatformLearnedRoutes` with equal learned scores, controlled randomness and unequal distances. Check how a bias change alters the distribution across matched decisions. Validate the actual boarding path separately.
 5. Run cheap targeted checks first. Escalate unresolved cases to longer horizons, interacting settings or a live world when that can answer the question. Keep an explicit compute budget and a list of unresolved cases. Preserve failures as small deterministic fixtures.
 6. Emit a short verdict and a machine-readable inventory. A useful first milestone is a new numeric key appearing automatically, a conditionally active key showing a reproducible effect, and an unexercised key remaining visibly unresolved. Add a regression proving that removing the expected effect is detected.
 
@@ -85,7 +89,7 @@ The following workstreams can evolve together. Prioritise the risk and learning 
 
 - Generate cases from config schemas, CSV rows, tags, registries, recipes, research nodes, contract types, upgrades and other discoverable content. Exercise boundaries, invalid combinations, missing dependencies, cycles, migrations and reloads. Detect silent skips and unsupported types.
 - Build reusable assertions for resource conservation, legal state transitions, caps, ownership, timing and exactly-once effects. Combine small examples, generated action sequences and independent reference models. Check the rules after each meaningful step so the first bad transition is visible.
-- Select relevant tests from changed code and data. Show newly exposed behaviour with no checks. Run wider suites periodically to catch missed dependencies. Make adding a feature and its verification a single development task.
+- Extend change-based selection to account for indirect dependencies and new data formats. Show newly exposed behaviour with no checks. Run wider suites periodically to catch missed dependencies. Make adding a feature and its verification a single development task.
 - Measure whether tests can find real faults. Run mutation tests in disposable copies, for example duplicating a reward, dropping escrow on reload, reversing a threshold or completing research twice. Track surviving mutations, classify equivalent changes and turn meaningful survivors into regressions.
 
 ### 2. Exercise complete gameplay journeys
@@ -133,10 +137,18 @@ Measure time to first useful action, first profit, meaningful choices, progressi
 
 ## Handoff for the next contributor
 
-**Last verified implementation at `605747d9`.** Two deep runs matched on trial outcomes, rankings, impact and summary. The final run took 132 seconds locally, with 1,973 passing tests, four skipped task entry points and 226 simulations. Five live network cases passed across Forge and Fabric. The 300-hour production baseline also passed separately. These numbers are a historical snapshot and will change as coverage grows.
+**Adaptive testing work at `f89e7d2a` and `7768352f`.** Implemented key discovery and per-key evidence, 34 paired cases, generated mixed research cost checks, opt-in mutation checks, prototype probes and Git selection. All six deliberately injected faults were detected by their intended assertions. The example faults cover fare eligibility, duplicate credit, route bias, research speed, starvation and courier duration. The Python helper suite has seven tests.
+
+**Latest local measurements.** At `7768352f`, `python3 tools/verify-economy.py --offline --deep` passed 2,011 tests with four task entry points skipped and 226 simulations in 134.1 seconds. Of 99 saved settings, 53 had eligible numeric neighbours. Thirty changed tracked world metrics, 22 more showed a change through game code in a targeted fixture and one had component evidence only in JUnit. This measures sensitivity in those contexts. It does not imply complete feature coverage, correct balance or that all settings outside the sweep have gameplay tests. Prototype diagnosis ran 194 tests in 5.4 seconds. Individual probes of fare distance, lot size and learned route memory each took about nine seconds.
+
+**Live evidence.** Both `verify-network forge 120-chain` and `verify-network fabric 26c-islands` passed the new expiry checks, with 11 and 10 passenger visits respectively. The lifetime check constructs real entities with expiry disabled and set to two minutes. This covers the constructor's config read. It does not follow a passenger until expiration. The headless report deliberately counts expiry as component-only, since it does not import earlier live results.
+
+**Earlier evidence at `605747d9`.** Two deep runs matched on trial outcomes, rankings, impact and summary. Five physical layouts or spacing combinations and the 300-hour baseline passed then. Repeat the relevant ones when changing time, transport, persistence or production behaviour.
 
 The short search favoured `economy.reserveFloorLow=125`. Four-hour validation rejected it after deliveries fell from 114 to 100 on seed 97 in `26-none`. Defaults were retained. A separate tourism-only experiment produced a suggested configuration. It illustrates why optimising a narrow measure needs broader validation.
 
-**Next opportunity** — build the adaptive coverage inventory and conditional fare probes above, then use the evidence to choose the next gap. Reorder this if current failures or new feature work suggest a better start.
+**Next opportunity** — make the content inventory as useful as the config inventory. Derive a graph from the loaded recipe variants, resources, kit grants, upgrade prerequisites and trade sources. For each new item or recipe, report plausible paths to acquire inputs and unlock it. Distinguish unknown external supply, intentional imports, closed dependency cycles and proven reachable paths. Validate a sample using actual transactions in a minimal town. Use advisory findings for unfinished content. Pin hard failures to explicit rules, such as paying once, preserving stock across a reload or preventing a repeat past a declared limit.
+
+A useful first fixture has one local resource, one import, two upgrades unlocking each other and one alternate legal route. Prove that the report distinguishes the cases, finds the alternate route and notices a new CSV row without editing a list. Then use the graph to generate small scenarios for conditions the default towns never reach. Reorder these steps whenever development exposes a more valuable gap.
 
 When handing over, update this section with the commit tested, commands run, observed outcomes, limitations and most useful next action. Add newly discovered directions anywhere they belong. The long-term goal is to keep expanding what BusinessCraft can verify for itself.
