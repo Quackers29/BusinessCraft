@@ -81,6 +81,11 @@ public final class MultiplayerSmokeServer {
             return;
         }
         started = true;
+        String restart = System.getProperty("businesscraft.contractRestart");
+        if (restart != null) {
+            ContractRestartScenario.run(level, restart);
+            return;
+        }
         try {
             build(level);
         } catch (RuntimeException exception) {

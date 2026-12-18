@@ -1,0 +1,54 @@
+# Contract verification
+
+Run from the repository root in Bash or WSL. The JVM suite uses Java 17. Add `--offline` for cached Gradle dependencies. Run a single verification command at a time because the common runner shares a verdict and Gradle results.
+
+```bash
+./bc-test fast
+./bc-test verify
+./bc-test stateful
+./bc-test stateful --seed 29 --steps 5000
+./bc-test stateful --steps 10000
+./bc-test world both
+```
+
+`fast` runs the change selector with the contract campaign. `verify` runs the common suite, excluding tests tagged `balance-policy`, plus Python checks and the content report under `common/build/verification/verify/`. It skips parameter search. Use `./bc-test lab` for the full common suite and exploratory tuning. A rejected tuning candidate is a valid outcome.
+
+## Read the smallest evidence first
+
+Read `common/build/verification/result.json` for the current common run. If it includes `contracts`, open the named `evidence` file only for details. Each run has a fresh subdirectory under `common/build/verification/contracts/`. Transition counts group actions by state before, action and state after. The same state can include a rejected action or an accepted action that left the phase unchanged. The generated action count excludes the separately pinned examples and reducer tests.
+
+Use `./bc-test stateful` for the campaign and framework checks alone. The default campaign runs four seeds, 180 steps each. Choose a single signed 64-bit seed or a budget of 1–10,000 steps per seed. If a check fails, retain both `original.json` and `reduced.json` before cleaning the build. Copy the printed replay command or use `./bc-test replay path/to/reduced.json`. For a nonrepeatable failure the runner preserves the entire failing prefix. Reduction has a fixed budget of 96 candidate runs. It keeps the last action and failure rule, with no guarantee of a globally shortest example.
+
+For example, save the following as `common/build/refund.json` and run `./bc-test replay common/build/refund.json`.
+
+```json
+{"version":1,"scenario":"contracts","actions":["list:13","b:32","a:39","withdrawA","reload","expire"]}
+```
+
+The action vocabulary is local to this adapter. The generator uses distinct positive bid prices for the two towns to keep tie policy separate.
+
+| Action | Meaning |
+| --- | --- |
+| `list:N` | Move N iron into seller escrow and open an auction. Use 1–1,000 in a fixture with enough stock. |
+| `a:N`, `b:N` | Offer an integer total. The suite also attempts invalid, insolvent and stale bids. |
+| `withdrawA`, `withdrawB` | Apply town removal cleanup to an open auction. The fixture retains the town object for accounting. |
+| `cancel`, `clear` | Cancel an open auction, or clear and reconcile the board including sold cargo. |
+| `expire`, `tick` | Expire the current lot then tick the board, or tick without advancing the fixed clock. |
+| `assign`, `drop:N` | Script the post-acceptance courier state, then call the real delivery path. Exercise partial, excess, late and duplicate requests. |
+| `reload` | Rebuild towns and the board from their NBT using the real codecs and reconstruct the in-transit index. |
+
+The oracle follows one live lot at a time and two buyers at fixed distances. After each action it checks town cash, held funds, settled proceeds, cargo, in-transit units and courier rewards. It treats postage as an explicit sink. It checks the balance of each town as well as the global totals. Inapplicable setup steps may be skipped when shrinking. Invalid drops and bids go through the public board operations.
+
+## What a cold restart proves
+
+`./bc-test world forge` or `./bc-test world fabric` uses the local accepted `<loader>/run/eula.txt`, the showcase template, the existing command dumper and three sequential dedicated JVMs. Each loader gets a new loopback-only world under `common/build/verification/restarts/`. The script prints its directory. Inspect the relevant phase log on failure.
+
+1. **Seed** creates two town centres, closes an auction, assigns a courier and delivers 7 of 20 iron. The process shuts down normally.
+2. **Resume** recovers the same contract and both town-centre links from disk. It checks stock, escrow and transit, delivers the remaining 13 and rejects a duplicate.
+3. **Audit** reloads the completed sale. A late delivery must still fail, escrow and transit must be empty, and the payment board must contain a single correctly attributed reward.
+
+The only cross-process test file apart from the game save is the contract ID. The setup mode pauses ordinary town decisions. The check covers clean shutdown and persistence. It does not claim crash recovery, player inventory transfer, competing claims, arbitrary mods or natural chunk unloads.
+
+## Extend the framework
+
+Implement [StatefulWalk.Machine](../common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) in a test fixture. Give each attempt fresh state, a controlled clock and a deterministic action vocabulary. Put randomness only in `choose`. Keep expected values independent of the system under test. Call `StatefulWalk.expect` with a stable rule ID. Preserve previous trace semantics or bump the trace version. Demonstrate both a real failure or injected fault and a passing replay before adding the new adapter to the fast suite.

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Short entry points. The individual runners remain usable directly.
+set -euo pipefail
+cd "$(dirname "$0")"
+tier="${1:-help}"
+if (( $# )); then shift; fi
+run_common() { python3 tools/verify-economy.py "$@"; }
+case "$tier" in
+    fast) run_common --changed "$@" ;;
+    verify) run_common --verify "$@" ;;
+    stateful) run_common --stateful "$@" ;;
+    replay) run_common --stateful --replay "${1:?expected trace file}" "${@:2}" ;;
+    world) bash tools/verify-contract-restart.sh "$@" ;;
+    lab)
+        if [[ $# == 0 || "$1" == "--offline" ]]; then
+            run_common --deep "$@"
+        else
+            run_common "$@"
+        fi
+        ;;
+    release)
+        if (( $# )); then echo "release takes no arguments" >&2; exit 2; fi
+        echo "Local release checks. Create, rendering compatibility and manual playtesting remain separate."
+        run_common --verify
+        bash tools/ci.sh --full
+        bash ./gradlew :forge:build :fabric:build :common:productionSim --console=plain
+        bash tools/verify-contract-restart.sh both
+        for loader in forge fabric; do
+            bash tools/showcase-play.sh verify-network "$loader" 120-chain
+        done
+        echo "PASS  local release checks" ;;
+    help|-h|--help)
+        cat <<'HELP'
+Run from the repository in Bash or WSL.
+  ./bc-test fast [revision] [--offline]           select affected common checks and contract walks
+  ./bc-test verify [--offline]                    common checks without balance policy or tuning
+  ./bc-test stateful [--seed N] [--steps N]       generate contract sequences
+  ./bc-test replay FILE [--offline]               replay a saved action list
+  ./bc-test world [both|forge|fabric] [--offline] cold restart a disposable dedicated server
+  ./bc-test lab [--probe KEY | --catalog | --diagnose | --deep] [--offline]
+  ./bc-test release                               local builds, UI, multiplayer, restarts, rail and soak
+HELP
+        ;;
+    *) echo "Unknown test tier $tier. Try ./bc-test help" >&2; exit 2 ;;
+esac
