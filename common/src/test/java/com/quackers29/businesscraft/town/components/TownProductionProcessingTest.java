@@ -120,6 +120,24 @@ class TownProductionProcessingTest {
     }
 
     @Test
+    void exactStockCanPayRoundedProductButNotARealFractionalShortfall() throws Exception {
+        recipes("extra,Extra," + SIX + ",wood:15.000001,,food:1\n"
+                + "exact,Exact," + SIX + ",wood:0.15*pop,,planks:1\n");
+        unlock("extra", "exact");
+        town.getUpgrades().addFlatModifier("pop_cap", 100);
+        town.setPopulation(100);
+        town.addResource("wood", 15);
+        assertEquals(TownProductionComponent.RecipeState.MISSING_INPUT,
+                comp.getRecipeStatus(ProductionRegistry.get("extra")).state());
+        assertEquals(TownProductionComponent.RecipeState.RUNNING,
+                comp.getRecipeStatus(ProductionRegistry.get("exact")).state());
+        tick(6);
+        assertEquals(0, count("food"));
+        assertEquals(1, count("planks"));
+        assertEquals(0, count("wood"));
+    }
+
+    @Test
     void lockedRecipe_neverRuns() throws Exception {
         recipes("farm,Farm," + SIX + ",,,food:4\n");
         tick(30);

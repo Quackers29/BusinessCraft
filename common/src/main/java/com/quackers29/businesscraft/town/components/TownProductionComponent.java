@@ -851,6 +851,17 @@ public class TownProductionComponent implements TownComponent {
             }
 
             if (available < required) {
+                // A rounded product can exceed an exact whole stock by one float step. Recheck only
+                // that boundary, leaving the production rates and fractional carry calculations alone.
+                if (available > 0 && required == Math.nextUp((float) available)
+                        && carry.peek(inputKey(recipe, resourceId), required) <= available) {
+                    float factor = town.getUpgrades().recipeFactor(
+                            com.quackers29.businesscraft.data.parsers.Effect.Verb.INPUT,
+                            recipe.getId(), recipe.getGroup(), resourceId);
+                    if (input.parsed.evaluateRequirement(variables) * factor * batches <= available) {
+                        continue;
+                    }
+                }
                 if (shouldLog)
                     DebugConfig.debug(LOGGER, DebugConfig.TOWN_DATA_SYSTEMS,
                             "Recipe {} missing input: {} (Need {}, Have {})",

@@ -48,8 +48,16 @@ class AmountExpressionTest {
     void wholeCostsDoNotRequireAnExtraItemAtTheStockBoundary() {
         Values values = new Values();
         values.population = 100;
-        assertEquals(15f, AmountExpression.parse("bricks", "0.15*pop").evaluate(values));
-        assertEquals(15.01f, AmountExpression.parse("bricks", "0.1501*pop").evaluate(values));
+        assertEquals(15f, AmountExpression.parse("bricks", "0.15*pop").evaluateRequirement(values));
+        assertEquals(15.01f, AmountExpression.parse("bricks", "0.1501*pop").evaluateRequirement(values));
+        assertEquals(Math.nextUp(15f), AmountExpression.parse("bricks", "15.000001").evaluateRequirement(values));
+    }
+
+    @Test
+    void fractionalOutputRetainsPerFactorRounding() {
+        Values values = new Values();
+        values.population = 100;
+        assertEquals(0.15f * values.population, AmountExpression.parse("stock", "0.15*pop").evaluate(values));
     }
 
     @Test

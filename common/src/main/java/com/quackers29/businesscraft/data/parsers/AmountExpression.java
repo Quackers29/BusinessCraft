@@ -85,7 +85,20 @@ public final class AmountExpression {
         return resourceId;
     }
 
+    /** Keep the historical per-factor rounding for accumulating fractional yields over many cycles. */
     public float evaluate(Variables variables) {
+        if (factors == null) {
+            return 0f;
+        }
+        float result = 1f;
+        for (Factor factor : factors) {
+            result *= (float) factor.value(variables);
+        }
+        return result;
+    }
+
+    /** Input costs are compared directly with whole stock before a batch is allowed to start. */
+    public float evaluateRequirement(Variables variables) {
         if (factors == null) {
             return 0f;
         }
