@@ -255,6 +255,13 @@ public class TouristEntity extends Villager {
 
                 // Accumulate total distance traveled
                 totalDistanceTraveled += distanceMoved;
+                if (distanceMoved > 0.0) {
+                    Entity currentVehicle = this.getVehicle();
+                    com.quackers29.businesscraft.api.ProductionTelemetry.get().touristDistanceSample(
+                            this.getOriginTownId(), this.getDestinationTownId(), this.getUUID(), this.getId(),
+                            currentVehicle != null, currentVehicle == null ? -1 : currentVehicle.getId(),
+                            distanceMoved, totalDistanceTraveled);
+                }
 
                 // Sync to client via entity data
                 this.entityData.set(DATA_DISTANCE_TRAVELED, (float) totalDistanceTraveled);
@@ -889,6 +896,17 @@ public class TouristEntity extends Villager {
     @Override
     public boolean startRiding(Entity entity) {
         return this.startRiding(entity, false);
+    }
+
+    @Override
+    public void removeVehicle() {
+        Entity vehicle = this.getVehicle();
+        super.removeVehicle();
+        if (vehicle != null && !this.level().isClientSide) {
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().touristDismounted(
+                    this.getOriginTownId(), this.getDestinationTownId(), this.getUUID(),
+                    this.getId(), vehicle.getId(), this.totalDistanceTraveled);
+        }
     }
 
     @Override

@@ -52,6 +52,16 @@ public interface ProductionTelemetry {
             int entityId, int vehicleId, double rawDistance) {
     }
 
+    /** Dev-only lifecycle hook fired when a tourist actually exits its vehicle (dismount, eject, or discard). */
+    default void touristDismounted(java.util.UUID originId, java.util.UUID destinationId, java.util.UUID riderId,
+            int entityId, int vehicleId, double rawDistance) {
+    }
+
+    /** Dev-only movement sample hook fired when {@code TouristEntity} updates {@code totalDistanceTraveled}. */
+    default void touristDistanceSample(java.util.UUID originId, java.util.UUID destinationId, java.util.UUID riderId,
+            int entityId, boolean riding, int vehicleId, double delta, double totalDistance) {
+    }
+
     /** Dev-only lifecycle hook fired when an arrived tourist is accepted into the destination visit buffer. */
     default void touristAccepted(java.util.UUID destinationId, java.util.UUID originId, java.util.UUID riderId,
             int entityId, double rawDistance, double straightLine, double creditedDistance, long tripTicks) {

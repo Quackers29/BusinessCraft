@@ -690,7 +690,7 @@ public final class ShowcasePlayServer {
                     cart.setDeltaMovement(0, 0, 0);
                     cart.setPos(line.start.getX() + 0.5, cart.getY(), line.start.getZ() + 0.5);
                 }
-                if (++line.timer >= (PRODUCTION ? 20 : DWELL_TICKS)) {
+                if (++line.timer >= (PRODUCTION ? RailCalibrationScenario.departDelayTicks() : DWELL_TICKS)) {
                     line.passenger = cart.getPassengers().stream()
                             .filter(p -> p instanceof TouristEntity tourist
                                     && TOWN_IDS.get(line.from).equals(tourist.getOriginTownId())
@@ -714,6 +714,14 @@ public final class ShowcasePlayServer {
                     line.reachedStation = false;
                     LOGGER.info("PLAY_DEPART {}->{} passengers={}", townName(line.from),
                             townName(line.to), cart.getPassengers().size());
+                    if (PRODUCTION && line.passenger != null) {
+                        double departDist = cart.getPassengers().stream()
+                                .filter(p -> p instanceof TouristEntity && p.getUUID().equals(line.passenger))
+                                .map(p -> ((TouristEntity) p).getTotalDistanceTraveled())
+                                .findFirst().orElse(0.0);
+                        RailCalibrationScenario.onCartDeparted(line.from, line.to, line.passenger, cart,
+                                line.direction.name(), departDist);
+                    }
                     cart.setDeltaMovement(dx * CART_SPEED, 0, dz * CART_SPEED);
                     line.phase = Phase.MOVING;
                     line.timer = 0;
@@ -786,7 +794,8 @@ public final class ShowcasePlayServer {
                     }
                 }
                 boolean empty = cart == null || cart.getPassengers().isEmpty();
-                if (++line.timer >= ARRIVAL_TICKS
+                boolean removeNow = RailCalibrationScenario.removeEmptyInboundCart() && empty;
+                if (removeNow || ++line.timer >= ARRIVAL_TICKS
                         || (empty && line.timer >= 60 && (!PRODUCTION || RailCalibrationScenario.enabled() || line.verified))) {
                     if (cart != null) {
                         cart.ejectPassengers();

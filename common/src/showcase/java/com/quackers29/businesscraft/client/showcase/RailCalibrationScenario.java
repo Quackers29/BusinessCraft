@@ -42,11 +42,15 @@ public final class RailCalibrationScenario {
     public static final String MODE_PROPERTY = "businesscraft.calibration.mode";
     public static final String RUN_ID_PROPERTY = "businesscraft.calibration.runId";
     public static final String REVISION_PROPERTY = "businesscraft.calibration.revision";
+    public static final String FULL_REVISION_PROPERTY = "businesscraft.calibration.fullRevision";
+    public static final String DIRTY_PROPERTY = "businesscraft.calibration.dirty";
     public static final String LOADER_PROPERTY = "businesscraft.calibration.loader";
     public static final String TICKS_PROPERTY = "businesscraft.calibration.ticks";
     public static final String TARGET_LINK_PROPERTY = "businesscraft.calibration.targetLink";
     public static final String MIN_TRIPS_PROPERTY = "businesscraft.calibration.minTrips";
     public static final String DISCONNECT_TICKS_PROPERTY = "businesscraft.calibration.disconnectTicks";
+    public static final String INBOUND_CART_PROPERTY = "businesscraft.calibration.inboundCart";
+    public static final String DEPART_DELAY_PROPERTY = "businesscraft.calibration.departDelayTicks";
 
     private static final int SETTLE_TICKS = 120;
     private static final int PHASE_TIMEOUT_TICKS = 3600;
@@ -55,6 +59,11 @@ public final class RailCalibrationScenario {
     private static final String MODE = System.getProperty(MODE_PROPERTY, "").trim().toLowerCase(Locale.ROOT);
     private static final boolean ENABLED = MODE.equals("single-link") || MODE.equals("control")
             || MODE.equals("disconnect-restore");
+    private static final String INBOUND_CART = System.getProperty(INBOUND_CART_PROPERTY, "hold")
+            .trim().toLowerCase(Locale.ROOT);
+    private static final boolean REMOVE_EMPTY_INBOUND = INBOUND_CART.equals("remove-empty");
+    private static final int DEPART_DELAY_TICKS = Integer.parseInt(
+            System.getProperty(DEPART_DELAY_PROPERTY, "20").trim());
 
     private enum CausalPhase {
         INITIAL,
@@ -80,6 +89,7 @@ public final class RailCalibrationScenario {
     private static final Map<String, Integer> LINK_BOARDED = new HashMap<>();
     private static final Map<String, Deque<String>> PENDING_ACCEPTED = new HashMap<>();
     private static final Set<String> BOARDED_RIDERS = new HashSet<>();
+    private static final Map<String, double[]> DISTANCE_BREAKDOWN = new HashMap<>();
 
     private static int targetFrom = 0;
     private static int targetTo = 1;
@@ -114,6 +124,14 @@ public final class RailCalibrationScenario {
 
     public static boolean isDraining() {
         return ENABLED && initialized && (phase == CausalPhase.SETTLING || phase == CausalPhase.DONE);
+    }
+
+    public static boolean removeEmptyInboundCart() {
+        return ENABLED && REMOVE_EMPTY_INBOUND;
+    }
+
+    public static int departDelayTicks() {
+        return ENABLED ? DEPART_DELAY_TICKS : 20;
     }
 
     public static boolean isLinkDisconnected(int from, int to) {
@@ -170,6 +188,7 @@ public final class RailCalibrationScenario {
         LINK_BOARDED.clear();
         PENDING_ACCEPTED.clear();
         BOARDED_RIDERS.clear();
+        DISTANCE_BREAKDOWN.clear();
         BROKEN_RAILS.clear();
 
         TOWN_IDS.addAll(ids);
@@ -227,6 +246,8 @@ public final class RailCalibrationScenario {
         String loader = System.getProperty(LOADER_PROPERTY, "unknown");
         String runId = System.getProperty(RUN_ID_PROPERTY, loader + "-" + MODE + "-" + System.currentTimeMillis());
         String revision = System.getProperty(REVISION_PROPERTY, "unknown");
+        String fullRevision = System.getProperty(FULL_REVISION_PROPERTY, revision);
+        boolean dirty = Boolean.parseBoolean(System.getProperty(DIRTY_PROPERTY, "false"));
 
         Map<String, Object> settings = new LinkedHashMap<>();
         settings.put("metersPerEmerald", EconomyConfig.get().metersPerEmerald);
@@ -242,6 +263,8 @@ public final class RailCalibrationScenario {
         settings.put("cartSpeedBlocksPerSec", 6.0);
         settings.put("windowTicks", windowTicks);
         settings.put("minTrips", minTrips);
+        settings.put("inboundCart", INBOUND_CART);
+        settings.put("departDelayTicks", DEPART_DELAY_TICKS);
         settings.put("boardingMode", "live_minecart_wait_for_spawn");
 
         List<String> unmatched = new ArrayList<>();
@@ -254,14 +277,19 @@ public final class RailCalibrationScenario {
         }
 
         Map<String, Object> info = new LinkedHashMap<>();
-        info.put("schema_version", 1);
+        info.put("schema_version", 2);
         info.put("event", "run_info");
         info.put("run_id", runId);
         info.put("source", loader);
         info.put("case_id", plan + "-" + MODE);
         info.put("plan", plan.toString());
         info.put("mode", MODE);
+        info.put("target_link", targetLinkKey);
+        info.put("inbound_cart", INBOUND_CART);
+        info.put("depart_delay_ticks", DEPART_DELAY_TICKS);
         info.put("revision", revision);
+        info.put("full_revision", fullRevision);
+        info.put("dirty", dirty);
         info.put("seed", null);
         info.put("towns", townsJson);
         info.put("links", linksJson);
@@ -426,6 +454,29 @@ public final class RailCalibrationScenario {
                 LINK_PAID_RIDERS.values().stream().mapToInt(Integer::intValue).sum());
     }
 
+    public static void onCartDeparted(int from, int to, UUID passenger, Minecart cart,
+            String direction, double rawDistance) {
+        if (!active() || passenger == null) {
+            return;
+        }
+        String fk = TOWN_KEYS_BY_INDEX.get(from);
+        String tk = TOWN_KEYS_BY_INDEX.get(to);
+        if (fk == null || tk == null) {
+            return;
+        }
+        String lkey = fk + ">" + tk;
+        Map<String, Object> ev = new LinkedHashMap<>();
+        ev.put("event", "depart");
+        ev.put("rider_id", passenger.toString());
+        ev.put("origin_key", fk);
+        ev.put("dest_key", tk);
+        ev.put("link", lkey);
+        ev.put("direction", direction);
+        ev.put("vehicle_id", cart == null ? null : cart.getId());
+        ev.put("distance_raw", round3(rawDistance));
+        emit(ev, currentLevel.getGameTime());
+    }
+
     public static void onCartArrived(int from, int to, UUID passenger, Minecart cart, double rawDistance) {
         if (!active() || passenger == null) {
             return;
@@ -437,7 +488,7 @@ public final class RailCalibrationScenario {
         }
         String lkey = fk + ">" + tk;
         Map<String, Object> ev = new LinkedHashMap<>();
-        ev.put("event", "dismount");
+        ev.put("event", "cart_arrive");
         ev.put("rider_id", passenger.toString());
         ev.put("origin_key", fk);
         ev.put("dest_key", tk);
@@ -445,6 +496,45 @@ public final class RailCalibrationScenario {
         ev.put("vehicle_id", cart == null ? null : cart.getId());
         ev.put("distance_raw", round3(rawDistance));
         emit(ev, currentLevel.getGameTime());
+    }
+
+    public static void onTouristDismounted(UUID originId, UUID destinationId, UUID riderId,
+            int entityId, int vehicleId, double rawDistance) {
+        if (!active() || originId == null || destinationId == null || riderId == null) {
+            return;
+        }
+        String fk = TOWN_KEYS_BY_ID.get(originId);
+        String tk = TOWN_KEYS_BY_ID.get(destinationId);
+        if (fk == null || tk == null) {
+            return;
+        }
+        String lkey = fk + ">" + tk;
+        Map<String, Object> ev = new LinkedHashMap<>();
+        ev.put("event", "dismount");
+        ev.put("rider_id", riderId.toString());
+        ev.put("origin_key", fk);
+        ev.put("dest_key", tk);
+        ev.put("link", lkey);
+        ev.put("entity_id", entityId);
+        ev.put("vehicle_id", vehicleId);
+        ev.put("distance_raw", round3(rawDistance));
+        emit(ev, currentLevel.getGameTime());
+    }
+
+    public static void onTouristDistanceSample(UUID originId, UUID destinationId, UUID riderId,
+            int entityId, boolean riding, int vehicleId, double delta, double totalDistance) {
+        if (!active() || riderId == null || !(delta > 0.0)) {
+            return;
+        }
+        // [0] riding_blocks, [1] on_foot_blocks, [2] riding_samples, [3] on_foot_samples
+        double[] stats = DISTANCE_BREAKDOWN.computeIfAbsent(riderId.toString(), k -> new double[4]);
+        if (riding) {
+            stats[0] += delta;
+            stats[2] += 1;
+        } else {
+            stats[1] += delta;
+            stats[3] += 1;
+        }
     }
 
     public static void onTouristBoarded(UUID originId, UUID destinationId, UUID riderId,
@@ -508,6 +598,15 @@ public final class RailCalibrationScenario {
         ev.put("credited_distance", round3(creditedDistance));
         ev.put("trip_ticks", tripTicks);
         ev.put("from_origin_observed", BOARDED_RIDERS.contains(rid));
+        double[] bd = DISTANCE_BREAKDOWN.remove(rid);
+        if (bd != null) {
+            Map<String, Object> distMap = new LinkedHashMap<>();
+            distMap.put("riding_blocks", round3(bd[0]));
+            distMap.put("on_foot_blocks", round3(bd[1]));
+            distMap.put("riding_samples", (int) bd[2]);
+            distMap.put("on_foot_samples", (int) bd[3]);
+            ev.put("distance_breakdown", distMap);
+        }
         emit(ev, currentLevel.getGameTime());
     }
 

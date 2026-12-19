@@ -38,6 +38,8 @@ class RailCalibrationLab {
     private final String targetRaw = System.getProperty("cal.targetLink", "0>4").trim();
     private final String runId = System.getProperty("cal.runId", "headless-" + mode + "-s" + seed);
     private final String revision = System.getProperty("cal.revision", "unknown");
+    private final String fullRevision = System.getProperty("cal.fullRevision", revision);
+    private final boolean dirty = Boolean.parseBoolean(System.getProperty("cal.dirty", "false"));
     private final long disconnectMs = Long.parseLong(System.getProperty("cal.disconnectMs", "360000"));
 
     private long seq;
@@ -106,6 +108,16 @@ class RailCalibrationLab {
                 ev.put("link", fk + ">" + tk);
                 ev.put("distance_raw", 0.0);
                 addEvent(eventLines, ev, nowMs);
+
+                Map<String, Object> dep = new LinkedHashMap<>();
+                dep.put("event", "depart");
+                dep.put("rider_id", riderId);
+                dep.put("origin_key", fk);
+                dep.put("dest_key", tk);
+                dep.put("link", fk + ">" + tk);
+                dep.put("direction", "VIRTUAL");
+                dep.put("distance_raw", 0.0);
+                addEvent(eventLines, dep, nowMs);
             }
 
             @Override
@@ -116,6 +128,15 @@ class RailCalibrationLab {
                 String fk = keysByIndex.get(from);
                 String tk = keysByIndex.get(to);
                 String lkey = fk + ">" + tk;
+
+                Map<String, Object> arrive = new LinkedHashMap<>();
+                arrive.put("event", "cart_arrive");
+                arrive.put("rider_id", riderId);
+                arrive.put("origin_key", fk);
+                arrive.put("dest_key", tk);
+                arrive.put("link", lkey);
+                arrive.put("distance_raw", round3(rawDistance));
+                addEvent(eventLines, arrive, nowMs);
 
                 Map<String, Object> dismount = new LinkedHashMap<>();
                 dismount.put("event", "dismount");
@@ -262,7 +283,7 @@ class RailCalibrationLab {
         }
 
         Map<String, Object> info = new LinkedHashMap<>();
-        info.put("schema_version", 1);
+        info.put("schema_version", 2);
         info.put("seq", 1);
         info.put("event", "run_info");
         info.put("tick", 0);
@@ -272,7 +293,10 @@ class RailCalibrationLab {
         info.put("case_id", plan + "-" + mode);
         info.put("plan", plan.toString());
         info.put("mode", mode);
+        info.put("target_link", targetLinkKey);
         info.put("revision", revision);
+        info.put("full_revision", fullRevision);
+        info.put("dirty", dirty);
         info.put("seed", seed);
         info.put("towns", townsJson);
         info.put("links", linksJson);

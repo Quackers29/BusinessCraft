@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Run BusinessCraft rail calibration headlessly, on Forge, or on Fabric, and compare results.
 #
-#   bash tools/verify-rail-calibration.sh headless [single-link|control|disconnect-restore] [120-chain] [--offline]
-#   bash tools/verify-rail-calibration.sh forge    [single-link|control|disconnect-restore] [120-chain] [--offline]
-#   bash tools/verify-rail-calibration.sh fabric   [single-link|control|disconnect-restore] [120-chain] [--offline]
-#   bash tools/verify-rail-calibration.sh both     [single-link|control|disconnect-restore] [120-chain] [--offline]
-#   bash tools/verify-rail-calibration.sh compare  [single-link|control|disconnect-restore] [120-chain] [--offline]
-#   bash tools/verify-rail-calibration.sh fault    <dup-fare|drop-fare|no-board> <calibration.jsonl>
+#   bash tools/verify-rail-calibration.sh headless     [single-link|control|disconnect-restore] [120-chain] [--offline]
+#   bash tools/verify-rail-calibration.sh forge        [single-link|control|disconnect-restore] [120-chain] [--offline]
+#   bash tools/verify-rail-calibration.sh fabric       [single-link|control|disconnect-restore] [120-chain] [--offline]
+#   bash tools/verify-rail-calibration.sh both         [single-link|control|disconnect-restore] [120-chain] [--offline]
+#   bash tools/verify-rail-calibration.sh compare      [single-link|control|disconnect-restore] [120-chain] [--offline]
+#   bash tools/verify-rail-calibration.sh paired-bounce [120-chain] [--offline]
+#   bash tools/verify-rail-calibration.sh fault        <dup-fare|drop-fare|no-board|no-dismount|bad-vid|bad-board-link> <calibration.jsonl>
 #
-# Exit codes match tools/rail_calibration.py: 0 pass, 1 fail, 3 inconclusive.
-# Existing tools/showcase-play.sh verify-network and production CSV logs are unchanged.
+# Every attempt writes to a fresh immutable directory under common/build/rail-calibration/runs/.
+# Exit codes match tools/rail_calibration.py: 0 pass, 1 fail, 3 inconclusive/ineligible.
 
 set -euo pipefail
 
@@ -35,37 +36,95 @@ TARGET="${ARGS[0]:-}"
 MODE="${ARGS[1]:-single-link}"
 PLAN="${ARGS[2]:-120-chain}"
 CAL_ROOT="$ROOT/common/build/rail-calibration"
-mkdir -p "$CAL_ROOT"
+RUNS_ROOT="$CAL_ROOT/runs"
+mkdir -p "$RUNS_ROOT"
 REVISION="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+FULL_REVISION="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+if [[ -n "$(git status --porcelain 2>/dev/null || true)" ]]; then
+    DIRTY="true"
+else
+    DIRTY="false"
+fi
 RUN_LABEL="${CAL_RUN_LABEL:-}"
+INBOUND_CART="${CAL_INBOUND_CART:-hold}"
+DEPART_DELAY_TICKS="${CAL_DEPART_DELAY_TICKS:-20}"
+TARGET_LINK="${CAL_TARGET_LINK:-0>4}"
 
 usage() {
-    sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
+}
+
+make_unique_dir() {
+    local prefix="$1"
+    local stamp rand dir
+    stamp="$(date -u +%Y%m%d%H%M%S)"
+    rand="$(python3 -c 'import secrets; print(secrets.token_hex(3))')"
+    dir="$RUNS_ROOT/${prefix}-${stamp}-${rand}"
+    if [[ -e "$dir" ]]; then
+        echo "Refusing to overwrite existing run directory: $dir" >&2
+        exit 2
+    fi
+    mkdir -p "$dir"
+    echo "$dir"
+}
+
+write_metadata() {
+    local out_dir="$1" source="$2" mode="$3" plan="$4" run_id="$5" seed_desc="$6"
+    python3 - "$out_dir/metadata.json" "$run_id" "$source" "$mode" "$plan" "$TARGET_LINK" \
+        "$INBOUND_CART" "$DEPART_DELAY_TICKS" "$REVISION" "$FULL_REVISION" "$DIRTY" "$seed_desc" <<'PY'
+import json, sys, datetime
+(path, run_id, source, mode, plan, target_link, inbound_cart, depart_delay,
+ rev, full_rev, dirty, seed_desc) = sys.argv[1:]
+data = {
+    "run_id": run_id,
+    "created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    "source": source,
+    "mode": mode,
+    "plan": plan,
+    "target_link": target_link,
+    "inbound_cart": inbound_cart,
+    "depart_delay_ticks": int(depart_delay),
+    "revision": rev,
+    "full_revision": full_rev,
+    "dirty": dirty.lower() == "true",
+    "demand_mode": seed_desc,
+}
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+PY
 }
 
 run_headless() {
     local mode="$1" plan="$2" label="${3:-}"
     local suffix=""
     [[ -n "$label" ]] && suffix="-${label}"
-    local name="headless-${mode}-${plan}${suffix}"
-    local out_dir="$CAL_ROOT/$name"
-    local run_id="${name}-$(date -u +%Y%m%d%H%M%S)"
-    rm -rf "$out_dir"
+    local prefix="headless-${mode}-${plan}${suffix}"
+    local out_dir
+    out_dir="$(make_unique_dir "$prefix")"
+    local run_id
+    run_id="$(basename "$out_dir")"
+    local gradle_name="$run_id"
+    write_metadata "$out_dir" "headless" "$mode" "$plan" "$run_id" "seeded:${CAL_SEED:-29}"
+
     local -a extra=()
     [[ -n "$OFFLINE" ]] && extra+=(--offline)
     echo "Running headless calibration: mode=$mode plan=$plan id=$run_id"
     ./gradlew "${extra[@]}" :common:railCalibration \
-        -Dcal.name="$name" \
+        -Dcal.name="$gradle_name" \
         -Dcal.mode="$mode" \
         -Dcal.plan="$plan" \
         -Dcal.hours="${CAL_HOURS:-1}" \
         -Dcal.scale="${CAL_SCALE:-20}" \
         -Dcal.seed="${CAL_SEED:-29}" \
-        -Dcal.targetLink="${CAL_TARGET_LINK:-0>4}" \
+        -Dcal.targetLink="$TARGET_LINK" \
         -Dcal.runId="$run_id" \
         -Dcal.revision="$REVISION" \
-        --console=plain >"$CAL_ROOT/${name}.gradle.log" 2>&1
+        -Dcal.fullRevision="$FULL_REVISION" \
+        -Dcal.dirty="$DIRTY" \
+        --console=plain >"$out_dir/gradle.log" 2>&1
+    cp -f "$CAL_ROOT/$gradle_name/calibration.jsonl" "$out_dir/calibration.jsonl"
     python3 "$ROOT/tools/rail_calibration.py" check "$out_dir/calibration.jsonl"
     LAST_JSONL="$out_dir/calibration.jsonl"
 }
@@ -74,11 +133,11 @@ run_live() {
     local loader="$1" mode="$2" plan="$3" label="${4:-}"
     local suffix=""
     [[ -n "$label" ]] && suffix="-${label}"
-    local name="${loader}-${mode}-${plan}${suffix}"
-    local run_id="${name}-$(date -u +%Y%m%d%H%M%S)"
-    local run_base="$CAL_ROOT/live-${name}"
-    rm -rf "$run_base"
-    mkdir -p "$run_base"
+    local prefix="${loader}-${mode}-${plan}-${INBOUND_CART}${suffix}"
+    local run_base
+    run_base="$(make_unique_dir "$prefix")"
+    local run_id
+    run_id="$(basename "$run_base")"
     local server_dir="$run_base/server"
     local log_dir="$run_base/production"
     local server_spec="$run_base/server-command.json"
@@ -86,6 +145,7 @@ run_live() {
     local fifo="$run_base/server-stdin"
     mkdir -p "$server_dir" "$log_dir" "$run_base/logs"
     touch "$run_base/logs/.session-start"
+    write_metadata "$run_base" "$loader" "$mode" "$plan" "$run_id" "uncontrolled_live"
 
     local template wanted port
     template="$(bc_ensure_template)"
@@ -94,7 +154,7 @@ run_live() {
     port="$(bc_free_port "$wanted")"
 
     RUN_DIR="$run_base"
-    echo "Resolving :${loader}:runServer launch command (mode=$mode plan=$plan id=$run_id)"
+    echo "Resolving :${loader}:runServer launch command (mode=$mode plan=$plan inbound=$INBOUND_CART delay=$DEPART_DELAY_TICKS id=$run_id)"
     dump_command "$loader" runServer "$server_spec" -PmpSmoke=play-production
 
     printf 'eula=true\n' >"$server_dir/eula.txt"
@@ -109,7 +169,7 @@ run_live() {
     local default_ticks=2400
     local default_min_trips=2
     if [[ "$mode" == "control" ]]; then
-        default_ticks=3600
+        default_ticks=1800
         default_min_trips=1
     elif [[ "$mode" == "disconnect-restore" ]]; then
         default_ticks=4800
@@ -127,10 +187,14 @@ run_live() {
         --sysprop "businesscraft.calibration.loader=$loader"
         --sysprop "businesscraft.calibration.runId=$run_id"
         --sysprop "businesscraft.calibration.revision=$REVISION"
+        --sysprop "businesscraft.calibration.fullRevision=$FULL_REVISION"
+        --sysprop "businesscraft.calibration.dirty=$DIRTY"
         --sysprop "businesscraft.calibration.ticks=$ticks"
         --sysprop "businesscraft.calibration.minTrips=$min_trips"
-        --sysprop "businesscraft.calibration.targetLink=${CAL_TARGET_LINK:-0>4}"
+        --sysprop "businesscraft.calibration.targetLink=$TARGET_LINK"
         --sysprop "businesscraft.calibration.disconnectTicks=$disc_ticks"
+        --sysprop "businesscraft.calibration.inboundCart=$INBOUND_CART"
+        --sysprop "businesscraft.calibration.departDelayTicks=$DEPART_DELAY_TICKS"
     )
 
     local spid="" sstart=""
@@ -174,7 +238,6 @@ run_live() {
     cleanup_live
     trap - EXIT
 
-    # Extract CAL_EVENT lines into a standalone JSONL file for portable replay/comparison.
     local jsonl="$run_base/calibration.jsonl"
     python3 - "$server_dir/logs/latest.log" "$jsonl" <<'PY'
 import re, sys
@@ -200,7 +263,9 @@ PY
 run_fault() {
     local fault="$1" src="$2"
     [[ -f "$src" ]] || { echo "Missing source JSONL: $src" >&2; exit 2; }
-    local dst="$CAL_ROOT/fault-${fault}.jsonl"
+    local stamp
+    stamp="$(date -u +%Y%m%d%H%M%S)"
+    local dst="$CAL_ROOT/fault-${fault}-${stamp}.jsonl"
     python3 - "$fault" "$src" "$dst" <<'PY'
 import json, sys
 fault, src, dst = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -232,6 +297,30 @@ elif fault == "no-board":
             r = dict(r)
             r["from_origin_observed"] = False
         out.append(r)
+elif fault == "no-dismount":
+    for r in rows:
+        if r.get("event") == "dismount":
+            injected = True
+            continue
+        out.append(r)
+elif fault == "bad-vid":
+    for r in rows:
+        if not injected and r.get("event") == "dismount" and r.get("vehicle_id") is not None:
+            r = dict(r)
+            r["vehicle_id"] = int(r["vehicle_id"]) + 9999
+            injected = True
+        out.append(r)
+elif fault == "bad-board-link":
+    links = [f"{l['from_key']}>{l['to_key']}" for l in rows[0].get("links", [])]
+    for r in rows:
+        if not injected and r.get("event") == "board":
+            alt = next((lk for lk in links if lk != r.get("link")), None)
+            if alt:
+                r = dict(r)
+                r["link"] = alt
+                r["origin_key"], r["dest_key"] = alt.split(">")
+                injected = True
+        out.append(r)
 else:
     raise SystemExit(f"Unknown fault: {fault}")
 if not injected:
@@ -244,10 +333,12 @@ PY
     python3 "$ROOT/tools/rail_calibration.py" check "$dst"
     local code=$?
     set -e
-    if [[ "$fault" == "no-board" && "$code" -eq 3 ]]; then
-        echo "FAULT CAUGHT ($fault): checker returned INCONCLUSIVE (exit 3) as required"
-        exit 0
-    elif [[ "$fault" != "no-board" && "$code" -eq 1 ]]; then
+    if [[ "$fault" == "no-board" || "$fault" == "no-dismount" ]]; then
+        if [[ "$code" -eq 3 ]]; then
+            echo "FAULT CAUGHT ($fault): checker returned INCONCLUSIVE (exit 3) as required"
+            exit 0
+        fi
+    elif [[ "$code" -eq 1 ]]; then
         echo "FAULT CAUGHT ($fault): checker returned FAIL (exit 1) as required"
         exit 0
     fi
@@ -268,9 +359,10 @@ case "$TARGET" in
         forge_jsonl="$LAST_JSONL"
         run_live fabric "$MODE" "$PLAN" "$RUN_LABEL"
         fabric_jsonl="$LAST_JSONL"
+        stamp="$(date -u +%Y%m%d%H%M%S)"
         python3 "$ROOT/tools/rail_calibration.py" compare \
             --forge "$forge_jsonl" --fabric "$fabric_jsonl" \
-            --out "$CAL_ROOT/compare-both-${MODE}-${PLAN}.json"
+            --out "$CAL_ROOT/compare-both-${MODE}-${PLAN}-${stamp}.json"
         ;;
     compare)
         run_headless "$MODE" "$PLAN" "$RUN_LABEL"
@@ -279,9 +371,33 @@ case "$TARGET" in
         forge_jsonl="$LAST_JSONL"
         run_live fabric "$MODE" "$PLAN" "$RUN_LABEL"
         fabric_jsonl="$LAST_JSONL"
+        stamp="$(date -u +%Y%m%d%H%M%S)"
         python3 "$ROOT/tools/rail_calibration.py" compare \
             --headless "$headless_jsonl" --forge "$forge_jsonl" --fabric "$fabric_jsonl" \
-            --out "$CAL_ROOT/compare-${MODE}-${PLAN}.json"
+            --out "$CAL_ROOT/compare-${MODE}-${PLAN}-${stamp}.json"
+        ;;
+    paired-bounce)
+        PLAN="${ARGS[1]:-120-chain}"
+        stamp="$(date -u +%Y%m%d%H%M%S)"
+        hold_forge=() hold_fabric=() rem_forge=() rem_fabric=()
+        for rep in r1 r2; do
+            INBOUND_CART="hold" run_live forge control "$PLAN" "bounce-${rep}"
+            hold_forge+=("$LAST_JSONL")
+            INBOUND_CART="remove-empty" run_live forge control "$PLAN" "bounce-${rep}"
+            rem_forge+=("$LAST_JSONL")
+            INBOUND_CART="hold" run_live fabric control "$PLAN" "bounce-${rep}"
+            hold_fabric+=("$LAST_JSONL")
+            INBOUND_CART="remove-empty" run_live fabric control "$PLAN" "bounce-${rep}"
+            rem_fabric+=("$LAST_JSONL")
+        done
+        python3 "$ROOT/tools/rail_calibration.py" compare --strict \
+            --forge "${hold_forge[0]}" --forge "${hold_forge[1]}" \
+            --fabric "${hold_fabric[0]}" --fabric "${hold_fabric[1]}" \
+            --out "$CAL_ROOT/paired-hold-${PLAN}-${stamp}.json"
+        python3 "$ROOT/tools/rail_calibration.py" compare --strict \
+            --forge "${rem_forge[0]}" --forge "${rem_forge[1]}" \
+            --fabric "${rem_fabric[0]}" --fabric "${rem_fabric[1]}" \
+            --out "$CAL_ROOT/paired-remove-empty-${PLAN}-${stamp}.json"
         ;;
     fault)
         [[ ${#ARGS[@]} -eq 3 ]] || usage

@@ -54,6 +54,20 @@ public final class ProductionTelemetryDevHooks implements ProductionTelemetry {
     }
 
     @Override
+    public void touristDismounted(java.util.UUID originId, java.util.UUID destinationId, java.util.UUID riderId,
+            int entityId, int vehicleId, double rawDistance) {
+        com.quackers29.businesscraft.client.showcase.RailCalibrationScenario.onTouristDismounted(
+                originId, destinationId, riderId, entityId, vehicleId, rawDistance);
+    }
+
+    @Override
+    public void touristDistanceSample(java.util.UUID originId, java.util.UUID destinationId, java.util.UUID riderId,
+            int entityId, boolean riding, int vehicleId, double delta, double totalDistance) {
+        com.quackers29.businesscraft.client.showcase.RailCalibrationScenario.onTouristDistanceSample(
+                originId, destinationId, riderId, entityId, riding, vehicleId, delta, totalDistance);
+    }
+
+    @Override
     public void touristAccepted(java.util.UUID destinationId, java.util.UUID originId, java.util.UUID riderId,
             int entityId, double rawDistance, double straightLine, double creditedDistance, long tripTicks) {
         com.quackers29.businesscraft.client.showcase.RailCalibrationScenario.onTouristAccepted(
