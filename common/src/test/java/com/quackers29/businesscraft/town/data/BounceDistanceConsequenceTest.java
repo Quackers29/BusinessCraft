@@ -2,6 +2,7 @@ package com.quackers29.businesscraft.town.data;
 
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.mc.Currency;
 import com.quackers29.businesscraft.testutil.McBootstrap;
 import com.quackers29.businesscraft.testutil.ProductionTestEnv;
@@ -121,6 +122,25 @@ class BounceDistanceConsequenceTest {
         assertEquals(5.0, bounced.recordedDistance() - base.recordedDistance(), 1e-6);
         assertEquals(2L, base.boardFare());
         assertEquals(2L, bounced.boardFare());
+    }
+
+    @Test
+    void extraDistanceCanChangeDisplayedXpWithoutChangingRankOrFare() {
+        // The tourist uses raw distance. Only the town's settlement uses the capped distance.
+        int[] thresholds = {500, 1500, 3000, 6000};
+        double raw = 145.0;
+        double extended = raw + 8.0;
+        assertEquals(1, JourneyProgress.levelForDistance(raw, thresholds));
+        assertEquals(1, JourneyProgress.levelForDistance(extended, thresholds));
+        assertEquals(2, JourneyProgress.xpForDistance(raw, 1, thresholds));
+        assertEquals(3, JourneyProgress.xpForDistance(extended, 1, thresholds));
+
+        Outcome base = settleTrip(120.0, raw);
+        Outcome bounced = settleTrip(120.0, extended);
+        assertEquals(1L, base.boardFare());
+        assertEquals(base.boardFare(), bounced.boardFare());
+        assertEquals(0.1, base.treasuryExact(), 1e-6);
+        assertEquals(base.treasuryExact(), bounced.treasuryExact(), 1e-6);
     }
 
     @Test
