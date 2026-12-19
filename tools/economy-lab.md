@@ -150,29 +150,32 @@ bash tools/showcase-play.sh verify-network fabric 26c-bypass
 
 ## Rail calibration
 
-Use [the calibration runner](verify-rail-calibration.sh) to compare scripted passenger service in the lab and on dedicated servers. The physical smoke above independently checks freight and research. Run Gradle jobs sequentially. The separate Python reader tests and saved-trace checks require no Minecraft process.
+[The runner](verify-rail-calibration.sh) starts dedicated servers and headless simulations. It uses the lab's shared layouts. The physical smoke above separately checks freight and research. Run Gradle jobs sequentially across worktrees that share Loom caches.
 
 ```bash
+# These reader tests also run under ./bc-test verify.
 python3 -m unittest discover -s tools -p 'test_rail_calibration.py'
-# Pick an unused label for every attempt. Change it before repeating these examples.
 CAL_RUN_LABEL=trip01 CAL_TARGET_LINK='0>4' bash tools/verify-rail-calibration.sh forge single-link 120-chain --offline
-CAL_RUN_LABEL=control01 bash tools/verify-rail-calibration.sh compare control 120-chain --offline
-CAL_RUN_LABEL=cut01 bash tools/verify-rail-calibration.sh compare disconnect-restore 120-chain --offline
+bash tools/verify-rail-calibration.sh compare control 120-chain --offline
+bash tools/verify-rail-calibration.sh compare disconnect-restore 120-chain --offline
+# Eight live runs, two repeats per loader for each inbound cart policy.
+CAL_TICKS=1800 CAL_MIN_TRIPS=1 bash tools/verify-rail-calibration.sh paired-bounce 120-chain --offline
 ```
 
-- `headless`, `forge` and `fabric` each run one source. `both` runs the two loaders. `compare` adds headless and performs one run per source. Repeats require separate invocations.
-- **Preserve evidence.** Reusing a label replaces its run directory, even when the target link changes. The wrapper also reuses `compare-<mode>-<plan>.json` regardless of label. Save that file under a unique name before another comparison. Under `common/build/rail-calibration/` retain the JSONL, actual arguments and Git status. Confirm revision, settings, target and run IDs by inspecting the inputs. The current report does not enforce matching.
-- To compare saved runs without starting servers, pass files to the reader. Repeat a source flag for each independent repeat. The example uses the preceding control paths.
+- `headless`, `forge` and `fabric` each run one source. `both` runs both loaders. `compare` adds headless. Each `compare` invocation runs once per source.
+- `paired-bounce` runs `hold` and `remove-empty` separately and writes a strict comparison per policy. To isolate a single live case, set `CAL_INBOUND_CART` and `CAL_DEPART_DELAY_TICKS` (default 20) before a loader command. A delay before departure differs from a scheduled interval between trains.
+- Each attempt gets a unique directory in `common/build/rail-calibration/runs/` containing `metadata.json` and, once extracted, `calibration.jsonl`. A label helps find a run. Keep the actual command and environment overrides, including target, window and delays. Retain failed attempts. Timestamped comparison reports live one level above the runs.
+
+To replay without a server, set `FORGE_TRACE` and `FABRIC_TRACE` to the respective JSONL paths. Repeat a source flag for each independent repeat.
 
 ```bash
-root=common/build/rail-calibration
-python3 tools/rail_calibration.py check "$root/live-forge-single-link-120-chain-trip01/calibration.jsonl"
-python3 tools/rail_calibration.py compare \
-  --headless "$root/headless-control-120-chain-control01/calibration.jsonl" \
-  --forge "$root/live-forge-control-120-chain-control01/calibration.jsonl" \
-  --fabric "$root/live-fabric-control-120-chain-control01/calibration.jsonl" \
-  --out "$root/control01.json"
-bash tools/verify-rail-calibration.sh fault dup-fare "$root/live-forge-single-link-120-chain-trip01/calibration.jsonl"
+python3 tools/rail_calibration.py check "$FORGE_TRACE"
+python3 tools/rail_calibration.py compare --strict --forge "$FORGE_TRACE" --fabric "$FABRIC_TRACE"
+bash tools/verify-rail-calibration.sh fault bad-vid "$FORGE_TRACE"
 ```
 
-The reader returns 0 for pass, 1 for failure and 3 for inconclusive evidence. The fault wrapper expects a failure for `dup-fare` and `drop-fare`, and an inconclusive result for `no-board`. It returns success when the injected fault is caught. A settlement pass leaves open the physical identity of the cart, actual dismount and cause of any extra distance. Keep unmatched service, time bases and demand visible when interpreting per-hour rates. See the [next assignment](../TESTING_PLAN.md#next-major-assignment-for-another-ai).
+The reader returns 0 for pass, 1 for failure and 3 for inconclusive evidence. The fault wrapper expects failure for `dup-fare`, `drop-fare`, `bad-vid` and `bad-board-link`, and inconclusive for `no-board` and `no-dismount`. It succeeds when the injected fault is caught.
+
+**Interpreting the evidence.** Version 2 separates departure, cart arrival and actual dismount. An exit can follow acceptance within the same tick. Version 1 traces remain readable but lack that distinction. For re-boarding, count accepted riders separately from total re-board events. Join an incoming rider's exit to the next boarding by vehicle and tick. Verify the new rider actually departed on the vehicle before crediting a ride. The distance breakdown groups samples by the vehicle state at sample time.
+
+`--strict` checks comparison eligibility as well as individual results. Verify full revisions, clean state, loader labels, policies, clocks, windows and service settings yourself until [the remaining checks](../TESTING_PLAN.md#next-major-assignment-for-another-ai) are automated. Live arrivals use uncontrolled demand. Headless and live rates are exploratory while their schedules and time bases differ.
