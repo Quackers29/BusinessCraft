@@ -147,3 +147,32 @@ bash tools/showcase-play.sh verify-network fabric 26c-bypass
 `verify-rail` starts a loopback-only dedicated server in a fresh directory under `common/build/rail-check.*`, using the showcase template. It places the four-town tour, stations, rails and scripted minecarts. Each segment must carry the same tourist from departure to arrival and record a new visit with positive distance after the passenger disappears. The command times out after 180 seconds of ride observation, stops its server and retains logs and the save. This seeded tour validates actual entity travel. Use the headless cases for balance comparisons.
 
 `verify-network` uses a fresh production world with the twelve starting kits. It accepts the four physical layouts above, spacing 26–300, and a maximum of 600 blocks between connected towns. The default is `120-chain`. Before building the towns it constructs two unspawned tourists to verify disabled and two-minute expiry settings against the loader registries. It restores the original config immediately. It keeps the platform areas and tracks ticking, waits for actual tourist boarding, checks each passenger through arrival, and requires freight delivery and completed research within 240 seconds after setup. The server shuts down and the launcher checks the final accounting report. Each scheduled link must record exactly one passenger, with no visits on disconnected routes. The event log includes origin IDs, batched rider counts, measured distances, fares and actual credits to treasury. Inspect the printed run directory's `production` subdirectory if any check fails.
+
+## Rail calibration
+
+Use [the calibration runner](verify-rail-calibration.sh) to compare scripted passenger service in the lab and on dedicated servers. The physical smoke above independently checks freight and research. Run Gradle jobs sequentially. The separate Python reader tests and saved-trace checks require no Minecraft process.
+
+```bash
+python3 -m unittest discover -s tools -p 'test_rail_calibration.py'
+# Pick an unused label for every attempt. Change it before repeating these examples.
+CAL_RUN_LABEL=trip01 CAL_TARGET_LINK='0>4' bash tools/verify-rail-calibration.sh forge single-link 120-chain --offline
+CAL_RUN_LABEL=control01 bash tools/verify-rail-calibration.sh compare control 120-chain --offline
+CAL_RUN_LABEL=cut01 bash tools/verify-rail-calibration.sh compare disconnect-restore 120-chain --offline
+```
+
+- `headless`, `forge` and `fabric` each run one source. `both` runs the two loaders. `compare` adds headless and performs one run per source. Repeats require separate invocations.
+- **Preserve evidence.** Reusing a label replaces its run directory, even when the target link changes. The wrapper also reuses `compare-<mode>-<plan>.json` regardless of label. Save that file under a unique name before another comparison. Under `common/build/rail-calibration/` retain the JSONL, actual arguments and Git status. Confirm revision, settings, target and run IDs by inspecting the inputs. The current report does not enforce matching.
+- To compare saved runs without starting servers, pass files to the reader. Repeat a source flag for each independent repeat. The example uses the preceding control paths.
+
+```bash
+root=common/build/rail-calibration
+python3 tools/rail_calibration.py check "$root/live-forge-single-link-120-chain-trip01/calibration.jsonl"
+python3 tools/rail_calibration.py compare \
+  --headless "$root/headless-control-120-chain-control01/calibration.jsonl" \
+  --forge "$root/live-forge-control-120-chain-control01/calibration.jsonl" \
+  --fabric "$root/live-fabric-control-120-chain-control01/calibration.jsonl" \
+  --out "$root/control01.json"
+bash tools/verify-rail-calibration.sh fault dup-fare "$root/live-forge-single-link-120-chain-trip01/calibration.jsonl"
+```
+
+The reader returns 0 for pass, 1 for failure and 3 for inconclusive evidence. The fault wrapper expects a failure for `dup-fare` and `drop-fare`, and an inconclusive result for `no-board`. It returns success when the injected fault is caught. A settlement pass leaves open the physical identity of the cart, actual dismount and cause of any extra distance. Keep unmatched service, time bases and demand visible when interpreting per-hour rates. See the [next assignment](../TESTING_PLAN.md#next-major-assignment-for-another-ai).
