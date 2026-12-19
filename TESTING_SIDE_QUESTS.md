@@ -1,5 +1,7 @@
 # BusinessCraft testing side quests
 
+**Next assignment — [F. Tourist fares across a real server restart](TESTING_SIDE_QUEST_F.md).** A–E below are the original briefs. Their implementations are on `claude/testing-quests-ace` through `1c19ba3b`.
+
 Pick **one** quest per contributor. Start from `codex/economy-lab` at `2471c62a` or later. Use a separate branch and worktree. Run commands from the repository root in Bash or WSL with Java 17 and Python 3. Add `--offline` when dependencies are cached.
 
 **Start with A and B.** They cover the biggest known contract gaps. C and E can run independently. D needs a dedicated server. The [testing plan](TESTING_PLAN.md), [handoff](TESTING_HANDOFF.md) and [contract guide](tools/contract-testing.md) give the wider context. Check current code before assuming behaviour.
