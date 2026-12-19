@@ -158,6 +158,7 @@ public final class MultiplayerSmokeServer {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             welcome(player);
         }
+        CourierRaceServer.start(level, oakPos, hillPos);
     }
 
     static UUID placeTown(ServerLevel level, BlockPos placeAt, String name) {
