@@ -1,8 +1,37 @@
 # BusinessCraft testing handoff
 
-Read [the living plan](TESTING_PLAN.md) for direction and the [lab guide](tools/economy-lab.md) for detailed commands. Verify current source, branch and evidence before relying on older numbers.
+**Next assignment — [calibrate simulated tourism against real rail journeys](TESTING_PLAN.md#next-major-assignment-for-another-ai).** Start from the same `120-chain` layout on both loaders and in the lab. Trace one route to settlement, then remove and restore a connection. The plan has the milestones, working boundaries and acceptance checks. See the [lab guide](tools/economy-lab.md) and [walk and live checks](tools/contract-testing.md).
 
 ## Current work
+
+All six assignments landed on `codex/economy-lab` in merge `23210740` from `claude/testing-quest-f` at `bde0d3d8`. The original briefs are in Git history at `142cfed4`. Commit `f82cdbe2` adds provenance to the common runner. No balance baselines were changed during integration.
+
+### Rechecked on the integrated branch at `f82cdbe2`
+
+| Command | Observed outcome |
+| --- | --- |
+| `./bc-test verify --offline` | 2,037 JVM tests total, 0 failures, 4 skipped in 44.1 seconds. All 48 Python checks passed. Each of the three walks recorded 720 actions. |
+| `bash tools/verify-tourism-restart.sh both --offline` | Forge `forge-kxDilHvX` and Fabric `fabric-LUa3i6EZ` passed both worlds, three boots each. Logs under `common/build/verification/tourism-restarts/`. |
+| `python3 tools/evidence_report.py` | Contracts and tourism passed unit, stateful and codec reload. Production passed unit and codec reload. Tourism passed server restart. The other cells here were stale, unknown or missing. |
+
+The common run ID was `49e4ee32a56749a0a45a894f3f58e7b1`. Start with `common/build/verification/evidence.json` and `result.json`. The report is local to one checkout. Earlier live checks below remain separate. The matrix has no chunk-unload column, and its contract stateful cell tracks the original walk. Check `shared-inventory/<run ID>/summary.json` separately. A single passing cell says which evidence was obtained, without asserting complete feature coverage.
+
+### What A–F established
+
+| Work | Evidence and boundaries |
+| --- | --- |
+| A · `2c542762` | Two clients race for a courier job. Both loaders passed four rounds. The Payment Board buffer remains public by design, so a nearby player can take cargo. The smoke reports this gap. |
+| B · `cd1bf9ab` | Up to four lots share one buyer. The example reconciles incoming iron through 32 → 25 → 25 → 13 → 0, per-lot fees and rewards, reversed settlement and reload. The injected whole-index wipe reduced to `list:1:5 sell:1 list:2:28 sell:2 assign:2`. Version 1 contract traces retain their meaning. |
+| C · `24d7d6d1` | A separate tourism ledger exercises dwell, batch payments, bonuses, claims and reloads. A rounding fix restores 31 emeralds for a batch of 3 visitors travelling 3,100 blocks in total under the tested settings. |
+| D · `1c19ba3b` | Each loader logged three passing destination unload cases. The reloaded centre retained waiting cargo and linked to the original town. A missed unload is inconclusive. Autonomous town decisions and a player carrying cargo remain outside the fixture. |
+| E · `9fffa25d` | The feature matrix separates verdicts from balance advice. Common runs now also record the starting revision and check for a clean tree at both ends. Results with missing provenance cannot earn a pass. |
+| F · `bde0d3d8` | With 2 visitors and 800 blocks pending at normal stop, the resumed town and final audit matched the paid control. One 8-emerald fare, +2 treasury, stable IDs within each world and no duplicate during either 13-second watch. The contributor also reported detecting both disabled flush and missing loader hook on both loaders. |
+
+**Live evidence from the contributor's checkout.** At `bde0d3d8` in `/home/az/project/bc-claude-quests`, the report confirmed both loaders passed contract restart, multiplayer and tourism restart. The chunk logs also recorded `CHUNK_PASS` for `forge-X9rG2kTH` and `fabric-TR97v126`. Of these live checks only tourism restart was rerun during integration. Use `./bc-test world both --offline`, `bash tools/verify-chunk-unload.sh both --offline` and the [multiplayer smoke](tools/multiplayer-smoke.sh) to refresh the others. Run Gradle jobs sequentially across worktrees that share Loom caches. Concurrent fault builds previously damaged that cache.
+
+**What F leaves open.** The test places tourists at the destination platform with 400 blocks of travel each. Acceptance and payment run through the mod. The test disables production, contracts, trading and research. It provides no evidence about riding, in-flight persistence, abrupt crashes, multiplayer claims or autonomous demand. The headless walk documents loss of a still-unpaid batch on a simulated crash. Keep the controlled stop check as an independent regression when adding real rides.
+
+## Earlier contract evidence
 
 The [stateful runner](common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) now exercises the [contract board](common/src/test/java/com/quackers29/businesscraft/contract/ContractWalk.java) against a separate ledger. Seed 29 found an unpaid sale in ten actions and reduced it to `list:13 b:32 a:39 withdrawA`. The old board promoted the refunded bidder. A direct regression confirmed ten free iron after settlement. Withdrawing or closing now discards refunded leaders and retains eligible lower bids. The original four-action trace passes after the fix.
 
@@ -19,15 +48,6 @@ Commits `d5e21a04` (auction fix), `5d26e34d` (walks and verification), `3d148f38
 | `bash tools/verify-contract-restart.sh both --offline` | Forge and Fabric each passed three boot phases on a private world. First 7 of 20 iron and 12 held currency, then 20 delivered and zero held, then a fresh audit with exactly one attributed reward. |
 | `./bc-test lab --offline` | 2,023 JVM tests passed, four skipped, 226 simulations in 133.1 seconds. Holdout rejected the tuning candidate. |
 | `bash ./gradlew --offline :common:productionSim` | 300 production hours including the halfway reload. 379 unchanged metrics, 27 within tolerance, zero outside. All 833,504 event rows matched the previous run excluding real timestamps. No reference files changed. |
-
-**Coverage boundaries.** The walks use one active lot, fixed distances, two bidders, scripted integer bids and courier assignment. The live test uses real town centres, the actual board, controlled town ticks and clean shutdown. It scripts courier assignment too. Neither measures a player collecting cargo, racing a second player or redeeming the reward. The full `release` command, multiplayer, Create and other compatibility combinations were not run in this pass.
-
-### Next work
-
-1. Extend the existing two-client smoke with one courier job. Capture a server-side resolution and both client views when both players request it. Check one assignee, one claimable pickup, one delivery reward and correct rejection of retries. Repeat with disconnect and timing skew. Retain the single-player and scripted checks for isolation.
-2. Add overlapping lots for the same buyer and cargo. Verify partial deliveries, clear, removal, out-of-order expiry and rebuilding the summed in-transit index. Extend walk observations to payment-board claim status and contract attribution. Preserve version 1 trace semantics.
-3. Reuse the runner for a second feature such as tourist journey credits. Keep a small portable 1.20.1 reference set from real scenarios. Add natural chunk unload and interrupted server tests separately. Avoid treating a clean restart as evidence of crash safety.
-4. Produce a per-feature evidence matrix with run identity and capability limits before merging results from different tasks. Add a fresh loader check and a replayable defect when extending the matrix. Keep long-range options in the [plan](TESTING_PLAN.md).
 
 ## Earlier evidence
 

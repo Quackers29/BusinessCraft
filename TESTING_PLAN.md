@@ -12,9 +12,34 @@ This is a living engineering direction. The examples below are a starting point.
 4. Close one useful loop at a time. Demonstrate the gap, implement the test or simulation, prove it detects a relevant failure, run the appropriate wider checks, and keep a small replayable regression. Continue into the next useful improvement when authorised.
 5. Update [the handoff](TESTING_HANDOFF.md) with evidence, remaining uncertainty and the best next experiment. Keep this file concise enough to hand to another AI. Store bulky output under the build directory.
 
+## Next major assignment for another AI
+
+### Calibrate simulated tourism against real rail journeys
+
+**Question to answer.** When a new rail connection changes the lab's predicted visitors and income, which parts can we reproduce in Minecraft? This connects the journey, controlled-world and automated balancing workstreams below. The current network smoke observes real rides. The restart fixture isolates payment after scripted arrival. Neither compares the same service across the simulator and both loaders.
+
+**First deliverable.** Produce one command that compares a matched `120-chain` case headlessly and on Forge and Fabric 1.20.1. Return a short per-route discrepancy report, a machine-readable result and one replay command. Start with one link in the existing twelve-town layout. Check one known passenger all the way to settlement before extending to every link. Keep this opt-in so regular verification stays cheap.
+
+Run these starting controls sequentially. Compare their actual inputs before interpreting differences in the reports. The lab and the live smoke currently schedule different services.
+
+```bash
+./gradlew :common:economyLab -Dlab.name=rail-control -Dlab.worlds=120-chain -Dlab.hours=1 -Dlab.seeds=29
+bash tools/showcase-play.sh verify-network forge 120-chain
+bash tools/showcase-play.sh verify-network fabric 120-chain
+```
+
+1. **Share the inputs.** Use [ProductionRailPlan](common/src/showcase/java/com/quackers29/businesscraft/client/showcase/ProductionRailPlan.java), [SimTransit](common/src/test/java/com/quackers29/businesscraft/debug/production/SimTransit.java) and the [live launcher](tools/showcase-play.sh). Record a versioned case with seed, town keys, starting kits, geometry, service capacity and schedule, demand, clocks, observation window and relevant settings. Record revision, loader, run ID and actual inputs alongside results. Explicitly identify any unmatched inputs or scripted steps.
+2. **Follow the money from a real ride.** Observe origin, boarding, travel, dismount, destination acceptance, credited distance, batch, board fare and treasury bonus. Keep stable logical IDs across the comparison and local entity IDs for debugging. Match batches to their members so two visitors paid together count once. Use the independent rules in [TourismWalk](common/src/test/java/com/quackers29/businesscraft/town/data/TourismWalk.java) as a starting point. Measure deltas attributable to these visits. Preserve unrelated background transactions separately. A live success needs observed travel from the origin.
+3. **Separate correctness from calibration.** Reconcile riders and money within each run, including waits, expiry and unresolved trips. Fail on a duplicate, impossible route, lost accepted fare or incorrect amount under that run's rules. Report missing telemetry or an unexercised control as inconclusive. Compare arrivals, route distance, journey time, throughput and income per town on common time units. Report model drift separately. First repeat identical controls to measure variability. Avoid fixed timing gates or automatic config edits.
+4. **Test one causal change.** Remove one connection, prove the affected trip cannot cross it, observe an unaffected route still operating, then restore service and observe recovery. Hold other inputs fixed. Record any change to total service capacity. Extend to clustered versus sparse towns, alternative routes and autonomous demand as the comparison becomes reliable. Freight has separate delivery rules.
+
+**Acceptance and handoff.** Run the matched control twice and the disruption on both loaders and headlessly. Show a passing control, an intentionally duplicated or dropped fare caught by the checker, and a missing boarding observation that cannot pass. Save a minimal regression and a small reusable case for future ports. Include exact commands, evidence paths, mismatches and limits in [the handoff](TESTING_HANDOFF.md). Keep detailed events under build output. The normal summary should identify the first divergent leg, expected and observed values and how to replay it. A useful outcome can be a measured disagreement with the simulator.
+
+**Working boundary.** Own the scenario, thin simulation and showcase adapters, comparison and replay tests. Reuse [production reporting](common/src/showcase/java/com/quackers29/businesscraft/debug/production) and the [physical world builder](common/src/showcase/java/com/quackers29/businesscraft/client/showcase/ShowcaseProductionWorld.java). Keep Minecraft classes out of the comparison. Preserve existing smoke checks, trace formats and balance baselines. Coordinate shared runner changes with the integrator. Run Gradle jobs sequentially when sharing Loom caches.
+
 ## Priorities and architecture
 
-**Now, before beta.** Contract accounting under interleaved actions and a real cold restart are running. Next test two competing players and an unloaded destination. Extend the same approach to tourist credits, research payment and production. Build only enough shared machinery to prove a second use. Keep exploratory balance work available throughout.
+**Now, before beta.** The first six testing assignments are integrated. Use the [next major assignment](#next-major-assignment-for-another-ai) to measure whether the lab predicts real passenger journeys and payments. Parallel opportunities include stateful production and research checks, player claims, reconnects and crash recovery. Keep provisional economy tuning separate from correctness.
 
 **Next, before major rewrites or a 1.21.1 port.** Establish portable reference scenarios on 1.20.1 Forge and Fabric first. Include founding, production, upgrade completion, a fare, a contract, removing a platform, two clients and a save restart. Replay the same behavioural expectations on future NeoForge and Fabric targets as they become available. Compare events and outcomes with stable names and units. Separate deliberate rules from observed behaviour. Document intended differences instead of freezing old bugs. Use these checks during any core extraction.
 
@@ -35,6 +60,7 @@ This is a living engineering direction. The examples below are a starting point.
 | During edits | `./bc-test fast` selects changed tests plus contract walks. Aim for 10–20 seconds on warm builds. Unmapped changes widen to the common suite. |
 | Before merging | `./bc-test verify` runs common checks, stateful examples, Python checks and content evidence. It excludes provisional balance policy and skips tuning. Aim for under three minutes. |
 | World | `./bc-test world both` runs a dedicated-server contract restart on Forge and Fabric. Select one loader for iteration. |
+| Targeted live checks | Run `bash tools/verify-chunk-unload.sh both` and `bash tools/verify-tourism-restart.sh both` separately. Neither is part of `world` or `release`. |
 | Release candidate | `./bc-test release` chains verification, [local CI](tools/ci.sh) including the two-client and screenshot suites, loader builds, the long baseline, cold restarts and live networks. It stops on failure. Keep Create, rendering compatibility and human playtesting separate until verified. |
 | On demand | `./bc-test lab` runs the deep suite including provisional policy, alternative settings, holdout and guardrails. Use `./bc-test lab --probe KEY` for one setting. A long trajectory comparison is also useful when changing numerical behaviour. |
 
@@ -43,7 +69,7 @@ Use `./bc-test help` for the short list and the [contract guide](tools/contract-
 ### Real-world reliability
 
 1. Save an interrupted delivery in a disposable world, stop the process, boot the same world without reseeding, resolve it and reconcile all balances. Test changed or removed data rows and older save versions. A codec round trip is cheaper and has a different scope.
-2. Keep force-loaded control worlds. Add natural chunks, vehicle loss, broken centres or platforms, reconnects and simultaneous courier claims. Verify server state and both client views. Exercise Create boarding and dismount with supported loader combinations, and relevant rendering or overlay integrations separately.
+2. Keep force-loaded control worlds. Build on the destination unload and simultaneous courier checks with vehicle loss, broken centres or platforms and reconnects. Verify server state and both client views. Exercise Create boarding and dismount with supported loader combinations, and relevant rendering or overlay integrations separately.
 3. Calibrate one shared layout using matched input states and time units. Compare actual trip duration, arrivals, fare credit and deliveries. Characterise variability before setting tolerances. Keep freight rules separate from passenger rail. Distinguish scheduled travel from physical riding.
 4. Import sanitised `/bc debug dump` snapshots into temporary fixtures. Include missing config, clocks, state and action history explicitly. Minimise the reproduction and retain a regression. Treat missing context as unknown.
 5. Measure tick latency, per-town and per-tourist work, packet counts, memory and save growth at controlled populations. Establish repeatable baselines before imposing budgets. Check idle traffic separately. Each milestone also needs a short human playtest of comprehension, honest UI, pacing, visuals and boarding. Turn surprises into fixtures where possible.
@@ -55,10 +81,11 @@ Run from the repository root in Bash or WSL with Java 17 and Python 3. Add `--of
 
 | Purpose | Command |
 | --- | --- |
-| Generate contract walks, check after each action and shrink failures | `python3 tools/verify-economy.py --stateful` |
+| Generate single-lot contract walks, check after each action and shrink failures | `python3 tools/verify-economy.py --stateful` |
 | Focus on a particular sequence | `python3 tools/verify-economy.py --stateful --seed 29 --steps 5000` |
-| Replay a concrete sequence | `python3 tools/verify-economy.py --stateful --replay path/to/reduced.json` |
+| Replay a single-lot contract sequence | `python3 tools/verify-economy.py --stateful --replay path/to/reduced.json` |
 | Common verification without tuning and provisional balance-policy cases | `python3 tools/verify-economy.py --verify` |
+| Inspect the local evidence by feature, check and loader | `python3 tools/evidence_report.py` |
 | Fast feedback on economy-related work | `python3 tools/verify-economy.py --quick` |
 | Inspect settings, bundled data and conditional behaviours | `python3 tools/verify-economy.py --diagnose` |
 | Export content, analyse dependencies and check single transactions | `python3 tools/verify-economy.py --catalog` |
@@ -74,9 +101,9 @@ Run from the repository root in Bash or WSL with Java 17 and Python 3. Add `--of
 | Original four-town physical tour | `bash tools/showcase-play.sh verify-rail forge` |
 | Twelve-town physical network | `bash tools/showcase-play.sh verify-network fabric 26c-islands` |
 
-The live commands start isolated Minecraft servers and need the showcase template. Both support Forge and Fabric. Run them separately from the common suite. A green `--deep` run does not certify a live server, client, multiplayer session or 300-hour baseline.
+The two showcase commands start isolated Minecraft servers and need the showcase template. Both support Forge and Fabric. Run them separately from the common suite. A green `--deep` run does not certify a live server, client, multiplayer session or 300-hour baseline.
 
-Read `common/build/verification/result.json` first. Open the named failure evidence or `gradle.log` only as needed. Deep experiments write `common/build/economy-lab/verification/`. Start with `summary.txt`, then use `ranking.csv`, `impact.csv` and `trials.csv` for specific questions. A failed simulation can leave `replay.txt` with a focused full-evidence command. Save a distinct `-Dlab.name` for experiments worth retaining. Generated files may disappear on clean builds.
+Read `common/build/verification/result.json` first. Open the named failure evidence or `gradle.log` only as needed. Deep experiments write `common/build/economy-lab/verification/`. Start with `summary.txt`, then use `ranking.csv`, `impact.csv` and `trials.csv` for specific questions. A failed simulation can leave `replay.txt` with a focused full-evidence command. Save a distinct `-Dlab.name` for experiments worth retaining. Generated files may disappear on clean builds. The [evidence guide](tools/contract-testing.md#see-what-the-evidence-covers) explains how run identity and Git state affect the report. The matrix currently tracks the original contract walk and tourism walk. Check multi-lot and chunk-unload results separately.
 
 ## What exists today
 
@@ -84,7 +111,8 @@ Initial reference branch `codex/economy-lab`, commits `73133793` and `605747d9`,
 
 | Area | What to inspect |
 | --- | --- |
-| Stateful verification | [StatefulWalk](common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) and [ContractWalk](common/src/test/java/com/quackers29/businesscraft/contract/ContractWalk.java) check an auction and its ledger after each action, including codec reloads. The [restart script](tools/verify-contract-restart.sh) exercises the saved game in separate processes. |
+| Stateful verification | [StatefulWalk](common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) drives [one auction](common/src/test/java/com/quackers29/businesscraft/contract/ContractWalk.java), [overlapping lots](common/src/test/java/com/quackers29/businesscraft/contract/SharedInventoryWalk.java) and [tourism payments](common/src/test/java/com/quackers29/businesscraft/town/data/TourismWalk.java). All run under `verify`. See [scenario-specific replay](tools/contract-testing.md) for the latter two. |
+| Live interruptions | The [contract restart](tools/verify-contract-restart.sh), [destination unload](tools/verify-chunk-unload.sh) and [tourism restart](tools/verify-tourism-restart.sh) use disposable servers. The [two-client smoke](tools/multiplayer-smoke.sh) exercises competing couriers. |
 | Settings and bundled content | [GeneratedConfigTest](common/src/test/java/com/quackers29/businesscraft/config/GeneratedConfigTest.java) discovers saved keys and probes invalid values. [BundledBalanceTest](common/src/test/java/com/quackers29/businesscraft/config/BundledBalanceTest.java) generates cases from recipes, needs and upgrades. |
 | Headless gameplay | [Simulation package](common/src/test/java/com/quackers29/businesscraft/debug/production) contains `ProductionSimulation`, `SimReload`, `SimTransit`, `SimPlayers` and `ProductionSimSuite`. It exercises real town systems with controlled time, seeded scenarios, codec reloads, scheduled passengers and a basic scripted trader profile. |
 | Tuning | In the same package, `LabSettings` discovers eligible numeric controls, `EconomyLab` evaluates candidates against matched defaults, and `LabImpact` compares individual metrics. Search supports individual probes and explicit grids. |
@@ -92,7 +120,7 @@ Initial reference branch `codex/economy-lab`, commits `73133793` and `605747d9`,
 | Physical worlds | [ProductionRailPlan](common/src/showcase/java/com/quackers29/businesscraft/client/showcase/ProductionRailPlan.java) shares geometry and routes between the lab and [showcase server](common/src/showcase/java/com/quackers29/businesscraft/client/showcase/ShowcasePlayServer.java). [Launcher](tools/showcase-play.sh) manages setup, observation and shutdown. |
 | Other integration surfaces | Inspect the existing [showcase runner](tools/showcase-run.sh), [multiplayer smoke tests](tools/multiplayer-smoke.sh) and [Gradle tasks](common/build.gradle) before building another harness. |
 
-**Know the boundaries.** Eight network behaviours are available headlessly. Chain, islands, bypass and columns also have physical rail layouts. Headless passengers follow schedules. Freight follows contract delivery rules independently of passenger rail. A codec reload retains the simulation's trip schedule in memory. A physical network run also checks tourist lifetime at construction, a completed ride per link, freight delivery and research completion. The separate contract restart test covers clean shutdown and resumption during a partial delivery. Passenger persistence, abrupt crashes, sustained traffic, learned routing and player-operated freight still need their own evidence.
+**Know the boundaries.** Eight network behaviours are available headlessly. Chain, islands, bypass and columns also have physical rail layouts. Headless passengers follow schedules. Freight follows contract delivery rules independently of passenger rail. A codec reload retains the simulation's trip schedule in memory. A physical network run also checks tourist lifetime at construction, a completed ride per link, freight delivery and research completion. The separate contract restart test covers clean shutdown and resumption during a partial delivery. The tourism restart covers unpaid arrivals at shutdown. In-flight passenger persistence, abrupt crashes, sustained traffic, learned routing and player-operated freight still need their own evidence.
 
 ## Adaptive coverage and conditional scenarios
 
@@ -100,7 +128,7 @@ Initial reference branch `codex/economy-lab`, commits `73133793` and `605747d9`,
 
 **Implemented first pass.** Run `python3 tools/verify-economy.py --diagnose` for the config inventory and targeted tests. `--probe` adds two short worlds for a single eligible key. `--deep` joins the full sweep. See [the scenario providers](common/src/test/java/com/quackers29/businesscraft/debug/production/SettingScenarios.java) and [market fixtures](common/src/test/java/com/quackers29/businesscraft/debug/production/MarketScenarios.java). [Fault injection](tools/economy-mutations.gradle) checks the intended assertions against separately compiled faults.
 
-Read `common/build/verification/config/coverage.csv` after `--deep` for one row per saved key. Prototype runs use `common/build/verification/prototype/coverage.csv`. Use `scenarios.csv` for the exact conditions, measurements and connection to gameplay. A component input supplied by a test still needs proof that its caller passes it correctly. Missing effects remain open questions. The scenarios are currently registered in code and inexpensive enough to run together. Generating new preconditions automatically, selecting higher-cost escalations and extending failure reduction beyond contract walks remain open projects.
+Read `common/build/verification/config/coverage.csv` after `--deep` for one row per saved key. Prototype runs use `common/build/verification/prototype/coverage.csv`. Use `scenarios.csv` for the exact conditions, measurements and connection to gameplay. A component input supplied by a test still needs proof that its caller passes it correctly. Missing effects remain open questions. The scenarios are currently registered in code and inexpensive enough to run together. Generating new preconditions automatically, selecting higher-cost escalations and extending failure reduction to generated worlds remain open projects.
 
 The prototype commands `--diagnose` and `--probe` intentionally leave out provisional starter storage and pacing tests. These stay in the full suite. Keep cost, conservation, progression, parser and save invariants active as balance changes. Use `--changed [REV]` for feedback on an edit. [Selection](tools/economy_selection.py) follows type references through test helpers and falls back to the common suite for unmapped changes. It cannot certify indirect dependencies or loader integration.
 

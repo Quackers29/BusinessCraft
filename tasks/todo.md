@@ -1,13 +1,13 @@
-# Testing side quests A to F (`claude/testing-quests-ace`)
+# Completed testing work A–F
 
-Specifications: `TESTING_SIDE_QUESTS.md`. One commit per quest, no push. The shared plan, handoff and baselines are left to the integrator.
+Merged into `codex/economy-lab` at `23210740`. See the [handoff](../TESTING_HANDOFF.md) for results and the [testing plan](../TESTING_PLAN.md#next-major-assignment-for-another-ai) for the next assignment.
 
 - [x] A. Two players claim one courier job, on Forge and Fabric
 - [x] B. Several contracts share one buyer's inventory
 - [x] C. Stateful tourist payments
 - [x] D. Destination chunk unloads during a delivery, on Forge and Fabric
 - [x] E. Evidence coverage report
-- [x] F. Tourist fares across a real server stop, on Forge and Fabric (`claude/testing-quest-f`, brief in `TESTING_SIDE_QUEST_F.md` on `codex/economy-lab`)
+- [x] F. Tourist fares across a real server stop, on Forge and Fabric
 
 Decided: the Payment Board buffer is a public area, so any player in reach may take courier cargo from it for now. The improvement is in `toImprove.md`.
 
