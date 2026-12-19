@@ -17,8 +17,8 @@ import java.util.PriorityQueue;
  * Integer indices survive the mid-run replacement of all Town objects by the save codec.
  */
 final class SimTransit {
-    private static final long HEADWAY_MS = 120_000;
-    private static final double SPEED = 6.0;
+    private static final long DEFAULT_HEADWAY_MS = 120_000;
+    private static final double DEFAULT_SPEED = 6.0;
     private record Trip(String riderId, long due, int from, int to, double distance, double straightLine,
             long boardedAt) {}
 
@@ -30,6 +30,9 @@ final class SimTransit {
 
         default boolean canDepart(int from, int to, long nowMs) {
             return true;
+        }
+
+        default void onSlot(int from, int to, String outcome, long nowMs) {
         }
 
         default void onBoard(String riderId, int from, int to, long nowMs, double trackLength) {
@@ -44,11 +47,13 @@ final class SimTransit {
 
     final ProductionRailPlan plan;
     private final Observer observer;
+    private final long headwayMs;
+    private final double speed;
     private final PriorityQueue<Trip> trips = new PriorityQueue<>(Comparator.comparingLong(Trip::due)
             .thenComparingInt(Trip::from).thenComparingInt(Trip::to));
     private final VisitorProcessingHelper visitors = new VisitorProcessingHelper();
     private final List<List<Integer>> routes = new ArrayList<>();
-    private long nextDeparture = HEADWAY_MS;
+    private long nextDeparture;
     private long riderSeq;
     private long departed;
     private long arrived;
@@ -56,12 +61,19 @@ final class SimTransit {
     private double distance;
 
     SimTransit(ProductionRailPlan plan) {
-        this(plan, null);
+        this(plan, null, DEFAULT_HEADWAY_MS, DEFAULT_SPEED);
     }
 
     SimTransit(ProductionRailPlan plan, Observer observer) {
+        this(plan, observer, DEFAULT_HEADWAY_MS, DEFAULT_SPEED);
+    }
+
+    SimTransit(ProductionRailPlan plan, Observer observer, long headwayMs, double speed) {
         this.plan = plan;
         this.observer = observer;
+        this.headwayMs = headwayMs;
+        this.speed = speed;
+        this.nextDeparture = headwayMs;
     }
 
     private void connect(List<Town> towns) {
@@ -111,17 +123,27 @@ final class SimTransit {
         if (now < nextDeparture) {
             return;
         }
-        long slot = nextDeparture / HEADWAY_MS - 1;
-        nextDeparture += HEADWAY_MS;
+        long slot = nextDeparture / headwayMs - 1;
+        nextDeparture += headwayMs;
         for (int i = 0; i < towns.size(); i++) {
             Town origin = towns.get(i);
             var stops = routes.get(i);
-            if (stops.isEmpty() || origin.getPendingTouristSpawns() <= 0 || !origin.canAddMoreTourists()) {
+            if (stops.isEmpty()) {
                 continue;
             }
             int to = stops.get((int) ((slot + i) % stops.size()));
             if (observer != null && !observer.canDepart(i, to, now)) {
+                observer.onSlot(i, to, "blocked", now);
                 continue;
+            }
+            if (origin.getPendingTouristSpawns() <= 0 || !origin.canAddMoreTourists()) {
+                if (observer != null) {
+                    observer.onSlot(i, to, "empty", now);
+                }
+                continue;
+            }
+            if (observer != null) {
+                observer.onSlot(i, to, "occupied", now);
             }
             var start = origin.getPosition();
             var end = towns.get(to).getPosition();
@@ -130,7 +152,7 @@ final class SimTransit {
             if (plan.network().physical()) {
                 length -= 2 * ProductionRailPlan.STOP_OFFSET;
             }
-            long travel = (long) Math.ceil(length * 1000 / SPEED);
+            long travel = (long) Math.ceil(length * 1000 / speed);
             long dwell = VisitorProcessingHelper.ARRIVAL_DWELL_TICKS * 50L;
             String riderId = observer == null ? "" : ("sim-r-" + (++riderSeq));
             origin.addPendingTouristSpawns(-1);

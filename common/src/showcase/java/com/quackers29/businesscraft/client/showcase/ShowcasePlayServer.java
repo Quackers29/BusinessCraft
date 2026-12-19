@@ -611,6 +611,7 @@ public final class ShowcasePlayServer {
         boolean verified;
         Phase phase = Phase.WAITING;
         int timer;
+        long lastSlotTick = -1L;
 
         Line(int from, int to, BlockPos start, BlockPos end) {
             this.from = from;
@@ -670,8 +671,19 @@ public final class ShowcasePlayServer {
         Minecart cart = line.cart != null && line.cart.isAlive() ? line.cart : null;
         switch (line.phase) {
             case WAITING -> {
+                boolean scheduledMode = RailCalibrationScenario.headwayTicks() > 0;
+                long now = level.getGameTime();
+                long elapsed = now - RailCalibrationScenario.startTick();
+                boolean slotDue = !scheduledMode || (
+                        elapsed > 0 && elapsed % RailCalibrationScenario.headwayTicks() == 0);
                 if (RailCalibrationScenario.isDraining()
                         || RailCalibrationScenario.isLinkDisconnected(line.from, line.to)) {
+                    if (PRODUCTION && scheduledMode && slotDue && line.lastSlotTick != now
+                            && !RailCalibrationScenario.isDraining()
+                            && RailCalibrationScenario.isLinkDisconnected(line.from, line.to)) {
+                        line.lastSlotTick = now;
+                        RailCalibrationScenario.recordSlot(line.from, line.to, "blocked");
+                    }
                     if (cart != null) {
                         cart.ejectPassengers();
                         cart.discard();
@@ -690,19 +702,28 @@ public final class ShowcasePlayServer {
                     cart.setDeltaMovement(0, 0, 0);
                     cart.setPos(line.start.getX() + 0.5, cart.getY(), line.start.getZ() + 0.5);
                 }
-                if (++line.timer >= (PRODUCTION ? RailCalibrationScenario.departDelayTicks() : DWELL_TICKS)) {
+                int delay = PRODUCTION ? RailCalibrationScenario.departDelayTicks() : DWELL_TICKS;
+                if (++line.timer >= delay && slotDue && (!scheduledMode || line.lastSlotTick != now)) {
+                    if (scheduledMode) {
+                        line.lastSlotTick = now;
+                    }
                     line.passenger = cart.getPassengers().stream()
                             .filter(p -> p instanceof TouristEntity tourist
                                     && TOWN_IDS.get(line.from).equals(tourist.getOriginTownId())
                                     && (!PRODUCTION || TOWN_IDS.get(line.to).equals(tourist.getDestinationTownId())))
                             .map(Entity::getUUID).findFirst().orElse(null);
                     if (PRODUCTION && line.passenger == null) {
-                        if (line.timer % 400 == 0) {
+                        if (scheduledMode) {
+                            RailCalibrationScenario.recordSlot(line.from, line.to, "empty");
+                        } else if (line.timer % 400 == 0) {
                             Town origin = TownManager.get(level).getTown(TOWN_IDS.get(line.from));
                             LOGGER.info("PLAY_RAIL_WAIT {}->{} pending={} active={} cart={}", line.from, line.to,
                                     origin.getPendingTouristSpawns(), origin.getTouristCount(), cart.getPassengers());
                         }
                         return;
+                    }
+                    if (PRODUCTION && scheduledMode) {
+                        RailCalibrationScenario.recordSlot(line.from, line.to, "occupied");
                     }
                     Town destination = TownManager.get(level).getTown(TOWN_IDS.get(line.to));
                     if (destination == null) {

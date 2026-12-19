@@ -3,6 +3,7 @@ package com.quackers29.businesscraft.client.showcase;
 import com.google.gson.Gson;
 import com.quackers29.businesscraft.config.EconomyConfig;
 import com.quackers29.businesscraft.config.TouristConfig;
+import com.quackers29.businesscraft.economy.JourneyProgress;
 import com.quackers29.businesscraft.town.Town;
 import com.quackers29.businesscraft.town.TownManager;
 import com.quackers29.businesscraft.town.data.VisitorProcessingHelper;
@@ -51,6 +52,7 @@ public final class RailCalibrationScenario {
     public static final String DISCONNECT_TICKS_PROPERTY = "businesscraft.calibration.disconnectTicks";
     public static final String INBOUND_CART_PROPERTY = "businesscraft.calibration.inboundCart";
     public static final String DEPART_DELAY_PROPERTY = "businesscraft.calibration.departDelayTicks";
+    public static final String HEADWAY_TICKS_PROPERTY = "businesscraft.calibration.headwayTicks";
 
     private static final int SETTLE_TICKS = 120;
     private static final int PHASE_TIMEOUT_TICKS = 3600;
@@ -62,8 +64,11 @@ public final class RailCalibrationScenario {
     private static final String INBOUND_CART = System.getProperty(INBOUND_CART_PROPERTY, "hold")
             .trim().toLowerCase(Locale.ROOT);
     private static final boolean REMOVE_EMPTY_INBOUND = INBOUND_CART.equals("remove-empty");
+    private static final boolean PROTECT_INBOUND = INBOUND_CART.equals("protect-inbound");
     private static final int DEPART_DELAY_TICKS = Integer.parseInt(
             System.getProperty(DEPART_DELAY_PROPERTY, "20").trim());
+    private static final int HEADWAY_TICKS = Integer.parseInt(
+            System.getProperty(HEADWAY_TICKS_PROPERTY, "0").trim());
 
     private enum CausalPhase {
         INITIAL,
@@ -90,6 +95,11 @@ public final class RailCalibrationScenario {
     private static final Map<String, Deque<String>> PENDING_ACCEPTED = new HashMap<>();
     private static final Set<String> BOARDED_RIDERS = new HashSet<>();
     private static final Map<String, double[]> DISTANCE_BREAKDOWN = new HashMap<>();
+    private static final Map<Integer, Minecart> TERMINATING_CARTS = new HashMap<>();
+    /** [0] offered, [1] empty, [2] blocked, [3] occupied, [4] completed */
+    private static final Map<String, int[]> SLOT_STATS = new HashMap<>();
+    private static long startWallMs;
+    private static long drainStartTick;
 
     private static int targetFrom = 0;
     private static int targetTo = 1;
@@ -127,7 +137,35 @@ public final class RailCalibrationScenario {
     }
 
     public static boolean removeEmptyInboundCart() {
-        return ENABLED && REMOVE_EMPTY_INBOUND;
+        return ENABLED && (REMOVE_EMPTY_INBOUND || PROTECT_INBOUND);
+    }
+
+    public static boolean protectInboundCart() {
+        return ENABLED && PROTECT_INBOUND;
+    }
+
+    public static int headwayTicks() {
+        return ENABLED ? HEADWAY_TICKS : 0;
+    }
+
+    public static long startTick() {
+        return startTick;
+    }
+
+    public static void recordSlot(int from, int to, String outcome) {
+        if (!active()) {
+            return;
+        }
+        String lkey = TOWN_KEYS_BY_INDEX.get(from) + ">" + TOWN_KEYS_BY_INDEX.get(to);
+        int[] s = SLOT_STATS.computeIfAbsent(lkey, k -> new int[5]);
+        s[0]++;
+        switch (outcome) {
+            case "empty" -> s[1]++;
+            case "blocked" -> s[2]++;
+            case "occupied" -> s[3]++;
+            default -> {
+            }
+        }
     }
 
     public static int departDelayTicks() {
@@ -189,7 +227,11 @@ public final class RailCalibrationScenario {
         PENDING_ACCEPTED.clear();
         BOARDED_RIDERS.clear();
         DISTANCE_BREAKDOWN.clear();
+        TERMINATING_CARTS.clear();
+        SLOT_STATS.clear();
         BROKEN_RAILS.clear();
+        startWallMs = System.currentTimeMillis();
+        drainStartTick = -1L;
 
         TOWN_IDS.addAll(ids);
         TOWN_POS.addAll(positions);
@@ -265,11 +307,16 @@ public final class RailCalibrationScenario {
         settings.put("minTrips", minTrips);
         settings.put("inboundCart", INBOUND_CART);
         settings.put("departDelayTicks", DEPART_DELAY_TICKS);
-        settings.put("boardingMode", "live_minecart_wait_for_spawn");
+        settings.put("headwayTicks", HEADWAY_TICKS);
+        settings.put("boardingMode", HEADWAY_TICKS > 0 ? "live_minecart_scheduled_slots" : "live_minecart_wait_for_spawn");
 
         List<String> unmatched = new ArrayList<>();
         unmatched.add("live_entity_spawn_timing_not_seeded");
-        unmatched.add("live_waits_for_tourist_boarding_vs_headless_instant_headway");
+        if (HEADWAY_TICKS > 0) {
+            unmatched.add("scheduled_slots_per_link_headway_" + HEADWAY_TICKS + "_ticks");
+        } else {
+            unmatched.add("live_waits_for_tourist_boarding_vs_headless_instant_headway");
+        }
         unmatched.add("economy_time_scale_20x_vs_realtime_cart_0.3bpt");
         unmatched.add("scheduled_specific_destination_no_route_choice");
         if (MODE.equals("disconnect-restore")) {
@@ -311,6 +358,9 @@ public final class RailCalibrationScenario {
         }
         long now = level.getGameTime();
         long elapsed = now - startTick;
+        if (!TERMINATING_CARTS.isEmpty()) {
+            TERMINATING_CARTS.values().removeIf(c -> c == null || !c.isAlive());
+        }
 
         if (phase == CausalPhase.SETTLING) {
             settleElapsed++;
@@ -420,6 +470,7 @@ public final class RailCalibrationScenario {
         settleRemaining = SETTLE_TICKS;
         settleElapsed = 0;
         windowEndTick = now;
+        drainStartTick = now;
     }
 
     private static void finish(ServerLevel level, long now) {
@@ -442,10 +493,27 @@ public final class RailCalibrationScenario {
             t.put("active_tourists", town.getTouristCount());
             townTotals.put(key, t);
         }
+        Map<String, Object> slotSummary = new LinkedHashMap<>();
+        for (String lkey : DECLARED_LINKS) {
+            int[] s = SLOT_STATS.getOrDefault(lkey, new int[5]);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("offered", s[0]);
+            row.put("empty", s[1]);
+            row.put("blocked", s[2]);
+            row.put("occupied", s[3]);
+            row.put("completed", LINK_PAID_RIDERS.getOrDefault(lkey, 0));
+            row.put("unfinished", Math.max(0, LINK_BOARDED.getOrDefault(lkey, 0) - LINK_PAID_RIDERS.getOrDefault(lkey, 0)));
+            slotSummary.put(lkey, row);
+        }
+        long drainTicks = drainStartTick >= 0 ? Math.max(0L, now - drainStartTick) : 0L;
         Map<String, Object> end = new LinkedHashMap<>();
         end.put("event", "run_end");
         end.put("ticks", now - startTick);
         end.put("window_ticks", (windowEndTick > 0 ? windowEndTick : now) - startTick);
+        end.put("drain_ticks", drainTicks);
+        end.put("real_wall_ms", System.currentTimeMillis() - startWallMs);
+        end.put("economy_sim_ms", Math.round((now - startTick) * 50.0 * ShowcaseProductionLayout.TIME_SCALE));
+        end.put("slot_summary", slotSummary);
         end.put("town_totals", townTotals);
         emit(end, now);
         phase = CausalPhase.DONE;
@@ -487,6 +555,9 @@ public final class RailCalibrationScenario {
             return;
         }
         String lkey = fk + ">" + tk;
+        if (PROTECT_INBOUND && cart != null) {
+            TERMINATING_CARTS.put(cart.getId(), cart);
+        }
         Map<String, Object> ev = new LinkedHashMap<>();
         ev.put("event", "cart_arrive");
         ev.put("rider_id", passenger.toString());
@@ -519,6 +590,14 @@ public final class RailCalibrationScenario {
         ev.put("vehicle_id", vehicleId);
         ev.put("distance_raw", round3(rawDistance));
         emit(ev, currentLevel.getGameTime());
+        if (PROTECT_INBOUND) {
+            // Discard terminating cart immediately during arrival processing, BEFORE
+            // PlatformTouristService.tickTown() runs mountTouristsToVehicles() on the same tick.
+            Minecart terminating = TERMINATING_CARTS.remove(vehicleId);
+            if (terminating != null && terminating.isAlive()) {
+                terminating.discard();
+            }
+        }
     }
 
     public static void onTouristDistanceSample(UUID originId, UUID destinationId, UUID riderId,
@@ -598,6 +677,11 @@ public final class RailCalibrationScenario {
         ev.put("credited_distance", round3(creditedDistance));
         ev.put("trip_ticks", tripTicks);
         ev.put("from_origin_observed", BOARDED_RIDERS.contains(rid));
+        int[] thresholds = TouristConfig.get().levelDistances;
+        int rank = JourneyProgress.levelForDistance(rawDistance, thresholds);
+        int displayedXp = JourneyProgress.xpForDistance(rawDistance, rank, thresholds);
+        ev.put("rank_before_accept", rank);
+        ev.put("displayed_xp_before_accept", displayedXp);
         double[] bd = DISTANCE_BREAKDOWN.remove(rid);
         if (bd != null) {
             Map<String, Object> distMap = new LinkedHashMap<>();

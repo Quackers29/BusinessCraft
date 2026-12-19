@@ -7,7 +7,9 @@
 #   bash tools/verify-rail-calibration.sh both         [single-link|control|disconnect-restore] [120-chain] [--offline]
 #   bash tools/verify-rail-calibration.sh compare      [single-link|control|disconnect-restore] [120-chain] [--offline]
 #   bash tools/verify-rail-calibration.sh paired-bounce [120-chain] [--offline]
-#   bash tools/verify-rail-calibration.sh fault        <dup-fare|drop-fare|no-board|no-dismount|bad-vid|bad-board-link> <calibration.jsonl>
+#   bash tools/verify-rail-calibration.sh protect-pair  [120-chain] [--offline]
+#   bash tools/verify-rail-calibration.sh scheduled-compare [single-link|control] [120-chain] [--offline]
+#   bash tools/verify-rail-calibration.sh fault        <dup-fare|drop-fare|no-board|no-dismount|bad-vid|bad-board-link|no-depart|no-cart-arrive|bad-riding-subtotal> <calibration.jsonl>
 #
 # Every attempt writes to a fresh immutable directory under common/build/rail-calibration/runs/.
 # Exit codes match tools/rail_calibration.py: 0 pass, 1 fail, 3 inconclusive/ineligible.
@@ -48,6 +50,9 @@ fi
 RUN_LABEL="${CAL_RUN_LABEL:-}"
 INBOUND_CART="${CAL_INBOUND_CART:-hold}"
 DEPART_DELAY_TICKS="${CAL_DEPART_DELAY_TICKS:-20}"
+HEADWAY_TICKS="${CAL_HEADWAY_TICKS:-0}"
+HEADWAY_MS="${CAL_HEADWAY_MS:-120000}"
+SPEED_BPS="${CAL_SPEED_BPS:-6.0}"
 TARGET_LINK="${CAL_TARGET_LINK:-0>4}"
 
 usage() {
@@ -72,10 +77,10 @@ make_unique_dir() {
 write_metadata() {
     local out_dir="$1" source="$2" mode="$3" plan="$4" run_id="$5" seed_desc="$6"
     python3 - "$out_dir/metadata.json" "$run_id" "$source" "$mode" "$plan" "$TARGET_LINK" \
-        "$INBOUND_CART" "$DEPART_DELAY_TICKS" "$REVISION" "$FULL_REVISION" "$DIRTY" "$seed_desc" <<'PY'
+        "$INBOUND_CART" "$DEPART_DELAY_TICKS" "$HEADWAY_TICKS" "$REVISION" "$FULL_REVISION" "$DIRTY" "$seed_desc" <<'PY'
 import json, sys, datetime
 (path, run_id, source, mode, plan, target_link, inbound_cart, depart_delay,
- rev, full_rev, dirty, seed_desc) = sys.argv[1:]
+ headway_ticks, rev, full_rev, dirty, seed_desc) = sys.argv[1:]
 data = {
     "run_id": run_id,
     "created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -85,6 +90,7 @@ data = {
     "target_link": target_link,
     "inbound_cart": inbound_cart,
     "depart_delay_ticks": int(depart_delay),
+    "headway_ticks": int(headway_ticks),
     "revision": rev,
     "full_revision": full_rev,
     "dirty": dirty.lower() == "true",
@@ -118,6 +124,8 @@ run_headless() {
         -Dcal.hours="${CAL_HOURS:-1}" \
         -Dcal.scale="${CAL_SCALE:-20}" \
         -Dcal.seed="${CAL_SEED:-29}" \
+        -Dcal.headwayMs="$HEADWAY_MS" \
+        -Dcal.speedBlocksPerSec="$SPEED_BPS" \
         -Dcal.targetLink="$TARGET_LINK" \
         -Dcal.runId="$run_id" \
         -Dcal.revision="$REVISION" \
@@ -195,6 +203,7 @@ run_live() {
         --sysprop "businesscraft.calibration.disconnectTicks=$disc_ticks"
         --sysprop "businesscraft.calibration.inboundCart=$INBOUND_CART"
         --sysprop "businesscraft.calibration.departDelayTicks=$DEPART_DELAY_TICKS"
+        --sysprop "businesscraft.calibration.headwayTicks=$HEADWAY_TICKS"
     )
 
     local spid="" sstart=""
@@ -321,6 +330,27 @@ elif fault == "bad-board-link":
                 r["origin_key"], r["dest_key"] = alt.split(">")
                 injected = True
         out.append(r)
+elif fault == "no-depart":
+    for r in rows:
+        if r.get("event") == "depart":
+            injected = True
+            continue
+        out.append(r)
+elif fault == "no-cart-arrive":
+    for r in rows:
+        if r.get("event") == "cart_arrive":
+            injected = True
+            continue
+        out.append(r)
+elif fault == "bad-riding-subtotal":
+    for r in rows:
+        if not injected and r.get("event") == "accept" and isinstance(r.get("distance_breakdown"), dict):
+            r = dict(r)
+            bd = dict(r["distance_breakdown"])
+            bd["riding_blocks"] = round(float(bd.get("riding_blocks", 0.0)) + 5.0, 3)
+            r["distance_breakdown"] = bd
+            injected = True
+        out.append(r)
 else:
     raise SystemExit(f"Unknown fault: {fault}")
 if not injected:
@@ -333,7 +363,7 @@ PY
     python3 "$ROOT/tools/rail_calibration.py" check "$dst"
     local code=$?
     set -e
-    if [[ "$fault" == "no-board" || "$fault" == "no-dismount" ]]; then
+    if [[ "$fault" == "no-board" || "$fault" == "no-dismount" || "$fault" == "no-depart" || "$fault" == "no-cart-arrive" ]]; then
         if [[ "$code" -eq 3 ]]; then
             echo "FAULT CAUGHT ($fault): checker returned INCONCLUSIVE (exit 3) as required"
             exit 0
@@ -398,6 +428,59 @@ case "$TARGET" in
             --forge "${rem_forge[0]}" --forge "${rem_forge[1]}" \
             --fabric "${rem_fabric[0]}" --fabric "${rem_fabric[1]}" \
             --out "$CAL_ROOT/paired-remove-empty-${PLAN}-${stamp}.json"
+        ;;
+    protect-pair)
+        PLAN="${ARGS[1]:-120-chain}"
+        stamp="$(date -u +%Y%m%d%H%M%S)"
+        hold_forge=() hold_fabric=() rem_forge=() rem_fabric=() prot_forge=() prot_fabric=()
+        for rep in r1 r2; do
+            INBOUND_CART="hold" run_live forge control "$PLAN" "arm-${rep}"
+            hold_forge+=("$LAST_JSONL")
+            INBOUND_CART="remove-empty" run_live forge control "$PLAN" "arm-${rep}"
+            rem_forge+=("$LAST_JSONL")
+            INBOUND_CART="protect-inbound" run_live forge control "$PLAN" "arm-${rep}"
+            prot_forge+=("$LAST_JSONL")
+            INBOUND_CART="hold" run_live fabric control "$PLAN" "arm-${rep}"
+            hold_fabric+=("$LAST_JSONL")
+            INBOUND_CART="remove-empty" run_live fabric control "$PLAN" "arm-${rep}"
+            rem_fabric+=("$LAST_JSONL")
+            INBOUND_CART="protect-inbound" run_live fabric control "$PLAN" "arm-${rep}"
+            prot_fabric+=("$LAST_JSONL")
+        done
+        python3 "$ROOT/tools/rail_calibration.py" compare --strict \
+            --forge "${hold_forge[0]}" --forge "${hold_forge[1]}" \
+            --fabric "${hold_fabric[0]}" --fabric "${hold_fabric[1]}" \
+            --out "$CAL_ROOT/arm-hold-${PLAN}-${stamp}.json"
+        python3 "$ROOT/tools/rail_calibration.py" compare --strict \
+            --forge "${rem_forge[0]}" --forge "${rem_forge[1]}" \
+            --fabric "${rem_fabric[0]}" --fabric "${rem_fabric[1]}" \
+            --out "$CAL_ROOT/arm-remove-empty-${PLAN}-${stamp}.json"
+        python3 "$ROOT/tools/rail_calibration.py" compare --strict \
+            --forge "${prot_forge[0]}" --forge "${prot_forge[1]}" \
+            --fabric "${prot_fabric[0]}" --fabric "${prot_fabric[1]}" \
+            --out "$CAL_ROOT/arm-protect-inbound-${PLAN}-${stamp}.json"
+        python3 "$ROOT/tools/rail_calibration.py" compare --allow-policy-diff \
+            --forge "${hold_forge[0]}" --forge "${prot_forge[0]}" \
+            --fabric "${hold_fabric[0]}" --fabric "${prot_fabric[0]}" \
+            --out "$CAL_ROOT/arm-hold-vs-protect-${PLAN}-${stamp}.json"
+        ;;
+    scheduled-compare)
+        stamp="$(date -u +%Y%m%d%H%M%S)"
+        HEADWAY_TICKS="${CAL_HEADWAY_TICKS:-600}"
+        CAL_TICKS="${CAL_TICKS:-2400}"
+        CAL_SCALE="${CAL_SCALE:-20}"
+        HEADWAY_MS="$(python3 -c "print(int($HEADWAY_TICKS * 50 * $CAL_SCALE))")"
+        CAL_HOURS="$(python3 -c "print(round($CAL_TICKS * 50 * $CAL_SCALE / 3600000.0, 4))")"
+        INBOUND_CART="${CAL_INBOUND_CART:-protect-inbound}"
+        run_headless "$MODE" "$PLAN" "sched"
+        headless_jsonl="$LAST_JSONL"
+        run_live forge "$MODE" "$PLAN" "sched"
+        forge_jsonl="$LAST_JSONL"
+        run_live fabric "$MODE" "$PLAN" "sched"
+        fabric_jsonl="$LAST_JSONL"
+        python3 "$ROOT/tools/rail_calibration.py" compare \
+            --headless "$headless_jsonl" --forge "$forge_jsonl" --fabric "$fabric_jsonl" \
+            --out "$CAL_ROOT/scheduled-compare-${MODE}-${PLAN}-${stamp}.json"
         ;;
     fault)
         [[ ${#ARGS[@]} -eq 3 ]] || usage

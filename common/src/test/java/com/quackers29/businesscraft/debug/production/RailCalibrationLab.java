@@ -41,11 +41,15 @@ class RailCalibrationLab {
     private final String fullRevision = System.getProperty("cal.fullRevision", revision);
     private final boolean dirty = Boolean.parseBoolean(System.getProperty("cal.dirty", "false"));
     private final long disconnectMs = Long.parseLong(System.getProperty("cal.disconnectMs", "360000"));
+    private final long headwayMs = Long.parseLong(System.getProperty("cal.headwayMs", "120000"));
+    private final double speedBlocksPerSec = Double.parseDouble(System.getProperty("cal.speedBlocksPerSec", "6.0"));
 
     private long seq;
     private long batchSeq;
     private final List<String> lines = new ArrayList<>();
     private final Map<Integer, String> keysByIndex = new LinkedHashMap<>();
+    /** [0] offered, [1] empty, [2] blocked, [3] occupied, [4] boarded, [5] completed */
+    private final Map<String, int[]> slotStats = new LinkedHashMap<>();
 
     @Test
     void run() throws IOException {
@@ -97,9 +101,24 @@ class RailCalibrationLab {
             }
 
             @Override
+            public void onSlot(int from, int to, String outcome, long nowMs) {
+                String lkey = keysByIndex.get(from) + ">" + keysByIndex.get(to);
+                int[] s = slotStats.computeIfAbsent(lkey, k -> new int[6]);
+                s[0]++;
+                switch (outcome) {
+                    case "empty" -> s[1]++;
+                    case "blocked" -> s[2]++;
+                    case "occupied" -> s[3]++;
+                    default -> {
+                    }
+                }
+            }
+
+            @Override
             public void onBoard(String riderId, int from, int to, long nowMs, double trackLength) {
                 String fk = keysByIndex.get(from);
                 String tk = keysByIndex.get(to);
+                slotStats.computeIfAbsent(fk + ">" + tk, k -> new int[6])[4]++;
                 Map<String, Object> ev = new LinkedHashMap<>();
                 ev.put("event", "board");
                 ev.put("rider_id", riderId);
@@ -128,6 +147,7 @@ class RailCalibrationLab {
                 String fk = keysByIndex.get(from);
                 String tk = keysByIndex.get(to);
                 String lkey = fk + ">" + tk;
+                slotStats.computeIfAbsent(lkey, k -> new int[6])[5]++;
 
                 Map<String, Object> arrive = new LinkedHashMap<>();
                 arrive.put("event", "cart_arrive");
@@ -195,8 +215,10 @@ class RailCalibrationLab {
             }
         };
 
+        long wallStartMs = System.currentTimeMillis();
         var request = new ProductionSimulation.Request(hours, scale, seed, plan.spacing(), output.resolve("sim"));
-        var result = ProductionSimulation.run(request, new SimTransit(plan, observer), true);
+        var result = ProductionSimulation.run(request, new SimTransit(plan, observer, headwayMs, speedBlocksPerSec), true);
+        long wallElapsedMs = System.currentTimeMillis() - wallStartMs;
 
         // Build run_info header (seq=1) and renumber following events cleanly.
         Map<String, Object> info = buildRunInfo(plan, targetFrom, targetTo, targetLinkKey);
@@ -208,12 +230,33 @@ class RailCalibrationLab {
             parsed.put("seq", ++outSeq);
             lines.add(GSON.toJson(parsed));
         }
+        Map<String, Object> slotSummary = new LinkedHashMap<>();
+        for (var link : plan.links()) {
+            if ("single-link".equals(mode) && (link.from() != targetFrom || link.to() != targetTo)) {
+                continue;
+            }
+            String lkey = keysByIndex.get(link.from()) + ">" + keysByIndex.get(link.to());
+            int[] s = slotStats.getOrDefault(lkey, new int[6]);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("offered", s[0]);
+            row.put("empty", s[1]);
+            row.put("blocked", s[2]);
+            row.put("occupied", s[3]);
+            row.put("completed", s[5]);
+            row.put("unfinished", Math.max(0, s[4] - s[5]));
+            slotSummary.put(lkey, row);
+        }
         Map<String, Object> end = new LinkedHashMap<>();
         end.put("seq", ++outSeq);
         end.put("event", "run_end");
         end.put("tick", result.ticks());
         end.put("ticks", result.ticks());
+        end.put("window_ticks", result.ticks());
+        end.put("drain_ticks", 0L);
+        end.put("real_wall_ms", wallElapsedMs);
+        end.put("economy_sim_ms", Math.round(hours * 3_600_000.0));
         end.put("sim_ms", Math.round(hours * 3_600_000.0));
+        end.put("slot_summary", slotSummary);
         lines.add(GSON.toJson(end));
 
         Path jsonl = output.resolve("calibration.jsonl");
@@ -269,12 +312,13 @@ class RailCalibrationLab {
         settings.put("arrivalRewardSize", TouristConfig.get().arrivalRewardSize);
         settings.put("arrivalDwellTicks", VisitorProcessingHelper.ARRIVAL_DWELL_TICKS);
         settings.put("timeScale", scale);
-        settings.put("headwayMs", 120_000L);
-        settings.put("cartSpeedBlocksPerSec", 6.0);
+        settings.put("headwayMs", headwayMs);
+        settings.put("cartSpeedBlocksPerSec", speedBlocksPerSec);
         settings.put("boardingMode", "headless_instant_headway");
 
         List<String> unmatched = new ArrayList<>();
-        unmatched.add("headless_instant_boarding_on_120s_sim_headway");
+        unmatched.add("headless_instant_boarding_on_" + (headwayMs / 1000L) + "s_sim_headway");
+        unmatched.add("headless_per_origin_round_robin_vs_live_per_link_slot");
         unmatched.add("headless_flushes_immediately_1_rider_batches");
         unmatched.add("headless_scaled_clock_vs_realtime_cart");
         unmatched.add("scheduled_specific_destination_no_route_choice");
