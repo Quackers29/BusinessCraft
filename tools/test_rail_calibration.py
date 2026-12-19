@@ -97,6 +97,10 @@ class RailCalibrationTest(unittest.TestCase):
              "origin_key": "a", "dest_key": "b", "link": "a>b"},
             {"seq": 3, "event": "board", "tick": 12, "sim_ms": 600, "rider_id": "r2",
              "origin_key": "a", "dest_key": "b", "link": "a>b"},
+            {"seq": 10, "event": "dismount", "tick": 390, "sim_ms": 19500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b"},
+            {"seq": 11, "event": "dismount", "tick": 395, "sim_ms": 19750, "rider_id": "r2",
+             "origin_key": "a", "dest_key": "b", "link": "a>b"},
             {"seq": 4, "event": "accept", "tick": 400, "sim_ms": 20000, "rider_id": "r1",
              "origin_key": "a", "dest_key": "b", "link": "a>b",
              "raw_distance": 150.0, "straight_line": 120.0, "credited_distance": 150.0,
@@ -201,6 +205,8 @@ class RailCalibrationTest(unittest.TestCase):
             base_info("headless", "disconnect-restore", links=links),
             {"seq": 2, "event": "board", "tick": 10, "sim_ms": 500, "rider_id": "r1",
              "origin_key": "a", "dest_key": "b", "link": "a>b"},
+            {"seq": 20, "event": "dismount", "tick": 390, "sim_ms": 19500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b"},
             {"seq": 3, "event": "accept", "tick": 400, "sim_ms": 20000, "rider_id": "r1",
              "origin_key": "a", "dest_key": "b", "link": "a>b",
              "raw_distance": 106.0, "straight_line": 120.0, "credited_distance": 106.0},
@@ -212,6 +218,8 @@ class RailCalibrationTest(unittest.TestCase):
             # Unaffected link b>c runs during disconnect
             {"seq": 6, "event": "board", "tick": 550, "sim_ms": 27500, "rider_id": "r2",
              "origin_key": "b", "dest_key": "c", "link": "b>c"},
+            {"seq": 21, "event": "dismount", "tick": 890, "sim_ms": 44500, "rider_id": "r2",
+             "origin_key": "b", "dest_key": "c", "link": "b>c"},
             {"seq": 7, "event": "accept", "tick": 900, "sim_ms": 45000, "rider_id": "r2",
              "origin_key": "b", "dest_key": "c", "link": "b>c",
              "raw_distance": 106.0, "straight_line": 120.0, "credited_distance": 106.0},
@@ -221,6 +229,8 @@ class RailCalibrationTest(unittest.TestCase):
              "board_fare": 1, "treasury_exact_before": 0.0, "treasury_exact_after": 0.25},
             {"seq": 9, "event": "service_change", "tick": 1000, "sim_ms": 50000, "link": "a>b", "state": "restored"},
             {"seq": 10, "event": "board", "tick": 1050, "sim_ms": 52500, "rider_id": "r3",
+             "origin_key": "a", "dest_key": "b", "link": "a>b"},
+            {"seq": 22, "event": "dismount", "tick": 1390, "sim_ms": 69500, "rider_id": "r3",
              "origin_key": "a", "dest_key": "b", "link": "a>b"},
             {"seq": 11, "event": "accept", "tick": 1400, "sim_ms": 70000, "rider_id": "r3",
              "origin_key": "a", "dest_key": "b", "link": "a>b",
@@ -236,8 +246,9 @@ class RailCalibrationTest(unittest.TestCase):
 
         # Now prove boarding during disconnect fails.
         bad = list(events)
-        bad.insert(5, {"seq": 99, "event": "board", "tick": 600, "sim_ms": 30000, "rider_id": "rbad",
-                       "origin_key": "a", "dest_key": "b", "link": "a>b"})
+        disc_idx = next(i for i, e in enumerate(bad) if e.get("event") == "service_change" and e.get("state") == "disconnected")
+        bad.insert(disc_idx + 1, {"seq": 99, "event": "board", "tick": 600, "sim_ms": 30000, "rider_id": "rbad",
+                                  "origin_key": "a", "dest_key": "b", "link": "a>b"})
         bad_res = rc.analyze_run(write_jsonl(self.dir, "disc_bad.jsonl", bad))
         self.assertEqual(bad_res["status"], "fail")
         self.assertTrue(any("boarded disconnected link" in f for f in bad_res["failures"]))
@@ -246,6 +257,8 @@ class RailCalibrationTest(unittest.TestCase):
         h_events = [
             base_info("headless", "single-link"),
             {"seq": 2, "event": "board", "tick": 0, "sim_ms": 0, "rider_id": "h1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b"},
+            {"seq": 10, "event": "dismount", "tick": 390, "sim_ms": 19500, "rider_id": "h1",
              "origin_key": "a", "dest_key": "b", "link": "a>b"},
             {"seq": 3, "event": "accept", "tick": 400, "sim_ms": 20000, "rider_id": "h1",
              "origin_key": "a", "dest_key": "b", "link": "a>b",
@@ -259,6 +272,8 @@ class RailCalibrationTest(unittest.TestCase):
         f_events = [
             base_info("forge", "single-link"),
             {"seq": 2, "event": "board", "tick": 0, "sim_ms": 0, "rider_id": "f1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b"},
+            {"seq": 10, "event": "dismount", "tick": 480, "sim_ms": 24000, "rider_id": "f1",
              "origin_key": "a", "dest_key": "b", "link": "a>b"},
             {"seq": 3, "event": "accept", "tick": 500, "sim_ms": 25000, "rider_id": "f1",
              "origin_key": "a", "dest_key": "b", "link": "a>b",
@@ -286,6 +301,8 @@ class RailCalibrationTest(unittest.TestCase):
              "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10},
             {"seq": 3, "event": "board", "tick": 80, "sim_ms": 4000, "rider_id": "r1",
              "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 20},
+            {"seq": 10, "event": "dismount", "tick": 490, "sim_ms": 24500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 20},
             {"seq": 4, "event": "accept", "tick": 500, "sim_ms": 25000, "rider_id": "r1",
              "origin_key": "a", "dest_key": "b", "link": "a>b",
              "raw_distance": 112.0, "straight_line": 120.0, "credited_distance": 112.0,
@@ -307,6 +324,114 @@ class RailCalibrationTest(unittest.TestCase):
         bad_res = rc.analyze_run(write_jsonl(self.dir, "reboard_same.jsonl", dup_same))
         self.assertEqual(bad_res["status"], "fail")
         self.assertTrue(any("same vehicle" in f for f in bad_res["failures"]))
+
+    def _good_control(self, source: str = "forge", run_id: str | None = None,
+                      revision: str = "a" * 40, dirty: bool = False) -> list[dict]:
+        info = base_info(source, "single-link", links=[
+            {"from_key": "a", "to_key": "b", "straight_line": 120.0, "track_length": 106.0, "active_initially": True},
+            {"from_key": "b", "to_key": "c", "straight_line": 120.0, "track_length": 106.0, "active_initially": True},
+        ])
+        info["run_id"] = run_id or f"{source}-ctrl-1"
+        info["full_revision"] = revision
+        info["dirty"] = dirty
+        info["target_link"] = "a>b"
+        return [
+            info,
+            {"seq": 2, "event": "board", "tick": 10, "sim_ms": 500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 42, "distance_raw": 0.0},
+            {"seq": 3, "event": "dismount", "tick": 482, "sim_ms": 24100, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 42, "distance_raw": 101.0},
+            {"seq": 4, "event": "accept", "tick": 530, "sim_ms": 26500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "entity_id": 10,
+             "raw_distance": 108.0, "straight_line": 120.0, "credited_distance": 108.0,
+             "from_origin_observed": True},
+            {"seq": 5, "event": "batch_paid", "tick": 570, "sim_ms": 28500, "batch_id": "b1",
+             "reward_id": "rew1", "origin_key": "a", "dest_key": "b", "link": "a>b",
+             "riders": 1, "member_ids": ["r1"], "avg_distance": 108.0,
+             "board_fare": 1, "treasury_exact_before": 0.0, "treasury_exact_after": 0.25},
+            {"seq": 6, "event": "run_end", "tick": 700, "sim_ms": 35000},
+        ]
+
+    def test_false_pass_1_missing_dismount_is_inconclusive(self) -> None:
+        events = [e for e in self._good_control() if e.get("event") != "dismount"]
+        res = rc.analyze_run(write_jsonl(self.dir, "no_dismount.jsonl", events))
+        self.assertEqual(res["status"], "inconclusive", res)
+        self.assertTrue(any("dismount" in i for i in res["inconclusives"]), res["inconclusives"])
+        self.assertEqual(res["first_divergent"]["rider_id"], "r1")
+
+    def test_false_pass_2_wrong_dismount_vehicle_id_fails(self) -> None:
+        events = [dict(e) for e in self._good_control()]
+        events[2]["vehicle_id"] = 999
+        res = rc.analyze_run(write_jsonl(self.dir, "bad_vid.jsonl", events))
+        self.assertEqual(res["status"], "fail", res)
+        self.assertTrue(any("vehicle" in f for f in res["failures"]), res["failures"])
+        self.assertEqual(res["first_divergent"]["rider_id"], "r1")
+
+    def test_false_pass_3_contradictory_boarding_route_fails(self) -> None:
+        events = [dict(e) for e in self._good_control()]
+        events[1]["origin_key"] = "b"
+        events[1]["dest_key"] = "c"
+        events[1]["link"] = "b>c"
+        res = rc.analyze_run(write_jsonl(self.dir, "bad_board_link.jsonl", events))
+        self.assertEqual(res["status"], "fail", res)
+        self.assertTrue(any("route" in f or "link" in f for f in res["failures"]), res["failures"])
+        self.assertEqual(res["first_divergent"]["rider_id"], "r1")
+
+    def test_v2_journey_events_and_valid_multi_boarding(self) -> None:
+        info = base_info("forge", "single-link")
+        info["schema_version"] = 2
+        events = [
+            info,
+            # First leg: bounced onto empty arriving cart 10 and dismounted
+            {"seq": 2, "event": "board", "tick": 10, "sim_ms": 500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10, "distance_raw": 0.0},
+            {"seq": 3, "event": "dismount", "tick": 50, "sim_ms": 2500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10, "distance_raw": 4.0},
+            # Second leg: real outgoing cart 20
+            {"seq": 4, "event": "board", "tick": 80, "sim_ms": 4000, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 20, "distance_raw": 4.0},
+            {"seq": 5, "event": "depart", "tick": 100, "sim_ms": 5000, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 20, "direction": "NORTH"},
+            {"seq": 6, "event": "cart_arrive", "tick": 572, "sim_ms": 28600, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 20, "distance_raw": 110.0},
+            {"seq": 7, "event": "dismount", "tick": 580, "sim_ms": 29000, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 20, "distance_raw": 110.5},
+            {"seq": 8, "event": "accept", "tick": 620, "sim_ms": 31000, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b",
+             "raw_distance": 112.0, "straight_line": 120.0, "credited_distance": 112.0,
+             "from_origin_observed": True},
+            {"seq": 9, "event": "batch_paid", "tick": 660, "sim_ms": 33000, "batch_id": "b1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b",
+             "riders": 1, "member_ids": ["r1"], "avg_distance": 112.0,
+             "board_fare": 1, "treasury_exact_before": 0.0, "treasury_exact_after": 0.25},
+            {"seq": 10, "event": "run_end", "tick": 700, "sim_ms": 35000},
+        ]
+        res = rc.analyze_run(write_jsonl(self.dir, "v2_multi.jsonl", events))
+        self.assertEqual(res["status"], "pass", res)
+        self.assertEqual(res["totals"]["reboards"], 1)
+        self.assertEqual(res["unknown_claims"], [])
+
+    def test_compare_eligibility_rejects_duplicate_id_dirty_and_mixed_cases(self) -> None:
+        r1 = write_jsonl(self.dir, "r1.jsonl", self._good_control("forge", "same-id", "a" * 40, False))
+        r2 = write_jsonl(self.dir, "r2.jsonl", self._good_control("forge", "same-id", "a" * 40, False))
+        dup = rc.compare_runs({"forge": [r1, r2]})
+        self.assertEqual(dup["correctness_status"], "pass")
+        self.assertFalse(dup["comparison_eligible"])
+        self.assertTrue(any("duplicate run_id" in x for x in dup["ineligible_reasons"]))
+
+        d1 = write_jsonl(self.dir, "d1.jsonl", self._good_control("forge", "dirty-1", "a" * 40, True))
+        dirty = rc.compare_runs({"forge": [d1]})
+        self.assertFalse(dirty["comparison_eligible"])
+        self.assertTrue(any("dirty" in x for x in dirty["ineligible_reasons"]))
+
+        m1 = self._good_control("forge", "mix-1", "a" * 40, False)
+        m2 = self._good_control("fabric", "mix-2", "b" * 40, False)
+        mixed = rc.compare_runs({
+            "forge": [write_jsonl(self.dir, "m1.jsonl", m1)],
+            "fabric": [write_jsonl(self.dir, "m2.jsonl", m2)],
+        })
+        self.assertFalse(mixed["comparison_eligible"])
+        self.assertTrue(any("revision" in x for x in mixed["ineligible_reasons"]))
 
 
 if __name__ == "__main__":

@@ -21,7 +21,8 @@ import statistics
 import sys
 from typing import Any
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+SUPPORTED_SCHEMA_VERSIONS = (1, 2)
 CAL_EVENT_RE = re.compile(r"CAL_EVENT\s+(\{.*\})\s*$")
 ROUNDING_SLACK = 1e-9
 DIST_EPS = 1e-3
@@ -183,8 +184,14 @@ def analyze_run(path: Path) -> dict[str, Any]:
         }
 
     info = run_info_events[0]
-    if info.get("schema_version") != SCHEMA_VERSION:
-        inc(f"unsupported schema_version={info.get('schema_version')!r}, expected {SCHEMA_VERSION}")
+    schema_version = info.get("schema_version")
+    if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
+        inc(f"unsupported schema_version={schema_version!r}, expected one of {SUPPORTED_SCHEMA_VERSIONS}")
+
+    unknown_claims: list[str] = []
+    if schema_version == 1:
+        unknown_claims.append("v1_trace_lacks_separate_cart_arrive_and_actual_exit")
+        unknown_claims.append("v1_trace_lacks_depart_and_distance_source_breakdown")
 
     for key in ("run_id", "source", "case_id", "plan", "mode", "towns", "links", "settings"):
         if key not in info:
@@ -214,10 +221,12 @@ def analyze_run(path: Path) -> dict[str, Any]:
 
     boarded: dict[str, dict[str, Any]] = {}
     boarded_vehicles: dict[str, set[Any]] = {}
+    rider_legs: dict[str, list[dict[str, Any]]] = {}
     reboards_total = 0
     dismounted: dict[str, dict[str, Any]] = {}
     accepted: dict[str, dict[str, Any]] = {}
     paid_riders: dict[str, str] = {}  # rider_id -> batch_id
+    bounce_distance_growth: list[float] = []
     expired: set[str] = set()
     seen_batch_ids: set[str] = set()
     seen_reward_ids: set[str] = set()
@@ -302,6 +311,17 @@ def analyze_run(path: Path) -> dict[str, Any]:
                      link=lkey, rider_id=rid, tick=tick, expected="blocked", observed="boarded")
                 continue
             vid = ev.get("vehicle_id")
+            leg = {
+                "board": ev,
+                "depart": None,
+                "cart_arrive": None,
+                "dismount": None,
+                "vehicle_id": vid,
+                "link": lkey,
+                "origin_key": origin,
+                "dest_key": dest,
+                "board_distance": float(ev.get("distance_raw", 0.0) or 0.0),
+            }
             if rid in boarded:
                 seen_vids = boarded_vehicles.setdefault(rid, set())
                 if vid is not None and vid in seen_vids:
@@ -311,13 +331,19 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 if vid is None and boarded[rid].get("link") == lkey:
                     fail(f"duplicate board for rider {rid} on {lkey}", link=lkey, rider_id=rid, tick=tick)
                     continue
-                # Rider exited an earlier cart and boarded another (e.g., bouncing off an arriving cart).
+                # Rider exited an earlier cart and boarded another (e.g., bouncing off an arriving cart or transfer).
                 reboards_total += 1
                 route_stats[lkey].reboards += 1
+                first_dist = rider_legs[rid][0]["board_distance"]
+                cur_dist = float(ev.get("distance_raw", 0.0) or 0.0)
+                if cur_dist > first_dist:
+                    bounce_distance_growth.append(cur_dist - first_dist)
+                rider_legs[rid].append(leg)
                 boarded[rid] = ev
                 if vid is not None:
                     seen_vids.add(vid)
                 continue
+            rider_legs[rid] = [leg]
             boarded[rid] = ev
             if vid is not None:
                 boarded_vehicles.setdefault(rid, set()).add(vid)
@@ -325,11 +351,69 @@ def analyze_run(path: Path) -> dict[str, Any]:
             phase_boarded[(lkey, link_phase[lkey])] = phase_boarded.get((lkey, link_phase[lkey]), 0) + 1
             continue
 
+        if etype == "depart":
+            rid = str(ev.get("rider_id", ""))
+            lkey = str(ev.get("link", ""))
+            vid = ev.get("vehicle_id")
+            if not rid:
+                continue
+            if rid not in rider_legs:
+                inc(f"depart for rider {rid} on {lkey} without prior board event", link=lkey, rider_id=rid, tick=tick)
+                continue
+            active_leg = rider_legs[rid][-1]
+            if lkey and active_leg["link"] != lkey:
+                fail(f"contradictory depart link for rider {rid}: boarded {active_leg['link']}, departed {lkey}",
+                     link=lkey, rider_id=rid, tick=tick, expected=active_leg["link"], observed=lkey)
+                continue
+            if vid is not None and active_leg["vehicle_id"] is not None and vid != active_leg["vehicle_id"]:
+                fail(f"contradictory depart vehicle_id for rider {rid}: boarded {active_leg['vehicle_id']}, departed {vid}",
+                     link=lkey, rider_id=rid, tick=tick, expected=active_leg["vehicle_id"], observed=vid)
+                continue
+            active_leg["depart"] = ev
+            continue
+
+        if etype == "cart_arrive":
+            rid = str(ev.get("rider_id", ""))
+            lkey = str(ev.get("link", ""))
+            vid = ev.get("vehicle_id")
+            if not rid:
+                continue
+            if rid not in rider_legs:
+                inc(f"cart_arrive for rider {rid} on {lkey} without prior board event", link=lkey, rider_id=rid, tick=tick)
+                continue
+            active_leg = rider_legs[rid][-1]
+            if lkey and active_leg["link"] != lkey:
+                fail(f"contradictory cart_arrive link for rider {rid}: boarded {active_leg['link']}, arrived {lkey}",
+                     link=lkey, rider_id=rid, tick=tick, expected=active_leg["link"], observed=lkey)
+                continue
+            if vid is not None and active_leg["vehicle_id"] is not None and vid != active_leg["vehicle_id"]:
+                fail(f"contradictory cart_arrive vehicle_id for rider {rid}: boarded {active_leg['vehicle_id']}, arrived {vid}",
+                     link=lkey, rider_id=rid, tick=tick, expected=active_leg["vehicle_id"], observed=vid)
+                continue
+            active_leg["cart_arrive"] = ev
+            continue
+
         if etype == "dismount":
             rid = str(ev.get("rider_id", ""))
             lkey = str(ev.get("link", ""))
-            if rid:
-                dismounted[rid] = ev
+            vid = ev.get("vehicle_id")
+            if not rid:
+                inc(f"dismount event missing rider_id at tick {tick}")
+                continue
+            if rid not in rider_legs:
+                inc(f"dismount for rider {rid} on {lkey} without prior board event", link=lkey, rider_id=rid, tick=tick)
+                continue
+            active_leg = rider_legs[rid][-1]
+            if lkey and active_leg["link"] != lkey:
+                fail(f"contradictory dismount link for rider {rid}: boarded {active_leg['link']}, dismounted {lkey}",
+                     link=lkey, rider_id=rid, tick=tick, expected=active_leg["link"], observed=lkey)
+                continue
+            if vid is not None and active_leg["vehicle_id"] is not None and vid != active_leg["vehicle_id"]:
+                fail(f"contradictory dismount vehicle_id for rider {rid}: boarded {active_leg['vehicle_id']}, dismounted {vid}",
+                     link=lkey, rider_id=rid, tick=tick, expected=active_leg["vehicle_id"], observed=vid)
+                continue
+            active_leg["dismount"] = ev
+            dismounted[rid] = ev
             if lkey in route_stats:
                 route_stats[lkey].dismounted += 1
             continue
@@ -359,9 +443,20 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 else:
                     inc(f"rider {rid} accepted on {lkey} without prior board event",
                         link=lkey, rider_id=rid, tick=tick)
-            elif ev.get("from_origin_observed") is False:
-                inc(f"rider {rid} on {lkey} marked from_origin_observed=false",
-                    link=lkey, rider_id=rid, tick=tick)
+            else:
+                b_ev = boarded[rid]
+                if ev.get("from_origin_observed") is False:
+                    inc(f"rider {rid} on {lkey} marked from_origin_observed=false",
+                        link=lkey, rider_id=rid, tick=tick)
+                b_origin = str(b_ev.get("origin_key", ""))
+                b_dest = str(b_ev.get("dest_key", ""))
+                b_link = str(b_ev.get("link", ""))
+                if b_link != lkey or b_origin != origin or b_dest != dest:
+                    fail(f"contradictory boarding route for rider {rid}: boarded {b_link} ({b_origin}>{b_dest}), accepted {lkey} ({origin}>{dest})",
+                         link=lkey, rider_id=rid, tick=tick, expected=lkey, observed=b_link)
+                if rid not in dismounted or rider_legs.get(rid, [{}])[-1].get("dismount") is None:
+                    inc(f"rider {rid} accepted on {lkey} without observed dismount on final leg",
+                        link=lkey, rider_id=rid, tick=tick, expected="dismount_observed", observed="missing_dismount")
             if credited < -DIST_EPS:
                 fail(f"negative credited distance {credited} for rider {rid} on {lkey}",
                      link=lkey, rider_id=rid, tick=tick)
@@ -433,6 +528,15 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 if m not in accepted:
                     inc(f"batch {bid} paid rider {m} on {lkey} without prior accept event",
                         link=lkey, rider_id=m, batch_id=bid, tick=tick)
+                else:
+                    a_link = str(accepted[m].get("link", ""))
+                    if a_link != lkey:
+                        fail(f"batch {bid} on {lkey} includes rider {m} accepted on {a_link}",
+                             link=lkey, rider_id=m, batch_id=bid, tick=tick, expected=a_link, observed=lkey)
+                if m in boarded and str(boarded[m].get("link", "")) != lkey:
+                    fail(f"batch {bid} on {lkey} includes rider {m} boarded on {boarded[m].get('link')}",
+                         link=lkey, rider_id=m, batch_id=bid, tick=tick,
+                         expected=str(boarded[m].get("link")), observed=lkey)
 
             # Independent fare rule check
             expected_fare = compute_batch_fare(avg_dist, riders, settings)
@@ -567,17 +671,24 @@ def analyze_run(path: Path) -> dict[str, Any]:
     status = "fail" if failures else ("inconclusive" if inconclusives else "pass")
     return {
         "path": str(path),
+        "schema_version": schema_version,
         "run_id": info.get("run_id"),
         "source": source,
         "case_id": info.get("case_id"),
         "plan": info.get("plan"),
         "mode": mode,
+        "target_link": info.get("target_link"),
+        "inbound_cart": info.get("inbound_cart"),
+        "depart_delay_ticks": info.get("depart_delay_ticks"),
         "revision": info.get("revision"),
+        "full_revision": info.get("full_revision"),
+        "dirty": info.get("dirty"),
         "seed": info.get("seed"),
         "status": status,
         "failures": failures,
         "inconclusives": inconclusives,
         "notes": notes,
+        "unknown_claims": unknown_claims,
         "first_divergent": first_divergent,
         "unmatched_inputs": info.get("unmatched_inputs") or [],
         "scripted_steps": info.get("scripted_steps") or [],
@@ -587,6 +698,8 @@ def analyze_run(path: Path) -> dict[str, Any]:
         "totals": {
             "boarded": len(boarded),
             "reboards": reboards_total,
+            "multi_board_riders": sum(1 for ls in rider_legs.values() if len(ls) > 1),
+            "max_bounce_distance_growth": round(max(bounce_distance_growth), 3) if bounce_distance_growth else 0.0,
             "accepted": len(accepted),
             "paid_riders": total_paid,
             "batches": len(seen_batch_ids),
@@ -677,6 +790,33 @@ def compare_runs(groups: dict[str, list[Path]]) -> dict[str, Any]:
     else:
         overall = "pass"
 
+    # Comparison eligibility is strictly separate from per-run correctness.
+    ineligible: list[str] = []
+    flat_runs = [r for runs in analyzed.values() for r in runs]
+    seen_ids: set[str] = set()
+    for r in flat_runs:
+        rid = r.get("run_id")
+        if not rid:
+            ineligible.append(f"missing run_id in {r.get('path')}")
+        elif rid in seen_ids:
+            ineligible.append(f"duplicate run_id '{rid}'")
+        else:
+            seen_ids.add(rid)
+        if r.get("dirty") is True:
+            ineligible.append(f"dirty checkout in run '{rid or r.get('path')}'")
+    for field_name in ("mode", "plan", "case_id"):
+        vals = {r.get(field_name) for r in flat_runs if r.get(field_name) is not None}
+        if len(vals) > 1:
+            ineligible.append(f"mixed {field_name}: {sorted(str(v) for v in vals)}")
+    target_vals = {r.get("target_link") for r in flat_runs if r.get("target_link") is not None}
+    if len(target_vals) > 1:
+        ineligible.append(f"mixed target_link: {sorted(str(v) for v in target_vals)}")
+    revs = {r.get("full_revision") or r.get("revision") for r in flat_runs if r.get("full_revision") or r.get("revision")}
+    if len(revs) > 1:
+        ineligible.append(f"mixed revision: {sorted(str(v) for v in revs)}")
+    # Duplicate source entries checked against missing/empty files already return inconclusive.
+    eligible = len(ineligible) == 0 and overall == "pass"
+
     aggregates = {src: _aggregate_source(runs) for src, runs in analyzed.items()}
     discrepancies: list[dict[str, Any]] = []
     ref_src = "headless" if "headless" in aggregates else next(iter(aggregates), None)
@@ -716,11 +856,13 @@ def compare_runs(groups: dict[str, list[Path]]) -> dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
         "correctness_status": overall,
+        "comparison_eligible": eligible,
+        "ineligible_reasons": ineligible,
         "reference_source": ref_src,
         "sources": aggregates,
         "settings_diff": settings_diff,
         "route_discrepancies": discrepancies,
-        "runs": [r for runs in analyzed.values() for r in runs],
+        "runs": flat_runs,
     }
 
 
@@ -752,7 +894,10 @@ def format_single(result: dict[str, Any]) -> str:
 
 def format_compare(report: dict[str, Any]) -> str:
     word = {"pass": "PASS", "fail": "FAIL", "inconclusive": "INCONCLUSIVE"}[report["correctness_status"]]
-    lines = [f"RAIL CALIBRATION COMPARE  correctness={word}  (drift below is advisory)"]
+    elig = "ELIGIBLE" if report.get("comparison_eligible") else "INELIGIBLE"
+    lines = [f"RAIL CALIBRATION COMPARE  correctness={word}  comparison={elig}  (drift below is advisory)"]
+    for reason in report.get("ineligible_reasons", [])[:5]:
+        lines.append(f"  INELIGIBLE: {reason}")
     for r in report["runs"]:
         t = r.get("totals", {})
         lines.append(
@@ -796,6 +941,7 @@ def main() -> int:
     p_cmp.add_argument("--fabric", type=Path, action="append", default=[])
     p_cmp.add_argument("--out", type=Path, help="Write full machine-readable JSON report")
     p_cmp.add_argument("--json", action="store_true")
+    p_cmp.add_argument("--strict", action="store_true", help="Exit 3 when comparison is ineligible")
 
     args = parser.parse_args()
     if args.cmd == "check":
@@ -808,7 +954,11 @@ def main() -> int:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2) if args.json else format_compare(report))
-    return {"pass": 0, "fail": 1, "inconclusive": 3}[report["correctness_status"]]
+    if report["correctness_status"] != "pass":
+        return {"fail": 1, "inconclusive": 3}[report["correctness_status"]]
+    if args.strict and not report.get("comparison_eligible"):
+        return 3
+    return 0
 
 
 if __name__ == "__main__":

@@ -156,13 +156,14 @@ def main():
     start = time.monotonic()
     with log.open("wb") as stream:
         if args.deep or args.verify or prototype or plan is not None:
-            checks = [sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_economy*.py"]
-            check_status = subprocess.run(checks, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT).returncode
-            if check_status:
-                error = dict(status="fail", command=checks, log=str(log.relative_to(ROOT)))
-                write_verdict(error)
-                print(f"FAIL  runner checks  {log.relative_to(ROOT)}")
-                return 1
+            for pattern in ("test_economy*.py", "test_rail_calibration.py"):
+                checks = [sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", pattern]
+                check_status = subprocess.run(checks, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT).returncode
+                if check_status:
+                    error = dict(status="fail", command=checks, log=str(log.relative_to(ROOT)))
+                    write_verdict(error)
+                    print(f"FAIL  runner checks  {log.relative_to(ROOT)}")
+                    return 1
         status = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT).returncode
     elapsed = round(time.monotonic() - start, 1)
     # On compile / launcher failure Gradle may have left another invocation's XML.
