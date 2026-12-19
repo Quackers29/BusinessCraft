@@ -5,6 +5,27 @@ import re
 import subprocess
 
 
+def checkout_state(root):
+    """Snapshot the inputs for a run, including staged and untracked files."""
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=root, stderr=subprocess.DEVNULL)
+
+    try:
+        head = git("rev-parse", "--verify", "HEAD").strip().decode("ascii")
+        return head, bool(git("status", "--porcelain", "--untracked-files=all"))
+    except (OSError, subprocess.CalledProcessError):
+        return None, None
+
+
+def run_provenance(root, initial):
+    """Only attest a clean run if both snapshots agree on the same clean revision."""
+    head, modified = initial
+    final_head, final_modified = checkout_state(root)
+    if head is None or final_head is None:
+        return dict(revision=head, modified=None)
+    return dict(revision=head, modified=modified or final_modified or head != final_head)
+
+
 def changed_files(root, base):
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=root).decode("utf-8", "surrogateescape")

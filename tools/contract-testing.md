@@ -153,7 +153,7 @@ python3 tools/test_economy_evidence.py        # checks the reader on synthetic f
 
 The reader runs no tests. It shows contracts, tourism and production against unit, stateful, codec reload, server restart and multiplayer evidence, with the run, revision, loader and path behind each cell. Only `pass` is green, and it needs evidence that recorded a clean Git revision whose code matches the checkout. Anything else is `unknown`, `stale`, `missing` or `fail`. A balance suggestion is printed on its own line and never changes a cell. The exit code is 1 when a cell is `fail`.
 
-Multiplayer, cold restart and tourism restart runs record their revision. The tourism restart cell is judged again from the logs of the newest pair of worlds, and needs all six boots on each loader. The common runner does not yet, so its cells stay `unknown` or `stale` even after a passing run. They turn green once `result.json` carries `revision` (full hash) and `modified` (false for a clean tree).
+The common runner records the starting Git revision in `result.json` and, for deep runs, `deep.json`. A completed run records `modified: false` only when Git reports the same clean checkout at the start and end, including untracked files. Rerun `./bc-test verify --offline` on a clean checkout to replace older results without provenance. Multiplayer and restart checks keep separate evidence. The tourism restart cell is judged again from the logs of the newest pair of worlds and needs all six boots on each loader.
 
 ## Extend the framework
 

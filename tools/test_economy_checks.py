@@ -2,9 +2,31 @@ import csv
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from economy_checks import config_coverage
-from economy_selection import selection
+from economy_selection import checkout_state, run_provenance, selection
+
+
+class ProvenanceTests(unittest.TestCase):
+    @patch("economy_selection.subprocess.check_output")
+    def test_clean_requires_same_revision_and_no_edits_at_either_end(self, git):
+        head = b"a" * 40
+        for before, after, end, dirty in [
+            (b"", b"", head, False),
+            (b"M  a.java", b"", head, True),
+            (b"", b"?? b.java", head, True),
+            (b"", b"", b"b" * 40, True),
+        ]:
+            with self.subTest(before=before, after=after, end=end):
+                git.side_effect = [head, before, end, after]
+                self.assertEqual(run_provenance(".", checkout_state(".")),
+                                 dict(revision=head.decode(), modified=dirty))
+
+    @patch("economy_selection.subprocess.check_output", side_effect=FileNotFoundError)
+    def test_git_unavailable_cannot_certify_a_clean_run(self, git):
+        self.assertEqual(run_provenance(".", checkout_state(".")), dict(revision=None, modified=None))
+        self.assertIsNone(run_provenance(".", ("a" * 40, False))["modified"])
 
 
 class SelectionTests(unittest.TestCase):

@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 from economy_checks import config_coverage
 from economy_graph import observed_report, write_report
-from economy_selection import changed_files, selection
+from economy_selection import changed_files, checkout_state, run_provenance, selection
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "common" / "build"
@@ -77,9 +77,19 @@ def main():
         parser.error(f"missing replay file {args.replay}")
     OUT.mkdir(parents=True, exist_ok=True)
     verdict = OUT / "result.json"
-    verdict.write_text('{"status":"incomplete"}\n', encoding="utf-8")
-    if args.deep:
-        (OUT / "deep.json").write_text('{"status":"incomplete"}\n', encoding="utf-8")
+    initial = checkout_state(ROOT)
+
+    def write_verdict(body):
+        if body["status"] == "incomplete":
+            body.update(revision=initial[0], modified=initial[1])
+        else:
+            body.update(run_provenance(ROOT, initial))
+        data = json.dumps(body, indent=2) + "\n"
+        verdict.write_text(data, encoding="utf-8")
+        if args.deep:
+            (OUT / "deep.json").write_text(data, encoding="utf-8")
+
+    write_verdict(dict(status="incomplete"))
     if args.probe is not None and not re.fullmatch(r"[a-zA-Z0-9_]+\.[a-zA-Z0-9_.-]+", args.probe):
         parser.error("--probe needs one section.key")
     prototype = bool(args.diagnose or args.probe or args.catalog)
@@ -150,7 +160,7 @@ def main():
             check_status = subprocess.run(checks, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT).returncode
             if check_status:
                 error = dict(status="fail", command=checks, log=str(log.relative_to(ROOT)))
-                verdict.write_text(json.dumps(error, indent=2) + "\n", encoding="utf-8")
+                write_verdict(error)
                 print(f"FAIL  runner checks  {log.relative_to(ROOT)}")
                 return 1
         status = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT).returncode
@@ -230,9 +240,7 @@ def main():
             ok = False
             result.update(status="fail", evidenceError=str(exc))
             print(f"EVIDENCE ERROR  {exc}")
-    verdict.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    if args.deep:
-        (OUT / "deep.json").write_text(verdict.read_text(encoding="utf-8"), encoding="utf-8")
+    write_verdict(result)
     print(f"{result['status'].upper()}  {total} tests  {len(failures)} failures  {skipped} skipped  "
           f"{elapsed}s  {verdict.relative_to(ROOT)}")
     if "contracts" in result:
