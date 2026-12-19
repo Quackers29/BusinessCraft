@@ -222,11 +222,13 @@ def analyze_run(path: Path) -> dict[str, Any]:
     boarded: dict[str, dict[str, Any]] = {}
     boarded_vehicles: dict[str, set[Any]] = {}
     rider_legs: dict[str, list[dict[str, Any]]] = {}
+    vehicle_last_exit: dict[Any, dict[str, Any]] = {}
+    inbound_seat_reuses: list[dict[str, Any]] = []
     reboards_total = 0
     dismounted: dict[str, dict[str, Any]] = {}
     accepted: dict[str, dict[str, Any]] = {}
     paid_riders: dict[str, str] = {}  # rider_id -> batch_id
-    bounce_distance_growth: list[float] = []
+    bounce_distance_all: dict[str, float] = {}
     expired: set[str] = set()
     seen_batch_ids: set[str] = set()
     seen_reward_ids: set[str] = set()
@@ -322,6 +324,17 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 "dest_key": dest,
                 "board_distance": float(ev.get("distance_raw", 0.0) or 0.0),
             }
+            if vid is not None and vid in vehicle_last_exit:
+                prev_exit = vehicle_last_exit[vid]
+                if prev_exit.get("arrived") and prev_exit.get("rider_id") != rid and prev_exit.get("tick") == tick:
+                    inbound_seat_reuses.append({
+                        "vehicle_id": vid,
+                        "prev_rider": prev_exit.get("rider_id"),
+                        "prev_link": prev_exit.get("link"),
+                        "new_rider": rid,
+                        "new_link": lkey,
+                        "tick": tick,
+                    })
             if rid in boarded:
                 seen_vids = boarded_vehicles.setdefault(rid, set())
                 if vid is not None and vid in seen_vids:
@@ -337,7 +350,7 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 first_dist = rider_legs[rid][0]["board_distance"]
                 cur_dist = float(ev.get("distance_raw", 0.0) or 0.0)
                 if cur_dist > first_dist:
-                    bounce_distance_growth.append(cur_dist - first_dist)
+                    bounce_distance_all[rid] = max(bounce_distance_all.get(rid, 0.0), cur_dist - first_dist)
                 rider_legs[rid].append(leg)
                 boarded[rid] = ev
                 if vid is not None:
@@ -414,6 +427,13 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 continue
             active_leg["dismount"] = ev
             dismounted[rid] = ev
+            if vid is not None:
+                vehicle_last_exit[vid] = {
+                    "tick": tick,
+                    "rider_id": rid,
+                    "link": lkey,
+                    "arrived": active_leg.get("cart_arrive") is not None,
+                }
             if lkey in route_stats:
                 route_stats[lkey].dismounted += 1
             continue
@@ -461,6 +481,18 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 fail(f"credited distance {credited:.3f} exceeds cap {straight * max_mult:.3f} for rider {rid} on {lkey}",
                      link=lkey, rider_id=rid, tick=tick,
                      expected=f"<={straight * max_mult:.3f}", observed=f"{credited:.3f}")
+            bd = ev.get("distance_breakdown")
+            if isinstance(bd, dict):
+                r_blocks = float(bd.get("riding_blocks", 0.0) or 0.0)
+                f_blocks = float(bd.get("on_foot_blocks", 0.0) or 0.0)
+                if r_blocks < -DIST_EPS or f_blocks < -DIST_EPS:
+                    fail(f"negative distance_breakdown subtotal for rider {rid} on {lkey}: riding={r_blocks}, on_foot={f_blocks}",
+                         link=lkey, rider_id=rid, tick=tick)
+                elif abs((r_blocks + f_blocks) - raw_dist) > 0.05:
+                    fail(f"distance_breakdown subtotal mismatch for rider {rid} on {lkey}: "
+                         f"riding({r_blocks:.3f}) + on_foot({f_blocks:.3f}) = {r_blocks + f_blocks:.3f} != raw_distance({raw_dist:.3f})",
+                         link=lkey, rider_id=rid, tick=tick,
+                         expected=round(raw_dist, 3), observed=round(r_blocks + f_blocks, 3))
             accepted[rid] = ev
             rs = route_stats[lkey]
             rs.accepted += 1
@@ -605,13 +637,22 @@ def analyze_run(path: Path) -> dict[str, Any]:
     if run_end is None:
         inc("missing run_end event")
 
-    # Reconcile accepted riders against dismounts and payments.
+    # Reconcile accepted riders against final leg evidence (depart, cart_arrive, dismount) and payments.
     # Dismount may fire immediately after accept on the same tick inside tourist.remove(DISCARDED).
+    require_v2_physical = (schema_version == 2 and is_live)
     for rid, a_ev in accepted.items():
         lkey = str(a_ev.get("link", ""))
-        if rid in boarded and (rid not in dismounted or rider_legs.get(rid, [{}])[-1].get("dismount") is None):
+        final_leg = rider_legs.get(rid, [{}])[-1] if rid in rider_legs else {}
+        if rid in boarded and (rid not in dismounted or final_leg.get("dismount") is None):
             inc(f"rider {rid} accepted on {lkey} without observed dismount on final leg",
                 link=lkey, rider_id=rid, expected="dismount_observed", observed="missing_dismount")
+        if require_v2_physical and rid in boarded:
+            if final_leg.get("depart") is None:
+                inc(f"rider {rid} accepted on {lkey} without observed depart on final leg",
+                    link=lkey, rider_id=rid, expected="depart_observed", observed="missing_depart")
+            if final_leg.get("cart_arrive") is None:
+                inc(f"rider {rid} accepted on {lkey} without observed cart_arrive on final leg",
+                    link=lkey, rider_id=rid, expected="cart_arrive_observed", observed="missing_cart_arrive")
         if rid not in paid_riders:
             credited = float(a_ev.get("credited_distance", 0.0))
             expected_single = compute_batch_fare(credited, 1, settings)
@@ -700,7 +741,12 @@ def analyze_run(path: Path) -> dict[str, Any]:
             "boarded": len(boarded),
             "reboards": reboards_total,
             "multi_board_riders": sum(1 for ls in rider_legs.values() if len(ls) > 1),
-            "max_bounce_distance_growth": round(max(bounce_distance_growth), 3) if bounce_distance_growth else 0.0,
+            "multi_board_accepted": sum(1 for rid in accepted if len(rider_legs.get(rid, ())) > 1),
+            "max_bounce_all": round(max(bounce_distance_all.values()), 3) if bounce_distance_all else 0.0,
+            "max_bounce_accepted": round(max((v for k, v in bounce_distance_all.items() if k in accepted), default=0.0), 3),
+            "max_bounce_distance_growth": round(max(bounce_distance_all.values()), 3) if bounce_distance_all else 0.0,
+            "inbound_seat_reuses": len(inbound_seat_reuses),
+            "inbound_seat_reuses_accepted": sum(1 for e in inbound_seat_reuses if e["new_rider"] in accepted),
             "accepted": len(accepted),
             "paid_riders": total_paid,
             "batches": len(seen_batch_ids),
@@ -725,6 +771,8 @@ def analyze_run(path: Path) -> dict[str, Any]:
             for tkey in towns_by_key
         },
         "service_transitions": service_transitions,
+        "inbound_seat_reuse_events": inbound_seat_reuses[:20],
+        "slot_summary": run_end.get("slot_summary") if run_end else None,
         "replay_command": info.get("replay_command", f"python3 tools/rail_calibration.py check {path}"),
     }
 
@@ -775,14 +823,22 @@ def _aggregate_source(runs: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def compare_runs(groups: dict[str, list[Path]]) -> dict[str, Any]:
+def compare_runs(groups: dict[str, list[Path]], allow_policy_diff: bool = False) -> dict[str, Any]:
     analyzed: dict[str, list[dict[str, Any]]] = {}
     all_statuses: list[str] = []
+    mislabeled: list[str] = []
     for source, paths in groups.items():
         if not paths:
             continue
-        analyzed[source] = [analyze_run(p) for p in paths]
-        all_statuses.extend(r["status"] for r in analyzed[source])
+        runs_for_src = []
+        for p in paths:
+            r = analyze_run(p)
+            actual_src = r.get("source")
+            if actual_src and actual_src != source:
+                mislabeled.append(f"mislabeled loader for {p.name}: expected '{source}', trace reports '{actual_src}'")
+            runs_for_src.append(r)
+        analyzed[source] = runs_for_src
+        all_statuses.extend(r["status"] for r in runs_for_src)
 
     if "fail" in all_statuses:
         overall = "fail"
@@ -792,7 +848,7 @@ def compare_runs(groups: dict[str, list[Path]]) -> dict[str, Any]:
         overall = "pass"
 
     # Comparison eligibility is strictly separate from per-run correctness.
-    ineligible: list[str] = []
+    ineligible: list[str] = list(mislabeled)
     flat_runs = [r for runs in analyzed.values() for r in runs]
     seen_ids: set[str] = set()
     for r in flat_runs:
@@ -803,8 +859,14 @@ def compare_runs(groups: dict[str, list[Path]]) -> dict[str, Any]:
             ineligible.append(f"duplicate run_id '{rid}'")
         else:
             seen_ids.add(rid)
-        if r.get("dirty") is True:
+        rev = r.get("full_revision") or r.get("revision")
+        if not rev or str(rev).lower() in ("unknown", "none"):
+            ineligible.append(f"missing revision in run '{rid or r.get('path')}'")
+        dirty = r.get("dirty")
+        if dirty is True:
             ineligible.append(f"dirty checkout in run '{rid or r.get('path')}'")
+        elif dirty is None:
+            ineligible.append(f"unknown cleanliness (missing dirty flag) in run '{rid or r.get('path')}'")
     for field_name in ("mode", "plan", "case_id"):
         vals = {r.get(field_name) for r in flat_runs if r.get(field_name) is not None}
         if len(vals) > 1:
@@ -812,10 +874,21 @@ def compare_runs(groups: dict[str, list[Path]]) -> dict[str, Any]:
     target_vals = {r.get("target_link") for r in flat_runs if r.get("target_link") is not None}
     if len(target_vals) > 1:
         ineligible.append(f"mixed target_link: {sorted(str(v) for v in target_vals)}")
-    revs = {r.get("full_revision") or r.get("revision") for r in flat_runs if r.get("full_revision") or r.get("revision")}
+    revs = {r.get("full_revision") or r.get("revision") for r in flat_runs
+            if r.get("full_revision") or r.get("revision")}
     if len(revs) > 1:
         ineligible.append(f"mixed revision: {sorted(str(v) for v in revs)}")
-    # Duplicate source entries checked against missing/empty files already return inconclusive.
+    if not allow_policy_diff:
+        inbound_vals = {r.get("inbound_cart") for r in flat_runs if r.get("inbound_cart") is not None}
+        if len(inbound_vals) > 1:
+            ineligible.append(f"mixed inbound_cart policy: {sorted(str(v) for v in inbound_vals)}")
+        delay_vals = {r.get("depart_delay_ticks") for r in flat_runs if r.get("depart_delay_ticks") is not None}
+        if len(delay_vals) > 1:
+            ineligible.append(f"mixed depart_delay_ticks: {sorted(str(v) for v in delay_vals)}")
+        win_vals = {r.get("settings", {}).get("windowTicks") for r in flat_runs
+                    if r.get("settings", {}).get("windowTicks") is not None}
+        if len(win_vals) > 1:
+            ineligible.append(f"mixed windowTicks: {sorted(str(v) for v in win_vals)}")
     eligible = len(ineligible) == 0 and overall == "pass"
 
     aggregates = {src: _aggregate_source(runs) for src, runs in analyzed.items()}
@@ -943,6 +1016,8 @@ def main() -> int:
     p_cmp.add_argument("--out", type=Path, help="Write full machine-readable JSON report")
     p_cmp.add_argument("--json", action="store_true")
     p_cmp.add_argument("--strict", action="store_true", help="Exit 3 when comparison is ineligible")
+    p_cmp.add_argument("--allow-policy-diff", action="store_true",
+                       help="Allow differing inbound_cart / depart_delay_ticks / windowTicks as experimental arms")
 
     args = parser.parse_args()
     if args.cmd == "check":
@@ -950,7 +1025,8 @@ def main() -> int:
         print(json.dumps(result, indent=2) if args.json else format_single(result))
         return {"pass": 0, "fail": 1, "inconclusive": 3}[result["status"]]
 
-    report = compare_runs({"headless": args.headless, "forge": args.forge, "fabric": args.fabric})
+    report = compare_runs({"headless": args.headless, "forge": args.forge, "fabric": args.fabric},
+                          allow_policy_diff=args.allow_policy_diff)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

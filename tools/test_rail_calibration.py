@@ -433,6 +433,142 @@ class RailCalibrationTest(unittest.TestCase):
         self.assertFalse(mixed["comparison_eligible"])
         self.assertTrue(any("revision" in x for x in mixed["ineligible_reasons"]))
 
+    def _v2_physical(self, run_id: str = "v2-phys-1", source: str = "forge",
+                     inbound_cart: str = "hold", depart_delay: int = 20,
+                     window_ticks: int = 1800, revision: str | None = "a" * 40,
+                     dirty: bool | None = False) -> list[dict]:
+        info = base_info(source, "single-link")
+        info["schema_version"] = 2
+        info["run_id"] = run_id
+        info["inbound_cart"] = inbound_cart
+        info["depart_delay_ticks"] = depart_delay
+        info["settings"]["windowTicks"] = window_ticks
+        if revision is None:
+            info.pop("revision", None)
+        else:
+            info["full_revision"] = revision
+            info["revision"] = revision[:8]
+        if dirty is not None:
+            info["dirty"] = dirty
+        return [
+            info,
+            {"seq": 2, "event": "board", "tick": 10, "sim_ms": 500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10, "distance_raw": 0.0},
+            {"seq": 3, "event": "depart", "tick": 30, "sim_ms": 1500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10, "direction": "NORTH"},
+            {"seq": 4, "event": "cart_arrive", "tick": 502, "sim_ms": 25100, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10, "distance_raw": 103.0},
+            {"seq": 5, "event": "accept", "tick": 550, "sim_ms": 27500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b",
+             "raw_distance": 110.0, "straight_line": 120.0, "credited_distance": 110.0,
+             "from_origin_observed": True,
+             "distance_breakdown": {"riding_blocks": 110.0, "on_foot_blocks": 0.0,
+                                    "riding_samples": 12, "on_foot_samples": 0}},
+            # Same-tick exit fired inside tourist.remove(DISCARDED) right after accept
+            {"seq": 6, "event": "dismount", "tick": 550, "sim_ms": 27500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10, "distance_raw": 110.0},
+            {"seq": 7, "event": "batch_paid", "tick": 590, "sim_ms": 29500, "batch_id": "b1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b",
+             "riders": 1, "member_ids": ["r1"], "avg_distance": 110.0,
+             "board_fare": 1, "treasury_exact_before": 0.0, "treasury_exact_after": 0.25},
+            {"seq": 8, "event": "run_end", "tick": 700, "sim_ms": 35000},
+        ]
+
+    def test_v2_missing_depart_and_cart_arrive_are_inconclusive(self) -> None:
+        ok = rc.analyze_run(write_jsonl(self.dir, "v2_ok.jsonl", self._v2_physical()))
+        self.assertEqual(ok["status"], "pass", ok)
+
+        no_dep = [e for e in self._v2_physical("v2-nodep") if e.get("event") != "depart"]
+        res_dep = rc.analyze_run(write_jsonl(self.dir, "v2_nodep.jsonl", no_dep))
+        self.assertEqual(res_dep["status"], "inconclusive", res_dep)
+        self.assertTrue(any("depart" in i for i in res_dep["inconclusives"]))
+
+        no_arr = [e for e in self._v2_physical("v2-noarr") if e.get("event") != "cart_arrive"]
+        res_arr = rc.analyze_run(write_jsonl(self.dir, "v2_noarr.jsonl", no_arr))
+        self.assertEqual(res_arr["status"], "inconclusive", res_arr)
+        self.assertTrue(any("cart_arrive" in i for i in res_arr["inconclusives"]))
+
+    def test_v2_corrupted_riding_subtotal_fails(self) -> None:
+        evs = [dict(e) for e in self._v2_physical("v2-bad-bd")]
+        evs[4]["distance_breakdown"] = {"riding_blocks": 210.0, "on_foot_blocks": 0.0,
+                                        "riding_samples": 12, "on_foot_samples": 0}
+        res = rc.analyze_run(write_jsonl(self.dir, "v2_bad_bd.jsonl", evs))
+        self.assertEqual(res["status"], "fail", res)
+        self.assertTrue(any("distance_breakdown" in f for f in res["failures"]))
+        self.assertEqual(res["first_divergent"]["rider_id"], "r1")
+
+    def test_v2_detects_same_tick_inbound_seat_reuse(self) -> None:
+        info = base_info("forge", "control", links=[
+            {"from_key": "a", "to_key": "b", "straight_line": 120.0, "track_length": 106.0, "active_initially": True},
+            {"from_key": "b", "to_key": "c", "straight_line": 120.0, "track_length": 106.0, "active_initially": True},
+        ])
+        info["schema_version"] = 2
+        evs = [
+            info,
+            # r1 rides a>b on cart 10, accepted and exits at tick 550
+            {"seq": 2, "event": "board", "tick": 10, "sim_ms": 500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10, "distance_raw": 0.0},
+            {"seq": 3, "event": "depart", "tick": 30, "sim_ms": 1500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10, "direction": "NORTH"},
+            {"seq": 4, "event": "cart_arrive", "tick": 502, "sim_ms": 25100, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10, "distance_raw": 103.0},
+            {"seq": 5, "event": "accept", "tick": 550, "sim_ms": 27500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b",
+             "raw_distance": 110.0, "straight_line": 120.0, "credited_distance": 110.0, "from_origin_observed": True},
+            {"seq": 6, "event": "dismount", "tick": 550, "sim_ms": 27500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10, "distance_raw": 110.0},
+            {"seq": 7, "event": "batch_paid", "tick": 590, "sim_ms": 29500, "batch_id": "b1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b",
+             "riders": 1, "member_ids": ["r1"], "avg_distance": 110.0,
+             "board_fare": 1, "treasury_exact_before": 0.0, "treasury_exact_after": 0.25},
+            # r2 reuses cart 10 on tick 550, bounces (+6m), then rides cart 20 b>c
+            {"seq": 8, "event": "board", "tick": 550, "sim_ms": 27500, "rider_id": "r2",
+             "origin_key": "b", "dest_key": "c", "link": "b>c", "vehicle_id": 10, "distance_raw": 0.0},
+            {"seq": 9, "event": "dismount", "tick": 662, "sim_ms": 33100, "rider_id": "r2",
+             "origin_key": "b", "dest_key": "c", "link": "b>c", "vehicle_id": 10, "distance_raw": 6.0},
+            {"seq": 10, "event": "board", "tick": 700, "sim_ms": 35000, "rider_id": "r2",
+             "origin_key": "b", "dest_key": "c", "link": "b>c", "vehicle_id": 20, "distance_raw": 7.0},
+            {"seq": 11, "event": "depart", "tick": 720, "sim_ms": 36000, "rider_id": "r2",
+             "origin_key": "b", "dest_key": "c", "link": "b>c", "vehicle_id": 20, "direction": "NORTH"},
+            {"seq": 12, "event": "cart_arrive", "tick": 1192, "sim_ms": 59600, "rider_id": "r2",
+             "origin_key": "b", "dest_key": "c", "link": "b>c", "vehicle_id": 20, "distance_raw": 113.0},
+            {"seq": 13, "event": "accept", "tick": 1240, "sim_ms": 62000, "rider_id": "r2",
+             "origin_key": "b", "dest_key": "c", "link": "b>c",
+             "raw_distance": 120.0, "straight_line": 120.0, "credited_distance": 120.0, "from_origin_observed": True},
+            {"seq": 14, "event": "dismount", "tick": 1240, "sim_ms": 62000, "rider_id": "r2",
+             "origin_key": "b", "dest_key": "c", "link": "b>c", "vehicle_id": 20, "distance_raw": 120.0},
+            {"seq": 15, "event": "batch_paid", "tick": 1280, "sim_ms": 64000, "batch_id": "b2",
+             "origin_key": "b", "dest_key": "c", "link": "b>c",
+             "riders": 1, "member_ids": ["r2"], "avg_distance": 120.0,
+             "board_fare": 1, "treasury_exact_before": 0.0, "treasury_exact_after": 0.25},
+            {"seq": 16, "event": "run_end", "tick": 1300, "sim_ms": 65000},
+        ]
+        res = rc.analyze_run(write_jsonl(self.dir, "reuse.jsonl", evs))
+        self.assertEqual(res["status"], "pass", res)
+        self.assertEqual(res["totals"]["inbound_seat_reuses"], 1)
+        self.assertEqual(res["totals"]["inbound_seat_reuses_accepted"], 1)
+        self.assertEqual(res["totals"]["multi_board_accepted"], 1)
+        self.assertAlmostEqual(res["totals"]["max_bounce_accepted"], 7.0)
+
+    def test_strict_eligibility_catches_policy_delay_window_rev_clean_and_loader(self) -> None:
+        base = write_jsonl(self.dir, "base.jsonl", self._v2_physical("r1", "forge", "hold", 20, 1800, "a" * 40, False))
+        alt_policy = write_jsonl(self.dir, "pol.jsonl", self._v2_physical("r2", "forge", "protect-inbound", 20, 1800, "a" * 40, False))
+        alt_delay = write_jsonl(self.dir, "dly.jsonl", self._v2_physical("r3", "forge", "hold", 60, 1800, "a" * 40, False))
+        alt_win = write_jsonl(self.dir, "win.jsonl", self._v2_physical("r4", "forge", "hold", 20, 2400, "a" * 40, False))
+        no_rev = write_jsonl(self.dir, "norev.jsonl", self._v2_physical("r5", "forge", "hold", 20, 1800, None, False))
+        no_clean = write_jsonl(self.dir, "noclean.jsonl", self._v2_physical("r6", "forge", "hold", 20, 1800, "a" * 40, None))
+        fabric_run = write_jsonl(self.dir, "fab.jsonl", self._v2_physical("r7", "fabric", "hold", 20, 1800, "a" * 40, False))
+
+        self.assertFalse(rc.compare_runs({"forge": [base, alt_policy]})["comparison_eligible"])
+        self.assertTrue(rc.compare_runs({"forge": [base, alt_policy]}, allow_policy_diff=True)["comparison_eligible"])
+        self.assertFalse(rc.compare_runs({"forge": [base, alt_delay]})["comparison_eligible"])
+        self.assertFalse(rc.compare_runs({"forge": [base, alt_win]})["comparison_eligible"])
+        self.assertFalse(rc.compare_runs({"forge": [no_rev]})["comparison_eligible"])
+        self.assertFalse(rc.compare_runs({"forge": [no_clean]})["comparison_eligible"])
+        mis = rc.compare_runs({"forge": [fabric_run]})
+        self.assertFalse(mis["comparison_eligible"])
+        self.assertTrue(any("mislabeled loader" in x for x in mis["ineligible_reasons"]))
+
 
 if __name__ == "__main__":
     unittest.main()
