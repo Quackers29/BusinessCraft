@@ -163,6 +163,37 @@ bc_ensure_template() {
     printf '%s\n' "$path"
 }
 
+# bc_disposable_server <loader> <dir> [gradle args...]
+# A dedicated server in <dir>/server with its own copy of the template and a loopback-only port,
+# and the command to start it in <dir>/server-command.json. Also records what it will run on in
+# <dir>/provenance.json. Uses the Minecraft EULA acceptance in <loader>/run.
+bc_disposable_server() {
+    local loader="$1" dir="$2" server="$2/server" template
+    shift 2
+    if ! grep -q '^eula=true' "$BC_LIB_ROOT/$loader/run/eula.txt"; then
+        echo "Missing local Minecraft EULA acceptance in $loader/run/eula.txt" >&2
+        return 1
+    fi
+    template="$(bc_ensure_template)" || return 1
+    mkdir "$server" && cp -a "$template" "$server/world" && cp "$BC_LIB_ROOT/$loader/run/eula.txt" "$server/" || return 1
+    bc_write_server_properties "$server/server.properties" "$(bc_free_port 25600)" || return 1
+    echo "server-ip=127.0.0.1" >>"$server/server.properties"
+    python3 - "$BC_LIB_ROOT" "$dir/provenance.json" <<'PY' || return 1
+import json, subprocess, sys
+def git(*args):
+    done = subprocess.run(["git", "-C", sys.argv[1], *args], capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else None
+changes = git("status", "--porcelain")
+json.dump({"revision": git("rev-parse", "HEAD"), "modified": None if changes is None else bool(changes)},
+          open(sys.argv[2], "w"))
+PY
+    if ! bc_gradle ":${loader}:runServer" "$@" -PmpSmoke=setup \
+            -PmpSmokeDumpCommand="$dir/server-command.json" --console=plain >"$dir/gradle.log" 2>&1; then
+        tail -30 "$dir/gradle.log" >&2
+        return 1
+    fi
+}
+
 # ---- Log problems ---------------------------------------------------------
 
 # Prints the ERROR lines of one Minecraft log that are not listed in tools/known-noise.txt.

@@ -26,6 +26,7 @@ public final class ProductionTelemetryDevHooks implements ProductionTelemetry {
 
     @Override
     public void onServerStopping() {
+        com.quackers29.businesscraft.client.showcase.TourismRestartScenario.onServerStopping();
         ProductionEventLog.onServerStopping();
     }
 

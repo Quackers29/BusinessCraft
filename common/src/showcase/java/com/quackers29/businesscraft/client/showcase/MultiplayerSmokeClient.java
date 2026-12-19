@@ -51,6 +51,8 @@ import java.util.UUID;
  * {@link MultiplayerSmokePlan#REACH_TEST_DISTANCE} blocks away, sends two platform packets for
  * the Oakvale platform, walks back, and checks that the platform screen still shows the seeded
  * state. The server must have refused both.
+ *
+ * <p>With a courier directory set, both clients then run {@link CourierRaceClient}.
  */
 public final class MultiplayerSmokeClient {
     private static final Logger LOGGER = LoggerFactory.getLogger("BusinessCraft/MpSmoke");
@@ -68,6 +70,7 @@ public final class MultiplayerSmokeClient {
         REACH_BACK,
         REACH_VERIFY,
         WRITE,
+        COURIER,
         QUIT
     }
 
@@ -154,6 +157,7 @@ public final class MultiplayerSmokeClient {
             case REACH_BACK -> reachBack(minecraft);
             case REACH_VERIFY -> reachVerify(minecraft);
             case WRITE -> write(minecraft);
+            case COURIER -> courier(minecraft);
             case QUIT -> shutdown(minecraft);
         }
         return true;
@@ -399,6 +403,24 @@ public final class MultiplayerSmokeClient {
         }
         writeObservation(minecraft, true);
         LOGGER.info("MP_SMOKE_OBSERVATION_WRITTEN {}", observationPath(minecraft));
+        if (CourierRaceClient.enabled()) {
+            minecraft.player.closeContainer();
+            enter(Phase.COURIER);
+            return;
+        }
+        exitCode = 0;
+        enter(Phase.QUIT);
+    }
+
+    /** The scene observation is already on disk. Both clients now take the server's cues. */
+    private static void courier(Minecraft minecraft) {
+        if (!CourierRaceClient.tick(minecraft, port())) {
+            return;
+        }
+        if (CourierRaceClient.failure() != null) {
+            fail(minecraft, CourierRaceClient.failure());
+            return;
+        }
         exitCode = 0;
         enter(Phase.QUIT);
     }

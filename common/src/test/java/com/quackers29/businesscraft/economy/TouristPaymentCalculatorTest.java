@@ -63,6 +63,19 @@ class TouristPaymentCalculatorTest {
         assertEquals(expectedEmeralds, TouristPaymentCalculator.computeBatchPayment(distanceBlocks, tourists));
     }
 
+    /** The batch average is a fraction here, and 3100 / 3 / 100 * 3 comes out as 30.999999999999996. */
+    @ParameterizedTest(name = "{0} blocks in total by {1} tourists → {2} emeralds")
+    @CsvSource({
+            "3100, 3, 31",
+            "6200, 6, 62",
+            "12700, 3, 127",
+            "3099, 3, 30",
+    })
+    void anExactFareIsNotCutShortByTheAverage(int totalBlocks, int tourists, int expectedEmeralds) {
+        assertEquals(expectedEmeralds,
+                TouristPaymentCalculator.computeBatchPayment((double) totalBlocks / tourists, tourists));
+    }
+
     @org.junit.jupiter.api.Test
     void powerCurve_matchesReferencePoint() {
         EconomyConfig.get().payoutCurveExponent = 2.0;

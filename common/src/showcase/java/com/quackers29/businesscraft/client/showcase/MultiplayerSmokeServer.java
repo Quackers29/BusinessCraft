@@ -77,6 +77,11 @@ public final class MultiplayerSmokeServer {
         if (!ENABLED || started || level.dimension() != Level.OVERWORLD) {
             return;
         }
+        // Has to see the world from its first tick
+        if (TourismRestartScenario.active()) {
+            TourismRestartScenario.tick(level);
+            return;
+        }
         if (++ticks < READY_DELAY_TICKS) {
             return;
         }
@@ -84,6 +89,11 @@ public final class MultiplayerSmokeServer {
         String restart = System.getProperty("businesscraft.contractRestart");
         if (restart != null) {
             ContractRestartScenario.run(level, restart);
+            return;
+        }
+        String chunks = System.getProperty("businesscraft.chunkUnload");
+        if (chunks != null) {
+            ChunkUnloadScenario.start(level, chunks);
             return;
         }
         try {
@@ -158,6 +168,7 @@ public final class MultiplayerSmokeServer {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             welcome(player);
         }
+        CourierRaceServer.start(level, oakPos, hillPos);
     }
 
     static UUID placeTown(ServerLevel level, BlockPos placeAt, String name) {

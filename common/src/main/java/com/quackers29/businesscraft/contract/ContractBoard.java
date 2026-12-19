@@ -481,6 +481,7 @@ public class ContractBoard {
                 destTown == null ? destTownName : destTown.getName());
 
         grantCourierCargo(sellerTown, sc, courierId, destTownName);
+        LOGGER.info("Contract {} courier job accepted by {}", contractId, courierId);
 
         markDirty();
     }

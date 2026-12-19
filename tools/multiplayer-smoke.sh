@@ -4,7 +4,7 @@
 #   bash tools/multiplayer-smoke.sh              # Forge on 25565, then Fabric on 25566
 #                                                # (the next free port when one is busy)
 #   bash tools/multiplayer-smoke.sh forge
-#   bash tools/multiplayer-smoke.sh --self-test  # observation comparator only
+#   bash tools/multiplayer-smoke.sh --self-test  # evidence checkers only
 #
 # One loader at a time. The dedicated dev server builds a short town line, plain
 # minecart track, and a seeded AUTO route. Two offline clients (BC_Alpha, BC_Beta)
@@ -12,6 +12,7 @@
 # The pass fails when those observations disagree, or on a crash, disconnect, or timeout.
 # BC_Beta also walks 120 blocks from the Oakvale platform and sends platform packets; the
 # server must refuse them (BC_REACH_REJECT in its log) and the platform must not change.
+# Both clients then race for courier jobs. See "Courier stage" in tools/MULTIPLAYER-SMOKE.md.
 #
 # Output: showcase-output/<timestamp>_mp-smoke_<loader>/
 # See tools/MULTIPLAYER-SMOKE.md.
@@ -25,11 +26,12 @@ source "$ROOT/tools/showcase-output-lib.sh"
 
 # Neither of these opens a window, so they run before the display check.
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
 fi
 if [[ "${1:-}" == "--self-test" ]]; then
     python3 "$ROOT/tools/mp-smoke-compare.py" --self-test
+    python3 "$ROOT/tools/mp_courier_evidence.py" --self-test
     exit 0
 fi
 
@@ -275,8 +277,13 @@ run_loader() {
     prepare_client_dir "$alpha_dir"
     prepare_client_dir "$beta_dir"
 
+    local courier_dir="$SHOWCASE_RUN_DIR/courier"
+    mkdir -p "$courier_dir"
+    local courier_prop="businesscraft.multiplayerSmoke.courierDir=$courier_dir"
+
     local server_console="$SHOWCASE_RUN_DIR/logs/server-console.log"
-    launch_game "$server_spec" "$server_dir" "$server_console" --xmx 1536m --append-arg nogui
+    launch_game "$server_spec" "$server_dir" "$server_console" --xmx 1536m --append-arg nogui \
+        --sysprop "$courier_prop"
     local server_pid="$LAST_PID"
     echo "Server pid ${server_pid} on port ${port}"
 
@@ -289,13 +296,14 @@ run_loader() {
         local alpha_console="$SHOWCASE_RUN_DIR/logs/alpha-console.log"
         local beta_console="$SHOWCASE_RUN_DIR/logs/beta-console.log"
         launch_game "$client_spec" "$alpha_dir" "$alpha_console" \
-            --xmx 1280m --username BC_Alpha --uuid "$alpha_uuid" --game-dir "$alpha_dir"
+            --xmx 1280m --username BC_Alpha --uuid "$alpha_uuid" --game-dir "$alpha_dir" \
+            --sysprop "$courier_prop"
         local alpha_pid="$LAST_PID"
         echo "BC_Alpha pid ${alpha_pid}"
         sleep 20
         launch_game "$client_spec" "$beta_dir" "$beta_console" \
             --xmx 1280m --username BC_Beta --uuid "$beta_uuid" --game-dir "$beta_dir" \
-            --sysprop "businesscraft.multiplayerSmoke.reach=true"
+            --sysprop "businesscraft.multiplayerSmoke.reach=true" --sysprop "$courier_prop"
         local beta_pid="$LAST_PID"
         echo "BC_Beta pid ${beta_pid}"
 
@@ -363,6 +371,13 @@ run_loader() {
     cp -f "$alpha_dir/logs/latest.log" "$SHOWCASE_RUN_DIR/logs/alpha-client.log" 2>/dev/null || true
     cp -f "$beta_dir/logs/latest.log" "$SHOWCASE_RUN_DIR/logs/beta-client.log" 2>/dev/null || true
     cp -f "$server_dir/mp-smoke-ready.json" "$SHOWCASE_RUN_DIR/mp-smoke-ready.json" 2>/dev/null || true
+
+    # Needs the whole server log, so it runs after the server has stopped.
+    cp -f "$courier_dir/courier-server.json" "$SHOWCASE_RUN_DIR/courier-server.json" 2>/dev/null || true
+    if ! python3 "$ROOT/tools/mp_courier_evidence.py" "$SHOWCASE_RUN_DIR" --loader "$loader"; then
+        status="FAIL"
+        FAILURES+=("courier stage failed, see courier.json")
+    fi
 
     {
         echo "loader=${loader}"

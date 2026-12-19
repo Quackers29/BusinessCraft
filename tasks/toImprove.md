@@ -197,5 +197,11 @@ Plus smaller residuals noted in ledger rows: `ContractBoard.closeAuctions()` orc
 
 **Approach**: Set up Minecraft GameTest framework (or fabric-loom test harness) in a platform module so these flows can run against a real headless server. Revisit after v1.0 ships.
 
+### Courier cargo in the public Payment Board buffer
+The buffer is a public area: a player redeems a reward into it, and anyone in reach can take it. That is fine for now. It also applies to courier cargo, so the player who lost a job can carry off the winner's cargo. The courier stage of the multiplayer smoke reports it as a known gap. Possible improvements: hand cargo straight to the courier, or keep it reserved for them for a while.
+
+### Arrived tourists whose batch is not paid yet
+`VisitBuffer` is memory only. A normal stop pays it, but a crash within about a second of an arrival loses that fare. Saving it with the town would close the gap (found by `TourismWalk`).
+
 ### UIGridBuilder refactor (done)
 `UIGridBuilder` is the public facade in `ui/grid`. Painting, input, cell construction, and list filling are separate package classes. The unused `ui/builders/grid` attempt was removed.

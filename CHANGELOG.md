@@ -35,6 +35,10 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
+### Tourist fares and courier jobs
+- **Exact fares are no longer one emerald short.** Some groups lost an emerald to rounding, for example three tourists who travelled 3,100 blocks in total were paid 30 instead of 31.
+- **Accepted courier jobs are logged.** The server log now names the contract and the player who took the job, next to the existing line for a refused request.
+
 ### Economy documentation, diagrams & modpack guide (economy step 8)
 - **New guide: `vault/Guides/Configuring the Economy.md`.** End-to-end server-owner and modpack-author guide with Mermaid diagrams (three-tier supply chain and biome strengths, villager need ladders, per-step multi-batch labour allocator and shadow-wage loop, make-or-buy trade cycle), worked numerical examples (shadow wages and reservation prices, reserve-hours and local pricing, starter/mid/late happiness math), and copy-pasteable CSV/TOML snippets.
 - **Refreshed economy vault pages.** Brought `Economy Overview`, `Biomes and Kits`, `Labour`, `Supply Chain`, `Reserves`, `Make or Buy`, `Needs`, `Production Overview`, `Trade Overview`, `Config Overview`, and `Home` in line with Steps 6b, 7, relist-pause backoff, tiered real-time graph history, and Tier 2/3 batch-capacity tuning.

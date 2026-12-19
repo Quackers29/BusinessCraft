@@ -1,3 +1,18 @@
+# Testing side quests A to F (`claude/testing-quests-ace`)
+
+Specifications: `TESTING_SIDE_QUESTS.md`. One commit per quest, no push. The shared plan, handoff and baselines are left to the integrator.
+
+- [x] A. Two players claim one courier job, on Forge and Fabric
+- [x] B. Several contracts share one buyer's inventory
+- [x] C. Stateful tourist payments
+- [x] D. Destination chunk unloads during a delivery, on Forge and Fabric
+- [x] E. Evidence coverage report
+- [x] F. Tourist fares across a real server stop, on Forge and Fabric (`claude/testing-quest-f`, brief in `TESTING_SIDE_QUEST_F.md` on `codex/economy-lab`)
+
+Decided: the Payment Board buffer is a public area, so any player in reach may take courier cargo from it for now. The improvement is in `toImprove.md`.
+
+---
+
 # Task: 0.9 Public Beta Release Preparation
 
 **Context**: Public beta ships the polished tourism core as **0.9.x** (`tasks/ROADMAP_v0.9.md`). **v1.0** adds tourist transport contracts, prestige/"First to City", and Town Interface worldgen (`tasks/ROADMAP_v1.md`, `tasks/v1_worldgen.md`).
