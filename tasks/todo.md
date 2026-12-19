@@ -1,4 +1,4 @@
-# Testing side quests A to E (`claude/testing-quests-ace`)
+# Testing side quests A to F (`claude/testing-quests-ace`)
 
 Specifications: `TESTING_SIDE_QUESTS.md`. One commit per quest, no push. The shared plan, handoff and baselines are left to the integrator.
 
@@ -7,6 +7,7 @@ Specifications: `TESTING_SIDE_QUESTS.md`. One commit per quest, no push. The sha
 - [x] C. Stateful tourist payments
 - [x] D. Destination chunk unloads during a delivery, on Forge and Fabric
 - [x] E. Evidence coverage report
+- [x] F. Tourist fares across a real server stop, on Forge and Fabric (`claude/testing-quest-f`, brief in `TESTING_SIDE_QUEST_F.md` on `codex/economy-lab`)
 
 Decided: the Payment Board buffer is a public area, so any player in reach may take courier cargo from it for now. The improvement is in `toImprove.md`.
 

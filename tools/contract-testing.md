@@ -116,7 +116,32 @@ A trace uses `"scenario":"tourism"`. Its vocabulary is:
 
 Fares (payment board) and the bonus (treasury) are separate ledgers, both worked out in whole blocks and emeralds from the action history.
 
-**What is saved:** open and claimed fares, the treasury with its part emeralds, and arrival totals. **What is not:** tourists who have arrived but whose batch is not yet paid. They live only in memory, so a crash in that window loses their fare. The walk records this as current behaviour. It does not show that a live server crash is safe.
+**What is saved:** open and claimed fares, the treasury with its part emeralds, and arrival totals. **What is not:** tourists who have arrived but whose batch is not yet paid. They live only in memory, so a crash in that window loses their fare. The walk records this as current behaviour. It does not show that a live server crash is safe. Its `stop` calls the payment itself, so the loader's shutdown hook has its own check below.
+
+## What a tourism restart proves
+
+```bash
+bash tools/verify-tourism-restart.sh both --offline                    # or forge, fabric
+bash tools/verify-tourism-restart.sh both --offline --fault no-flush   # must report CAUGHT
+bash tools/verify-tourism-restart.sh both --offline --fault no-hook    # must report CAUGHT
+```
+
+Two tourists who travelled 400 blocks arrive together. Each loader gets two new worlds, and each world is booted three times:
+
+| Boot | Control | Shutdown case |
+| --- | --- | --- |
+| Seed | The batch is paid normally, then the server stops. | The server stops in the tick that accepted both tourists, before anything is paid. |
+| Resume, audit | Look at the saved town, watch it for 13 seconds, stop. | The same. |
+
+From the second boot on, both worlds must hold two paid visitors, one open fare of 8 emeralds and 2 extra emeralds in the treasury, under the same town and reward ID, at load, after the watch and at the next shutdown.
+
+**Where the fixture enters.** Two real tourist entities are placed standing at the destination's platform, with their origin and travelled distance filled in. The mod's own platform service does the rest: dwell time, acceptance, batching, payment. The server is stopped with the `stop` command. Nothing in the fixture pays, flushes or writes a file.
+
+**When it counts.** Both loaders call the dev telemetry hook first when stopping, so the log holds the state just before the mod pays. The shutdown case needs two visitors and 800 credited blocks waiting there, no payment, a running platform and no tick since the stop was requested. If a timer or an unload paid first, the run is `INCONCLUSIVE` with exit code 3. The servers only log what they hold. `tools/tourism_restart_evidence.py` has the expected money and compares the boots.
+
+`--fault` breaks a throwaway copy of the code and runs the same check there. `no-flush` empties the mod's stop handler, `no-hook` removes the loader's call to it. The fares are then lost, so the shutdown case must fail while the control passes. Fault runs wait for each other, because two new checkouts building at once can damage Fabric Loom's shared cache. If Loom then reports `Failed to provide intermediate mappings`, one build without `--offline` repairs it.
+
+Logs and provenance are under `common/build/verification/tourism-restarts/<loader>-<id>/<case>/`. Fault runs are in `fault-*` folders next to them, which the evidence report ignores. The check does not cover a crash, a player claiming the fare, a real journey by cart, or towns making their own decisions: production, contracts, trading and research are off.
 
 ## See what the evidence covers
 
@@ -128,7 +153,7 @@ python3 tools/test_economy_evidence.py        # checks the reader on synthetic f
 
 The reader runs no tests. It shows contracts, tourism and production against unit, stateful, codec reload, server restart and multiplayer evidence, with the run, revision, loader and path behind each cell. Only `pass` is green, and it needs evidence that recorded a clean Git revision whose code matches the checkout. Anything else is `unknown`, `stale`, `missing` or `fail`. A balance suggestion is printed on its own line and never changes a cell. The exit code is 1 when a cell is `fail`.
 
-Multiplayer and cold restart runs record their revision. The common runner does not yet, so its cells stay `unknown` or `stale` even after a passing run. They turn green once `result.json` carries `revision` (full hash) and `modified` (false for a clean tree).
+Multiplayer, cold restart and tourism restart runs record their revision. The tourism restart cell is judged again from the logs of the newest pair of worlds, and needs all six boots on each loader. The common runner does not yet, so its cells stay `unknown` or `stale` even after a passing run. They turn green once `result.json` carries `revision` (full hash) and `modified` (false for a clean tree).
 
 ## Extend the framework
 

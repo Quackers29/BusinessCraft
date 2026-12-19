@@ -16,6 +16,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_report
+import tourism_restart_evidence
 from evidence_report import report, text
 
 WALK = "0123abcd"
@@ -77,6 +78,36 @@ class EvidenceTest(unittest.TestCase):
         for phase in phases:
             self.put(f"common/build/verification/restarts/{loader}-{name}/{phase}.log", f"RESTART_PASS phase={phase} id=1")
 
+    def tourism_restart(self, loader, name="a1", change=None, skip=()):
+        """Six boots of two worlds that paid once. change(state) edits a snapshot, or drops it by returning False."""
+        base = f"common/build/verification/tourism-restarts/{loader}-{name}"
+        for case in ("control", "shutdown"):
+            for phase in ("seed", "resume", "audit"):
+                if f"{case}/{phase}" in skip:
+                    (self.root / base / case / f"{phase}.log").unlink(missing_ok=True)
+                    continue
+                lines = []
+                points = ("start", "paid" if case == "control" else "accepted", "stopping") if phase == "seed" \
+                    else ("loaded", "settled", "stopping")
+                for point in points:
+                    state = self.tourism_state(loader, case, phase, point)
+                    if change is None or change(state) is not False:
+                        lines.append(f"[05:06:32] [Server thread/INFO] [X/]: TOURISM_STATE {json.dumps(state)}")
+                self.put(f"{base}/{case}/{phase}.log", "\n".join([*lines, "", "TOURISM_EXIT 0", ""]))
+            self.put(f"{base}/{case}/provenance.json", self.stamp())
+
+    @staticmethod
+    def tourism_state(loader, case, phase, point):
+        waiting = case == "shutdown" and phase == "seed" and point != "start"
+        paid = point != "start" and not waiting
+        reward = dict(id=f"fare-{case}", source="TOURIST_ARRIVAL", status="UNCLAIMED", emeralds=8, stacks=1, tourists="2",
+                      blocks=400)
+        return dict(loader=loader, case=case, phase=phase, point=point, tick=1 if point == "loaded" else 261,
+                    town=f"town-{case}", origin=f"origin-{case}", centreLinked=True, platformLive=point not in ("start", "loaded"),
+                    pendingVisitors=2 if waiting else 0, pendingBlocks=800.0 if waiting else 0.0,
+                    standingTourists=2 if point == "start" else 0, visitors=2 if paid else 0, treasury=102 if paid else 100,
+                    rewards=[reward] if paid else [], settings=dict(tourism_restart_evidence.SETTINGS))
+
     def smoke(self, folder, when="2026-01-01_000000", overall="PASS", **changes):
         run = f"{when}_mp-smoke_{folder}"
         doc = dict(evidence="multiplayer", feature="contracts", status="pass", loader=folder, run=run,
@@ -90,6 +121,7 @@ class EvidenceTest(unittest.TestCase):
         for loader in ("forge", "fabric"):
             self.restart(loader)
             self.put(f"common/build/verification/restarts/{loader}-a1/provenance.json", self.stamp())
+            self.tourism_restart(loader)
             self.smoke(loader)
 
     def status(self, feature, kind):
@@ -106,7 +138,7 @@ class EvidenceTest(unittest.TestCase):
         green = {key for key, status in self.statuses().items() if status == "pass"}
         self.assertEqual({("contracts", kind) for kind in evidence_report.KINDS}
                          | {("tourism", "unit"), ("tourism", "stateful"), ("tourism", "codec reload"),
-                            ("production", "unit"), ("production", "codec reload")}, green)
+                            ("tourism", "server restart"), ("production", "unit"), ("production", "codec reload")}, green)
         self.assertEqual({"pass", "missing"}, set(self.statuses().values()))
 
     def test_nothing_is_green_without_files(self):
@@ -122,6 +154,9 @@ class EvidenceTest(unittest.TestCase):
                 (f"{run}/tourism/{WALK}/summary.json", "tourism", "stateful"),
                 (f"{run}/result.json", "production", "codec reload"),
                 (f"{run}/restarts/fabric-a1/audit.log", "contracts", "server restart"),
+                (f"{run}/tourism-restarts/forge-a1/control/resume.log", "tourism", "server restart"),
+                (f"{run}/tourism-restarts/fabric-a1/shutdown/seed.log", "tourism", "server restart"),
+                (f"{run}/tourism-restarts/fabric-a1/shutdown/provenance.json", "tourism", "server restart"),
                 (f"{smoke}/courier.json", "contracts", "multiplayer"),
                 (f"{smoke}/result.json", "contracts", "multiplayer")):
             for body in (None, "", "{", "[]", "{}"):
@@ -240,6 +275,140 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual("unknown", self.status("contracts", "server restart"))
         self.put("common/build/verification/restarts/forge-a1/resume.log", "RESTART_FAIL phase=resume")
         self.assertEqual("fail", self.status("contracts", "server restart"))
+
+    # ---- Tourist fares across a restart ---------------------------------------------------------
+
+    def restarted(self, **run):
+        """The tourism restart cell with a good Fabric run and this Forge run."""
+        self.tourism_restart("fabric")
+        self.tourism_restart("forge", **run)
+        return self.status("tourism", "server restart")
+
+    def test_other_evidence_is_not_a_tourism_restart(self):
+        self.common_run()
+        for loader in ("forge", "fabric"):
+            self.restart(loader)
+            self.put(f"common/build/verification/restarts/{loader}-a1/provenance.json", self.stamp())
+        self.assertEqual(("pass", "pass", "missing"), (self.status("contracts", "server restart"),
+                         self.status("tourism", "codec reload"), self.status("tourism", "server restart")))
+        self.tourism_restart("forge")
+        self.assertEqual("missing", self.status("tourism", "server restart"))
+        self.assertEqual("pass", self.restarted())
+
+    def test_contract_logs_in_the_tourism_folder_do_not_count(self):
+        for case in ("control", "shutdown"):
+            for phase in ("seed", "resume", "audit"):
+                self.put(f"common/build/verification/tourism-restarts/forge-a1/{case}/{phase}.log",
+                         f"RESTART_PASS phase={phase} id=1\nTOURISM_EXIT 0\n")
+        self.tourism_restart("fabric")
+        self.assertEqual("unknown", self.status("tourism", "server restart"))
+
+    def test_every_phase_and_snapshot_is_needed(self):
+        for case in ("control", "shutdown"):
+            for phase in ("seed", "resume", "audit"):
+                with self.subTest(missing=f"{case}/{phase}"):
+                    self.assertEqual("unknown", self.restarted(skip=(f"{case}/{phase}",)))
+                for point in ("start", "paid", "accepted", "loaded", "settled", "stopping"):
+                    state = self.tourism_state("forge", case, phase, point)
+                    if point == "start" and phase != "seed" or point in ("loaded", "settled") and phase == "seed" \
+                            or point in ("paid", "accepted") and (phase != "seed" or (point == "paid") != (case == "control")):
+                        continue
+                    with self.subTest(missing=state["point"], case=case, phase=phase):
+                        self.assertEqual("unknown", self.restarted(change=lambda s: (s["case"], s["phase"], s["point"])
+                                                                   != (case, phase, point)))
+
+    def test_wrong_money_fails(self):
+        def lost(s):
+            if s["case"] == "shutdown" and s["phase"] != "seed":
+                s.update(rewards=[], visitors=0, treasury=100)
+
+        def late(s):
+            if s["phase"] == "audit" and s["point"] != "loaded":
+                s["rewards"].append(dict(s["rewards"][0], id="again"))
+
+        def renamed(s):
+            if s["phase"] == "audit":
+                s["rewards"][0]["id"] = "other"
+
+        def value(**changes):
+            return lambda s: s.update(changes) if s["phase"] == "resume" else None
+
+        for name, change in dict(lost=lost, late=late, renamed=renamed, bonus=value(treasury=104), none=value(treasury=100),
+                                 visitors=value(visitors=4), town=value(town="t"), unlinked=value(centreLinked=False),
+                                 returned=value(standingTourists=2)).items():
+            with self.subTest(change=name):
+                self.assertEqual("fail", self.restarted(change=change))
+
+    def test_wrong_credited_distance_fails(self):
+        self.assertEqual("fail", self.restarted(
+            change=lambda s: s.update(pendingBlocks=600.0) if s["pendingVisitors"] else None))
+
+    def test_a_missing_shutdown_hook_fails_even_without_its_snapshot(self):
+        def unhooked(s):
+            if s["case"] == "shutdown" and s["phase"] != "seed":
+                s.update(rewards=[], visitors=0, treasury=100)
+            return (s["case"], s["phase"], s["point"]) != ("shutdown", "seed", "stopping")
+        self.assertEqual("fail", self.restarted(change=unhooked))
+
+    def test_a_shutdown_that_had_nothing_to_pay_is_not_green(self):
+        paid = self.tourism_state("forge", "shutdown", "resume", "settled")
+
+        def early(points):
+            def change(s):
+                if s["case"] == "shutdown" and s["phase"] == "seed" and s["point"] in points:
+                    s.update({key: paid[key] for key in ("rewards", "visitors", "treasury", "pendingVisitors", "pendingBlocks")})
+            return change
+
+        def seeded(**changes):
+            return lambda s: s.update(changes) if s["pendingVisitors"] else None
+
+        for name, change in dict(timer=early(("accepted", "stopping")), between=early(("stopping",)),
+                                 unloaded=seeded(platformLive=False), one=seeded(pendingVisitors=1, pendingBlocks=400.0),
+                                 ran_on=lambda s: s.update(tick=300) if s["point"] == "stopping" and s["pendingVisitors"] else None
+                                 ).items():
+            with self.subTest(change=name):
+                self.assertEqual("unknown", self.restarted(change=change))
+
+    def test_mixed_runs_are_not_green(self):
+        base = "common/build/verification/tourism-restarts/forge-a1"
+        short = lambda s: s.update(tick=20) if s["point"] == "settled" else None
+        for name, change in dict(loader=lambda s: s.update(loader="fabric"), case=lambda s: s.update(case="control"),
+                                 phase=lambda s: s.update(phase="seed"), world=lambda s: s.update(town="t", origin="o"),
+                                 settings=lambda s: s["settings"].update(bonusPercent=10), short=short).items():
+            with self.subTest(change=name):
+                self.assertEqual("unknown", self.restarted(change=change))
+        self.assertEqual("pass", self.restarted())
+        for stamp in (dict(self.stamp(), revision="0" * 40), dict(self.stamp(), modified=True)):
+            self.put(f"{base}/control/provenance.json", stamp)
+            self.assertEqual("unknown", self.status("tourism", "server restart"))
+
+    def test_exit_codes_and_errors(self):
+        log = "common/build/verification/tourism-restarts/forge-a1/shutdown/audit.log"
+        self.assertEqual("pass", self.restarted())
+        good = (self.root / log).read_text(encoding="utf-8")
+        for body, expected in ((good.replace("TOURISM_EXIT 0", ""), "unknown"), (good + "TOURISM_EXIT 0\n", "unknown"),
+                               (good.replace("TOURISM_EXIT 0", "TOURISM_EXIT 124"), "fail"),
+                               (good + "TOURISM_FAIL shutdown:audit\n", "fail")):
+            self.put(log, body)
+            self.assertEqual(expected, self.status("tourism", "server restart"))
+
+    def test_the_newest_tourism_run_counts_and_a_fault_run_is_ignored(self):
+        self.assertEqual("pass", self.restarted())
+        base = self.root / "common/build/verification/tourism-restarts"
+        self.put("common/build/verification/tourism-restarts/fault-no-flush-forge-x/verdict.txt", "FAIL")
+        self.assertEqual("pass", self.status("tourism", "server restart"))
+        os.utime(base / "forge-a1", (1, 1))
+        self.tourism_restart("forge", name="b2", skip=("shutdown/audit",))
+        self.assertEqual("unknown", self.status("tourism", "server restart"))
+
+    def test_the_settings_written_for_the_server_are_the_ones_expected(self):
+        shipped = (Path(__file__).resolve().parents[1]
+                   / "common/src/main/resources/assets/businesscraft/config/businesscraft.toml").read_text(encoding="utf-8")
+        changed = tourism_restart_evidence.configure(shipped)
+        self.assertEqual(len(shipped.splitlines()), len(changed.splitlines()))
+        self.assertIn("arrivalRewardSize = 25", changed)
+        with self.assertRaises(SystemExit):
+            tourism_restart_evidence.configure(shipped.replace("arrivalRewardSize", "renamed"))
 
     def test_a_rejected_candidate_leaves_passing_checks_alone(self):
         self.everything()

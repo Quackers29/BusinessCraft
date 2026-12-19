@@ -24,6 +24,9 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tourism_restart_evidence
+
 ROOT = Path(__file__).resolve().parents[1]
 FEATURES = ("contracts", "tourism", "production")
 KINDS = ("unit", "stateful", "codec reload", "server restart", "multiplayer")
@@ -216,6 +219,8 @@ class Reader:
         return [self._judge(True, f"{reloads} reloads", walk["path"], walk["run"], self.verdict)]
 
     def restart(self, feature: str) -> list[dict]:
+        if feature == "tourism":
+            return [self._tourism_restart(loader) for loader in LOADERS]
         if feature != "contracts":
             return [entry("missing", "no restart scenario")]
         rows = []
@@ -237,6 +242,24 @@ class Reader:
                 rows.append(self._judge(True, "three processes, scripted courier", logs[-1], latest.name,
                                         read(latest / "provenance.json"), loader))
         return rows
+
+    def _tourism_restart(self, loader: str) -> dict:
+        """The newest pair of worlds, judged again from its logs rather than from a saved verdict."""
+        runs = sorted((self.root / "common/build/verification/tourism-restarts").glob(f"{loader}-*"),
+                      key=lambda path: path.stat().st_mtime)
+        if not runs:
+            return entry("missing", loader=loader)
+        latest = runs[-1]
+        result = tourism_restart_evidence.judge(latest, loader)
+        if result["status"] == "unknown":
+            return entry("unknown", result["note"], latest.relative_to(self.root), latest.name, loader=loader)
+        if result["status"] == "fail":
+            return self._judge(False, result["note"], latest, latest.name, loader=loader)
+        ran_on = tourism_restart_evidence.provenance(latest)
+        if ran_on is None:
+            return entry("unknown", "the two worlds do not record the same code", latest.relative_to(self.root),
+                         latest.name, loader=loader)
+        return self._judge(True, result["note"], latest / "shutdown/audit.log", latest.name, ran_on, loader)
 
     def multiplayer(self, feature: str) -> list[dict]:
         if feature != "contracts":

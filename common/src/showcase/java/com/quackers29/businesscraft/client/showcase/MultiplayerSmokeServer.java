@@ -77,6 +77,11 @@ public final class MultiplayerSmokeServer {
         if (!ENABLED || started || level.dimension() != Level.OVERWORLD) {
             return;
         }
+        // Has to see the world from its first tick
+        if (TourismRestartScenario.active()) {
+            TourismRestartScenario.tick(level);
+            return;
+        }
         if (++ticks < READY_DELAY_TICKS) {
             return;
         }
