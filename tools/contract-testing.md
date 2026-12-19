@@ -74,6 +74,18 @@ Fares (payment board) and the bonus (treasury) are separate ledgers, both worked
 
 **What is saved:** open and claimed fares, the treasury with its part emeralds, and arrival totals. **What is not:** tourists who have arrived but whose batch is not yet paid. They live only in memory, so a crash in that window loses their fare. The walk records this as current behaviour. It does not show that a live server crash is safe.
 
+## See what the evidence covers
+
+```bash
+python3 tools/evidence_report.py              # compact text, and common/build/verification/evidence.json
+python3 tools/evidence_report.py --json
+python3 tools/test_economy_evidence.py        # checks the reader on synthetic files, no Gradle or Minecraft
+```
+
+The reader runs no tests. It shows contracts, tourism and production against unit, stateful, codec reload, server restart and multiplayer evidence, with the run, revision, loader and path behind each cell. Only `pass` is green, and it needs evidence that recorded a clean Git revision whose code matches the checkout. Anything else is `unknown`, `stale`, `missing` or `fail`. A balance suggestion is printed on its own line and never changes a cell. The exit code is 1 when a cell is `fail`.
+
+Multiplayer runs record their revision. The common runner and the cold restart do not yet, so their cells stay `unknown` or `stale` even after a passing run. They turn green once `result.json`, and a `provenance.json` beside the restart logs, carry `revision` (full hash) and `modified` (false for a clean tree).
+
 ## Extend the framework
 
 Implement [StatefulWalk.Machine](../common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) in a test fixture. Give each attempt fresh state, a controlled clock and a deterministic action vocabulary. Put randomness only in `choose`. Keep expected values independent of the system under test. Call `StatefulWalk.expect` with a stable rule ID. Preserve previous trace semantics or bump the trace version. Demonstrate both a real failure or injected fault and a passing replay before adding the new adapter to the fast suite.

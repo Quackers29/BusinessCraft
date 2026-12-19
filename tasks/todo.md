@@ -3,8 +3,8 @@
 Specifications: `TESTING_SIDE_QUESTS.md`. One commit per quest, no push. The shared plan, handoff and baselines are left to the integrator.
 
 - [x] A. Two players claim one courier job, on Forge and Fabric
-- [ ] C. Stateful tourist payments
-- [ ] E. Evidence coverage report
+- [x] C. Stateful tourist payments
+- [x] E. Evidence coverage report
 
 Open decision: may any player in reach take courier cargo out of the Payment Board buffer? Today they can.
 
