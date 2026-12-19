@@ -39,6 +39,29 @@ The action vocabulary is local to this adapter. The generator uses distinct posi
 
 The oracle follows one live lot at a time and two buyers at fixed distances. After each action it checks town cash, held funds, settled proceeds, cargo, in-transit units and courier rewards. It treats postage as an explicit sink. It checks the balance of each town as well as the global totals. Inapplicable setup steps may be skipped when shrinking. Invalid drops and bids go through the public board operations.
 
+## Several lots for one buyer
+
+`SharedInventoryWalk` sells up to four lots at a time to the same buyer, so their cargo, fees and rewards share one stock, one escrow and one payment board. Each lot keeps its own ledger. Odd lots come from a seller 100 blocks away and even lots from one 250 blocks away, so a fee or reward booked on the wrong contract changes the sums. `./bc-test verify` always runs it. Evidence goes to `common/build/verification/shared-inventory/<run ID>/`.
+
+| Action | Meaning |
+| --- | --- |
+| `list:L:N` | Put N iron up for auction as lot L. The number fixes the lot's contract ID, price, seller and courier, so shortening a trace leaves the other lots as they were. |
+| `sell:L`, `cancel:L` | The buyer wins the auction, or it is cancelled before a sale. |
+| `assign:L` | Script the post-acceptance courier state, as in the contract walk. |
+| `drop:L:N` | The lot's courier delivers N. Late, excess and repeated deliveries are included. |
+| `expire:L` | Close an auction without bids, hand an overdue delivery to the mail, or let the mail arrive. |
+| `tick`, `reload`, `clear` | Tick the board, rebuild towns and board from their NBT, or clear and reconcile the board. |
+
+This is the original example, in which incoming iron goes 32, 25, 25, 13, 0. Save it as `common/build/two-lots.json` and replay it. `./bc-test replay` is for the contract walk only.
+
+```json
+{"version":1,"scenario":"shared-inventory","actions":["list:1:20","list:2:12","sell:1","sell:2","assign:1","drop:1:7","reload","assign:2","drop:2:12","expire:1","expire:1","drop:1:13"]}
+```
+
+```bash
+./gradlew :common:test -PcontractWalk --tests '*SharedInventoryWalkTest.campaign' -Dwalk.replay="$PWD/common/build/two-lots.json"
+```
+
 ## What a cold restart proves
 
 `./bc-test world forge` or `./bc-test world fabric` uses the local accepted `<loader>/run/eula.txt`, the showcase template, the existing command dumper and three sequential dedicated JVMs. Each loader gets a new loopback-only world under `common/build/verification/restarts/`. The script prints its directory. Inspect the relevant phase log on failure.

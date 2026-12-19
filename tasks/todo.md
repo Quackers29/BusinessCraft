@@ -1,12 +1,14 @@
-# Testing side quests A, C and E (`claude/testing-quests-ace`)
+# Testing side quests A to E (`claude/testing-quests-ace`)
 
 Specifications: `TESTING_SIDE_QUESTS.md`. One commit per quest, no push. The shared plan, handoff and baselines are left to the integrator.
 
 - [x] A. Two players claim one courier job, on Forge and Fabric
+- [x] B. Several contracts share one buyer's inventory
 - [x] C. Stateful tourist payments
+- [ ] D. Destination chunk unloads during a delivery, on Forge and Fabric
 - [x] E. Evidence coverage report
 
-Open decision: may any player in reach take courier cargo out of the Payment Board buffer? Today they can.
+Decided: the Payment Board buffer is a public area, so any player in reach may take courier cargo from it for now. The improvement is in `toImprove.md`.
 
 ---
 

@@ -34,7 +34,7 @@ Both clients then compete for the same courier job, through the real Contract Bo
 
 `mp_courier_evidence.py` judges the stage. The order comes from the server log, where `ContractBoard` logs each accepted and each refused request. A round fails if either request never reached the server, so a race that did not happen cannot pass. `courier.json` holds the verdict with the run name, loader and Git revision.
 
-The `shared-buffer` round reports a `KNOWN GAP` when the player who lost the job walks away with the cargo. The buffer is open to every player in reach, so this is a game rule to decide rather than a failed check.
+The `shared-buffer` round reports a `KNOWN GAP` when the player who lost the job walks away with the cargo. The buffer is a public area by design, so this is reported rather than failed. An improvement is in `tasks/toImprove.md`.
 
 The run fails if those two files disagree, if a required part of the seeded scene is missing, if a client crashes or disconnects, or if a stage times out. `viewer` is not compared. Learned-route strengths may differ by up to 0.01.
 
