@@ -70,7 +70,28 @@ This is the original example, in which incoming iron goes 32, 25, 25, 13, 0. Sav
 2. **Resume** recovers the same contract and both town-centre links from disk. It checks stock, escrow and transit, delivers the remaining 13 and rejects a duplicate.
 3. **Audit** reloads the completed sale. A late delivery must still fail, escrow and transit must be empty, and the payment board must contain a single correctly attributed reward.
 
-The only cross-process test file apart from the game save is the contract ID. The setup mode pauses ordinary town decisions. The check covers clean shutdown and persistence. It does not claim crash recovery, player inventory transfer, competing claims, arbitrary mods or natural chunk unloads.
+The only cross-process test file apart from the game save is the contract ID. The setup mode pauses ordinary town decisions. The check covers clean shutdown and persistence. It does not claim crash recovery, player inventory transfer, competing claims or arbitrary mods.
+
+## What a chunk unload proves
+
+```bash
+bash tools/verify-chunk-unload.sh both --offline     # or forge, fabric
+bash tools/verify-chunk-unload.sh forge --hold       # must end as inconclusive
+```
+
+A dedicated server without players sells six lots of 20 iron to six towns 2,000 blocks away. The first 7 of each are delivered through the Town Centre's input slot. Then three of the towns lose their chunk while three controls at the same distance keep theirs. The rest arrives while the destination is unloaded, in three ways:
+
+| Case | How the remaining 13 arrive |
+| --- | --- |
+| `BOARD` | The contract board is told directly. No player can do this. It separates the books from the block. |
+| `MAIL` | The courier runs out of time and the mail delivers. |
+| `SLOT` | They already lie in the input slot. They must wait there, survive the unload and be delivered after the chunk returns. |
+
+The chunks then load again. Each Town Centre must be a new block entity linked to the same town. Stock, cash, escrow, transit and rewards must match the expected books, for the unloaded towns and the controls alike, and a late delivery must fail.
+
+An unload counts only when Minecraft removed the old block entity and the chunk stayed away until the sale was finished. If that never happens the run is `INCONCLUSIVE` with exit code 3, not a pass. `--hold` keeps the chunks loaded on purpose to show this. Each run keeps its log, world and Git revision under `common/build/verification/chunk-unload/`.
+
+The check does not cover a server killed while a chunk is saving, a player carrying the cargo, or towns making their own decisions, which are paused.
 
 ## Tourist payments
 
@@ -107,7 +128,7 @@ python3 tools/test_economy_evidence.py        # checks the reader on synthetic f
 
 The reader runs no tests. It shows contracts, tourism and production against unit, stateful, codec reload, server restart and multiplayer evidence, with the run, revision, loader and path behind each cell. Only `pass` is green, and it needs evidence that recorded a clean Git revision whose code matches the checkout. Anything else is `unknown`, `stale`, `missing` or `fail`. A balance suggestion is printed on its own line and never changes a cell. The exit code is 1 when a cell is `fail`.
 
-Multiplayer runs record their revision. The common runner and the cold restart do not yet, so their cells stay `unknown` or `stale` even after a passing run. They turn green once `result.json`, and a `provenance.json` beside the restart logs, carry `revision` (full hash) and `modified` (false for a clean tree).
+Multiplayer and cold restart runs record their revision. The common runner does not yet, so its cells stay `unknown` or `stale` even after a passing run. They turn green once `result.json` carries `revision` (full hash) and `modified` (false for a clean tree).
 
 ## Extend the framework
 

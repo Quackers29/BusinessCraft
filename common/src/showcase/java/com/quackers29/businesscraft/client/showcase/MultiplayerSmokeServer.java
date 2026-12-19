@@ -86,6 +86,11 @@ public final class MultiplayerSmokeServer {
             ContractRestartScenario.run(level, restart);
             return;
         }
+        String chunks = System.getProperty("businesscraft.chunkUnload");
+        if (chunks != null) {
+            ChunkUnloadScenario.start(level, chunks);
+            return;
+        }
         try {
             build(level);
         } catch (RuntimeException exception) {

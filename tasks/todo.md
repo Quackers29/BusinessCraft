@@ -5,7 +5,7 @@ Specifications: `TESTING_SIDE_QUESTS.md`. One commit per quest, no push. The sha
 - [x] A. Two players claim one courier job, on Forge and Fabric
 - [x] B. Several contracts share one buyer's inventory
 - [x] C. Stateful tourist payments
-- [ ] D. Destination chunk unloads during a delivery, on Forge and Fabric
+- [x] D. Destination chunk unloads during a delivery, on Forge and Fabric
 - [x] E. Evidence coverage report
 
 Decided: the Payment Board buffer is a public area, so any player in reach may take courier cargo from it for now. The improvement is in `toImprove.md`.
