@@ -49,6 +49,31 @@ The oracle follows one live lot at a time and two buyers at fixed distances. Aft
 
 The only cross-process test file apart from the game save is the contract ID. The setup mode pauses ordinary town decisions. The check covers clean shutdown and persistence. It does not claim crash recovery, player inventory transfer, competing claims, arbitrary mods or natural chunk unloads.
 
+## Tourist payments
+
+`TourismWalk` applies the same framework to tourists from two origins arriving at one town. It drives the real visit buffer, dwell timer, payment board, arrival bonus and town save code. `./bc-test verify` always runs it (`fast` only when the changed files select it), and its evidence goes to `common/build/verification/tourism/<run ID>/` with the same run ID as the contract walk. To run or replay it alone:
+
+```bash
+./gradlew :common:test -PcontractWalk --tests '*TourismWalkTest'
+./gradlew :common:test -PcontractWalk --tests '*TourismWalkTest.campaign' -Dwalk.replay="$PWD/trace.json"
+```
+
+A trace uses `"scenario":"tourism"`. Its vocabulary is:
+
+| Action | Meaning |
+| --- | --- |
+| `near:N`, `far:N` | One tourist arrives after travelling N blocks, from a town 400 or 1,500 blocks away. Paid distance stops at twice the straight line. |
+| `poll`, `wait` | Let 0.4 s or 1 s pass, then let the town look at the batch. A batch is paid after a second without arrivals. |
+| `flush` | Pay whatever is waiting now. Repeating it must pay nothing. |
+| `stop` | A normal server stop: pay what is waiting, save, load. |
+| `crash` | Load the town without paying what was waiting. |
+| `bonus:MODE` | Set `tourists.arrivalReward` to `treasury`, `happiness` or `none`. |
+| `claim` | A player claims every open fare. A second claim of each must fail. |
+
+Fares (payment board) and the bonus (treasury) are separate ledgers, both worked out in whole blocks and emeralds from the action history.
+
+**What is saved:** open and claimed fares, the treasury with its part emeralds, and arrival totals. **What is not:** tourists who have arrived but whose batch is not yet paid. They live only in memory, so a crash in that window loses their fare. The walk records this as current behaviour. It does not show that a live server crash is safe.
+
 ## Extend the framework
 
 Implement [StatefulWalk.Machine](../common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) in a test fixture. Give each attempt fresh state, a controlled clock and a deterministic action vocabulary. Put randomness only in `choose`. Keep expected values independent of the system under test. Call `StatefulWalk.expect` with a stable rule ID. Preserve previous trace semantics or bump the trace version. Demonstrate both a real failure or injected fault and a passing replay before adding the new adapter to the fast suite.

@@ -35,7 +35,8 @@ A summary of the entries under Unreleased, for the release page. Minecraft 1.20.
 
 ## [Unreleased]
 
-### Courier jobs
+### Tourist fares and courier jobs
+- **Exact fares are no longer one emerald short.** Some groups lost an emerald to rounding, for example three tourists who travelled 3,100 blocks in total were paid 30 instead of 31.
 - **Accepted courier jobs are logged.** The server log now names the contract and the player who took the job, next to the existing line for a refused request.
 
 ### Economy documentation, diagrams & modpack guide (economy step 8)

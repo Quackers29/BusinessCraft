@@ -10,6 +10,9 @@ import com.quackers29.businesscraft.config.EconomyConfig;
  */
 public final class TouristPaymentCalculator {
 
+    /** The average and the multiply can leave an exact fare a hair short: 3 tourists, 3100 blocks, 30.999... */
+    private static final double ROUNDING_SLACK = 1e-9;
+
     private TouristPaymentCalculator() {
     }
 
@@ -26,7 +29,7 @@ public final class TouristPaymentCalculator {
         }
         double emeraldsPerTourist = emeraldsPerTouristUnrounded(averageDistance);
         double raw = emeraldsPerTourist * touristCount;
-        return (int) Math.max(1, raw);
+        return (int) Math.max(1, raw + ROUNDING_SLACK);
     }
 
     /**

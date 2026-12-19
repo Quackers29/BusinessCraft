@@ -197,5 +197,8 @@ Plus smaller residuals noted in ledger rows: `ContractBoard.closeAuctions()` orc
 
 **Approach**: Set up Minecraft GameTest framework (or fabric-loom test harness) in a platform module so these flows can run against a real headless server. Revisit after v1.0 ships.
 
+### Arrived tourists whose batch is not paid yet
+`VisitBuffer` is memory only. A normal stop pays it, but a crash within about a second of an arrival loses that fare. Saving it with the town would close the gap (found by `TourismWalk`).
+
 ### UIGridBuilder refactor (done)
 `UIGridBuilder` is the public facade in `ui/grid`. Painting, input, cell construction, and list filling are separate package classes. The unused `ui/builders/grid` attempt was removed.
