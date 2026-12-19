@@ -454,9 +454,6 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 if b_link != lkey or b_origin != origin or b_dest != dest:
                     fail(f"contradictory boarding route for rider {rid}: boarded {b_link} ({b_origin}>{b_dest}), accepted {lkey} ({origin}>{dest})",
                          link=lkey, rider_id=rid, tick=tick, expected=lkey, observed=b_link)
-                if rid not in dismounted or rider_legs.get(rid, [{}])[-1].get("dismount") is None:
-                    inc(f"rider {rid} accepted on {lkey} without observed dismount on final leg",
-                        link=lkey, rider_id=rid, tick=tick, expected="dismount_observed", observed="missing_dismount")
             if credited < -DIST_EPS:
                 fail(f"negative credited distance {credited} for rider {rid} on {lkey}",
                      link=lkey, rider_id=rid, tick=tick)
@@ -608,10 +605,14 @@ def analyze_run(path: Path) -> dict[str, Any]:
     if run_end is None:
         inc("missing run_end event")
 
-    # Reconcile accepted riders against paid riders.
+    # Reconcile accepted riders against dismounts and payments.
+    # Dismount may fire immediately after accept on the same tick inside tourist.remove(DISCARDED).
     for rid, a_ev in accepted.items():
+        lkey = str(a_ev.get("link", ""))
+        if rid in boarded and (rid not in dismounted or rider_legs.get(rid, [{}])[-1].get("dismount") is None):
+            inc(f"rider {rid} accepted on {lkey} without observed dismount on final leg",
+                link=lkey, rider_id=rid, expected="dismount_observed", observed="missing_dismount")
         if rid not in paid_riders:
-            lkey = str(a_ev.get("link", ""))
             credited = float(a_ev.get("credited_distance", 0.0))
             expected_single = compute_batch_fare(credited, 1, settings)
             if expected_single > 0:
