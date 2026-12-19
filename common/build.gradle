@@ -94,6 +94,31 @@ test {
     }
 }
 
+tasks.register('railCalibration', Test) {
+    group = 'verification'
+    description = 'Emit headless rail calibration JSONL matching live Forge/Fabric runs. See TESTING_PLAN.md.'
+    useJUnitPlatform()
+    filter { includeTestsMatching 'com.quackers29.businesscraft.debug.production.RailCalibrationLab.run' }
+    String name = System.getProperty('cal.name', 'headless')
+    if (name && !(name ==~ /[a-zA-Z0-9_-]+/)) {
+        throw new GradleException('cal.name must use letters, digits, dashes or underscores')
+    }
+    def outDir = layout.buildDirectory.dir("rail-calibration/${name}")
+    systemProperty 'cal.output', outDir.get().asFile.absolutePath
+    System.properties.each { k, v ->
+        if (k.toString().startsWith('cal.') && k != 'cal.output') {
+            systemProperty k.toString(), v.toString()
+        }
+    }
+    outputs.upToDateWhen { false }
+    maxHeapSize = '2g'
+    testLogging {
+        events 'failed'
+        exceptionFormat = 'full'
+        showStandardStreams = true
+    }
+}
+
 tasks.register('economyLab', Test) {
     group = 'verification'
     description = 'Compare town networks and validate economy candidates on held-out seeds. See tools/economy-lab.md.'

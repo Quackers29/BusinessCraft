@@ -47,6 +47,22 @@ public interface ProductionTelemetry {
             long credited) {
     }
 
+    /** Dev-only lifecycle hook fired when a tourist boards a supported transport vehicle. */
+    default void touristBoarded(java.util.UUID originId, java.util.UUID destinationId, java.util.UUID riderId,
+            int entityId, int vehicleId, double rawDistance) {
+    }
+
+    /** Dev-only lifecycle hook fired when an arrived tourist is accepted into the destination visit buffer. */
+    default void touristAccepted(java.util.UUID destinationId, java.util.UUID originId, java.util.UUID riderId,
+            int entityId, double rawDistance, double straightLine, double creditedDistance, long tripTicks) {
+    }
+
+    /** Dev-only lifecycle hook fired when a queued arrival batch is settled with its exact treasury delta. */
+    default void touristBatchPaid(Town destination, java.util.UUID originId, java.util.UUID rewardId,
+            int riders, double avgDistance, int fare, long treasuryBefore, long treasuryAfter,
+            double treasuryExactBefore, double treasuryExactAfter, int milestoneItems) {
+    }
+
     default void population(Town town, long from, long to) {
     }
 

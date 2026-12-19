@@ -545,6 +545,9 @@ public final class ShowcasePlayServer {
         UUID[] targets = new UUID[ids.size()];
         int rails = 0;
         for (var link : plan.links()) {
+            if (!RailCalibrationScenario.shouldIncludeLink(link.from(), link.to())) {
+                continue;
+            }
             BlockPos origin = positions.get(link.from());
             BlockPos destination = positions.get(link.to());
             Direction direction = Direction.getNearest(destination.getX() - origin.getX(), 0,
@@ -583,6 +586,7 @@ public final class ShowcasePlayServer {
             town.syncPlatforms();
             platforms++;
         }
+        RailCalibrationScenario.setup(level, plan, positions, ids);
         return "network=" + plan + " platforms=" + platforms + " rails=" + rails + " lines=" + LINES.size();
     }
 
@@ -615,7 +619,9 @@ public final class ShowcasePlayServer {
             step(level, line);
         }
         if (PRODUCTION) {
-            if (LINES.stream().allMatch(l -> l.verified)) {
+            if (RailCalibrationScenario.enabled()) {
+                RailCalibrationScenario.onTick(level);
+            } else if (LINES.stream().allMatch(l -> l.verified)) {
                 productionWorld.verifyNetwork(level, LINES.size());
             }
             return; // Production towns must generate every rider themselves.
@@ -648,7 +654,8 @@ public final class ShowcasePlayServer {
     }
 
     private static void step(ServerLevel level, Line line) {
-        if (PRODUCTION && line.verified && line.cart == null) return;
+        if (PRODUCTION && !RailCalibrationScenario.enabled() && line.verified && line.cart == null) return;
+        if (RailCalibrationScenario.enabled() && RailCalibrationScenario.isFinished()) return;
         int dx = line.direction.getStepX();
         int dz = line.direction.getStepZ();
         // UUID lookups can miss an accepted entity during asynchronous chunk loading.
@@ -656,6 +663,15 @@ public final class ShowcasePlayServer {
         Minecart cart = line.cart != null && line.cart.isAlive() ? line.cart : null;
         switch (line.phase) {
             case WAITING -> {
+                if (RailCalibrationScenario.isDraining()
+                        || RailCalibrationScenario.isLinkDisconnected(line.from, line.to)) {
+                    if (cart != null) {
+                        cart.ejectPassengers();
+                        cart.discard();
+                        line.cart = null;
+                    }
+                    return;
+                }
                 if (cart == null) {
                     if (!level.isPositionEntityTicking(line.start)) return;
                     cart = new Minecart(level, line.start.getX() + 0.5, surface, line.start.getZ() + 0.5);
@@ -693,6 +709,7 @@ public final class ShowcasePlayServer {
                             townName(line.to), cart.getPassengers().size());
                     cart.setDeltaMovement(dx * CART_SPEED, 0, dz * CART_SPEED);
                     line.phase = Phase.MOVING;
+                    line.timer = 0;
                 }
             }
             case MOVING -> {
@@ -703,6 +720,11 @@ public final class ShowcasePlayServer {
                         + dz * (line.end.getZ() + 0.5 - cart.getZ()) <= 0.02) {
                     line.reachedStation = line.passenger != null
                             && cart.getPassengers().stream().anyMatch(p -> p.getUUID().equals(line.passenger));
+                    double rawDist = cart.getPassengers().stream()
+                            .filter(p -> p instanceof TouristEntity && p.getUUID().equals(line.passenger))
+                            .map(p -> ((TouristEntity) p).getTotalDistanceTraveled())
+                            .findFirst().orElse(0.0);
+                    RailCalibrationScenario.onCartArrived(line.from, line.to, line.passenger, cart, rawDist);
                     cart.setPos(line.end.getX() + 0.5, cart.getY(), line.end.getZ() + 0.5);
                     cart.setDeltaMovement(0, 0, 0);
                     line.phase = Phase.ARRIVED;
@@ -710,6 +732,15 @@ public final class ShowcasePlayServer {
                     LOGGER.info("PLAY_ARRIVE at {} passengers={}", townName(line.to),
                             cart.getPassengers().size());
                 } else {
+                    if (++line.timer == 600) {
+                        BlockPos cp = cart.blockPosition();
+                        LOGGER.warn("PLAY_CART_STUCK {}->{} at={} block={} ahead={} above={} passengers={}",
+                                townName(line.from), townName(line.to), cp,
+                                level.getBlockState(cp),
+                                level.getBlockState(cp.relative(line.direction)),
+                                level.getBlockState(cp.above()),
+                                cart.getPassengers().size());
+                    }
                     cart.setDeltaMovement(dx * CART_SPEED, cart.getDeltaMovement().y, dz * CART_SPEED);
                 }
             }
@@ -729,7 +760,8 @@ public final class ShowcasePlayServer {
                     }
                 }
                 boolean empty = cart == null || cart.getPassengers().isEmpty();
-                if (++line.timer >= ARRIVAL_TICKS || (empty && line.timer >= 60 && (!PRODUCTION || line.verified))) {
+                if (++line.timer >= ARRIVAL_TICKS
+                        || (empty && line.timer >= 60 && (!PRODUCTION || RailCalibrationScenario.enabled() || line.verified))) {
                     if (cart != null) {
                         cart.ejectPassengers();
                         cart.discard();

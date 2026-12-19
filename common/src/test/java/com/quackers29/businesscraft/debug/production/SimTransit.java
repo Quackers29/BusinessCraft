@@ -19,21 +19,49 @@ import java.util.PriorityQueue;
 final class SimTransit {
     private static final long HEADWAY_MS = 120_000;
     private static final double SPEED = 6.0;
-    private record Trip(long due, int from, int to, double distance) {}
+    private record Trip(String riderId, long due, int from, int to, double distance, double straightLine,
+            long boardedAt) {}
+
+    /** Optional observer for calibration runs; {@code null} leaves existing lab runs unchanged. */
+    interface Observer {
+        default boolean includeLink(int from, int to) {
+            return true;
+        }
+
+        default boolean canDepart(int from, int to, long nowMs) {
+            return true;
+        }
+
+        default void onBoard(String riderId, int from, int to, long nowMs, double trackLength) {
+        }
+
+        default void onArrive(String riderId, int from, int to, long nowMs, double rawDistance,
+                double straightLine, double creditedDistance, long elapsedMs,
+                int fare, long treasuryBefore, long treasuryAfter,
+                double treasuryExactBefore, double treasuryExactAfter) {
+        }
+    }
 
     final ProductionRailPlan plan;
+    private final Observer observer;
     private final PriorityQueue<Trip> trips = new PriorityQueue<>(Comparator.comparingLong(Trip::due)
             .thenComparingInt(Trip::from).thenComparingInt(Trip::to));
     private final VisitorProcessingHelper visitors = new VisitorProcessingHelper();
     private final List<List<Integer>> routes = new ArrayList<>();
     private long nextDeparture = HEADWAY_MS;
+    private long riderSeq;
     private long departed;
     private long arrived;
     private long credited;
     private double distance;
 
     SimTransit(ProductionRailPlan plan) {
+        this(plan, null);
+    }
+
+    SimTransit(ProductionRailPlan plan, Observer observer) {
         this.plan = plan;
+        this.observer = observer;
     }
 
     private void connect(List<Town> towns) {
@@ -41,7 +69,9 @@ final class SimTransit {
             routes.add(new ArrayList<>());
         }
         for (var link : plan.links()) {
-            routes.get(link.from()).add(link.to());
+            if (observer == null || observer.includeLink(link.from(), link.to())) {
+                routes.get(link.from()).add(link.to());
+            }
         }
     }
 
@@ -58,11 +88,25 @@ final class SimTransit {
             buffer.addVisitor(origin.getId(), origin.getPosition());
             buffer.updateVisitorDistance(origin.getId(), trip.distance);
             long before = destination.getResourceCount("money");
+            double exactBefore = before + destination.getEconomy().getResources().getFractions()
+                    .getOrDefault("money", 0.0);
+            int expectedFare = com.quackers29.businesscraft.economy.TouristPaymentCalculator.computeBatchPayment(
+                    trip.distance, 1);
+            if (trip.distance < com.quackers29.businesscraft.config.EconomyConfig.get().minPayoutDistance) {
+                expectedFare = 0;
+            }
             visitors.flushVisitBuffer(buffer, destination, null, destination.getPosition());
-            long delta = destination.getResourceCount("money") - before;
+            long after = destination.getResourceCount("money");
+            double exactAfter = after + destination.getEconomy().getResources().getFractions()
+                    .getOrDefault("money", 0.0);
+            long delta = after - before;
             credited += delta;
             distance += trip.distance;
             arrived++;
+            if (observer != null) {
+                observer.onArrive(trip.riderId, trip.from, trip.to, now, trip.distance, trip.straightLine,
+                        trip.distance, now - trip.boardedAt, expectedFare, before, after, exactBefore, exactAfter);
+            }
         }
         if (now < nextDeparture) {
             return;
@@ -76,19 +120,27 @@ final class SimTransit {
                 continue;
             }
             int to = stops.get((int) ((slot + i) % stops.size()));
+            if (observer != null && !observer.canDepart(i, to, now)) {
+                continue;
+            }
             var start = origin.getPosition();
             var end = towns.get(to).getPosition();
+            double straight = Math.sqrt(start.distSqr(end));
             double length = start.distManhattan(end);
             if (plan.network().physical()) {
                 length -= 2 * ProductionRailPlan.STOP_OFFSET;
             }
             long travel = (long) Math.ceil(length * 1000 / SPEED);
             long dwell = VisitorProcessingHelper.ARRIVAL_DWELL_TICKS * 50L;
+            String riderId = observer == null ? "" : ("sim-r-" + (++riderSeq));
             origin.addPendingTouristSpawns(-1);
             origin.addTourist();
-            trips.add(new Trip(now + travel + dwell, i, to,
-                    VisitorProcessingHelper.clampTraveledDistance(length, Math.sqrt(start.distSqr(end)))));
+            trips.add(new Trip(riderId, now + travel + dwell, i, to,
+                    VisitorProcessingHelper.clampTraveledDistance(length, straight), straight, now));
             departed++;
+            if (observer != null) {
+                observer.onBoard(riderId, i, to, now, length);
+            }
         }
     }
 

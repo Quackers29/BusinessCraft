@@ -207,6 +207,9 @@ public class VisitorProcessingHelper {
         visitBuffer.updateVisitorDistance(originTownId, distance);
 
         long tripDurationTicks = Math.max(0L, serverLevel.getGameTime() - tourist.getSpawnTime());
+        com.quackers29.businesscraft.api.ProductionTelemetry.get().touristAccepted(
+                townId, originTownId, tourist.getUUID(), tourist.getId(),
+                tourist.getTotalDistanceTraveled(), straightLineDistance, distance, tripDurationTicks);
         TouristDestinationLearning.onArrival(serverLevel,
                 TouristDestinationLearning.originPlatform(serverLevel, originTownId, originPlatformId),
                 townId, distance, tripDurationTicks);
@@ -262,10 +265,15 @@ public class VisitorProcessingHelper {
                 int payment = calculatePayment(visitBuffer, record);
 
                 long before = thisTown.getResourceCount("money");
+                double exactBefore = before + thisTown.getEconomy().getResources().getFractions()
+                        .getOrDefault("money", 0.0);
                 ArrivalReward.grant(thisTown, record.getOriginTownId(), payment);
+                long after = thisTown.getResourceCount("money");
+                double exactAfter = after + thisTown.getEconomy().getResources().getFractions()
+                        .getOrDefault("money", 0.0);
                 com.quackers29.businesscraft.api.ProductionTelemetry.get().touristArrival(thisTown,
                         record.getOriginTownId(), record.getCount(), averageDistance, payment,
-                        thisTown.getResourceCount("money") - before);
+                        after - before);
 
                 // Check for milestone achievements and deliver rewards (using distance from
                 // before payment clearing)
@@ -274,14 +282,19 @@ public class VisitorProcessingHelper {
 
                 // Create bundled tourist arrival reward (combines fare + milestone rewards)
                 String originTownName = resolveTownName(serverLevel, record.getOriginTownId());
+                UUID rewardId = null;
                 if (payment > 0 || milestoneResult.hasRewards()) {
-                    addBundledTouristReward(thisTown, originTownName, payment, milestoneResult, record.getCount(),
-                            averageDistance);
+                    rewardId = addBundledTouristReward(thisTown, originTownName, payment, milestoneResult,
+                            record.getCount(), averageDistance);
                     // Trigger callback to update client sync after bundled reward is added
                     if (changeCallback != null) {
                         changeCallback.run();
                     }
                 }
+                com.quackers29.businesscraft.api.ProductionTelemetry.get().touristBatchPaid(
+                        thisTown, record.getOriginTownId(), rewardId, record.getCount(), averageDistance,
+                        payment, before, after, exactBefore, exactAfter,
+                        milestoneResult.hasRewards() ? milestoneResult.rewards.size() : 0);
 
                 // Send grouped notification with payment and milestone information
                 if (serverLevel != null && TouristConfig.get().notifyOnDeparture) {
@@ -416,8 +429,9 @@ public class VisitorProcessingHelper {
      * Creates a bundled tourist arrival reward combining fare payment and milestone
      * rewards
      */
-    private void addBundledTouristReward(Town town, String originTownName, int payment,
+    private UUID addBundledTouristReward(Town town, String originTownName, int payment,
             DistanceMilestoneHelper.MilestoneResult milestoneResult, int touristCount, double travelDistance) {
+        UUID createdId = null;
         DebugConfig.debug(LOGGER, DebugConfig.VISITOR_PROCESSING,
                 "BUNDLED TOURIST REWARD - Creating bundled reward for town {} from {} with {} emeralds and {} milestone items",
                 town.getName(), originTownName, payment,
@@ -442,6 +456,7 @@ public class VisitorProcessingHelper {
                     RewardSource.TOURIST_ARRIVAL,
                     rewardItems,
                     "ALL");
+            createdId = rewardId;
 
             if (rewardId != null) {
                 // Add metadata about the origin town and reward breakdown
@@ -476,6 +491,7 @@ public class VisitorProcessingHelper {
         } catch (Exception e) {
             LOGGER.error("Failed to create bundled tourist reward for town '{}': {}", town.getName(), e.getMessage());
         }
+        return createdId;
     }
 
     private String resolveTownName(ServerLevel serverLevel, UUID townId) {

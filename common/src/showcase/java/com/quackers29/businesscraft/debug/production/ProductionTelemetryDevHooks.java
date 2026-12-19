@@ -47,6 +47,29 @@ public final class ProductionTelemetryDevHooks implements ProductionTelemetry {
     }
 
     @Override
+    public void touristBoarded(java.util.UUID originId, java.util.UUID destinationId, java.util.UUID riderId,
+            int entityId, int vehicleId, double rawDistance) {
+        com.quackers29.businesscraft.client.showcase.RailCalibrationScenario.onTouristBoarded(
+                originId, destinationId, riderId, entityId, vehicleId, rawDistance);
+    }
+
+    @Override
+    public void touristAccepted(java.util.UUID destinationId, java.util.UUID originId, java.util.UUID riderId,
+            int entityId, double rawDistance, double straightLine, double creditedDistance, long tripTicks) {
+        com.quackers29.businesscraft.client.showcase.RailCalibrationScenario.onTouristAccepted(
+                destinationId, originId, riderId, entityId, rawDistance, straightLine, creditedDistance, tripTicks);
+    }
+
+    @Override
+    public void touristBatchPaid(Town destination, java.util.UUID originId, java.util.UUID rewardId,
+            int riders, double avgDistance, int fare, long treasuryBefore, long treasuryAfter,
+            double treasuryExactBefore, double treasuryExactAfter, int milestoneItems) {
+        com.quackers29.businesscraft.client.showcase.RailCalibrationScenario.onTouristBatchPaid(
+                destination, originId, rewardId, riders, avgDistance, fare,
+                treasuryBefore, treasuryAfter, treasuryExactBefore, treasuryExactAfter, milestoneItems);
+    }
+
+    @Override
     public void population(Town town, long from, long to) {
         ProductionEvents.population(town, from, to);
     }

@@ -868,6 +868,9 @@ public class TouristEntity extends Villager {
 
         if (boardedTransport && this.level() instanceof ServerLevel serverLevel) {
             TouristEffects.playBoarding(serverLevel, this, entity);
+            com.quackers29.businesscraft.api.ProductionTelemetry.get().touristBoarded(
+                    this.getOriginTownId(), this.getDestinationTownId(), this.getUUID(),
+                    this.getId(), entity.getId(), this.getTotalDistanceTraveled());
         }
 
         if (boardedTransport && !hasReceivedRideExtension) {
