@@ -1,30 +1,24 @@
 # BusinessCraft testing handoff
 
-**Next assignment — [prove which passenger journeys earn distance and fares](TESTING_PLAN.md#next-major-assignment-for-another-ai).** Start with three false passes in the checker. Then isolate re-boarding before drawing conclusions about the economy. See the [rail commands](tools/economy-lab.md#rail-calibration) and [walk and restart guide](tools/contract-testing.md).
+**Latest completed — passenger journey integrity & bounce isolation on `feat/journey-integrity` (from `codex/economy-lab` at `7c8fc537`).** All three checker false passes are closed, v2 leg telemetry (`depart`, `cart_arrive`, real `dismount`, `distance_breakdown`) is live, and the `hold` vs `remove-empty` paired matrix passed on both loaders. Next follow-on: match scheduled service between `SimTransit` and live carts, then expand to `26c-islands`, `26c-bypass`, and `120-columns`.
 
-Keep this handoff under about 50 lines. Replace superseded measurements and retain up to three open findings. Git holds the A–F history at `31bc067f` and the original rail report at `8048df5a`.
+Keep this handoff under about 50 lines. Replace superseded measurements and retain up to three open findings. Older history lives in Git at `31bc067f`, `8048df5a`, and `7c8fc537`.
 
-## Integrated rail calibration
+## Latest evidence (clean rev `9718611a`)
 
-Fast-forwarded `codex/economy-lab` from `8e38fa6b` through `8048df5a`. The four commits add the reader, telemetry, headless and live scenarios, showcase track clearance, regressions and handoff. The showcase moves obstructions away from the scripted rail. It leaves gameplay boarding and distance policy unchanged.
-
-### Rechecked at `8048df5a`
-
-| Check | Observation |
+| Check | Result |
 | --- | --- |
-| `python3 -m unittest discover -s tools -p 'test_rail_calibration.py'` | 9 passed. Saved duplicate and dropped fare traces failed as expected. Missing boarding was inconclusive. |
-| `bash tools/showcase-play.sh verify-network forge 120-chain` | PASS, 11/11 visits including Oasis → Goldport, 11 fares, 2 deliveries, 1 research completion. See `common/build/rail-check.apSD9SDR/`. |
-| `bash tools/showcase-play.sh verify-network fabric 120-chain` | PASS, 11/11 visits, 11 fares, 4 deliveries, 1 research completion. See `common/build/rail-check.bzkFdCge/`. |
-| `CAL_RUN_LABEL=handoff8048 bash tools/verify-rail-calibration.sh forge single-link 120-chain --offline` | Starterton → Timbermill passed. Three boarded, two paid, two emeralds and +0.2 treasury, one still in flight. Use the labelled run. The earlier unlabelled Forge trace was replaced by an inconclusive Oasis → Goldport diagnostic. |
+| `python3 -m unittest discover -s tools -p 'test_rail_calibration.py'` | 14/14 passed (wired into `./bc-test verify`). Covers all 3 closed false passes, v2 multi-boarding, legacy v1 readability, and strict comparison eligibility. |
+| `BounceDistanceConsequenceTest` + `RailCalibrationRegressionTest` | 6/6 passed. Proves `+8m` bounce crosses `minPayoutDistance` (`95m→103m`: `0→1em`, `0→0.1` treasury) and step (`195m→203m`: `1→2em`, `0.1→0.2`), caps at `2× straightLine`, and inflates cumulative distance at `120-chain` defaults. |
+| 6 fault proofs on real v2 Forge JSONL | All caught: `dup-fare`, `drop-fare`, `bad-vid`, `bad-board-link` → FAIL (1); `no-board`, `no-dismount` → INCONCLUSIVE (3). |
+| `paired-bounce 120-chain` (8 immutable runs, `dirty=false`) | Both `paired-hold-120-chain-20261219102744.json` and `paired-remove-empty-120-chain-20261219102744.json` returned `correctness=PASS`, `comparison_eligible=True`, `paid=23`, `fare=23`, `treasury=2.3` on every run (Forge & Fabric, r1 & r2). |
+| `bash tools/showcase-play.sh verify-network {forge,fabric} 120-chain` | Forge PASS (`11/11` visits, `1` delivery, `12` research_started); Fabric PASS (`11/11` visits, `12` deliveries, `12` research_started). |
 
-### Earlier evidence checked during integration
+- Earlier `v2` headless `control` passed (`paid=284`, `fare=284`, `treasury=28.4`). Runs live in immutable directories under `common/build/rail-calibration/runs/` with `metadata.json` (`full_revision`, `dirty`, `target_link`, `inbound_cart`, `depart_delay_ticks`, `demand_mode`).
+- `./bc-test verify --offline` passed at `9718611a`: **2,044 JVM tests**, 0 failures, 5 skipped (48.3s), plus `test_economy*.py` and all 14 `test_rail_calibration.py` checks. Fare policy, production defaults, and balance baselines are unchanged.
 
-- Common verification at `c2df1c9c` recorded 2,040 JVM tests total, 0 failures, 5 skipped in 38.5 seconds. Rail Python checks currently run separately.
-- Under `common/build/rail-calibration/`, the six `control` traces and three `disconnect-restore` traces passed the current reader. Controls paid 284 headless and 23 per live run. After disruption the totals were 284 and 33 respectively. Paid counts repeated exactly within each source. Forge control r1 recorded `57defee2`, r2 recorded `c2df1c9c`. Treat these as exploratory observations across revisions.
-- Tourism restart passed on both loaders at `f82cdbe2`. Contract restart, multiplayer and chunk unload passed at `bde0d3d8`. The 300-hour baseline at `3d148f38` had 379 unchanged metrics, 27 within tolerance and none outside. Refresh for a [release candidate](TESTING_PLAN.md#release-and-port-exit-criteria).
+## Open findings & recommendation
 
-## Open findings
-
-1. **False passes.** In memory, independently remove every `dismount`, change its vehicle ID, or replace the first accepted rider's boarding link with another declared link. All three variants still passed on both live `control-120-chain-r2` traces. The current event called `dismount` records cart arrival. The original files are intact.
-2. **Re-boarding.** Across the four live controls, 33 of 92 accepted riders boarded multiple times. Their recorded distance grew by 2.484–13.044 blocks between first and last boarding. All 92 fares were one emerald each. These traces cannot isolate walking from mounting or establish overpayment. Preserve genuine transfers and test a threshold crossing.
-3. **Unmatched service.** Live last-board-to-accept time was about 26–26.5 seconds versus 20 headlessly. Controls reported 862.5 versus 284 arrivals per simulation hour. The live clock uses server ticks while the economy runs accelerated. Dispatch on spawn, a simulated 120-second interval and different windows prevent a like-for-like throughput claim. Resolve these before tuning.
+1. **Bounce root cause (disproved showcase-hold-only hypothesis).** Across all 8 runs, `Starterton` (no inbound line) had **0 re-boards**, while intermediate stations had **18–19 re-boards** in *both* `hold` (`[19, 18, 19, 19]`) **and** `remove-empty` (`[19, 19, 18, 18]`), gaining up to **`14.044` blocks**. Cause: on the same tick an incoming rider is accepted/removed, `PlatformTouristService` snaps a waiting tourist onto that empty arriving cart before `remove-empty` runs; once occupied it sits until `ARRIVAL_TICKS=160` and ejects. `TouristEntity.tick()` (`POSITION_UPDATE_TICKS=40`) counts both the **mount snap** (`+2.8–12.0` `riding_blocks`) and the **eject snap** (`+1.041` `on_foot_blocks` on every bounced rider, vs `0.0–0.875` single-board). **No emerald overpayment on `120-chain`** (all fares stayed 1 em), but cumulative town distance & tourist XP inflate, and threshold-adjacent trips overpay. *Recommendation:* ignore mount/eject snaps (or require sustained riding distance) in `TouristEntity` and/or prevent waiting tourists from boarding un-departing/arriving carts sharing a platform.
+2. **Unmatched service & speed.** Live carts still run ~26–26.5s (`board`→`accept`, ~4.49 b/s) vs `SimTransit`'s 20.0s (6.0 b/s), and live dispatches on spawn at `TIME_SCALE=20` rather than a 120s simulated headway. Align service schedules and time bases before tuning economy settings.
+3. **Not yet covered.** Ordinary non-scripted minecart bounce in-game, real process crash during the unpaid-batch window, concurrent player claims, and public Payment Board buffer pickup remain open (`tasks/toImprove.md`).
