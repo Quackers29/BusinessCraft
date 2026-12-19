@@ -351,6 +351,13 @@ public final class ShowcasePlayServer {
     private static void rail(ServerLevel level, BlockPos at) {
         level.setBlock(at.below(), Blocks.STONE.defaultBlockState(), 3);
         level.setBlock(at, Blocks.RAIL.defaultBlockState(), 3);
+        // Clear village/template structures above the track so showcase carts cannot snag.
+        for (int dy = 1; dy <= 3; dy++) {
+            BlockPos above = at.above(dy);
+            if (!level.getBlockState(above).isAir()) {
+                level.setBlock(above, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
     }
 
     private static void station(ServerLevel level, int x, int z) {
@@ -732,13 +739,32 @@ public final class ShowcasePlayServer {
                     LOGGER.info("PLAY_ARRIVE at {} passengers={}", townName(line.to),
                             cart.getPassengers().size());
                 } else {
+                    if (PRODUCTION) {
+                        // Village mobs on the superflat template can stall scripted carts with a full seat.
+                        for (net.minecraft.world.entity.Entity blocker : level.getEntities(cart,
+                                cart.getBoundingBox().inflate(0.5, 0.2, 0.5).move(dx * 0.6, 0, dz * 0.6))) {
+                            if (blocker instanceof net.minecraft.world.entity.LivingEntity
+                                    && !(blocker instanceof TouristEntity)
+                                    && !(blocker instanceof ServerPlayer)
+                                    && blocker != cart) {
+                                blocker.moveTo(blocker.getX() - dz * 3.0, blocker.getY(), blocker.getZ() + dx * 3.0);
+                            }
+                        }
+                    }
                     if (++line.timer == 600) {
                         BlockPos cp = cart.blockPosition();
-                        LOGGER.warn("PLAY_CART_STUCK {}->{} at={} block={} ahead={} above={} passengers={}",
-                                townName(line.from), townName(line.to), cp,
+                        var nearby = level.getEntities(cart, cart.getBoundingBox().inflate(1.5)).stream()
+                                .map(e -> e.getType() + "@" + e.position()).toList();
+                        LOGGER.warn("PLAY_CART_STUCK {}->{} at={} pos={} vel={} noCol={} block={} ahead={} above={} aheadAbove={} south={} north={} nearby={} passengers={}",
+                                townName(line.from), townName(line.to), cp, cart.position(), cart.getDeltaMovement(),
+                                level.noCollision(cart),
                                 level.getBlockState(cp),
                                 level.getBlockState(cp.relative(line.direction)),
                                 level.getBlockState(cp.above()),
+                                level.getBlockState(cp.relative(line.direction).above()),
+                                level.getBlockState(cp.south()),
+                                level.getBlockState(cp.north()),
+                                nearby,
                                 cart.getPassengers().size());
                     }
                     cart.setDeltaMovement(dx * CART_SPEED, cart.getDeltaMovement().y, dz * CART_SPEED);

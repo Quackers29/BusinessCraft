@@ -102,6 +102,7 @@ class RouteStats:
     track_length: float
     straight_line: float
     boarded: int = 0
+    reboards: int = 0
     dismounted: int = 0
     accepted: int = 0
     paid_riders: int = 0
@@ -123,6 +124,7 @@ class RouteStats:
             "track_length": round(self.track_length, 3),
             "straight_line": round(self.straight_line, 3),
             "boarded": self.boarded,
+            "reboards": self.reboards,
             "accepted": self.accepted,
             "paid_riders": self.paid_riders,
             "batches": self.batches,
@@ -211,6 +213,8 @@ def analyze_run(path: Path) -> dict[str, Any]:
     }
 
     boarded: dict[str, dict[str, Any]] = {}
+    boarded_vehicles: dict[str, set[Any]] = {}
+    reboards_total = 0
     dismounted: dict[str, dict[str, Any]] = {}
     accepted: dict[str, dict[str, Any]] = {}
     paid_riders: dict[str, str] = {}  # rider_id -> batch_id
@@ -297,10 +301,26 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 fail(f"rider {rid} boarded disconnected link {lkey} at tick {tick}",
                      link=lkey, rider_id=rid, tick=tick, expected="blocked", observed="boarded")
                 continue
+            vid = ev.get("vehicle_id")
             if rid in boarded:
-                fail(f"duplicate board for rider {rid} on {lkey}", link=lkey, rider_id=rid, tick=tick)
+                seen_vids = boarded_vehicles.setdefault(rid, set())
+                if vid is not None and vid in seen_vids:
+                    fail(f"duplicate board for rider {rid} on same vehicle {vid} ({lkey})",
+                         link=lkey, rider_id=rid, tick=tick)
+                    continue
+                if vid is None and boarded[rid].get("link") == lkey:
+                    fail(f"duplicate board for rider {rid} on {lkey}", link=lkey, rider_id=rid, tick=tick)
+                    continue
+                # Rider exited an earlier cart and boarded another (e.g., bouncing off an arriving cart).
+                reboards_total += 1
+                route_stats[lkey].reboards += 1
+                boarded[rid] = ev
+                if vid is not None:
+                    seen_vids.add(vid)
                 continue
             boarded[rid] = ev
+            if vid is not None:
+                boarded_vehicles.setdefault(rid, set()).add(vid)
             route_stats[lkey].boarded += 1
             phase_boarded[(lkey, link_phase[lkey])] = phase_boarded.get((lkey, link_phase[lkey]), 0) + 1
             continue
@@ -498,6 +518,8 @@ def analyze_run(path: Path) -> dict[str, Any]:
     in_flight = sorted(set(boarded) - set(accepted) - expired)
     if in_flight:
         notes.append(f"{len(in_flight)} rider(s) still in flight/unsettled at run end")
+    if reboards_total:
+        notes.append(f"{reboards_total} rider re-board(s) across different vehicles (possible bounce distance inflation)")
 
     # Coverage / exercise checks by mode.
     if mode == "single-link":
@@ -564,6 +586,7 @@ def analyze_run(path: Path) -> dict[str, Any]:
         "window_sim_s": round(window_sim_ms / 1000.0, 3),
         "totals": {
             "boarded": len(boarded),
+            "reboards": reboards_total,
             "accepted": len(accepted),
             "paid_riders": total_paid,
             "batches": len(seen_batch_ids),

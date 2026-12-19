@@ -94,6 +94,7 @@ public final class RailCalibrationScenario {
     private static final List<BlockPos> BROKEN_RAILS = new ArrayList<>();
     private static boolean finished;
     private static int settleRemaining;
+    private static int settleElapsed;
     private static long windowEndTick;
 
     private RailCalibrationScenario() {
@@ -284,6 +285,11 @@ public final class RailCalibrationScenario {
         long elapsed = now - startTick;
 
         if (phase == CausalPhase.SETTLING) {
+            settleElapsed++;
+            boolean pending = PENDING_ACCEPTED.values().stream().anyMatch(q -> !q.isEmpty());
+            if (pending && settleElapsed < 600) {
+                settleRemaining = Math.max(settleRemaining, 60);
+            }
             if (--settleRemaining <= 0) {
                 finish(level, now);
             }
@@ -384,6 +390,7 @@ public final class RailCalibrationScenario {
     private static void beginSettle(long now) {
         phase = CausalPhase.SETTLING;
         settleRemaining = SETTLE_TICKS;
+        settleElapsed = 0;
         windowEndTick = now;
     }
 
@@ -483,6 +490,9 @@ public final class RailCalibrationScenario {
         String lkey = fk + ">" + tk;
         String rid = riderId.toString();
         PENDING_ACCEPTED.computeIfAbsent(lkey, k -> new ArrayDeque<>()).addLast(rid);
+        if (phase == CausalPhase.SETTLING) {
+            settleRemaining = Math.max(settleRemaining, 60);
+        }
 
         Map<String, Object> ev = new LinkedHashMap<>();
         ev.put("event", "accept");

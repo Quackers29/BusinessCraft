@@ -279,6 +279,35 @@ class RailCalibrationTest(unittest.TestCase):
         self.assertAlmostEqual(d["mean_credited_distance"]["delta"], 6.0)
         self.assertAlmostEqual(d["mean_journey_sim_s"]["delta"], 5.0)
 
+    def test_reboard_different_vehicle_noted_same_vehicle_fails(self) -> None:
+        events = [
+            base_info("forge", "single-link"),
+            {"seq": 2, "event": "board", "tick": 10, "sim_ms": 500, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10},
+            {"seq": 3, "event": "board", "tick": 80, "sim_ms": 4000, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 20},
+            {"seq": 4, "event": "accept", "tick": 500, "sim_ms": 25000, "rider_id": "r1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b",
+             "raw_distance": 112.0, "straight_line": 120.0, "credited_distance": 112.0,
+             "from_origin_observed": True},
+            {"seq": 5, "event": "batch_paid", "tick": 520, "sim_ms": 26000, "batch_id": "b1",
+             "origin_key": "a", "dest_key": "b", "link": "a>b",
+             "riders": 1, "member_ids": ["r1"], "avg_distance": 112.0,
+             "board_fare": 1, "treasury_exact_before": 0.0, "treasury_exact_after": 0.25},
+            {"seq": 6, "event": "run_end", "tick": 600, "sim_ms": 30000},
+        ]
+        res = rc.analyze_run(write_jsonl(self.dir, "reboard.jsonl", events))
+        self.assertEqual(res["status"], "pass", res)
+        self.assertEqual(res["totals"]["reboards"], 1)
+        self.assertTrue(any("re-board" in n for n in res["notes"]))
+
+        dup_same = list(events)
+        dup_same.insert(3, {"seq": 99, "event": "board", "tick": 90, "sim_ms": 4500, "rider_id": "r1",
+                            "origin_key": "a", "dest_key": "b", "link": "a>b", "vehicle_id": 10})
+        bad_res = rc.analyze_run(write_jsonl(self.dir, "reboard_same.jsonl", dup_same))
+        self.assertEqual(bad_res["status"], "fail")
+        self.assertTrue(any("same vehicle" in f for f in bad_res["failures"]))
+
 
 if __name__ == "__main__":
     unittest.main()
