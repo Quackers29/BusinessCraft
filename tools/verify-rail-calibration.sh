@@ -163,13 +163,19 @@ run_live() {
 
     RUN_DIR="$run_base"
     echo "Resolving :${loader}:runServer launch command (mode=$mode plan=$plan inbound=$INBOUND_CART delay=$DEPART_DELAY_TICKS id=$run_id)"
-    dump_command "$loader" runServer "$server_spec" -PmpSmoke=play-production
+    local -a extra=()
+    [[ -n "$OFFLINE" ]] && extra+=(--offline)
+    dump_command "$loader" runServer "$server_spec" -PmpSmoke=play-production "${extra[@]}"
 
-    printf 'eula=true\n' >"$server_dir/eula.txt"
+    if ! grep -q '^eula=true' "$ROOT/$loader/run/eula.txt"; then
+        echo "Missing local Minecraft EULA acceptance in $loader/run/eula.txt" >&2
+        return 1
+    fi
+    cp "$ROOT/$loader/run/eula.txt" "$server_dir/eula.txt"
     write_server_config "production" "$server_dir"
     write_server_properties "$server_dir/server.properties" "$port"
     echo "server-ip=127.0.0.1" >>"$server_dir/server.properties"
-    rm -rf "$server_dir/world"
+    [[ ! -e "$server_dir/world" ]] || { echo "Expected a fresh calibration directory" >&2; return 1; }
     cp -a "$template" "$server_dir/world"
     rm -f "$server_dir/world/session.lock" "$server_dir/showcase-play-ready.json" "$server_dir/logs/latest.log"
 

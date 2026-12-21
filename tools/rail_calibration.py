@@ -62,6 +62,18 @@ def compute_batch_fare(avg_distance: float, riders: int, settings: dict[str, Any
     return int(max(1.0, raw + ROUNDING_SLACK))
 
 
+def _event_object(pairs):
+    # Ordinary JSON decoding silently keeps the last duplicate and accepts NaN.
+    row = {}
+    for key, value in pairs:
+        if key in row:
+            raise ValueError(f"duplicate event field {key}")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"non-finite event field {key}")
+        row[key] = value
+    return row
+
+
 def load_events(path: Path) -> list[dict[str, Any]]:
     if not path.is_file():
         raise InconclusiveError(f"missing event file: {path}")
@@ -73,7 +85,7 @@ def load_events(path: Path) -> list[dict[str, Any]]:
             if not stripped:
                 continue
             try:
-                obj = json.loads(stripped)
+                obj = json.loads(stripped, object_pairs_hook=_event_object)
             except ValueError as exc:
                 raise InconclusiveError(f"{path}:{idx}: malformed JSON ({exc})") from exc
             if not isinstance(obj, dict):
@@ -85,7 +97,7 @@ def load_events(path: Path) -> list[dict[str, Any]]:
             if not match:
                 continue
             try:
-                obj = json.loads(match.group(1))
+                obj = json.loads(match.group(1), object_pairs_hook=_event_object)
             except ValueError as exc:
                 raise InconclusiveError(f"{path}:{idx}: malformed CAL_EVENT JSON ({exc})") from exc
             if not isinstance(obj, dict):
@@ -94,6 +106,52 @@ def load_events(path: Path) -> list[dict[str, Any]]:
     if not events:
         raise InconclusiveError(f"no calibration events found in {path}")
     return events
+
+
+TIMING_PARTS = ("prior", "wait", "ride", "dwell")
+
+
+def time_journey(legs, accepted, is_live, ms_per_tick):
+    """Return economy milliseconds. Earlier carts are outside the final cart's service time."""
+    def clock(event):
+        field = "tick" if is_live else "sim_ms"
+        value = event.get(field)
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            raise InconclusiveError(f"missing or invalid {field} on {event['event']}")
+        if is_live:
+            if type(value) is not int:
+                raise InconclusiveError("physical tick must be an integer")
+            if event["event"] != "accept" and event.get("vehicle_id") is None:
+                raise InconclusiveError(f"missing vehicle_id on {event['event']}")
+            return value * ms_per_tick
+        return value
+
+    last = legs[-1]
+    first_board = clock(legs[0]["board"])
+    for earlier, later in zip(legs, legs[1:]):
+        if earlier["dismount"] is None:
+            raise InconclusiveError("missing dismount before reboarding")
+        if not clock(earlier["board"]) <= clock(earlier["dismount"]) <= clock(later["board"]):
+            raise CheckError("overlapping or backwards transfer")
+
+    board, depart, arrive, exit_at = (clock(last[name]) for name in ("board", "depart", "cart_arrive", "dismount"))
+    end = clock(accepted)
+    # In the real event stream a same-tick dismount can be logged just after acceptance.
+    if not board <= depart <= arrive <= exit_at <= end:
+        raise CheckError(f"backwards journey in economy ms {board}/{depart}/{arrive}/{exit_at}/{end}")
+    return dict(prior=board - first_board, wait=depart - board, ride=arrive - depart, dwell=end - arrive)
+
+
+def timing_summary(samples, ms_per_tick):
+    result = {"timed_riders": len(samples)}
+    for name in TIMING_PARTS:
+        mean = statistics.fmean(s[name] for s in samples) if samples else None
+        result[f"mean_{name}_sim_s"] = round(mean / 1000.0, 3) if samples else None
+        result[f"mean_{name}_ticks"] = round(mean / ms_per_tick, 3) if samples else None
+    return result
+
+
+TIMING_METRICS = tuple(f"mean_{part}_sim_s" for part in TIMING_PARTS)
 
 
 @dataclass
@@ -118,8 +176,15 @@ class RouteStats:
     journey_sim_ms: list[float] = field(default_factory=list)
     journey_ticks: list[int] = field(default_factory=list)
 
-    def summary(self, window_sim_hours: float) -> dict[str, Any]:
+    timings: list[dict[str, float]] = field(default_factory=list)
+    accepted_after_window: int = 0
+    unfinished: int = 0
+
+    def summary(self, window_sim_hours: float, ms_per_tick: float) -> dict[str, Any]:
         return {
+            **timing_summary(self.timings, ms_per_tick),
+            "accepted_after_window": self.accepted_after_window,
+            "unfinished": self.unfinished,
             "link": self.link,
             "from": self.from_key,
             "to": self.to_key,
@@ -144,7 +209,16 @@ class RouteStats:
 
 
 def analyze_run(path: Path) -> dict[str, Any]:
-    """Validate one run's event stream. Never raises; returns structured verdict dict."""
+    """A corrupt input must produce a printable verdict even in a multi-run comparison."""
+    try:
+        return _analyze_run(path)
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, AttributeError) as exc:
+        reason = f"unreadable calibration record ({type(exc).__name__}): {exc}"
+        return dict(path=str(path), status="inconclusive", failures=[], inconclusives=[reason],
+                    first_divergent=dict(kind="inconclusive", message=reason))
+
+
+def _analyze_run(path: Path) -> dict[str, Any]:
     failures: list[str] = []
     inconclusives: list[str] = []
     notes: list[str] = []
@@ -255,7 +329,7 @@ def analyze_run(path: Path) -> dict[str, Any]:
     max_tick = 0
     is_live = source in ("forge", "fabric")
     scale = settings.get("timeScale")
-    if not isinstance(scale, (int, float)) or not math.isfinite(scale) or scale <= 0:
+    if type(scale) not in (int, float) or not math.isfinite(scale) or scale <= 0:
         inc("missing or invalid economy timeScale")
         scale = 1.0
     ms_per_tick = 50.0 * scale
@@ -395,6 +469,12 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 fail(f"contradictory depart vehicle_id for rider {rid}: boarded {active_leg['vehicle_id']}, departed {vid}",
                      link=lkey, rider_id=rid, tick=tick, expected=active_leg["vehicle_id"], observed=vid)
                 continue
+            if active_leg["depart"] is not None:
+                fail(f"duplicate depart for rider {rid} on {lkey}", link=lkey, rider_id=rid, tick=tick)
+                continue
+            if active_leg["cart_arrive"] is not None:
+                fail(f"depart recorded after cart_arrive for rider {rid}", link=lkey, rider_id=rid, tick=tick)
+                continue
             active_leg["depart"] = ev
             continue
 
@@ -415,6 +495,9 @@ def analyze_run(path: Path) -> dict[str, Any]:
             if vid is not None and active_leg["vehicle_id"] is not None and vid != active_leg["vehicle_id"]:
                 fail(f"contradictory cart_arrive vehicle_id for rider {rid}: boarded {active_leg['vehicle_id']}, arrived {vid}",
                      link=lkey, rider_id=rid, tick=tick, expected=active_leg["vehicle_id"], observed=vid)
+                continue
+            if active_leg["cart_arrive"] is not None:
+                fail(f"duplicate cart_arrive for rider {rid} on {lkey}", link=lkey, rider_id=rid, tick=tick)
                 continue
             active_leg["cart_arrive"] = ev
             continue
@@ -437,6 +520,9 @@ def analyze_run(path: Path) -> dict[str, Any]:
             if vid is not None and active_leg["vehicle_id"] is not None and vid != active_leg["vehicle_id"]:
                 fail(f"contradictory dismount vehicle_id for rider {rid}: boarded {active_leg['vehicle_id']}, dismounted {vid}",
                      link=lkey, rider_id=rid, tick=tick, expected=active_leg["vehicle_id"], observed=vid)
+                continue
+            if active_leg["dismount"] is not None:
+                fail(f"duplicate dismount for rider {rid} on {lkey}", link=lkey, rider_id=rid, tick=tick)
                 continue
             active_leg["dismount"] = ev
             dismounted[rid] = ev
@@ -650,20 +736,27 @@ def analyze_run(path: Path) -> dict[str, Any]:
 
     # Reconcile accepted riders against final leg evidence (depart, cart_arrive, dismount) and payments.
     # Dismount may fire immediately after accept on the same tick inside tourist.remove(DISCARDED).
-    require_v2_physical = (schema_version == 2 and is_live)
     for rid, a_ev in accepted.items():
         lkey = str(a_ev.get("link", ""))
         final_leg = rider_legs.get(rid, [{}])[-1] if rid in rider_legs else {}
         if rid in boarded and (rid not in dismounted or final_leg.get("dismount") is None):
             inc(f"rider {rid} accepted on {lkey} without observed dismount on final leg",
                 link=lkey, rider_id=rid, expected="dismount_observed", observed="missing_dismount")
-        if require_v2_physical and rid in boarded:
+        if schema_version == 2 and rid in boarded:
             if final_leg.get("depart") is None:
                 inc(f"rider {rid} accepted on {lkey} without observed depart on final leg",
                     link=lkey, rider_id=rid, expected="depart_observed", observed="missing_depart")
             if final_leg.get("cart_arrive") is None:
                 inc(f"rider {rid} accepted on {lkey} without observed cart_arrive on final leg",
                     link=lkey, rider_id=rid, expected="cart_arrive_observed", observed="missing_cart_arrive")
+            if all(final_leg.get(key) is not None for key in ("depart", "cart_arrive", "dismount")):
+                try:
+                    timing = time_journey(rider_legs[rid], a_ev, is_live, ms_per_tick)
+                    route_stats[lkey].timings.append(timing)
+                except InconclusiveError as exc:
+                    inc(f"rider {rid} on {lkey}: {exc}", link=lkey, rider_id=rid)
+                except CheckError as exc:
+                    fail(f"rider {rid} on {lkey}: {exc}", link=lkey, rider_id=rid)
         if rid not in paid_riders:
             credited = float(a_ev.get("credited_distance", 0.0))
             expected_single = compute_batch_fare(credited, 1, settings)
@@ -723,6 +816,11 @@ def analyze_run(path: Path) -> dict[str, Any]:
     if window_ticks <= 0 or drain_ticks < 0 or window_ticks + drain_ticks != total_ticks:
         inc("invalid service window or settlement drain")
     window_sim_ms = window_ticks * ms_per_tick
+    for event in accepted.values():
+        if economy_ms(event) > window_sim_ms:
+            route_stats[event["link"]].accepted_after_window += 1
+    for rider in in_flight:
+        route_stats[boarded[rider]["link"]].unfinished += 1
     window_sim_hours = window_sim_ms / 3_600_000.0 if window_sim_ms > 0 else 0.0
     total_board_fare = sum(rs.board_fare for rs in route_stats.values())
     total_treasury_exact = sum(rs.treasury_exact for rs in route_stats.values())
@@ -762,6 +860,8 @@ def analyze_run(path: Path) -> dict[str, Any]:
                            else settings.get("headwayMs")),
         "window_sim_s": round(window_sim_ms / 1000.0, 3),
         "totals": {
+            **timing_summary([trip for rs in route_stats.values() for trip in rs.timings], ms_per_tick),
+            "accepted_after_window": sum(rs.accepted_after_window for rs in route_stats.values()),
             "boarded": len(boarded),
             "reboards": reboards_total,
             "multi_board_riders": sum(1 for ls in rider_legs.values() if len(ls) > 1),
@@ -783,7 +883,7 @@ def analyze_run(path: Path) -> dict[str, Any]:
             "fare_per_sim_hour": round(total_board_fare / window_sim_hours, 3) if window_sim_hours > 0 else None,
             "treasury_per_sim_hour": round(total_treasury_exact / window_sim_hours, 3) if window_sim_hours > 0 else None,
         },
-        "routes": {lkey: rs.summary(window_sim_hours) for lkey, rs in route_stats.items()},
+        "routes": {lkey: rs.summary(window_sim_hours, ms_per_tick) for lkey, rs in route_stats.items()},
         "towns": {
             tkey: {
                 "arrivals": town_arrivals[tkey],
@@ -817,7 +917,7 @@ def _aggregate_source(runs: list[dict[str, Any]]) -> dict[str, Any]:
     if not runs:
         return {}
     metrics = ("paid_riders", "board_fare", "treasury_exact", "arrivals_per_sim_hour",
-               "fare_per_sim_hour", "treasury_per_sim_hour")
+               "fare_per_sim_hour", "treasury_per_sim_hour", *TIMING_METRICS)
     totals: dict[str, Any] = {}
     for m in metrics:
         vals = [r["totals"][m] for r in runs if r.get("totals", {}).get(m) is not None]
@@ -832,7 +932,7 @@ def _aggregate_source(runs: list[dict[str, Any]]) -> dict[str, Any]:
         r_entries = [r["routes"][lk] for r in runs if lk in r.get("routes", {})]
         rm: dict[str, Any] = {}
         for m in ("paid_riders", "mean_credited_distance", "mean_raw_distance",
-                  "mean_journey_sim_s", "arrivals_per_sim_hour", "fare_per_sim_hour"):
+                  "mean_journey_sim_s", *TIMING_METRICS, "arrivals_per_sim_hour", "fare_per_sim_hour"):
             vals = [e[m] for e in r_entries if e.get(m) is not None]
             if vals:
                 rm[m] = {"mean": round(statistics.fmean(vals), 3), "min": round(min(vals), 3),
@@ -889,8 +989,8 @@ def compare_runs(groups: dict[str, list[Path]], allow_policy_diff: bool = False)
         dirty = r.get("dirty")
         if dirty is True:
             ineligible.append(f"dirty checkout in run '{rid or r.get('path')}'")
-        elif dirty is None:
-            ineligible.append(f"unknown cleanliness (missing dirty flag) in run '{rid or r.get('path')}'")
+        elif dirty is not False:
+            ineligible.append(f"unknown cleanliness (missing or invalid dirty flag) in run '{rid or r.get('path')}'")
     for field_name in ("mode", "plan", "case_id"):
         vals = {r.get(field_name) for r in flat_runs if r.get(field_name) is not None}
         if len(vals) > 1:
@@ -949,7 +1049,7 @@ def compare_runs(groups: dict[str, list[Path]], allow_policy_diff: bool = False)
                 r_rt = ref["routes"].get(lk, {})
                 s_rt = agg["routes"].get(lk, {})
                 entry: dict[str, Any] = {"pair": f"{ref_src}_vs_{src}", "link": lk}
-                for m in ("mean_credited_distance", "mean_journey_sim_s", "arrivals_per_sim_hour", "fare_per_sim_hour"):
+                for m in ("mean_credited_distance", "mean_journey_sim_s", *TIMING_METRICS, "arrivals_per_sim_hour", "fare_per_sim_hour"):
                     rv = r_rt.get(m, {}).get("mean")
                     sv = s_rt.get(m, {}).get("mean")
                     if rv is not None or sv is not None:
@@ -999,6 +1099,10 @@ def format_single(result: dict[str, Any]) -> str:
             f"boarded={t['boarded']} accepted={t['accepted']} paid={t['paid_riders']} "
             f"batches={t['batches']} fare={t['board_fare']} treasury={t['treasury_exact']}"
         )
+        if t.get("timed_riders"):
+            lines.append(f"  timed={t['timed_riders']}  prior/wait/ride/dwell economy_s="
+                         + "/".join(str(t[k]) for k in TIMING_METRICS)
+                         + f"  late={t['accepted_after_window']} unfinished={t['in_flight']}")
     for f in result.get("failures", [])[:5]:
         lines.append(f"  FAIL: {f}")
     for i in result.get("inconclusives", [])[:5]:
@@ -1021,7 +1125,7 @@ def format_compare(report: dict[str, Any]) -> str:
     for r in report["runs"]:
         t = r.get("totals", {})
         lines.append(
-            f"  [{r['status'].upper():12s}] {r['source']:8s} run={r.get('run_id')} "
+            f"  [{r['status'].upper():12s}] {r.get('source', 'unknown'):8s} run={r.get('run_id')} "
             f"paid={t.get('paid_riders')} fare={t.get('board_fare')} "
             f"treasury={t.get('treasury_exact')} economy_s={r.get('window_sim_s')} "
             f"service_ticks={r.get('window_ticks')} drain_ticks={r.get('drain_ticks')}"
@@ -1039,7 +1143,8 @@ def format_compare(report: dict[str, Any]) -> str:
         for d in report["route_discrepancies"][:16]:
             parts = []
             for m, label in (("mean_credited_distance", "dist"), ("mean_journey_sim_s", "time_s"),
-                             ("arrivals_per_sim_hour", "arr/h"), ("fare_per_sim_hour", "fare/h")):
+                             ("mean_wait_sim_s", "wait_s"), ("mean_ride_sim_s", "ride_s"),
+                             ("mean_dwell_sim_s", "dwell_s"), ("arrivals_per_sim_hour", "arr/h"), ("fare_per_sim_hour", "fare/h")):
                 if m in d:
                     v = d[m]
                     pct = f"{v['pct']:+.1f}%" if v["pct"] is not None else "n/a"

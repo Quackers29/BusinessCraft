@@ -435,6 +435,8 @@ class RailCalibrationTest(unittest.TestCase):
         self.assertEqual(res["status"], "pass", res)
         self.assertEqual(res["totals"]["reboards"], 1)
         self.assertEqual(res["unknown_claims"], [])
+        self.assertEqual(res["routes"]["a>b"]["mean_prior_ticks"], 70)
+        self.assertEqual(res["routes"]["a>b"]["mean_wait_ticks"], 20)
 
     def test_compare_eligibility_rejects_duplicate_id_dirty_and_mixed_cases(self) -> None:
         r1 = write_jsonl(self.dir, "r1.jsonl", self._good_control("forge", "same-id", "a" * 40, False))
@@ -498,6 +500,94 @@ class RailCalibrationTest(unittest.TestCase):
              "board_fare": 1, "treasury_exact_before": 0.0, "treasury_exact_after": 0.25},
             {"seq": 8, "event": "run_end", "tick": 700, "sim_ms": 35000},
         ]
+
+    def test_journey_components_use_the_final_cart_and_economy_clock(self):
+        for source, multiplier in (("forge", 1), ("fabric", 1), ("headless", .05)):
+            with self.subTest(source=source):
+                events = self._v2_physical(source=source)
+                result = rc.analyze_run(write_jsonl(self.dir, "timing.jsonl", events))
+                self.assertEqual(result["status"], "pass", result.get("failures"))
+                row = result["routes"]["a>b"]
+                self.assertEqual(row["timed_riders"], 1)
+                for segment, seconds in (("wait", 20), ("ride", 472), ("dwell", 48), ("prior", 0)):
+                    self.assertAlmostEqual(row[f"mean_{segment}_sim_s"], seconds * multiplier)
+                    self.assertAlmostEqual(row[f"mean_{segment}_ticks"], seconds * multiplier)
+                self.assertAlmostEqual(sum(row[f"mean_{name}_sim_s"] for name in ("wait", "ride", "dwell")),
+                                       row["mean_journey_sim_s"])
+
+    def test_duplicate_or_backwards_journey_events_are_contradictions(self):
+        for index in (2, 3, 5):
+            events = self._v2_physical()
+            events.insert(index + 1, dict(events[index], seq=99))
+            result = rc.analyze_run(write_jsonl(self.dir, "duplicate.jsonl", events))
+            self.assertEqual(result["status"], "fail", events[index]["event"])
+            self.assertIn("duplicate", " ".join(result["failures"]))
+        for index, bad_tick in ((2, 9), (3, 21), (4, 490), (5, 560)):
+            events = self._v2_physical()
+            events[index]["tick"] = bad_tick
+            result = rc.analyze_run(write_jsonl(self.dir, "backward.jsonl", events))
+            self.assertEqual(result["status"], "fail", events[index]["event"])
+            self.assertEqual(result["first_divergent"]["rider_id"], "r1")
+        events = self._v2_physical()
+        events[2], events[3] = events[3], events[2]
+        self.assertEqual(rc.analyze_run(write_jsonl(self.dir, "order.jsonl", events))["status"], "fail")
+
+    def test_missing_clocks_do_not_turn_into_zero_duration(self):
+        for source, clock in (("forge", "tick"), ("headless", "sim_ms")):
+            events = self._v2_physical(source=source)
+            events[2].pop(clock)
+            result = rc.analyze_run(write_jsonl(self.dir, "missing-clock.jsonl", events))
+            self.assertEqual(result["status"], "inconclusive")
+            self.assertEqual(result["routes"]["a>b"]["timed_riders"], 0)
+            self.assertIsNone(result["routes"]["a>b"]["mean_wait_sim_s"])
+        events = self._v2_physical(source="headless")
+        events.pop(2)
+        self.assertEqual(rc.analyze_run(write_jsonl(self.dir, "missing-depart.jsonl", events))["status"],
+                         "inconclusive")
+
+    def test_legacy_duration_remains_readable_without_inventing_component_times(self):
+        result = rc.analyze_run(write_jsonl(self.dir, "v1.jsonl", self._good_control()))
+        self.assertEqual(result["status"], "pass")
+        row = result["routes"]["a>b"]
+        self.assertEqual(row["timed_riders"], 0)
+        self.assertIsNotNone(row["mean_journey_sim_s"])
+        self.assertIsNone(row["mean_ride_sim_s"])
+
+    def test_ambiguous_clocks_and_lost_vehicle_identity_never_pass(self):
+        for field, value in (("tick", "not a tick"), ("tick", float("nan")), ("vehicle_id", None)):
+            events = self._v2_physical()
+            events[2][field] = value
+            path = write_jsonl(self.dir, "corrupt.jsonl", events)
+            report = rc.compare_runs({"forge": [path]})
+            self.assertEqual(report["correctness_status"], "inconclusive")
+            self.assertFalse(report["comparison_eligible"])
+            self.assertIn("INCONCLUSIVE", rc.format_compare(report))
+        path = write_jsonl(self.dir, "duplicate-key.jsonl", self._v2_physical())
+        path.write_text(path.read_text().replace('"tick": 30', '"tick": 9, "tick": 30'))
+        self.assertEqual(rc.analyze_run(path)["status"], "inconclusive")
+        dirty = write_jsonl(self.dir, "dirty.jsonl", self._v2_physical(dirty="false"))
+        self.assertFalse(rc.compare_runs({"forge": [dirty]})["comparison_eligible"])
+
+    def test_late_acceptance_is_separate_from_unfinished_service(self):
+        events = self._v2_physical()
+        events[-1].update(ticks=700, window_ticks=520, drain_ticks=180)
+        events.insert(3, dict(events[1], rider_id="r2", vehicle_id=20, tick=40, seq=98))
+        result = rc.analyze_run(write_jsonl(self.dir, "drain.jsonl", events))
+        self.assertEqual(result["status"], "pass", result.get("failures"))
+        self.assertEqual(result["routes"]["a>b"]["accepted_after_window"], 1)
+        self.assertEqual(result["routes"]["a>b"]["unfinished"], 1)
+
+    def test_compared_components_explain_journey_delta(self):
+        a = self._v2_physical(run_id="a", source="headless")
+        b = self._v2_physical(run_id="b")
+        report = rc.compare_runs({"headless": [write_jsonl(self.dir, "a.jsonl", a)],
+                                  "forge": [write_jsonl(self.dir, "b.jsonl", b)]})
+        self.assertTrue(report["comparison_eligible"], report.get("ineligible_reasons"))
+        row = report["route_discrepancies"][0]
+        self.assertAlmostEqual(row["mean_ride_sim_s"]["delta"], 448.4)
+        self.assertAlmostEqual(sum(row[f"mean_{name}_sim_s"]["delta"] for name in ("wait", "ride", "dwell")),
+                               row["mean_journey_sim_s"]["delta"])
+        self.assertIn("ride_s=", rc.format_compare(report))
 
     def test_v2_missing_depart_and_cart_arrive_are_inconclusive(self) -> None:
         ok = rc.analyze_run(write_jsonl(self.dir, "v2_ok.jsonl", self._v2_physical()))

@@ -6,7 +6,7 @@ Keep this under about 50 lines. Replace older runs, retain up to three open find
 
 ## Common verification on `codex/economy-lab`
 
-- `aee0fbc8` passed `./bc-test verify --offline` with 2,060 JVM tests, five skipped and zero failures. All five walks accounted for 720 actions apiece. All four domains have unit, stateful and codec evidence.
+- `d3bc89e8` passed `./bc-test verify --offline` with 2,060 JVM tests, five skipped and zero failures. All five walks accounted for 720 actions apiece. All four domains have unit, stateful and codec evidence.
 - [Production](tools/contract-testing.md#production-across-interruptions) adds a mill with an independent integer ledger. The default 720 actions and 10,000 at seed 91001 passed. Removing carry or progress from the saved tag triggered distinct failures. The carry witness shrank to `supply step step step reload`.
 - [Replay any registered scenario](tools/contract-testing.md#read-the-smallest-evidence-first) with `./bc-test replay FILE --offline`. Inspect `common/build/verification/result.json` before opening logs. The [research walk](tools/contract-testing.md#research-and-upgrades) then added school prerequisites, scaled costs, capacity and a missing-project fault. A paired 10,000 actions per arm at seed 401 covered 50 transitions.
 - With the four original adapters, `./bc-test explore --offline` found 153 transitions in fresh walks, 154 guided and 157 combined. All 157 replayed in 42 cases totalling 524 actions. At `--seed 782 --steps 5000` the union was 163 in 459 replay actions. The fresh arm alone found all 163 on that seed. Keep both strategies and measure their cost.
@@ -14,7 +14,7 @@ Keep this under about 50 lines. Replace older runs, retain up to three open find
 
 ## Live progression
 
-Use [the three-boot check](tools/contract-testing.md#production-and-research-on-a-dedicated-server) on both loaders for changes to research, production or town saves. Compare against the control before advancing a restored town. It should retain both half-unit balances and four seconds of paid research. The audit must show six wood, three planks and one upgrade.
+The [three-boot check](tools/contract-testing.md#production-and-research-on-a-dedicated-server) passed on both loaders at `d3bc89e8`. Both half-unit balances and four seconds of paid research survived. Both towns finished with six wood, three planks and one upgrade. Normal stops only.
 
 ## Rail calibration
 
@@ -45,7 +45,7 @@ Discarding a terminating cart *inside `onTouristDismounted`* (before `PlatformTo
 ## Open findings
 
 1. **Gameplay fix belongs in a separate PR.** `PlatformTouristService.tickTown` calls `processVisitors` (line 97) then `mountTouristsToVehicles` (line 102) on the same tick; `protect-inbound` proves preventing reuse before line 102 stops every bounce and raises throughput. Still untested outside the scripted showcase (ordinary minecart / short A→B→C return service).
-2. **Throughput now agrees.** All three used 2,400 service ticks, 44 offered slots, 33 paid arrivals and 11 unfinished journeys. Excluding the live 120-tick drain yields 49.5 paid passengers, 49.5 emeralds and 4.95 treasury per economy hour for each. The earlier +1,804.8% discrepancy came from incompatible denominators. Journey times still differ. Separate boarding wait from movement and dwell before calibrating speed.
+2. **Throughput now agrees.** All three used 2,400 service ticks, 44 offered slots, 33 paid arrivals and 11 unfinished journeys. Excluding the live 120-tick drain yields 49.5 paid passengers, 49.5 emeralds and 4.95 treasury per economy hour for each. The earlier +1,804.8% discrepancy came from incompatible denominators. The timing checker re-read 33 complete rides per engine. Mean wait / movement / dwell in economy seconds was 146.061 / 472 / 68 on both loaders and 0 / 20 / 0 headlessly. This excludes waiting before boarding. Keep settings unchanged pending other topologies.
 3. **Distance attribution remains open.** Protected trips recorded 107.004–119.048 blocks versus 106 headlessly. A zero on-foot subtotal alone cannot attribute that difference to mounting. Sample positions across the transition before changing distance policy.
 
 Keep the unpaid-batch crash window, concurrent claims and public Payment Board pickup on the reliability backlog. See [the improvement list](tasks/toImprove.md).
