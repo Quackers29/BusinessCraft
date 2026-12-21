@@ -26,6 +26,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tourism_restart_evidence
+import progression_restart_evidence
 from verification_runs import WALKS, xml_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -241,6 +242,8 @@ class Reader:
         return self._judge(True, f"{feature} {reloads} reloads", walk["path"], walk["run"], self.verdict)
 
     def restart(self, feature: str) -> list[dict]:
+        if feature in ("production", "research"):
+            return [self._progression_restart(loader) for loader in LOADERS]
         if feature == "tourism":
             return [self._tourism_restart(loader) for loader in LOADERS]
         if feature != "contracts":
@@ -264,6 +267,25 @@ class Reader:
                 rows.append(self._judge(True, "three processes, scripted courier", logs[-1], latest.name,
                                         read(latest / "provenance.json"), loader))
         return rows
+
+    def _progression_restart(self, loader: str) -> dict:
+        runs = sorted((self.root / "common/build/verification/progression-restarts").glob(f"{loader}-*"),
+                      key=lambda path: path.stat().st_mtime)
+        if not runs:
+            return entry("missing", loader=loader)
+        latest = runs[-1]
+        result = progression_restart_evidence.judge(latest, loader)
+        if result["status"] == "unknown":
+            return entry("unknown", result["note"], latest.relative_to(self.root), latest.name, loader=loader)
+        if result["status"] == "fail":
+            return self._judge(False, result["note"], latest, latest.name, loader=loader)
+        first = read(latest / "provenance.json")
+        last = read(latest / "result.json")
+        if (not first or not last or last.get("status") != "pass" or not first.get("revision")
+                or first.get("revision") != last.get("revision") or first.get("modified") is not False):
+            return entry("unknown", "missing or inconsistent provenance across boots", latest.relative_to(self.root),
+                         latest.name, loader=loader)
+        return self._judge(True, result["note"], latest / "audit.log", latest.name, last, loader)
 
     def _tourism_restart(self, loader: str) -> dict:
         """The newest pair of worlds, judged again from its logs rather than from a saved verdict."""

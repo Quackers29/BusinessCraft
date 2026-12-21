@@ -16,6 +16,8 @@ from pathlib import Path
 import re
 import sys
 
+import server_fixture
+
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ("control", "shutdown")
 POINTS = dict(seed=("start", "{seeded}", "stopping"), resume=("loaded", "settled", "stopping"),
@@ -43,17 +45,7 @@ class Unknown(Exception):
 
 
 def configure(text: str) -> str:
-    """The shipped settings with this fixture's values. A setting that no longer exists is an error."""
-    left, section, out = dict(CONFIG), "", []
-    for line in text.splitlines():
-        header = re.fullmatch(r"\s*\[([\w.]+)\]\s*", line)
-        section = header[1] if header else section
-        setting = re.match(r"(\s*)(\w+)\s*=", line)
-        value = left.pop(f"{section}.{setting[2]}", None) if setting else None
-        out.append(line if value is None else f"{setting[1]}{setting[2]} = {value}")
-    if left:
-        raise SystemExit(f"not in businesscraft.toml: {', '.join(left)}")
-    return "\n".join(out) + "\n"
+    return server_fixture.configure(text, CONFIG)
 
 
 def states(log: Path, loader: str, case: str, phase: str) -> dict[str, dict]:

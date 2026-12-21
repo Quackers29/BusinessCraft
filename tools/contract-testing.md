@@ -171,6 +171,20 @@ Run `./bc-test stateful --scenario research --offline`. The [academy](../common/
 
 Choices are scripted at idle boundaries. The real upgrade component charges costs, tracks progress and applies effects. This does not measure AI preferences, how player input is handled or whether a server persists the town.
 
+## Production and research on a dedicated server
+
+Run `bash tools/verify-progression-restart.sh both --offline`. Each loader creates a disposable loopback-only world with two real Town Centres. The runner appends its deterministic kit, workshop and store to copies of the bundled CSVs. It uses local EULA acceptance and the same world template as the contract restart.
+
+| Boot | Control | Interrupted |
+| --- | --- | --- |
+| Seed | Spend 3 of 10 wood, tick for six seconds and gain five storage slots | Make the same purchase and tick for four seconds. Keep half a wood and half a plank in progress, one second of mill work and four of research |
+| Resume | Read unchanged balances | Check the saved state before the first work tick. Finish the last two seconds |
+| Audit | Both towns have 6 wood, 3 planks, capacity 25 and exactly one completed project | Both original town IDs and Centre links must survive |
+
+The smoke server freezes ordinary town scheduling. [The fixture](../common/src/showcase/java/com/quackers29/businesscraft/client/showcase/ProgressionRestartScenario.java) schedules one real `Town.tick()` per participating town per world tick. It leaves world saving and loading to Minecraft. It scripts the initial purchase and disables contracts, trade, labour allocation and tourism. This covers orderly stops at whole seconds, without a crash, a client or autonomous planning.
+
+[The independent judge](progression_restart_evidence.py) rereads all three logs in `common/build/verification/progression-restarts/<loader>-<id>/`. Exit 0 means pass, 1 failure and 3 incomplete evidence. Both feature cells share this integration result because production and the project spend the same wood. Evidence needs three distinct boots on each loader and matching clean provenance. Recheck a run without launching a server with `python3 tools/progression_restart_evidence.py PATH_TO_RUN`.
+
 ## See what the evidence covers
 
 ```bash

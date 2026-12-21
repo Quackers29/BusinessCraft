@@ -78,6 +78,10 @@ public final class MultiplayerSmokeServer {
             return;
         }
         // Has to see the world from its first tick
+        if (ProgressionRestartScenario.active()) {
+            ProgressionRestartScenario.tick(level);
+            return;
+        }
         if (TourismRestartScenario.active()) {
             TourismRestartScenario.tick(level);
             return;
