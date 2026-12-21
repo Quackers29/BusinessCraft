@@ -470,7 +470,7 @@ case "$TARGET" in
         CAL_TICKS="${CAL_TICKS:-2400}"
         CAL_SCALE="${CAL_SCALE:-20}"
         HEADWAY_MS="$(python3 -c "print(int($HEADWAY_TICKS * 50 * $CAL_SCALE))")"
-        CAL_HOURS="$(python3 -c "print(round($CAL_TICKS * 50 * $CAL_SCALE / 3600000.0, 4))")"
+        CAL_HOURS="$(python3 -c "print($CAL_TICKS * 50 * $CAL_SCALE / 3600000.0)")"
         INBOUND_CART="${CAL_INBOUND_CART:-protect-inbound}"
         run_headless "$MODE" "$PLAN" "sched"
         headless_jsonl="$LAST_JSONL"
@@ -478,7 +478,7 @@ case "$TARGET" in
         forge_jsonl="$LAST_JSONL"
         run_live fabric "$MODE" "$PLAN" "sched"
         fabric_jsonl="$LAST_JSONL"
-        python3 "$ROOT/tools/rail_calibration.py" compare \
+        python3 "$ROOT/tools/rail_calibration.py" compare --strict \
             --headless "$headless_jsonl" --forge "$forge_jsonl" --fabric "$fabric_jsonl" \
             --out "$CAL_ROOT/scheduled-compare-${MODE}-${PLAN}-${stamp}.json"
         ;;

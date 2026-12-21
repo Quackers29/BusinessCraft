@@ -160,6 +160,10 @@ bash tools/verify-rail-calibration.sh compare control 120-chain --offline
 bash tools/verify-rail-calibration.sh compare disconnect-restore 120-chain --offline
 # Eight live runs, two repeats per loader for each inbound cart policy.
 CAL_TICKS=1800 CAL_MIN_TRIPS=1 bash tools/verify-rail-calibration.sh paired-bounce 120-chain --offline
+# Three policies, two repeats per loader
+CAL_TICKS=1800 CAL_MIN_TRIPS=1 bash tools/verify-rail-calibration.sh protect-pair 120-chain --offline
+# One headless run and both live loaders on the same scheduled interval
+bash tools/verify-rail-calibration.sh scheduled-compare control 120-chain --offline
 ```
 
 - `headless`, `forge` and `fabric` each run one source. `both` runs both loaders. `compare` adds headless. Each `compare` invocation runs once per source.
@@ -174,8 +178,10 @@ python3 tools/rail_calibration.py compare --strict --forge "$FORGE_TRACE" --fabr
 bash tools/verify-rail-calibration.sh fault bad-vid "$FORGE_TRACE"
 ```
 
-The reader returns 0 for pass, 1 for failure and 3 for inconclusive evidence. The fault wrapper expects failure for `dup-fare`, `drop-fare`, `bad-vid` and `bad-board-link`, and inconclusive for `no-board` and `no-dismount`. It succeeds when the injected fault is caught.
+The reader returns 0 for pass, 1 for failure and 3 for inconclusive evidence. The fault wrapper expects failure for `dup-fare`, `drop-fare`, `bad-vid`, `bad-board-link` and `bad-riding-subtotal`, and inconclusive for `no-board`, `no-dismount`, `no-depart` and `no-cart-arrive`. It succeeds when the injected fault is caught.
 
 **Interpreting the evidence.** Version 2 separates departure, cart arrival and actual dismount. An exit can follow acceptance within the same tick. Version 1 traces remain readable but lack that distinction. For re-boarding, count accepted riders separately from total re-board events. Join an incoming rider's exit to the next boarding by vehicle and tick. Verify the new rider actually departed on the vehicle before crediting a ride. The distance breakdown groups samples by the vehicle state at sample time.
 
-`--strict` checks comparison eligibility as well as individual results. Verify full revisions, clean state, loader labels, policies, clocks, windows and service settings yourself until [the remaining checks](../TESTING_PLAN.md#next-major-assignment-for-another-ai) are automated. Live arrivals use uncontrolled demand. Headless and live rates are exploratory while their schedules and time bases differ.
+`protect-inbound` removes the terminating showcase cart during dismount. `scheduled-compare` defaults to that policy with 600 ticks between departures and a 2,400-tick window. It uses strict comparison. A mismatch in cadence, time scale, window duration or offered slots per route makes the scheduled runs ineligible even if individual checks pass.
+
+**Clock convention.** One game tick is 50 ms of game time. Multiply by `timeScale` for economy time. The reader uses live ticks and headless economy timestamps, including for legacy traces. Rates count settled outcomes per economy hour of service. `window_ticks` excludes `drain_ticks`. Elapsed ticks and real wall time are separate. At 20× speed a 2,400-tick window is 2,400 economy seconds, so 33 paid passengers yield 49.5 per economy hour. Boarding wait, physical travel, dwell and live demand can still differ. See the [next assignment](../TESTING_PLAN.md#next-major-assignment-for-another-ai).

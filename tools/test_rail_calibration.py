@@ -292,7 +292,32 @@ class RailCalibrationTest(unittest.TestCase):
         self.assertEqual(len(rep["route_discrepancies"]), 1)
         d = rep["route_discrepancies"][0]
         self.assertAlmostEqual(d["mean_credited_distance"]["delta"], 6.0)
-        self.assertAlmostEqual(d["mean_journey_sim_s"]["delta"], 5.0)
+        # Headless events use economy ms. Legacy live events use 20x game time.
+        self.assertAlmostEqual(d["mean_journey_sim_s"]["delta"], 25.0 * 20 - 20.0)
+
+    def test_scheduled_rates_exclude_settlement_drain_and_match_headway(self) -> None:
+        events = self._v2_physical()
+        events[0]["settings"]["headwayTicks"] = 600
+        events[-1].update(tick=1920, ticks=1920, window_ticks=1800, drain_ticks=120, sim_ms=96000,
+                          slot_summary={"a>b": {"offered": 3}})
+        old = write_jsonl(self.dir, "legacy-clock.jsonl", events)
+        result = rc.analyze_run(old)
+        self.assertEqual(result["window_ticks"], 1800)
+        self.assertEqual(result["window_sim_s"], 1800)
+        self.assertEqual(result["totals"]["arrivals_per_sim_hour"], 2.0)
+        self.assertEqual(result["routes"]["a>b"]["fare_per_sim_hour"], 2.0)
+        events[0]["run_id"] = "repeat"
+        for event in events:
+            event["sim_ms"] = event["tick"] * 1000
+        new = write_jsonl(self.dir, "economy-clock.jsonl", events)
+        self.assertTrue(rc.compare_runs({"forge": [old, new]})["comparison_eligible"])
+        events[0]["settings"]["headwayTicks"] = 300
+        different = write_jsonl(self.dir, "other-headway.jsonl", events)
+        self.assertFalse(rc.compare_runs({"forge": [old, different]})["comparison_eligible"])
+        events[0]["settings"]["headwayTicks"] = 600
+        events[-1]["slot_summary"]["a>b"]["offered"] = 2
+        fewer = write_jsonl(self.dir, "fewer-slots.jsonl", events)
+        self.assertFalse(rc.compare_runs({"forge": [old, fewer]})["comparison_eligible"])
 
     def test_reboard_different_vehicle_noted_same_vehicle_fails(self) -> None:
         events = [

@@ -176,7 +176,7 @@ class RailCalibrationLab {
                 accept.put("raw_distance", round3(rawDistance));
                 accept.put("straight_line", round3(straightLine));
                 accept.put("credited_distance", round3(creditedDistance));
-                accept.put("trip_ticks", elapsedMs / 50L);
+                accept.put("trip_ticks", Math.round(elapsedMs / (50.0 * scale)));
                 accept.put("from_origin_observed", true);
                 addEvent(eventLines, accept, nowMs);
 
@@ -254,8 +254,9 @@ class RailCalibrationLab {
         end.put("window_ticks", result.ticks());
         end.put("drain_ticks", 0L);
         end.put("real_wall_ms", wallElapsedMs);
-        end.put("economy_sim_ms", Math.round(hours * 3_600_000.0));
-        end.put("sim_ms", Math.round(hours * 3_600_000.0));
+        long elapsedEconomyMs = Math.round(result.ticks() * 50.0 * scale);
+        end.put("economy_sim_ms", elapsedEconomyMs);
+        end.put("sim_ms", elapsedEconomyMs);
         end.put("slot_summary", slotSummary);
         lines.add(GSON.toJson(end));
 
@@ -354,7 +355,7 @@ class RailCalibrationLab {
 
     private void addEvent(List<String> out, Map<String, Object> payload, long simMs) {
         payload.put("seq", ++seq);
-        payload.put("tick", simMs / 50L);
+        payload.put("tick", Math.round(simMs / (50.0 * scale)));
         payload.put("sim_ms", simMs);
         out.add(GSON.toJson(payload));
     }

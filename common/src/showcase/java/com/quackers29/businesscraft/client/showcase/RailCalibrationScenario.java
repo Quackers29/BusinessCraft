@@ -742,7 +742,7 @@ public final class RailCalibrationScenario {
         long relTick = Math.max(0L, gameTick - startTick);
         payload.put("seq", ++seq);
         payload.put("tick", relTick);
-        payload.put("sim_ms", relTick * 50L);
+        payload.put("sim_ms", Math.round(relTick * 50.0 * ShowcaseProductionLayout.TIME_SCALE));
         LOGGER.info("CAL_EVENT {}", GSON.toJson(payload));
     }
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass, field
 import json
+import math
 from pathlib import Path
 import re
 import statistics
@@ -253,6 +254,18 @@ def analyze_run(path: Path) -> dict[str, Any]:
     max_sim_ms = 0.0
     max_tick = 0
     is_live = source in ("forge", "fabric")
+    scale = settings.get("timeScale")
+    if not isinstance(scale, (int, float)) or not math.isfinite(scale) or scale <= 0:
+        inc("missing or invalid economy timeScale")
+        scale = 1.0
+    ms_per_tick = 50.0 * scale
+
+    def economy_ms(event):
+        # Legacy live sim_ms is game time. Virtual events already use economy time.
+        if is_live:
+            return float(event.get("tick") or 0) * ms_per_tick
+        return float(event.get("sim_ms", (event.get("tick") or 0) * 50.0))
+
     bonus_mode = str(settings.get("arrivalReward", "TREASURY")).upper()
     bonus_pct = float(settings.get("arrivalRewardSize", 25))
     max_mult = float(settings.get("maxTravelDistanceMultiplier", 2.0))
@@ -266,7 +279,7 @@ def analyze_run(path: Path) -> dict[str, Any]:
                 inc(f"duplicate event seq={seq}")
             seen_seqs.add(seq)
         tick = int(ev.get("tick", 0) or 0)
-        sim_ms = float(ev.get("sim_ms", tick * 50.0) or 0.0)
+        sim_ms = economy_ms(ev)
         if tick > max_tick:
             max_tick = tick
         if sim_ms > max_sim_ms:
@@ -500,12 +513,10 @@ def analyze_run(path: Path) -> dict[str, Any]:
             rs.raw_distances.append(raw_dist)
             if rid in boarded:
                 b_ev = boarded[rid]
-                b_sim = float(b_ev.get("sim_ms", float(b_ev.get("tick", 0)) * 50.0))
-                b_tick = int(b_ev.get("tick", 0))
+                b_sim = economy_ms(b_ev)
                 if sim_ms >= b_sim:
                     rs.journey_sim_ms.append(sim_ms - b_sim)
-                if tick >= b_tick:
-                    rs.journey_ticks.append(tick - b_tick)
+                    rs.journey_ticks.append(round((sim_ms - b_sim) / ms_per_tick))
             continue
 
         if etype == "batch_paid":
@@ -704,7 +715,14 @@ def analyze_run(path: Path) -> dict[str, Any]:
     else:
         inc(f"unknown mode '{mode}'")
 
-    window_sim_ms = float(run_end.get("sim_ms", max_sim_ms)) if run_end else max_sim_ms
+    # Attribute settled payments to the service window. The drain offers no extra slots.
+    end = run_end or {}
+    drain_ticks = int(end.get("drain_ticks", 0))
+    total_ticks = int(end.get("ticks", max_tick if is_live else round(max_sim_ms / ms_per_tick)))
+    window_ticks = int(end.get("window_ticks", total_ticks - drain_ticks))
+    if window_ticks <= 0 or drain_ticks < 0 or window_ticks + drain_ticks != total_ticks:
+        inc("invalid service window or settlement drain")
+    window_sim_ms = window_ticks * ms_per_tick
     window_sim_hours = window_sim_ms / 3_600_000.0 if window_sim_ms > 0 else 0.0
     total_board_fare = sum(rs.board_fare for rs in route_stats.values())
     total_treasury_exact = sum(rs.treasury_exact for rs in route_stats.values())
@@ -735,7 +753,13 @@ def analyze_run(path: Path) -> dict[str, Any]:
         "unmatched_inputs": info.get("unmatched_inputs") or [],
         "scripted_steps": info.get("scripted_steps") or [],
         "settings": settings,
-        "window_ticks": int(run_end.get("ticks", max_tick)) if run_end else max_tick,
+        "window_ticks": window_ticks,
+        "drain_ticks": drain_ticks,
+        "elapsed_ticks": total_ticks,
+        "real_wall_ms": end.get("real_wall_ms"),
+        "window_game_s": window_ticks / 20.0,
+        "headway_sim_ms": (settings.get("headwayTicks", 0) * ms_per_tick if is_live
+                           else settings.get("headwayMs")),
         "window_sim_s": round(window_sim_ms / 1000.0, 3),
         "totals": {
             "boarded": len(boarded),
@@ -889,6 +913,28 @@ def compare_runs(groups: dict[str, list[Path]], allow_policy_diff: bool = False)
                     if r.get("settings", {}).get("windowTicks") is not None}
         if len(win_vals) > 1:
             ineligible.append(f"mixed windowTicks: {sorted(str(v) for v in win_vals)}")
+    # Source-specific settings alone cannot compare headwayTicks with headwayMs.
+    if any(r.get("settings", {}).get("headwayTicks", 0) for r in flat_runs):
+        for field in ("headway_sim_ms", "window_sim_s"):
+            values = {r.get(field) for r in flat_runs}
+            if len(values) != 1 or any(v is None or v <= 0 for v in values):
+                ineligible.append(f"missing or mismatched scheduled {field}")
+        scales = {r.get("settings", {}).get("timeScale") for r in flat_runs}
+        if len(scales) != 1:
+            ineligible.append("mixed scheduled timeScale")
+        # Equal cadence alone does not imply equal service on branching networks.
+        offers = []
+        for run in flat_runs:
+            slots = run.get("slot_summary") or {}
+            if not slots or set(slots) != set(run.get("routes", {})):
+                ineligible.append(f"incomplete scheduled routes in {run.get('run_id')}")
+                continue
+            budget = {link: row.get("offered") for link, row in slots.items()}
+            if any(type(n) is not int or n < 0 for n in budget.values()):
+                ineligible.append(f"invalid slot counts in {run.get('run_id')}")
+            offers.append(budget)
+        if offers and any(budget != offers[0] for budget in offers[1:]):
+            ineligible.append("different offered slots per route")
     eligible = len(ineligible) == 0 and overall == "pass"
 
     aggregates = {src: _aggregate_source(runs) for src, runs in analyzed.items()}
@@ -977,7 +1023,8 @@ def format_compare(report: dict[str, Any]) -> str:
         lines.append(
             f"  [{r['status'].upper():12s}] {r['source']:8s} run={r.get('run_id')} "
             f"paid={t.get('paid_riders')} fare={t.get('board_fare')} "
-            f"treasury={t.get('treasury_exact')} sim_s={r.get('window_sim_s')}"
+            f"treasury={t.get('treasury_exact')} economy_s={r.get('window_sim_s')} "
+            f"service_ticks={r.get('window_ticks')} drain_ticks={r.get('drain_ticks')}"
         )
         for msg in r.get("failures", [])[:2]:
             lines.append(f"      FAIL: {msg}")
