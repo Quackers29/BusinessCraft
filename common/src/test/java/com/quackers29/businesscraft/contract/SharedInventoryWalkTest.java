@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
@@ -82,6 +81,11 @@ class SharedInventoryWalkTest {
 
     /** The quest's own numbers: 20 and 12 iron for one buyer. */
     @Test
+    void refusedActionsStillHaveTransitionWitnesses() {
+        assertNull(campaign.replay("sell:1 assign:2 cancel:1 drop:1:2 expire:2 list:1:5 assign:1"));
+    }
+
+    @Test
     void incomingIronFollowsBothLots() {
         assertIncoming(List.of(0L, 0L, 20L, 32L, 32L, 25L, 25L, 25L, 13L, 13L, 13L, 0L, 0L),
                 "list:1:20 list:2:12 sell:1 sell:2 assign:1 drop:1:7 reload assign:2 drop:2:12 expire:1 drop:1:13 expire:1 drop:1:13");
@@ -107,7 +111,7 @@ class SharedInventoryWalkTest {
 
     private void assertIncoming(List<Long> expected, String trace) {
         assertNull(campaign.replay(trace), trace);
-        var machine = new SharedInventoryWalk(new TreeMap<>());
+        var machine = new SharedInventoryWalk(ignored -> {});
         List<Long> seen = new ArrayList<>();
         long bought = 0;
         for (String action : trace.split(" ")) {
@@ -121,7 +125,7 @@ class SharedInventoryWalkTest {
 
     /** A disposable copy whose deliveries are booked on the first lot that still accepts them. */
     private static SharedInventoryWalk bookingOnTheWrongLot() {
-        return new SharedInventoryWalk(new TreeMap<>()) {
+        return new SharedInventoryWalk(ignored -> {}) {
             @Override
             boolean deliver(ContractBoard board, UUID contract, int amount) {
                 for (Contract other : List.copyOf(board.getContracts())) {

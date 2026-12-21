@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static com.quackers29.businesscraft.testutil.StatefulWalk.expect;
 
@@ -72,12 +73,12 @@ class SharedInventoryWalk implements StatefulWalk.Machine {
         }
     }
 
-    private final Map<String, Integer> coverage;
+    private final Consumer<String> coverage;
     private final Map<UUID, Town> towns = new HashMap<>();
     private final Map<Integer, Lot> lots = new TreeMap<>();
     private ContractBoard board = ContractBoard.headless(towns::get);
 
-    SharedInventoryWalk(Map<String, Integer> coverage) {
+    SharedInventoryWalk(Consumer<String> coverage) {
         this.coverage = coverage;
         GlobalMarket.get().unload();
         addTown(NEAR, "Near", 100).addResource(ITEM, CAPITAL);
@@ -134,19 +135,19 @@ class SharedInventoryWalk implements StatefulWalk.Machine {
                 if (lot == null) lots.put(number, lot = list(number, quantity));
             }
             case "sell" -> {
-                if (lot == null || lot.phase != Phase.OPEN) return;
+                if (lot == null || lot.phase != Phase.OPEN) break;
                 board.addBid(lot.id, BUYER, lot.price, null);
                 expire(lot);
                 lot.phase = Phase.SOLD;
             }
             case "cancel" -> {
-                if (lot == null || lot.phase != Phase.OPEN) return;
+                if (lot == null || lot.phase != Phase.OPEN) break;
                 board.removeContract(lot.id);
                 lot.phase = Phase.CANCELLED;
                 lot.onBoard = false;
             }
             case "assign" -> {
-                if (lot == null || lot.phase != Phase.SOLD) return;
+                if (lot == null || lot.phase != Phase.SOLD) break;
                 // Stand in for the successful player interaction. No claim about reach or inventory here.
                 SellContract sale = sale(lot);
                 sale.setCourierId(lot.courier);
@@ -156,7 +157,7 @@ class SharedInventoryWalk implements StatefulWalk.Machine {
                 lot.phase = Phase.COURIER;
             }
             case "drop" -> {
-                if (lot == null) return;
+                if (lot == null) break;
                 int amount = Integer.parseInt(parts[2]);
                 boolean valid = lot.phase == Phase.COURIER && amount > 0;
                 expect("delivery.accepted", valid, deliver(board, lot.id, amount));
@@ -169,7 +170,7 @@ class SharedInventoryWalk implements StatefulWalk.Machine {
                 }
             }
             case "expire" -> {
-                if (lot == null || !lot.onBoard) return;
+                if (lot == null || !lot.onBoard) break;
                 expire(lot);
                 switch (lot.phase) {
                     case OPEN -> { // nobody bid
@@ -206,7 +207,7 @@ class SharedInventoryWalk implements StatefulWalk.Machine {
             }
             default -> throw new IllegalArgumentException(action);
         }
-        coverage.merge(before + "." + parts[0] + "." + phase(lot), 1, Integer::sum);
+        coverage.accept(before + "." + parts[0] + "." + phase(lot));
     }
 
     /** A transition names the phase of its own lot, or how many sold lots are on the way for the rest. */

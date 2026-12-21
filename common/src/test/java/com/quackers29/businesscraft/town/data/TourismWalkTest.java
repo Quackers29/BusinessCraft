@@ -19,7 +19,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.TreeMap;
 import java.util.function.LongSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -104,7 +103,7 @@ class TourismWalkTest {
 
     /** A disposable copy of the machine whose flush credits the last payment again when nothing is waiting. */
     private TourismWalk payingTwice() {
-        return new TourismWalk(new TreeMap<>()) {
+        return new TourismWalk(ignored -> {}) {
             @Override
             void pay(VisitBuffer visits, Town town) {
                 boolean idle = visits.getVisitorCount() == 0;

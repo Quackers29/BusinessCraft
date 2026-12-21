@@ -41,7 +41,7 @@ class ProductionWalkTest {
     }
 
     private WalkCampaign millWalk(Consumer<CompoundTag> beforeRead) {
-        return new WalkCampaign("production", counts -> new ProductionWalk(counts, beforeRead));
+        return new WalkCampaign("production", record -> new ProductionWalk(record, beforeRead));
     }
 
     @Test void campaign() throws IOException {

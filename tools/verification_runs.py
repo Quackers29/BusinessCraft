@@ -59,17 +59,56 @@ def xml_fingerprint(directory):
     return digest.hexdigest()
 
 
-def trace_scenario(path):
+def read_trace(path):
     doc = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(doc, dict) or doc.get("version") != 1 or doc.get("scenario") not in tuple(WALKS):
         raise ValueError("expected a version 1 trace for " + ", ".join(WALKS))
     actions = doc.get("actions")
     if not isinstance(actions, list) or not actions or not all(isinstance(a, str) and a for a in actions):
         raise ValueError("expected nonempty concrete actions")
-    return doc["scenario"]
+    return doc
 
 
-def collect_walks(root, out, run_id, required):
+def trace_scenario(path):
+    return read_trace(path)["scenario"]
+
+
+def validate_corpus(directory, name, report, budget):
+    """An exploration is only complete if every reported edge has a saved, runnable example."""
+    stats = report.get("exploration")
+    keys = ("actionsPerArm", "prefixActions", "control", "guided", "union", "cases", "replayActions")
+    if not isinstance(stats, dict) or any(type(stats.get(k)) is not int for k in keys):
+        raise ValueError("missing exploration statistics")
+    if stats["actionsPerArm"] != budget or report["actions"] != budget * 2 or not 0 <= stats["prefixActions"] <= budget:
+        raise ValueError("unequal exploration budget")
+    edges = set(report["transitions"])
+    for side, other in [("control", "guided"), ("guided", "control")]:
+        unique = stats.get(side + "Only")
+        if (not isinstance(unique, list) or not all(isinstance(k, str) for k in unique)
+                or len(set(unique)) != len(unique) or not set(unique) <= edges
+                or len(edges) - len(unique) != stats[other] or not 0 < stats[side] <= budget):
+            raise ValueError("invalid arm comparison")
+    if set(stats["controlOnly"]) & set(stats["guidedOnly"]):
+        raise ValueError("overlapping exclusive transitions")
+    index = json.loads((directory / "index.json").read_text(encoding="utf-8"))
+    if (not isinstance(index, dict) or stats["union"] != len(edges) or not 1 <= stats["cases"] <= len(edges)
+            or set(index) != {f"case-{i + 1}.json" for i in range(stats["cases"])}):
+        raise ValueError("invalid corpus index")
+    covered = set()
+    replayed = 0
+    for filename, sequence in index.items():
+        trace = read_trace(directory / filename)
+        if (trace["scenario"] != name or not isinstance(sequence, list)
+                or not all(isinstance(k, str) for k in sequence)
+                or len(sequence) != len(trace["actions"])):
+            raise ValueError(f"invalid witness {filename}")
+        covered.update(sequence)
+        replayed += len(sequence)
+    if covered != edges or replayed != stats["replayActions"]:
+        raise ValueError("corpus did not reproduce reported coverage")
+
+
+def collect_walks(root, out, run_id, required, explore_budget=None):
     """Verify every required adapter. A missing result must never count as passing."""
     summaries = {}
     for name in required:
@@ -89,6 +128,8 @@ def collect_walks(root, out, run_id, required):
                         or any(type(v) is not int or v <= 0 for v in counts.values())
                         or type(report.get("actions")) is not int or sum(counts.values()) != report["actions"]):
                     raise ValueError("expected one counted transition per action")
+                if explore_budget is not None:
+                    validate_corpus(path.parent / "corpus", name, report, explore_budget)
         except (OSError, ValueError) as exc:
             report = dict(status="incomplete", detail=str(exc))
         summaries[name] = dict(report, evidence=relative)

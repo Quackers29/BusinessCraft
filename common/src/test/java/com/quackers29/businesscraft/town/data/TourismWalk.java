@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static com.quackers29.businesscraft.testutil.StatefulWalk.expect;
 
@@ -54,7 +55,7 @@ class TourismWalk implements StatefulWalk.Machine {
         int blocks;
     }
 
-    private final Map<String, Integer> coverage;
+    private final Consumer<String> coverage;
     private Town town = new Town(new UUID(0, 9), new BlockPos(0, 64, 0), "Destination");
     private VisitBuffer buffer = new VisitBuffer();
     private VisitorProcessingHelper helper = new VisitorProcessingHelper();
@@ -69,7 +70,7 @@ class TourismWalk implements StatefulWalk.Machine {
     private long claimedFares;
     private long claimedBatches;
 
-    TourismWalk(Map<String, Integer> coverage) {
+    TourismWalk(Consumer<String> coverage) {
         this.coverage = coverage;
         town.getUpgrades().addFlatModifier("storage_cap_all", TREASURY_CAP);
         TouristConfig.get().arrivalReward = ArrivalRewardMode.TREASURY;
@@ -127,7 +128,7 @@ class TourismWalk implements StatefulWalk.Machine {
             case "claim" -> claim();
             default -> throw new IllegalArgumentException(action);
         }
-        coverage.merge(before + "." + parts[0] + "." + phase(), 1, Integer::sum);
+        coverage.accept(before + "." + parts[0] + "." + phase());
     }
 
     private String phase() {

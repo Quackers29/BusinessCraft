@@ -45,7 +45,7 @@ test {
         def walkId = System.getProperty('walk.id', 'local')
         if (!(walkId ==~ /[a-zA-Z0-9_-]+/)) throw new GradleException('Invalid walk ID')
         systemProperty 'walk.output', layout.buildDirectory.dir("verification/contracts/$walkId").get().asFile.absolutePath
-        ['seed', 'steps', 'replay'].each { key ->
+        ['seed', 'steps', 'replay', 'explore'].each { key ->
             def value = System.getProperty("walk.${key}")
             if (value != null) systemProperty "walk.${key}", value
         }

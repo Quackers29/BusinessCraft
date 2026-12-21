@@ -6,7 +6,6 @@ import com.quackers29.businesscraft.town.Town;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 
-import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -16,13 +15,13 @@ import static com.quackers29.businesscraft.testutil.StatefulWalk.expect;
 /** A tiny mill with a three-second cycle. Independent books count completed cycles, never float deltas. */
 final class ProductionWalk implements StatefulWalk.Machine {
     private static final int CAP = 8;
-    private final Map<String, Integer> transitions;
+    private final Consumer<String> transitions;
     private final Consumer<CompoundTag> beforeRead;
     private Town town = new Town(new UUID(0, 27), new BlockPos(0, 64, 0), "Mill");
     private long netWood, netPlanks, cycles;
     private int elapsed;
 
-    ProductionWalk(Map<String, Integer> transitions, Consumer<CompoundTag> beforeRead) {
+    ProductionWalk(Consumer<String> transitions, Consumer<CompoundTag> beforeRead) {
         this.transitions = transitions;
         this.beforeRead = beforeRead;
         town.getUpgrades().addFlatModifier("storage_cap_all", CAP);
@@ -73,7 +72,7 @@ final class ProductionWalk implements StatefulWalk.Machine {
             }
             default -> throw new IllegalArgumentException("Unknown mill action " + action);
         }
-        transitions.merge(before + "." + action + "." + phase(), 1, Integer::sum);
+        transitions.accept(before + "." + action + "." + phase());
     }
 
     private void changeWood(long delta) {

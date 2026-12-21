@@ -9,6 +9,7 @@ case "$tier" in
     fast) run_common --changed "$@" ;;
     verify) run_common --verify "$@" ;;
     stateful) run_common --stateful "$@" ;;
+    explore) run_common --stateful --explore "$@" ;;
     replay) run_common --stateful --replay "${1:?expected trace file}" "${@:2}" ;;
     world) bash tools/verify-contract-restart.sh "$@" ;;
     lab)
@@ -37,6 +38,8 @@ Run from the repository in Bash or WSL.
   ./bc-test stateful [--scenario NAME] [--seed N] [--steps N]
                                                  contracts (default), shared-inventory, tourism, production, all
   ./bc-test replay FILE [--offline]               replay the scenario named in the trace
+  ./bc-test explore [--scenario NAME] [--seed N] [--steps N]
+                                                 compare fresh and rare-state walks (default all)
   ./bc-test world [both|forge|fabric] [--offline] cold restart a disposable dedicated server
   ./bc-test lab [--probe KEY | --catalog | --diagnose | --deep] [--offline]
   ./bc-test release                               local builds, UI, multiplayer, restarts, rail and soak

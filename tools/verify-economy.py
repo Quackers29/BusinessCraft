@@ -54,6 +54,7 @@ def main():
     mode.add_argument("--quick", action="store_true", help="focus on config and economy packages")
     mode.add_argument("--verify", action="store_true", help="common checks and content evidence without tuning or provisional balance policy")
     mode.add_argument("--stateful", action="store_true", help="exercise a stateful scenario with seeded sequences")
+    parser.add_argument("--explore", action="store_true", help="compare fresh walks with guided restarts")
     parser.add_argument("--scenario", choices=[*WALKS, "all"], help="walk to generate (default contracts)")
     parser.add_argument("--seed", type=int, help="one signed 64-bit seed for --stateful")
     parser.add_argument("--steps", type=int, help="actions per seed for --stateful")
@@ -80,6 +81,10 @@ def main():
         parser.error(f"missing replay file {args.replay}")
     if args.scenario and not args.stateful:
         parser.error("--scenario requires --stateful")
+    if args.explore:
+        if not args.stateful or args.replay:
+            parser.error("--explore requires generated stateful walks")
+        args.scenario = args.scenario or "all"
     if args.replay:
         try:
             scenario = trace_scenario(args.replay)
@@ -149,7 +154,7 @@ def run(args, parser):
     if args.stateful or args.deep or args.verify or plan is not None or args.quick:
         walk = OUT / "contracts" / run_id
         command.extend(["-PcontractWalk", "-Dwalk.id=" + walk.name])
-        for key, value in (("seed", args.seed), ("steps", args.steps),
+        for key, value in (("seed", args.seed), ("steps", args.steps), ("explore", "true" if args.explore else None),
                            ("replay", args.replay.resolve() if args.replay else None)):
             if value is not None:
                 command.append(f"-Dwalk.{key}={value}")
@@ -230,7 +235,8 @@ def run(args, parser):
             ok = False
             result["status"] = "fail"
     if walk:
-        reports = collect_walks(ROOT, OUT, run_id, scenarios)
+        budget = (args.steps or 180) * (1 if args.seed is not None else 4) if args.explore else None
+        reports = collect_walks(ROOT, OUT, run_id, scenarios, budget)
         result["walks"] = reports
         if "contracts" in reports:
             result["contracts"] = reports["contracts"]  # compatibility with older readers
@@ -271,6 +277,12 @@ def run(args, parser):
     if "walks" in result:
         counts = "  ".join(f"{name}={r.get('actions', r['status'])}" for name, r in result["walks"].items())
         print(f"WALKS  {counts}  run={run_id}")
+        for name, row in result["walks"].items():
+            if ex := row.get("exploration"):
+                print(f"EXPLORE  {name}  fresh={ex['control']}  guided={ex['guided']}  union={ex['union']}  "
+                      f"retained={ex['cases']} cases/{ex['replayActions']} actions")
+        if args.explore:
+            print(f"CORPUS  common/build/verification/<scenario>/{run_id}/corpus/index.json")
     if "mutations" in result:
         m = result["mutations"]
         print(f"MUTATIONS  {m['total'] - len(m['missed'])}/{m['total']} detected  {m['evidence']}")

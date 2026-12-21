@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static com.quackers29.businesscraft.testutil.StatefulWalk.expect;
 
@@ -32,7 +33,7 @@ final class ContractWalk implements StatefulWalk.Machine {
     private final Map<UUID, Town> towns = new HashMap<>();
     private ContractBoard board = ContractBoard.headless(towns::get);
     private UUID id = new UUID(1, 0);
-    private final Map<String, Integer> coverage;
+    private final Consumer<String> coverage;
     private final Map<UUID, Integer> holds = new HashMap<>();
     private final Map<UUID, Integer> offers = new HashMap<>();
     private final Map<UUID, Integer> purchases = new HashMap<>();
@@ -42,7 +43,7 @@ final class ContractWalk implements StatefulWalk.Machine {
     private UUID winner;
     private int quantity, delivered, price, postage, sales;
 
-    ContractWalk(Map<String, Integer> coverage) {
+    ContractWalk(Consumer<String> coverage) {
         this.coverage = coverage;
         GlobalMarket.get().unload();
         addTown(SELLER, "Seller", 0).addResource(ITEM, CAPITAL);
@@ -110,7 +111,7 @@ final class ContractWalk implements StatefulWalk.Machine {
         switch (op) {
             case "list" -> {
                 if (value < 1 || value > 1000) throw new IllegalArgumentException(action);
-                if (phase != Phase.EMPTY) return;
+                if (phase != Phase.EMPTY) break;
                 quantity = value;
                 id = new UUID(1, id.getLeastSignificantBits() + 1);
                 Town seller = towns.get(SELLER);
@@ -122,7 +123,7 @@ final class ContractWalk implements StatefulWalk.Machine {
             }
             case "a", "b" -> bid(op.equals("a") ? A : B, value);
             case "withdrawA", "withdrawB" -> {
-                if (phase != Phase.OPEN) return;
+                if (phase != Phase.OPEN) break;
                 UUID bidder = op.equals("withdrawA") ? A : B;
                 board.cancelContractsForTown(bidder);
                 holds.remove(bidder);
@@ -131,7 +132,7 @@ final class ContractWalk implements StatefulWalk.Machine {
                 if (holds.isEmpty()) offers.clear();
             }
             case "cancel" -> {
-                if (phase != Phase.OPEN && phase != Phase.EMPTY) return;
+                if (phase != Phase.OPEN && phase != Phase.EMPTY) break;
                 board.removeContract(id);
                 resetLot();
             }
@@ -142,7 +143,7 @@ final class ContractWalk implements StatefulWalk.Machine {
                 else if (op.equals("expire")) expire();
             }
             case "assign" -> {
-                if (phase != Phase.SOLD) return;
+                if (phase != Phase.SOLD) break;
                 // Stand in for the successful player interaction. No claim about reach or inventory here.
                 lot().setCourierId(COURIER);
                 lot().setCourierAcceptedTime(GameClock.millis());
@@ -176,7 +177,7 @@ final class ContractWalk implements StatefulWalk.Machine {
             }
             default -> throw new IllegalArgumentException(action);
         }
-        coverage.merge(before + "." + op + "." + phase, 1, Integer::sum);
+        coverage.accept(before + "." + op + "." + phase);
     }
 
     private void bid(UUID bidder, int value) {

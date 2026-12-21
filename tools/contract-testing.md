@@ -42,6 +42,15 @@ The action vocabulary is local to this adapter. The generator uses distinct posi
 
 The oracle follows one live lot at a time and two buyers at fixed distances. After each action it checks town cash, held funds, settled proceeds, cargo, in-transit units and courier rewards. It treats postage as an explicit sink. It checks the balance of each town as well as the global totals. Inapplicable setup steps may be skipped when shrinking. Invalid drops and bids go through the public board operations.
 
+## Explore and retain witnesses
+
+`./bc-test explore --offline` exercises every adapter. Add `--scenario production --seed 782 --steps 5000` to focus. The action budget applies **to each arm**, per seed. The ordinary long walks and pinned examples remain the merge checks.
+
+- Both arms start each episode with a fresh fixture and the same random seed, using up to 36 actions. The control generates from scratch. The other arm may spend up to a third of that budget replaying a short path to a rarely observed transition from its own previous episodes. It generates the rest from that state.
+- `fresh` and `guided` count distinct transitions. `union` counts both arms together, once per distinct transition. Check `controlOnly`, `guidedOnly` and `prefixActions` in the summary. Each adapter defines its own state categories. These figures measure reach, with no inference about rule completeness or bug counts.
+- Keep a shortest observed prefix per transition. Greedily select cases covering new transitions per action, then drop redundant cases. Replay each from scratch and compare the entire sequence of transitions. This extra check is reported as `replayActions`, separately from search. There is no guarantee of a globally smallest set.
+- Look up a transition in `common/build/verification/<scenario>/<runId>/corpus/index.json`. Run `./bc-test replay path/to/case-1.json --offline`. Promote an important discovery into a pinned regression before cleaning the build. The exploration starts fresh each time to keep comparisons reproducible.
+
 ## Several lots for one buyer
 
 `SharedInventoryWalk` sells up to four lots at a time to the same buyer, so their cargo, fees and rewards share one stock, one escrow and one payment board. Each lot keeps its own ledger. Odd lots come from a seller 100 blocks away and even lots from one 250 blocks away, so a fee or reward booked on the wrong contract changes the sums. `./bc-test verify` always runs it. Evidence goes to `common/build/verification/shared-inventory/<run ID>/`.
@@ -170,4 +179,4 @@ The common runner records the starting Git revision in `result.json` and, for de
 
 ## Extend the framework
 
-Implement [StatefulWalk.Machine](../common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) in a test fixture. Give each attempt fresh state, a controlled clock and a deterministic action vocabulary. Put randomness only in `choose`. Keep expected values independent of the system under test. Call `StatefulWalk.expect` with a stable rule ID. Preserve previous trace semantics or bump the trace version. Show a real failure or inject one, then replay a passing control. Register the scenario and test class in [WALKS](verification_runs.py). `fast`, `verify`, `--scenario all` and replay use this catalogue.
+Implement [StatefulWalk.Machine](../common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) in a test fixture. Use [WalkCampaign](../common/src/test/java/com/quackers29/businesscraft/testutil/WalkCampaign.java) and emit one `before.operation.after` to its consumer for every action, including rejected actions. Give each attempt fresh state, a controlled clock and a deterministic action vocabulary. Put randomness only in `choose`. Keep expected values independent of the system under test. Call `StatefulWalk.expect` with a stable rule ID. Preserve previous trace semantics or bump the trace version. Show a real failure or inject one, then replay a passing control. Register the scenario and test class in [WALKS](verification_runs.py). `fast`, `verify`, `--scenario all` and replay use this catalogue.

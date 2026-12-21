@@ -19,7 +19,7 @@ For each risk, identify an operation, an independent rule, a witness that the si
 | [SQLite testing](https://www.sqlite.org/testing.html) | Inject failures at the boundary, restore normal operation and check integrity. Include combinations of faults. | Report which exact invariant detected each defect and which survived. |
 | [NIST combinatorial testing](https://csrc.nist.gov/projects/automated-combinatorial-testing-for-software) | Cover interactions among a bounded set of controls. Track excluded combinations explicitly. | Measure feasible pairs exercised, with higher strength for specific risks. |
 | [CockroachDB metamorphic testing](https://www.cockroachlabs.com/blog/metamorphic-testing-the-database/) | Transform a case in a way that should preserve a declared outcome, such as splitting a delivery. | Compare ledgers and report the first divergence. Preserve legitimate timing and rounding differences. |
-| [LLVM corpus management](https://llvm.org/docs/LibFuzzer.html#corpus) | Keep small inputs that add new behaviour. Revisit rare transitions with targeted exploration. | Report new transitions per unit of work and keep concrete replays. |
+| [LLVM corpus management](https://llvm.org/docs/LibFuzzer.html#corpus) and [AFL++ scheduling](https://aflplus.plus/docs/power_schedules/) | Keep small inputs that add new behaviour. Revisit rare transitions with targeted exploration. | Report new transitions per unit of work and keep concrete replays. |
 
 ### Start a session
 
@@ -54,6 +54,7 @@ Use Bash or WSL from the root with Java 17 and Python 3 for 1.20.1. Run one veri
 | Edit | Quick economy suite | `python3 tools/verify-economy.py --quick` |
 | Edit | Focus on one affected class | `python3 tools/verify-economy.py --tests '*ProductionSimulationTest'` |
 | Edit | Generate and shrink one or all stateful scenarios | `./bc-test stateful --scenario all` |
+| On demand | [Compare fresh and guided walks and save a replayable set of witnesses](tools/contract-testing.md#explore-and-retain-witnesses) | `./bc-test explore` |
 | Edit | Focus on one seed | `./bc-test stateful --seed 29 --steps 5000` |
 | Edit | Replay a trace using its scenario | `./bc-test replay path/to/reduced.json` |
 | Merge | Common tests, all registered walks, Python checks and content evidence. Excludes provisional balance policy and tuning. Aim for under three minutes | `./bc-test verify` |
@@ -97,7 +98,7 @@ Read `common/build/verification/result.json` first. Open the named failure evide
 ## Reusable testing boundary
 
 - Keep generation, deterministic replay, failure reduction, comparison, coverage and reporting independent of Minecraft wherever practical. Each feature supplies actions, how to run them, prerequisites, observations and independent rules. Record unsupported actions explicitly. Prove each new abstraction on real gameplay before generalising.
-- Start with small seeded walks. Mix valid operations with refusals, reordered operations, duplicates, expiry, partial delivery and codec reload. After every step reconcile stocks, escrow, in-transit amounts, fees and rewards. Record legitimate sources and sinks. Shrink a repeatable failure while preserving its identity. Save the exact action trace so generator changes cannot invalidate a reproduction. Pin the smallest useful examples as permanent tests.
+- Start with small seeded walks. Pair experiments with a fresh control at the same action budget. Count replay costs and discoveries exclusive to either arm. Keep long sequences for history-dependent failures. Mix valid operations with refusals, reordered operations, duplicates, expiry, partial delivery and codec reload. After every step reconcile stocks, escrow, in-transit amounts, fees and rewards. Record legitimate sources and sinks. Shrink a repeatable failure while preserving its identity. Save the exact action trace so generator changes cannot invalidate a reproduction. Pin the smallest useful examples as permanent tests.
 - Keep correctness verdicts independent from balance recommendations. Report failed assertions, incomplete, skipped, unavailable and unrun checks separately. A rejected tuning candidate can accompany a passing verification run. Never auto-apply a suggestion or refresh baselines on failure.
 - Generate a feature coverage table by evidence type, including unit, boundary, stateful, reload, live, multiplayer and compatibility. Discover IDs and settings automatically, flag missing coverage and require explicit intent for new rules. Include source revision, inputs, loader and run identity before combining evidence. A single successful occurrence does not establish correctness.
 - Keep a pass to a few lines. Report the first broken rule, expected and observed values, seed, tick, actor and one replay command on failure. Store detail under build output. Retire costly harnesses when simpler checks demonstrate equivalent protection.

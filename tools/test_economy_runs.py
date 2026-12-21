@@ -58,6 +58,31 @@ class RunTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trace_scenario(trace)
 
+    def test_exploration_requires_an_equal_budget_and_runnable_witnesses(self):
+        stats = dict(actionsPerArm=2, prefixActions=0, control=1, guided=1, union=1,
+                     cases=1, replayActions=1, controlOnly=[], guidedOnly=[])
+        path = self.put("contracts", dict(self.summary, exploration=stats))
+        folder = path.parent / "corpus"
+        folder.mkdir()
+        case = folder / "case-1.json"
+        index = folder / "index.json"
+
+        def status(budget=2):
+            return collect_walks(self.root, self.root, "run-1", ["contracts"], budget)["contracts"]["status"]
+
+        publish(index, {case.name: ["A.list.B"]})
+        self.assertEqual("incomplete", status())
+        publish(case, dict(version=1, scenario="tourism", actions=["poll"]))
+        self.assertEqual("incomplete", status())
+        publish(case, dict(version=1, scenario="contracts", actions=["list:5"]))
+        self.assertEqual("pass", status())
+        self.assertEqual("incomplete", status(3))
+        for bad in [{"../case.json": ["A.list.B"]}, {case.name: ["unseen"]}, {case.name: ["A.list.B"] * 2}]:
+            publish(index, bad)
+            self.assertEqual("incomplete", status())
+        self.put("contracts", self.summary)
+        self.assertEqual("incomplete", status())
+
     def test_equal_sized_replacement_results_have_different_identities(self):
         path = self.root / "TEST-one.xml"
         path.write_text('<testsuite name="one" tests="3"/>')
