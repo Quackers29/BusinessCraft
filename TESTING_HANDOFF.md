@@ -7,6 +7,7 @@ Keep this under about 50 lines. Replace older runs, retain up to three open find
 ## Common verification on `codex/economy-lab`
 
 - `d3bc89e8` passed `./bc-test verify --offline` with 2,060 JVM tests, five skipped and zero failures. All five walks accounted for 720 actions apiece. All four domains have unit, stateful and codec evidence.
+- [Config interactions](tools/economy-lab.md#during-development) found alternatives for 99/99 keys. Diagnosis exercised 786 isolated probes and 68,853 pairs in 60 rows. Removing one row lost a wage/payment pair and failed the independent recount. Only 32 keys have focused scenarios. Start with `coverage.withoutScenario` in the verdict.
 - [Production](tools/contract-testing.md#production-across-interruptions) adds a mill with an independent integer ledger. The default 720 actions and 10,000 at seed 91001 passed. Removing carry or progress from the saved tag triggered distinct failures. The carry witness shrank to `supply step step step reload`.
 - [Replay any registered scenario](tools/contract-testing.md#read-the-smallest-evidence-first) with `./bc-test replay FILE --offline`. Inspect `common/build/verification/result.json` before opening logs. The [research walk](tools/contract-testing.md#research-and-upgrades) then added school prerequisites, scaled costs, capacity and a missing-project fault. A paired 10,000 actions per arm at seed 401 covered 50 transitions.
 - With the four original adapters, `./bc-test explore --offline` found 153 transitions in fresh walks, 154 guided and 157 combined. All 157 replayed in 42 cases totalling 524 actions. At `--seed 782 --steps 5000` the union was 163 in 459 replay actions. The fresh arm alone found all 163 on that seed. Keep both strategies and measure their cost.
@@ -32,20 +33,20 @@ The original network checks passed on Forge and Fabric at `6ecd31bb`. Nine fault
 
 Discarding a terminating cart *inside `onTouristDismounted`* (before `PlatformTouristService.tickTown` calls `mountTouristsToVehicles` on the same tick) eliminated 100% of re-boards, same-tick seat reuses and eject-snap `on_foot_blocks`, kept all 11 routes open, and raised throughput 23 → 33 paid riders (+43.5%) in the same 1800-tick window. Post-tick `remove-empty` behaved identically to `hold`.
 
-### Matched scheduled service (`120-chain`, `headwayTicks=600`, `windowTicks=2400`, `protect-inbound`)
+### Matched scheduled service (`headwayTicks=600`, `windowTicks=2400`, `protect-inbound`)
 
-`bash tools/verify-rail-calibration.sh scheduled-compare control 120-chain --offline` — **3/3 PASS**, **ELIGIBLE**. The table preserves the original raw clocks. Re-reading the saved events with the corrected reader produced `common/build/rail-calibration/scheduled-compare-control-120-chain-20261219140811-normalized.json`. No new server or test suite was run for this correction.
+Run `bash tools/verify-rail-calibration.sh scheduled-compare control PLAN --offline`. Both comparisons passed on headless, Forge and Fabric. Times are economy seconds per completed journey, excluding the live drain.
 
-| Engine | `ticks` | `drain_ticks` | `real_wall_ms` | `economy_sim_ms` | `sim_ms` | Slots (`off/emp/blk/occ/done/unfin`) | Paid | Treasury |
-| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |
-| `headless` | 2400 | 0 | 2,088 | 2,400,120 | 2,400,120 | `44/0/0/44/33/11` | 33 | 3.3 |
-| `forge` | 2520 | 120 | 125,532 | 2,520,000 | 126,000 | `44/0/0/44/33/11` | 33 | 3.3 |
-| `fabric` | 2520 | 120 | 125,439 | 2,520,000 | 126,000 | `44/0/0/44/33/11` | 33 | 3.3 |
+| Plan | Slots / completed / unfinished per engine | Live wait after board / movement / dwell | Virtual movement / dwell / step delay |
+| --- | --- | --- | --- |
+| `120-chain` | 44 / 33 / 11 | 146.061 / 472 / 68 | 17.667 / 2 / 0.333 on fresh headless control |
+| `120-columns` at `06cd9c35` | 32 / 24 / 8 | 144.167 / 472 / 68 | 17.667 / 2 / 0.333 |
+
 
 ## Open findings
 
 1. **Gameplay fix belongs in a separate PR.** `PlatformTouristService.tickTown` calls `processVisitors` (line 97) then `mountTouristsToVehicles` (line 102) on the same tick; `protect-inbound` proves preventing reuse before line 102 stops every bounce and raises throughput. Still untested outside the scripted showcase (ordinary minecart / short A→B→C return service).
-2. **Throughput now agrees.** All three used 2,400 service ticks, 44 offered slots, 33 paid arrivals and 11 unfinished journeys. Excluding the live 120-tick drain yields 49.5 paid passengers, 49.5 emeralds and 4.95 treasury per economy hour for each. The earlier +1,804.8% discrepancy came from incompatible denominators. The timing checker re-read 33 complete rides per engine. Both loaders averaged 146.061 / 472 / 68 economy seconds for wait after boarding / movement / dwell. The earlier virtual trace combined travel and dwell. A fresh headless control split its 20 seconds into 17.667 scheduled movement, 2 dwell and 0.333 until the next step. Keep settings unchanged pending other topologies.
+2. **Matching counts conceal different timings.** On `120-chain` each engine delivers 49.5 passengers per economy hour after excluding the live drain. Both layouts show virtual journeys much shorter than physical minecart journeys. Add demand and recovery checks before changing schedules or balance.
 3. **Distance attribution remains open.** Protected trips recorded 107.004–119.048 blocks versus 106 headlessly. A zero on-foot subtotal alone cannot attribute that difference to mounting. Sample positions across the transition before changing distance policy.
 
 Keep the unpaid-batch crash window, concurrent claims and public Payment Board pickup on the reliability backlog. See [the improvement list](tasks/toImprove.md).

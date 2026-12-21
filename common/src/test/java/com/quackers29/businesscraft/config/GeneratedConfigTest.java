@@ -45,7 +45,7 @@ class GeneratedConfigTest {
         }));
     }
 
-    private static List<?> invalidSamples(Object value) {
+    static List<?> invalidSamples(Object value) {
         if (value instanceof Double) {
             return List.of("bad", "NaN", Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY);
         }

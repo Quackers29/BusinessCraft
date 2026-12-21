@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 from verification_runs import (WALKS, RunBusy, collect_walks, exclusive_run, publish, trace_scenario,
                                xml_fingerprint)
-from economy_checks import config_coverage
+from economy_checks import config_coverage, matrix_coverage
 from economy_graph import observed_report, write_report
 from economy_selection import changed_files, checkout_state, run_provenance, selection
 
@@ -23,7 +23,8 @@ OUT = BUILD / "verification"
 QUICK = ("*.config.*", "*.debug.production.*", "*.economy.*", "*.contract.*", "*.production.*",
          "*.town.components.*", "*.town.data.*")
 LAB = BUILD / "economy-lab"
-DIAGNOSE = ("*.GeneratedConfigTest", "*.BundledBalanceTest", "*.AdaptiveCoverageTest", "*.EconomyLabTest", "*.CatalogTest")
+DIAGNOSE = ("*.GeneratedConfigTest", "*.BundledBalanceTest", "*.AdaptiveCoverageTest", "*.EconomyLabTest",
+            "*.CatalogTest", "*.ConfigInteractionTest", "*.ConfigMatrixTest", "*.PairwiseTest")
 
 
 def lab_result(directory):
@@ -166,7 +167,7 @@ def run(args, parser):
         files = ["catalog.json", "fixture-before.json", "fixture-after.json", "paths.csv", "observed.csv",
                  "transactions.json"]
         if not args.catalog:
-            files.extend(["settings.csv", "scenarios.csv", "coverage.csv"])
+            files.extend(["settings.csv", "scenarios.csv", "coverage.csv", "matrix.json"])
         for name in files:
             (directory / name).write_text("", encoding="utf-8")
     for pattern in filters:
@@ -258,6 +259,9 @@ def run(args, parser):
                 coverage = config_coverage(directory, ranking, args.probe)
                 coverage["path"] = str((directory / "coverage.csv").relative_to(ROOT))
                 result["coverage"] = coverage
+                matrix = matrix_coverage(directory)
+                matrix["path"] = str((directory / "matrix.json").relative_to(ROOT))
+                result["matrix"] = matrix
             graph = write_report(directory)
             graph["path"] = str((directory / "paths.csv").relative_to(ROOT))
             graph["snapshot"] = str((directory / "catalog.json").relative_to(ROOT))
@@ -301,6 +305,12 @@ def run(args, parser):
               f"{len(o['unmapped']) + len(o['outsideModel'])} discrepancies  {o['path']}")
         if o["neither"]:
             print(f"NO CONTROL OR TRANSACTION  {len(o['neither'])} IDs  {', '.join(o['neither'][:4])}")
+    if "matrix" in result:
+        m = result["matrix"]
+        print(f"MATRIX  {m['alternateKeys']}/{m['keys']} keys with alternatives  {m['probes']} probes  "
+              f"{m['rows']} rows  {m['pairs']} input pairs  {m['path']}")
+        if m["noAlternative"]:
+            print("NO ALTERNATIVE  " + ", ".join(m["noAlternative"][:5]))
     if "coverage" in result:
         c = result["coverage"]
         print(f"CONFIG  {c['keys']} keys  {c['eligible']} eligible  "
