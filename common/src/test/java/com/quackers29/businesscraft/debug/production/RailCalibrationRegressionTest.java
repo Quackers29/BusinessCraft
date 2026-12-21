@@ -34,10 +34,13 @@ class RailCalibrationRegressionTest {
             }
 
             @Override
-            public void onBoard(String riderId, int from, int to, long nowMs, double trackLength) {
+            public void onBoard(String riderId, int from, int to, long nowMs, double trackLength,
+                    long travelMs, long dwellMs) {
                 assertEquals(0, from);
                 assertEquals(4, to);
                 assertEquals(106.0, trackLength, 1e-6);
+                assertEquals(17_667L, travelMs);
+                assertEquals(2_000L, dwellMs);
                 boarded.add(riderId);
             }
 
@@ -88,7 +91,8 @@ class RailCalibrationRegressionTest {
             }
 
             @Override
-            public void onBoard(String riderId, int from, int to, long nowMs, double trackLength) {
+            public void onBoard(String riderId, int from, int to, long nowMs, double trackLength,
+                    long travelMs, long dwellMs) {
                 if (from == 0 && to == 4) {
                     if (disconnected[0]) {
                         targetDuring[0]++;

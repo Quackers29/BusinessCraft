@@ -108,10 +108,10 @@ def load_events(path: Path) -> list[dict[str, Any]]:
     return events
 
 
-TIMING_PARTS = ("prior", "wait", "ride", "dwell")
+TIMING_PARTS = ("prior", "wait", "ride", "dwell", "step_delay")
 
 
-def time_journey(legs, accepted, is_live, ms_per_tick):
+def time_journey(legs, accepted, is_live, ms_per_tick, settings, track_length):
     """Return economy milliseconds. Earlier carts are outside the final cart's service time."""
     def clock(event):
         field = "tick" if is_live else "sim_ms"
@@ -139,7 +139,30 @@ def time_journey(legs, accepted, is_live, ms_per_tick):
     # In the real event stream a same-tick dismount can be logged just after acceptance.
     if not board <= depart <= arrive <= exit_at <= end:
         raise CheckError(f"backwards journey in economy ms {board}/{depart}/{arrive}/{exit_at}/{end}")
-    return dict(prior=board - first_board, wait=depart - board, ride=arrive - depart, dwell=end - arrive)
+    if is_live:
+        return dict(prior=board - first_board, wait=depart - board, ride=arrive - depart,
+                    dwell=end - arrive, step_delay=0)
+
+    # SimTransit settles due trips on a simulation step. Its two callbacks coincide even
+    # though the trip budget includes both motion and dwell. Old traces only expose the total.
+    if "timingModel" not in settings:
+        return None
+    if settings["timingModel"] != "scheduled_v1":
+        raise InconclusiveError("unknown virtual timing model")
+    speed = settings.get("cartSpeedBlocksPerSec")
+    ticks = settings.get("arrivalDwellTicks")
+    if type(speed) not in (int, float) or speed <= 0 or type(ticks) is not int or ticks < 0:
+        raise InconclusiveError("invalid virtual timing settings")
+    travel = last["depart"].get("scheduled_ride_ms")
+    dwell = last["depart"].get("scheduled_dwell_ms")
+    if type(travel) is not int or type(dwell) is not int:
+        raise InconclusiveError("missing virtual travel or dwell budget")
+    if travel != math.ceil(track_length * 1000 / speed) or dwell != 50 * ticks:
+        raise CheckError("virtual travel or dwell contradicts settings")
+    remainder = end - depart - travel - dwell
+    if remainder < 0 or arrive != end:
+        raise CheckError("virtual arrival contradicts the scheduled trip")
+    return dict(prior=board - first_board, wait=depart - board, ride=travel, dwell=dwell, step_delay=remainder)
 
 
 def timing_summary(samples, ms_per_tick):
@@ -328,6 +351,11 @@ def _analyze_run(path: Path) -> dict[str, Any]:
     max_sim_ms = 0.0
     max_tick = 0
     is_live = source in ("forge", "fabric")
+    timing_kind = "physical" if is_live else settings.get("timingModel", "combined")
+    if schema_version == 1:
+        timing_kind = "combined"
+    elif not is_live and timing_kind == "combined":
+        unknown_claims.append("virtual_arrival_combines_motion_dwell_and_step_delay")
     scale = settings.get("timeScale")
     if type(scale) not in (int, float) or not math.isfinite(scale) or scale <= 0:
         inc("missing or invalid economy timeScale")
@@ -751,8 +779,10 @@ def _analyze_run(path: Path) -> dict[str, Any]:
                     link=lkey, rider_id=rid, expected="cart_arrive_observed", observed="missing_cart_arrive")
             if all(final_leg.get(key) is not None for key in ("depart", "cart_arrive", "dismount")):
                 try:
-                    timing = time_journey(rider_legs[rid], a_ev, is_live, ms_per_tick)
-                    route_stats[lkey].timings.append(timing)
+                    timing = time_journey(rider_legs[rid], a_ev, is_live, ms_per_tick, settings,
+                                          route_stats[lkey].track_length)
+                    if timing is not None:
+                        route_stats[lkey].timings.append(timing)
                 except InconclusiveError as exc:
                     inc(f"rider {rid} on {lkey}: {exc}", link=lkey, rider_id=rid)
                 except CheckError as exc:
@@ -847,6 +877,7 @@ def _analyze_run(path: Path) -> dict[str, Any]:
         "inconclusives": inconclusives,
         "notes": notes,
         "unknown_claims": unknown_claims,
+        "timing_kind": timing_kind,
         "first_divergent": first_divergent,
         "unmatched_inputs": info.get("unmatched_inputs") or [],
         "scripted_steps": info.get("scripted_steps") or [],
@@ -1100,7 +1131,8 @@ def format_single(result: dict[str, Any]) -> str:
             f"batches={t['batches']} fare={t['board_fare']} treasury={t['treasury_exact']}"
         )
         if t.get("timed_riders"):
-            lines.append(f"  timed={t['timed_riders']}  prior/wait/ride/dwell economy_s="
+            lines.append(f"  timed={t['timed_riders']} basis={result['timing_kind']}  "
+                         "prior/wait/ride/dwell/step_delay economy_s="
                          + "/".join(str(t[k]) for k in TIMING_METRICS)
                          + f"  late={t['accepted_after_window']} unfinished={t['in_flight']}")
     for f in result.get("failures", [])[:5]:
@@ -1144,7 +1176,8 @@ def format_compare(report: dict[str, Any]) -> str:
             parts = []
             for m, label in (("mean_credited_distance", "dist"), ("mean_journey_sim_s", "time_s"),
                              ("mean_wait_sim_s", "wait_s"), ("mean_ride_sim_s", "ride_s"),
-                             ("mean_dwell_sim_s", "dwell_s"), ("arrivals_per_sim_hour", "arr/h"), ("fare_per_sim_hour", "fare/h")):
+                             ("mean_dwell_sim_s", "dwell_s"), ("mean_step_delay_sim_s", "step_s"),
+                             ("arrivals_per_sim_hour", "arr/h"), ("fare_per_sim_hour", "fare/h")):
                 if m in d:
                     v = d[m]
                     pct = f"{v['pct']:+.1f}%" if v["pct"] is not None else "n/a"

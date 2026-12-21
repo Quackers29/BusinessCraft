@@ -35,7 +35,8 @@ final class SimTransit {
         default void onSlot(int from, int to, String outcome, long nowMs) {
         }
 
-        default void onBoard(String riderId, int from, int to, long nowMs, double trackLength) {
+        default void onBoard(String riderId, int from, int to, long nowMs, double trackLength,
+                long travelMs, long dwellMs) {
         }
 
         default void onArrive(String riderId, int from, int to, long nowMs, double rawDistance,
@@ -161,7 +162,7 @@ final class SimTransit {
                     VisitorProcessingHelper.clampTraveledDistance(length, straight), straight, now));
             departed++;
             if (observer != null) {
-                observer.onBoard(riderId, i, to, now, length);
+                observer.onBoard(riderId, i, to, now, length, travel, dwell);
             }
         }
     }

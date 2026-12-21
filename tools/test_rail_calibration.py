@@ -502,7 +502,7 @@ class RailCalibrationTest(unittest.TestCase):
         ]
 
     def test_journey_components_use_the_final_cart_and_economy_clock(self):
-        for source, multiplier in (("forge", 1), ("fabric", 1), ("headless", .05)):
+        for source, multiplier in (("forge", 1), ("fabric", 1)):
             with self.subTest(source=source):
                 events = self._v2_physical(source=source)
                 result = rc.analyze_run(write_jsonl(self.dir, "timing.jsonl", events))
@@ -577,15 +577,40 @@ class RailCalibrationTest(unittest.TestCase):
         self.assertEqual(result["routes"]["a>b"]["accepted_after_window"], 1)
         self.assertEqual(result["routes"]["a>b"]["unfinished"], 1)
 
+    def _virtual(self):
+        events = self._v2_physical(run_id="a", source="headless")
+        events[0]["settings"].update(timingModel="scheduled_v1", arrivalDwellTicks=40, cartSpeedBlocksPerSec=5)
+        events[2].update(sim_ms=500, scheduled_ride_ms=21200, scheduled_dwell_ms=2000)
+        events[3].update(sim_ms=27500)
+        return events
+
+    def test_virtual_budget_is_checked_and_legacy_coalesced_events_stay_unknown(self):
+        path = write_jsonl(self.dir, "virtual.jsonl", self._virtual())
+        result = rc.analyze_run(path)
+        self.assertEqual(result["status"], "pass")
+        self.assertEqual(result["timing_kind"], "scheduled_v1")
+        self.assertEqual([result["totals"][m] for m in rc.TIMING_METRICS], [0, 0, 21.2, 2, 3.8])
+        for field in ("scheduled_ride_ms", "scheduled_dwell_ms"):
+            events = self._virtual()
+            events[2][field] += 1
+            self.assertEqual(rc.analyze_run(write_jsonl(self.dir, "bad.jsonl", events))["status"], "fail")
+            events[2].pop(field)
+            self.assertEqual(rc.analyze_run(write_jsonl(self.dir, "missing.jsonl", events))["status"], "inconclusive")
+        old = self._v2_physical(source="headless")
+        result = rc.analyze_run(write_jsonl(self.dir, "old.jsonl", old))
+        self.assertEqual(result["timing_kind"], "combined")
+        self.assertEqual(result["totals"]["timed_riders"], 0)
+        self.assertIsNone(result["totals"]["mean_dwell_sim_s"])
+
     def test_compared_components_explain_journey_delta(self):
-        a = self._v2_physical(run_id="a", source="headless")
+        a = self._virtual()
         b = self._v2_physical(run_id="b")
         report = rc.compare_runs({"headless": [write_jsonl(self.dir, "a.jsonl", a)],
                                   "forge": [write_jsonl(self.dir, "b.jsonl", b)]})
         self.assertTrue(report["comparison_eligible"], report.get("ineligible_reasons"))
         row = report["route_discrepancies"][0]
-        self.assertAlmostEqual(row["mean_ride_sim_s"]["delta"], 448.4)
-        self.assertAlmostEqual(sum(row[f"mean_{name}_sim_s"]["delta"] for name in ("wait", "ride", "dwell")),
+        self.assertAlmostEqual(row["mean_ride_sim_s"]["delta"], 450.8)
+        self.assertAlmostEqual(sum(row[f"mean_{name}_sim_s"]["delta"] for name in ("wait", "ride", "dwell", "step_delay")),
                                row["mean_journey_sim_s"]["delta"])
         self.assertIn("ride_s=", rc.format_compare(report))
 

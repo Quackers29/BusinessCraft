@@ -70,6 +70,7 @@ class RailCalibrationLab {
         long[] disconnectAt = {-1L};
         int[] initialTargetPaid = {0};
 
+        seq = 1; // Reserve the first record for run_info.
         List<String> eventLines = new ArrayList<>();
         SimTransit.Observer observer = new SimTransit.Observer() {
             @Override
@@ -115,7 +116,8 @@ class RailCalibrationLab {
             }
 
             @Override
-            public void onBoard(String riderId, int from, int to, long nowMs, double trackLength) {
+            public void onBoard(String riderId, int from, int to, long nowMs, double trackLength,
+                    long travelMs, long dwellMs) {
                 String fk = keysByIndex.get(from);
                 String tk = keysByIndex.get(to);
                 slotStats.computeIfAbsent(fk + ">" + tk, k -> new int[6])[4]++;
@@ -135,6 +137,8 @@ class RailCalibrationLab {
                 dep.put("dest_key", tk);
                 dep.put("link", fk + ">" + tk);
                 dep.put("direction", "VIRTUAL");
+                dep.put("scheduled_ride_ms", travelMs);
+                dep.put("scheduled_dwell_ms", dwellMs);
                 dep.put("distance_raw", 0.0);
                 addEvent(eventLines, dep, nowMs);
             }
@@ -220,16 +224,10 @@ class RailCalibrationLab {
         var result = ProductionSimulation.run(request, new SimTransit(plan, observer, headwayMs, speedBlocksPerSec), true);
         long wallElapsedMs = System.currentTimeMillis() - wallStartMs;
 
-        // Build run_info header (seq=1) and renumber following events cleanly.
+        // Preserve integer clocks and budgets. Decoding untyped JSON converts them to doubles.
         Map<String, Object> info = buildRunInfo(plan, targetFrom, targetTo, targetLinkKey);
         lines.add(GSON.toJson(info));
-        long outSeq = 1;
-        for (String line : eventLines) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> parsed = GSON.fromJson(line, LinkedHashMap.class);
-            parsed.put("seq", ++outSeq);
-            lines.add(GSON.toJson(parsed));
-        }
+        lines.addAll(eventLines);
         Map<String, Object> slotSummary = new LinkedHashMap<>();
         for (var link : plan.links()) {
             if ("single-link".equals(mode) && (link.from() != targetFrom || link.to() != targetTo)) {
@@ -247,7 +245,7 @@ class RailCalibrationLab {
             slotSummary.put(lkey, row);
         }
         Map<String, Object> end = new LinkedHashMap<>();
-        end.put("seq", ++outSeq);
+        end.put("seq", ++seq);
         end.put("event", "run_end");
         end.put("tick", result.ticks());
         end.put("ticks", result.ticks());
@@ -315,6 +313,7 @@ class RailCalibrationLab {
         settings.put("timeScale", scale);
         settings.put("headwayMs", headwayMs);
         settings.put("cartSpeedBlocksPerSec", speedBlocksPerSec);
+        settings.put("timingModel", "scheduled_v1");
         settings.put("boardingMode", "headless_instant_headway");
 
         List<String> unmatched = new ArrayList<>();
