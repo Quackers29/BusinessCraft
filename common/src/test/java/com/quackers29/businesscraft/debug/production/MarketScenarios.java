@@ -68,21 +68,21 @@ final class MarketScenarios {
                 MarketScenarios::firstLot, new Sample(10, 10), new Sample(20, 20)));
         cases.add(new Scenario("three quarters full", "contracts.distressStoragePercent",
                 Map.of("economy.reserveFloorLow", 1, "economy.reserveFloorHigh", 10, "economy.distressSelling", true),
-                "pressure", () -> {
+                "pressure", (VariableConditions) () -> {
                     Town town = settlement(100);
                     town.addResource("wood", 75);
                     return town.getContracts().storagePressure("wood");
                 }, new Sample(50, 0.5), new Sample(80, 0)));
         cases.add(new Scenario("small warehouse", "economy.reserveMaxCapPercent",
                 Map.of("economy.reserveFloorLow", 100, "economy.reserveFloorHigh", 200), "sell target",
-                () -> settlement(100).getReserves().sellTarget("wood"), new Sample(50, 50), new Sample(90, 90)));
+                (VariableConditions) () -> settlement(100).getReserves().sellTarget("wood"), new Sample(50, 50), new Sample(90, 90)));
 
         // A 28,800 tick day gives one real minute per in-game hour.
         cases.add(new Scenario("known consumption", "economy.reserveSellHours",
                 Map.of("production.dailyTickInterval", 28800, "production.speedMultiplier", 1.0,
                         "economy.reserveFloorLow", 1, "economy.reserveFloorHigh", 2,
                         "economy.reserveBuyHours", 1.0, "economy.reserveMaxCapPercent", 100),
-                "sell target", () -> settlement(1000).getReserves().sellTarget("food"),
+                "sell target", (VariableConditions) () -> settlement(1000).getReserves().sellTarget("food"),
                 new Sample(4.0, 40), new Sample(6.0, 60), fixture("", "diet,Food,0,1,food:1*pop=10,starve\n")));
         cases.add(new Scenario("two hour refill", "economy.refillHours",
                 Map.of("production.dailyTickInterval", 28800, "production.speedMultiplier", 1.0,
@@ -95,7 +95,7 @@ final class MarketScenarios {
                 }, new Sample(4.0, 0.5), new Sample(8.0, 0.25),
                 fixture("orchard,Orchard,1,,,food:10,farming,\n", "")));
         cases.add(new Scenario("substitute diet", "economy.needFallbackShare",
-                Map.of("production.speedMultiplier", 1.0), "food per minute", () -> {
+                Map.of("production.speedMultiplier", 1.0), "food per minute", (VariableConditions) () -> {
                     Town town = settlement(1000);
                     town.getUpgrades().addFlatModifier("bakery", 1);
                     return town.getProduction().getNeedFallbackRate("food");
@@ -105,7 +105,7 @@ final class MarketScenarios {
         cases.add(new Scenario("full workforce", "economy.idleWageShare",
                 Map.of("production.speedMultiplier", 1.0, "production.labourAllocation", true,
                         "economy.wage", 0.0, "economy.maxWage", 1000000.0, "economy.wageSmoothing", 1.0,
-                        "economy.buyWhenCheaper", false), "wage per unit of value", () -> {
+                        "economy.buyWhenCheaper", false), "wage per unit of value", (VariableConditions) () -> {
                     Town town = settlement(1000);
                     town.getUpgrades().addFlatModifier("farm", 1);
                     town.setWorkUnits(100);

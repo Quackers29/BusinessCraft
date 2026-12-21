@@ -12,6 +12,7 @@ case "$tier" in
     explore) run_common --stateful --explore "$@" ;;
     replay) run_common --stateful --replay "${1:?expected trace file}" "${@:2}" ;;
     world) bash tools/verify-contract-restart.sh "$@" ;;
+    explain) python3 tools/economy_interactions.py "$@" ;;
     lab)
         if [[ $# == 0 || "$1" == "--offline" ]]; then
             run_common --deep "$@"
@@ -41,6 +42,7 @@ Run from the repository in Bash or WSL.
   ./bc-test explore [--scenario NAME] [--seed N] [--steps N]
                                                  compare fresh and rare-state walks (default all)
   ./bc-test world [both|forge|fabric] [--offline] cold restart a disposable dedicated server
+  ./bc-test explain [section.key]                read cached setting probes and gameplay observations
   ./bc-test lab [--probe KEY | --catalog | --diagnose | --deep] [--offline]
   ./bc-test release                               local builds, UI, multiplayer, restarts, rail and soak
 HELP

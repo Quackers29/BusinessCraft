@@ -48,6 +48,9 @@ final class SettingScenarios {
     // This adapter passes the setting to a real component. Its in-game caller still needs separate evidence.
     interface ComponentInput extends DoubleSupplier {}
 
+    // By default explicit setup values are preconditions. Opt in when the measure also works outside them.
+    interface VariableConditions extends DoubleSupplier {}
+
     record Scenario(String name, String key, Map<String, ?> conditions, String metric,
                     DoubleSupplier measure, Sample before, Sample after, Setup setup) {
         Scenario(String name, String key, Map<String, ?> conditions, String metric,
@@ -104,7 +107,7 @@ final class SettingScenarios {
     private static void fare(List<Scenario> cases, String name, String key, double exponent,
                              int distance, int riders, Sample a, Sample b) {
         cases.add(new Scenario(name, key, fareConditions(key, exponent), "treasury",
-                () -> arrival(distance, riders), a, b));
+                (VariableConditions) () -> arrival(distance, riders), a, b));
     }
 
     private static void fares(List<Scenario> cases) {
@@ -150,7 +153,7 @@ final class SettingScenarios {
 
     private static void routes(List<Scenario> cases) {
         cases.add(new Scenario("town limit", "tourists.maxTouristsPerTown",
-                Map.of("tourists.minPopForTourists", 1), "can spawn", () -> {
+                Map.of("tourists.minPopForTourists", 1), "can spawn", (VariableConditions) () -> {
                     Town town = town();
                     town.setPopulation(10);
                     town.getUpgrades().addFlatModifier("tourist_cap", 10);
@@ -164,12 +167,12 @@ final class SettingScenarios {
                 () -> autoRoute(true), new Sample(1.0, 2), new Sample(2.0, 4)));
         cases.add(new Scenario("confident route", "tourists.autoMaxLearnedShare",
                 Map.of("tourists.autoRandomness", 0.0), "uses learned destination",
-                () -> autoRoute(false), new Sample(0.2, 0), new Sample(0.8, 1)));
+                (VariableConditions) () -> autoRoute(false), new Sample(0.2, 0), new Sample(0.8, 1)));
         cases.add(new Scenario("unequal scores", "tourists.autoRandomness",
-                Map.of("tourists.autoDistanceBias", 0.0), "weaker route selected", SettingScenarios::weakerChosen,
+                Map.of("tourists.autoDistanceBias", 0.0), "weaker route selected", (VariableConditions) SettingScenarios::weakerChosen,
                 new Sample(0.0, 0), new Sample(1.0, 1)));
         cases.add(new Scenario("matched decisions", "tourists.autoDistanceBias",
-                Map.of("tourists.autoRandomness", 0.0), "far choices of 620", SettingScenarios::farChoices,
+                Map.of("tourists.autoRandomness", 0.0), "far choices of 620", (VariableConditions) SettingScenarios::farChoices,
                 new Sample(0.0, 310), new Sample(1.0, 400)));
         cases.add(new Scenario("detour", "tourists.maxTravelDistanceMultiplier", Map.of(), "credited distance",
                 () -> VisitorProcessingHelper.clampTraveledDistance(900, 100),
@@ -179,7 +182,7 @@ final class SettingScenarios {
                 new Sample(0.25, 0.25), new Sample(0.5, 0.5)));
         cases.add(new Scenario("mandatory exit", "tourists.autoRideOnMaxSkips",
                 Map.of("tourists.autoRideOnBaseChance", 1.0), "alight",
-                () -> TouristAlightDecision.shouldAlightAtOpenStop(NEAR, ORIGIN, 1000, 1,
+                (VariableConditions) () -> TouristAlightDecision.shouldAlightAtOpenStop(NEAR, ORIGIN, 1000, 1,
                         RandomSource.create(42)) ? 1 : 0, new Sample(1, 1), new Sample(2, 0)));
     }
 
@@ -259,14 +262,14 @@ final class SettingScenarios {
         };
         cases.add(new Scenario("unfed town", "production.starvationPopulationLoss",
                 Map.of("production.speedMultiplier", 1.0, "production.minPopForUpkeep", 2), "population",
-                SettingScenarios::unfed, new Sample(0, 8), new Sample(3, 5), hunger));
+                (VariableConditions) SettingScenarios::unfed, new Sample(0, 8), new Sample(3, 5), hunger));
         cases.add(new Scenario("upkeep floor", "production.minPopForUpkeep",
                 Map.of("production.speedMultiplier", 1.0, "production.starvationPopulationLoss", 10), "population",
-                SettingScenarios::unfed, new Sample(3, 3), new Sample(7, 7), hunger));
+                (VariableConditions) SettingScenarios::unfed, new Sample(3, 3), new Sample(7, 7), hunger));
         cases.add(new Scenario("extra batches", "production.labourReservePercent",
                 Map.of("production.speedMultiplier", 1.0, "production.labourAllocation", true,
                         "economy.buyWhenCheaper", false, "economy.idleWageShare", 0.0,
-                        "economy.reserveFloorLow", 100, "economy.reserveFloorHigh", 300), "food", () -> {
+                        "economy.reserveFloorLow", 100, "economy.reserveFloorHigh", 300), "food", (VariableConditions) () -> {
                     Town town = town();
                     town.getUpgrades().addFlatModifier("wu_cap", 100);
                     town.getUpgrades().addFlatModifier("storage_cap_all", 1000);
@@ -295,13 +298,13 @@ final class SettingScenarios {
 
     private static void research(List<Scenario> cases) {
         cases.add(new Scenario("penalised research", "research.minSpeedModifier",
-                Map.of("research.speedMultiplier", 2.0), "speed", () -> {
+                Map.of("research.speedMultiplier", 2.0), "speed", (VariableConditions) () -> {
                     var upgrades = town().getUpgrades();
                     upgrades.addFlatModifier("research", -2f);
                     return upgrades.getResearchSpeed();
                 }, new Sample(0.25, 0.5), new Sample(0.5, 1)));
         cases.add(new Scenario("accelerated research", "research.speedMultiplier",
-                Map.of("research.minSpeedModifier", 0.1), "speed", () -> {
+                Map.of("research.minSpeedModifier", 0.1), "speed", (VariableConditions) () -> {
                     var upgrades = town().getUpgrades();
                     upgrades.addFlatModifier("research", 0.5f);
                     return upgrades.getResearchSpeed();

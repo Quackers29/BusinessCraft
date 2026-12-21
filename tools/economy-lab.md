@@ -7,6 +7,8 @@ Run these commands from the repository root in Bash with Java 17. They use the l
 ```bash
 python3 tools/verify-economy.py --quick
 python3 tools/verify-economy.py --diagnose
+./bc-test explain
+./bc-test explain economy.payoutReferenceBlocks
 python3 tools/verify-economy.py --changed
 python3 tools/verify-economy.py --changed HEAD~1
 python3 tools/verify-economy.py --probe economy.payoutReferenceBlocks
@@ -30,6 +32,10 @@ Both prototype modes omit three provisional tests for minimum timings and starte
 * `coverage.csv` combines these observations by key. World effects come from the selected key in a probe or every eligible key in a deep run. Candidate numbers link to `ranking.csv` and `impact.csv`. An unresolved key has no observed change in these tests. A key can have both a world and a focused effect. The status reports the strongest evidence and the individual columns retain both.
 
 Read `matrix.noAlternative` and `coverage.withoutScenario` in `common/build/verification/result.json` for gaps. Run `./bc-test lab --diagnose --offline` to regenerate them. A new key of a supported type is picked up by the writer automatically. Add samples for new types and specify intentional interactions in [ConfigInteractionTest](../common/src/test/java/com/quackers29/businesscraft/config/ConfigInteractionTest.java). A failure reports its phase, affected key, reduced input patch and original row codes. The reducer drops inputs only while the same violation persists. The generated pairs cover the loader and save boundary. They do not establish a gameplay effect or exhaust higher-order interactions.
+
+[SettingInteractionTest](../common/src/test/java/com/quackers29/businesscraft/debug/production/SettingInteractionTest.java) takes every focused pair and varies one other setting in a simulated section. It tries known scenario inputs, numeric neighbours, toggles and other typed alternatives until both sides load with exactly that change. Setup values stay fixed unless a measure opts into `VariableConditions`. Each changed pair repeats in reverse order. The original pair runs again at the end. A different response on replay fails verification. A skipped trial carries a reason.
+
+Read `./bc-test explain` for effects with no focused test, then `./bc-test explain section.key` to see examples. These commands use `common/build/verification/settings-index.json`, an atomic snapshot from the last passing verification, diagnosis, probe or deep run. Check the displayed source revision and run. A later failed run leaves the previous snapshot intact. Full measurements live in `interactions.json` for the selected mode. The checker matches controls against `scenarios.csv`, accounts for every candidate and writes changed responses to `effects.csv`. A shift moves both results equally. An interaction changes their difference. Comparisons tolerate absolute differences up to 1e-6 or relative differences up to 1e-9. Treat the observations as suggestions for independent checks. Unchanged results apply only to the chosen inputs and measurements.
 
 Use `--mutations` to validate the tests themselves. It runs an unmodified control and recompiles one altered class at a time under `common/build/economy-mutations/`. Each altered class is visible to one test worker. Expected failures appear in the Gradle log. Check the overall exit status and `common/build/verification/mutations.json` for the verdict. A surviving fault, wrong assertion, changed test list or invalid source replacement needs investigation. Add cases in `tools/economy-mutations.gradle`. This measures detection of the selected faults only.
 

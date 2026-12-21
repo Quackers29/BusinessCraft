@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 from verification_runs import (WALKS, RunBusy, collect_walks, exclusive_run, publish, trace_scenario,
                                xml_fingerprint)
 from economy_checks import config_coverage, matrix_coverage
+from economy_interactions import interactions
 from economy_graph import observed_report, write_report
 from economy_selection import changed_files, checkout_state, run_provenance, selection
 
@@ -24,7 +25,8 @@ QUICK = ("*.config.*", "*.debug.production.*", "*.economy.*", "*.contract.*", "*
          "*.town.components.*", "*.town.data.*")
 LAB = BUILD / "economy-lab"
 DIAGNOSE = ("*.GeneratedConfigTest", "*.BundledBalanceTest", "*.AdaptiveCoverageTest", "*.EconomyLabTest",
-            "*.CatalogTest", "*.ConfigInteractionTest", "*.ConfigMatrixTest", "*.PairwiseTest")
+            "*.CatalogTest", "*.ConfigInteractionTest", "*.ConfigMatrixTest", "*.PairwiseTest",
+            "*.InteractionProbeTest", "*.SettingInteractionTest")
 
 
 def lab_result(directory):
@@ -167,7 +169,8 @@ def run(args, parser):
         files = ["catalog.json", "fixture-before.json", "fixture-after.json", "paths.csv", "observed.csv",
                  "transactions.json"]
         if not args.catalog:
-            files.extend(["settings.csv", "scenarios.csv", "coverage.csv", "matrix.json"])
+            files.extend(["settings.csv", "scenarios.csv", "coverage.csv", "matrix.json",
+                          "interactions.json", "effects.csv"])
         for name in files:
             (directory / name).write_text("", encoding="utf-8")
     for pattern in filters:
@@ -262,6 +265,9 @@ def run(args, parser):
                 matrix = matrix_coverage(directory)
                 matrix["path"] = str((directory / "matrix.json").relative_to(ROOT))
                 result["matrix"] = matrix
+                summary, index = interactions(directory)
+                summary["path"] = str((directory / "effects.csv").relative_to(ROOT))
+                result["interactions"] = summary
             graph = write_report(directory)
             graph["path"] = str((directory / "paths.csv").relative_to(ROOT))
             graph["snapshot"] = str((directory / "catalog.json").relative_to(ROOT))
@@ -276,6 +282,9 @@ def run(args, parser):
             result.update(status="fail", evidenceError=str(exc))
             print(f"EVIDENCE ERROR  {exc}")
     write_verdict(result)
+    if ok and "interactions" in result:
+        publish(OUT / "settings-index.json", dict(settings=index, summary=summary, runId=run_id,
+                                                  revision=result["revision"], modified=result["modified"]))
     print(f"{result['status'].upper()}  {total} tests  {len(failures)} failures  {skipped} skipped  "
           f"{elapsed}s  {verdict.relative_to(ROOT)}")
     if "walks" in result:
@@ -311,6 +320,10 @@ def run(args, parser):
               f"{m['rows']} rows  {m['pairs']} input pairs  {m['path']}")
         if m["noAlternative"]:
             print("NO ALTERNATIVE  " + ", ".join(m["noAlternative"][:5]))
+    if "interactions" in result:
+        i = result["interactions"]
+        print(f"CONTEXT  {i['trials']} repeated pairs  {i['interactions']} interactions  {i['shifts']} shifts  "
+              f"{len(i['skipped'])} excluded  {len(i['effectsWithoutScenario'])} keys need focused rules")
     if "coverage" in result:
         c = result["coverage"]
         print(f"CONFIG  {c['keys']} keys  {c['eligible']} eligible  "

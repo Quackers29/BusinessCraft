@@ -40,14 +40,14 @@ class AdaptiveCoverageTest {
         DomainConfigs.load(reader);
         assertEquals(List.of(), reader.problems());
         assertEquals(defaults, LabSettings.read());
-        StringBuilder report = new StringBuilder("key,type,defaultValue,readBack,exclusion,accepted,skipped\n");
+        StringBuilder report = new StringBuilder("key,type,defaultValue,readBack,exclusion,accepted,skipped,simulated\n");
         for (var entry : defaults.entrySet()) {
             String key = entry.getKey();
             assertTrue(requested.contains(key), "Setting is written but never read: " + key);
             var setting = LabSettings.inspect(key, entry.getValue());
             report.append(Csv.row(key, setting.initial().getClass().getSimpleName(), setting.initial().toString(),
                     "yes", setting.exclusion(), String.join("|", setting.accepted().stream().map(Object::toString).toList()),
-                    String.join(" | ", setting.skipped()))).append('\n');
+                    String.join(" | ", setting.skipped()), LabSettings.simulated(key) ? "yes" : "no")).append('\n');
         }
         if (OUTPUT != null) {
             Files.createDirectories(Path.of(OUTPUT));
@@ -61,7 +61,7 @@ class AdaptiveCoverageTest {
         if (OUTPUT != null) {
             Files.createDirectories(Path.of(OUTPUT));
             Files.writeString(Path.of(OUTPUT, "scenarios.csv"),
-                    "key,scenario,conditions,metric,valueA,resultA,valueB,resultB,connection\n");
+                    "key,scenario,conditions,metric,valueA,resultA,valueB,resultB,connection,pinned\n");
         }
         return SettingScenarios.all().stream().map(s -> DynamicTest.dynamicTest(s.key() + " " + s.name(), () -> {
             try (var env = ProductionTestEnv.install(Files.createTempDirectory(dir, "scenario"))) {
@@ -73,7 +73,9 @@ class AdaptiveCoverageTest {
                             new java.util.TreeMap<>(s.conditions()).toString(), s.metric(),
                             s.before().value().toString(), Double.toString(a), s.after().value().toString(),
                             Double.toString(b), s.measure() instanceof SettingScenarios.ComponentInput
-                                    ? "component input" : "game reads setting") + "\n", StandardOpenOption.APPEND);
+                                    ? "component input" : "game reads setting",
+                            s.measure() instanceof SettingScenarios.VariableConditions ? "" :
+                                    String.join("|", new java.util.TreeSet<>(s.conditions().keySet()))) + "\n", StandardOpenOption.APPEND);
                 }
             }
         })).toList();

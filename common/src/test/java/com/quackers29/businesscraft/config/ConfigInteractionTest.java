@@ -9,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -25,9 +24,8 @@ class ConfigInteractionTest {
     @Test void generatedPairsPreserveIndependentSettings() throws IOException {
         try {
             var defaults = load(Map.of()).saved();
-            var names = enumNames();
             var matrix = new ConfigMatrix(ConfigInteractionTest::load, ConfigInteractionTest::applyBounds);
-            var report = matrix.exercise(key -> candidates(key, defaults, names));
+            var report = matrix.exercise(key -> candidates(key, defaults));
             String output = System.getProperty("businesscraft.configEvidence");
             if (output != null) {
                 Files.createDirectories(Path.of(output));
@@ -62,7 +60,7 @@ class ConfigInteractionTest {
         }
     }
 
-    private static ConfigMatrix.Candidates candidates(String key, Map<String, Object> defaults, List<String> names) {
+    private static ConfigMatrix.Candidates candidates(String key, Map<String, Object> defaults) {
         Object value = defaults.get(key);
         var samples = new ArrayList<Object>();
         // Force each supported pair across its ordering boundary, even after defaults change.
@@ -72,37 +70,15 @@ class ConfigInteractionTest {
                 else samples.add(high.doubleValue() + 1.0);
             }
         }
-        if (value instanceof Boolean flag) samples.add(!flag);
-        else if (value instanceof Integer n) {
+        if (value instanceof Integer n) {
             samples.addAll(List.of(0, 1, n - 1, n + 1, -1, 100, 101, Integer.MIN_VALUE, Integer.MAX_VALUE));
         } else if (value instanceof Double n) {
             samples.addAll(List.of(0.0, 1.0, .5, Math.nextDown(n), Math.nextUp(n),
                     -1.0, Double.MIN_VALUE, Math.nextUp(1.0), Double.MAX_VALUE));
-        } else if (value instanceof String) {
-            samples.addAll(List.of("", "UTC", "matrix"));
-            samples.addAll(names);
-        } else if (value instanceof List<?> list) {
-            if (!list.isEmpty()) samples.add(List.of(list.get(0)));
-            samples.add(List.of());
-            samples.add(List.of(1, 3, 5));
-            samples.add(List.of("Alpha", "Beta"));
         } else {
-            throw new AssertionError("add candidates for " + key + " of type " + value.getClass());
+            samples.addAll(ConfigSamples.nonNumeric(value));
         }
         return new ConfigMatrix.Candidates(samples.stream().distinct().toList(),
                 GeneratedConfigTest.invalidSamples(value).get(0));
-    }
-
-    private static List<String> enumNames() {
-        var names = new TreeSet<String>();
-        for (var domain : DomainConfigs.current()) {
-            for (var field : domain.getClass().getFields()) {
-                if (!field.getType().isEnum()) continue;
-                for (Object option : field.getType().getEnumConstants()) {
-                    names.add(((Enum<?>) option).name().toLowerCase(Locale.ROOT));
-                }
-            }
-        }
-        return List.copyOf(names);
     }
 }

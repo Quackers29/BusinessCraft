@@ -40,12 +40,16 @@ final class LabSettings {
 
     record Setting(String key, Object initial, String exclusion, List<Number> accepted, List<String> skipped) {}
 
+    static boolean simulated(String key) {
+        return SECTIONS.contains(key.split("\\.", 2)[0]);
+    }
+
     /** Keep reasons for every excluded key and candidate. Only this method defines automatic search eligibility. */
     static Setting inspect(String key, Object initial) {
         if (!(initial instanceof Integer || initial instanceof Double)) {
             return new Setting(key, initial, "no numeric generator for type", List.of(), List.of());
         }
-        if (!SECTIONS.contains(key.split("\\.")[0])) {
+        if (!simulated(key)) {
             return new Setting(key, initial, "outside simulated sections", List.of(), List.of());
         }
         List<Number> accepted = new ArrayList<>();
@@ -111,7 +115,7 @@ final class LabSettings {
         for (String axis : spec.split("/", -1)) {
             String[] parts = axis.split("=", 2);
             String key = parts[0].trim();
-            if (parts.length != 2 || !SECTIONS.contains(key.split("\\.")[0]) || !(defaults.get(key) instanceof Number initial)
+            if (parts.length != 2 || !simulated(key) || !(defaults.get(key) instanceof Number initial)
                     || control.put(key, initial) != null) {
                 throw new IllegalArgumentException("Expected a unique numeric economy setting, got " + axis);
             }
