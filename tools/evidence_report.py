@@ -29,7 +29,7 @@ import tourism_restart_evidence
 from verification_runs import WALKS, xml_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
-FEATURES = ("contracts", "tourism", "production")
+FEATURES = ("contracts", "tourism", "production", "research")
 KINDS = ("unit", "stateful", "codec reload", "server restart", "multiplayer")
 LOADERS = ("forge", "fabric")
 ORDER = ("fail", "stale", "unknown", "missing", "pass")
@@ -39,7 +39,8 @@ UNIT = {
     "contracts": re.compile(r"contract\.|data\.ContractSavedDataTest|town\.components\.TownContractComponentTest"),
     "tourism": re.compile(r"entity\.(tourist\.)?Tourist|economy\.TouristPayment|town\.data\.(ArrivalReward|Tourism|Tourist|Visit"
                           r"|PlatformTourist|DistanceMilestone)"),
-    "production": re.compile(r"production\.|debug\.production\.|town\.components\.(Production|Recipe|TownProduction|Labour|Needs)"),
+    "production": re.compile(r"production\.(?!Upgrade|RepeatSpec)|debug\.production\.|town\.components\.(Production|Recipe|TownProduction|Labour|Needs)"),
+    "research": re.compile(r"production\.(Upgrade|RepeatSpec)|town\.(components\.TownUpgrade|ai\.(Research|TownResearch)|viewmodel\.Upgrade)"),
 }
 # Text that cannot change what a check means, and this reader.
 NOT_INPUT = re.compile(r"(^|/)[^/]+\.md$|^(docs|vault|tasks)/|^tools/(evidence_report|test_economy_evidence)\.py$")

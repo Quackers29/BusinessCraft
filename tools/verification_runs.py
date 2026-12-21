@@ -12,6 +12,7 @@ WALKS = {
     "shared-inventory": "SharedInventoryWalkTest",
     "tourism": "TourismWalkTest",
     "production": "ProductionWalkTest",
+    "research": "ResearchWalkTest",
 }
 
 

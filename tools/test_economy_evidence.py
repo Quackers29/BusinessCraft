@@ -60,7 +60,7 @@ class EvidenceTest(unittest.TestCase):
                    graph=dict(transactions={"recipe:bakery": 3}), **self.stamp())
         doc.update(changes)
         self.put("common/build/verification/result.json", {k: v for k, v in doc.items() if v is not None})
-        for name in ("contract.SellContractTest", "town.data.VisitBufferTest", "production.UpgradeNodeTest"):
+        for name in ("contract.SellContractTest", "town.data.VisitBufferTest", "production.ProductionRecipeTest"):
             self.suite(name)
         for feature in ("contracts", "tourism"):
             self.walk(feature)
@@ -249,6 +249,16 @@ class EvidenceTest(unittest.TestCase):
                 self.assertEqual("pass", production["stateful"]["status"])
                 self.assertEqual(outcome, production["codec reload"]["status"])
                 self.assertEqual(count, len(production["codec reload"]["evidence"]))
+
+    def test_research_has_distinct_units_and_no_inferred_restart(self):
+        self.common_run(runId=WALK, total=12)
+        self.suite("town.components.TownUpgradeComponentTest")
+        self.walk("research", transitions={"studying.reload.studying": 720})
+        self.assertEqual(["pass", "pass", "pass", "missing", "missing"],
+                         [self.status("research", kind) for kind in evidence_report.KINDS])
+        self.suite("town.components.TownUpgradeComponentTest", skipped=3)
+        self.assertEqual("missing", self.status("research", "unit"))
+        self.assertEqual("pass", self.status("production", "unit"))
 
     def test_a_walk_from_an_earlier_run_does_not_count(self):
         self.common_run()

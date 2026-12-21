@@ -4,7 +4,7 @@ The goal is to find defects during implementation, replay them cheaply and measu
 
 ## Priorities
 
-- **Now, before beta.** Protect settlement and persistence across retries, restarts, unloads and competing players. [Verify safe boarding and compare real trip times](#next-major-assignment-for-another-ai) before using live results for tuning. Other useful work includes stateful research, competing production recipes, claims, reconnects and crash recovery.
+- **Now, before beta.** Protect settlement and persistence across retries, restarts, unloads and competing players. [Verify safe boarding and compare real trip times](#next-major-assignment-for-another-ai) before using live results for tuning. Other useful work includes competing production recipes, research selection, claims, reconnects and crash recovery.
 - **Next, before a major rewrite or the [planned 1.21.1 port](docs/MULTIVERSION_REFACTOR_PLAN.md).** Capture portable 1.20.1 Forge and Fabric cases for founding, production, upgrades, fares, contracts, platform removal, two clients and restart. Give outcomes stable names and units. Separate intended rules from incidental behaviour and keep loader setup outside the assertions.
 - **Later, as mechanics settle.** Expand generated networks, compatibility checks, player strategies, disruptions, recovery and automated balance profiles. Change the order or add new workstreams as discoveries warrant.
 
@@ -110,6 +110,7 @@ Pair a passing control with one deliberate defect in a disposable copy or synthe
 
 | Area | Fault to exercise | Required observation |
 | --- | --- | --- |
+| Research reload | Forget a paid project during a save | Fail at the read even if no further tick runs. Recheck costs, unlocked levels, storage gains and requirements across ordinary saves. |
 | Production reload | Drop fractions or partial progress from the town save | A whole-cycle ledger distinguishes the two losses on the reload itself. |
 | Stateful settlement | Pay a courier twice on retry | The per-contract ledger catches the second reward on that action. |
 | Cold restart | Lose held escrow when reloading a partial delivery | The first resumed balance differs before any new delivery. |
@@ -144,7 +145,7 @@ Use these 1.20.1 entry points when extending the suite.
 
 | Area | What to inspect |
 | --- | --- |
-| Stateful verification | [StatefulWalk](common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) drives [one auction](common/src/test/java/com/quackers29/businesscraft/contract/ContractWalk.java), [overlapping lots](common/src/test/java/com/quackers29/businesscraft/contract/SharedInventoryWalk.java), [tourism payments](common/src/test/java/com/quackers29/businesscraft/town/data/TourismWalk.java) and [interrupted production](common/src/test/java/com/quackers29/businesscraft/town/components/ProductionWalk.java). All run under `verify`. See [scenario-specific replay](tools/contract-testing.md). |
+| Stateful verification | [StatefulWalk](common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) drives [one auction](common/src/test/java/com/quackers29/businesscraft/contract/ContractWalk.java), [overlapping lots](common/src/test/java/com/quackers29/businesscraft/contract/SharedInventoryWalk.java), [tourism payments](common/src/test/java/com/quackers29/businesscraft/town/data/TourismWalk.java), [interrupted production](common/src/test/java/com/quackers29/businesscraft/town/components/ProductionWalk.java) and [research with repeat upgrades](common/src/test/java/com/quackers29/businesscraft/town/components/ResearchWalk.java). All run under `verify`. See [scenario-specific replay](tools/contract-testing.md). |
 | Live interruptions | The [contract restart](tools/verify-contract-restart.sh), [destination unload](tools/verify-chunk-unload.sh) and [tourism restart](tools/verify-tourism-restart.sh) use disposable servers. The [two-client smoke](tools/multiplayer-smoke.sh) exercises competing couriers. |
 | Settings and bundled content | [GeneratedConfigTest](common/src/test/java/com/quackers29/businesscraft/config/GeneratedConfigTest.java) discovers saved keys and probes invalid values. [BundledBalanceTest](common/src/test/java/com/quackers29/businesscraft/config/BundledBalanceTest.java) generates cases from recipes, needs and upgrades. |
 | Headless gameplay | [Simulation package](common/src/test/java/com/quackers29/businesscraft/debug/production) contains `ProductionSimulation`, `SimReload`, `SimTransit`, `SimPlayers` and `ProductionSimSuite`. It exercises real town systems with controlled time, seeded scenarios, codec reloads, scheduled passengers and a basic scripted trader profile. |

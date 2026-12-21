@@ -20,7 +20,7 @@ Run from the repository root in Bash or WSL. The JVM suite uses Java 17. Add `--
 
 Read `common/build/verification/result.json` for the current common run. The `walks` entries point to `common/build/verification/<scenario>/<runId>/summary.json`. The runner requires every selected campaign to account for its actions. Every verdict has a fresh ID. The evidence reader checks the common XML fingerprint and tracks both auction and shared inventory under contracts. Transition counts group actions by state before, action and state after. The same state can include a rejected action or an accepted action that left the phase unchanged. The generated action count excludes the separately pinned examples and reducer tests.
 
-Use `./bc-test stateful` for the original contract campaign. `--scenario` accepts `contracts`, `shared-inventory`, `tourism`, `production` or `all`. `./bc-test replay FILE` looks up the adapter from the trace's `scenario`. The default campaign runs four seeds, 180 steps each. Choose a single signed 64-bit seed or a budget of 1–10,000 steps per seed. If a check fails, retain both `original.json` and `reduced.json` before cleaning the build. Copy the printed replay command or use `./bc-test replay path/to/reduced.json`. For a nonrepeatable failure the runner preserves the entire failing prefix. Reduction has a fixed budget of 96 candidate runs. It keeps the last action and failure rule, with no guarantee of a globally shortest example.
+Use `./bc-test stateful` for the original contract campaign. `--scenario` accepts `contracts`, `shared-inventory`, `tourism`, `production`, `research` or `all`. `./bc-test replay FILE` looks up the adapter from the trace's `scenario`. The default campaign runs four seeds, 180 steps each. Choose a single signed 64-bit seed or a budget of 1–10,000 steps per seed. If a check fails, retain both `original.json` and `reduced.json` before cleaning the build. Copy the printed replay command or use `./bc-test replay path/to/reduced.json`. For a nonrepeatable failure the runner preserves the entire failing prefix. Reduction has a fixed budget of 96 candidate runs. It keeps the last action and failure rule, with no guarantee of a globally shortest example.
 
 For example, save the following as `common/build/refund.json` and run `./bc-test replay common/build/refund.json`.
 
@@ -165,6 +165,12 @@ Run `./bc-test stateful --scenario production --offline`. The [mill](../common/s
 
 Two tests remove carry or progress from a saved tag before reading it. Both must fail on that reload with different rules. The evidence report lists walk reloads separately from saved content transactions.
 
+## Research and upgrades
+
+Run `./bc-test stateful --scenario research --offline`. The [academy](../common/src/test/java/com/quackers29/businesscraft/town/components/ResearchWalk.java) requires materials and a minimum population to open a school. Storage has three levels, each with higher costs and a longer duration. Every step checks the project, population, both stocks, unlocked levels, cumulative capacity and remaining work. Refusals, a changing population, maximum levels and full town reloads are part of the sequence. Removing the active project from the saved data must fail on reload.
+
+Choices are scripted at idle boundaries. The real upgrade component charges costs, tracks progress and applies effects. This does not measure AI preferences, how player input is handled or whether a server persists the town.
+
 ## See what the evidence covers
 
 ```bash
@@ -173,7 +179,7 @@ python3 tools/evidence_report.py --json
 python3 tools/test_economy_evidence.py        # checks the reader on synthetic files, no Gradle or Minecraft
 ```
 
-The reader runs no tests. It shows contracts, tourism and production against unit, stateful, codec reload, server restart and multiplayer evidence, with the run, revision, loader and path behind each cell. Only `pass` is green, and it needs evidence that recorded a clean Git revision whose code matches the checkout. Anything else is `unknown`, `stale`, `missing` or `fail`. A balance suggestion is printed on its own line and never changes a cell. The exit code is 1 when a cell is `fail`.
+The reader runs no tests. It shows contracts, tourism, production and research against unit, stateful, codec reload, server restart and multiplayer evidence, with the run, revision, loader and path behind each cell. Only `pass` is green, and it needs evidence that recorded a clean Git revision whose code matches the checkout. Anything else is `unknown`, `stale`, `missing` or `fail`. A balance suggestion is printed on its own line and never changes a cell. The exit code is 1 when a cell is `fail`.
 
 The common runner records the starting Git revision in `result.json` and, for deep runs, `deep.json`. A completed run records `modified: false` only when Git reports the same clean checkout at the start and end, including untracked files. Rerun `./bc-test verify --offline` on a clean checkout to replace older results without provenance. Multiplayer and restart checks keep separate evidence. The tourism restart cell is judged again from the logs of the newest pair of worlds and needs all six boots on each loader.
 
