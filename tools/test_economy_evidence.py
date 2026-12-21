@@ -260,6 +260,20 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual("unknown", self.status("production", "unit"))
         self.assertEqual("fail", self.status("tourism", "stateful"))
 
+    def test_a_walk_alone_cannot_certify_units(self):
+        self.common_run(total=10)
+        self.suite("contract.SellContractTest", skipped=3)
+        self.suite("contract.ContractWalkTest", tests=1)
+        self.assertEqual("missing", self.status("contracts", "unit"))
+
+    def test_same_test_total_but_replaced_xml_is_unknown(self):
+        self.common_run()
+        digest = evidence_report.xml_fingerprint(self.root / "common/build/test-results/test")
+        self.common_run(commonXmlDigest=digest)
+        self.assertEqual("pass", self.status("contracts", "unit"))
+        self.suite("contract.SellContractTest", skipped=1)
+        self.assertEqual("unknown", self.status("contracts", "unit"))
+
     def test_skipped_mixed_or_unfinished_tests_are_not_green(self):
         self.common_run()
         self.suite("contract.SellContractTest", skipped=3)

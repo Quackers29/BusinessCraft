@@ -34,8 +34,9 @@ case "$tier" in
 Run from the repository in Bash or WSL.
   ./bc-test fast [revision] [--offline]           select affected common checks and contract walks
   ./bc-test verify [--offline]                    common checks without balance policy or tuning
-  ./bc-test stateful [--seed N] [--steps N]       generate contract sequences
-  ./bc-test replay FILE [--offline]               replay a saved action list
+  ./bc-test stateful [--scenario NAME] [--seed N] [--steps N]
+                                                 contracts (default), shared-inventory, tourism, all
+  ./bc-test replay FILE [--offline]               replay the scenario named in the trace
   ./bc-test world [both|forge|fabric] [--offline] cold restart a disposable dedicated server
   ./bc-test lab [--probe KEY | --catalog | --diagnose | --deep] [--offline]
   ./bc-test release                               local builds, UI, multiplayer, restarts, rail and soak

@@ -8,6 +8,19 @@ The goal is to find defects during implementation, replay them cheaply and measu
 - **Next, before a major rewrite or the [planned 1.21.1 port](docs/MULTIVERSION_REFACTOR_PLAN.md).** Capture portable 1.20.1 Forge and Fabric cases for founding, production, upgrades, fares, contracts, platform removal, two clients and restart. Give outcomes stable names and units. Separate intended rules from incidental behaviour and keep loader setup outside the assertions.
 - **Later, as mechanics settle.** Expand generated networks, compatibility checks, player strategies, disruptions, recovery and automated balance profiles. Change the order or add new workstreams as discoveries warrant.
 
+### What strong evidence looks like
+
+For each risk, identify an operation, an independent rule, a witness that the situation actually happened and a deliberate defect that the rule detects. Report the smallest failing example with its command. Keep a passing control alongside each disruption. A clean run on a different build, an unmet precondition or a test that never exercised the rule cannot certify it.
+
+| Engineering precedent | Practice to adopt here | Evidence of progress |
+| --- | --- | --- |
+| [FoundationDB simulation, section 4](https://www.foundationdb.org/files/fdb-paper.pdf) | Control time, scheduling and failure inputs while running the real systems. | A saved sequence reproduces a failure after the generator changes. |
+| [Hypothesis state machines](https://hypothesis.readthedocs.io/en/latest/stateful.html) and [Antithesis assertions](https://antithesis.com/docs/product/writing_tests/assertions/) | Compare to an independent model after each step. Separately require observed transitions. | Each adapter reports its own actions, checks and missing witnesses. |
+| [SQLite testing](https://www.sqlite.org/testing.html) | Inject failures at the boundary, restore normal operation and check integrity. Include combinations of faults. | Report which exact invariant detected each defect and which survived. |
+| [NIST combinatorial testing](https://csrc.nist.gov/projects/automated-combinatorial-testing-for-software) | Cover interactions among a bounded set of controls. Track excluded combinations explicitly. | Measure feasible pairs exercised, with higher strength for specific risks. |
+| [CockroachDB metamorphic testing](https://www.cockroachlabs.com/blog/metamorphic-testing-the-database/) | Transform a case in a way that should preserve a declared outcome, such as splitting a delivery. | Compare ledgers and report the first divergence. Preserve legitimate timing and rounding differences. |
+| [LLVM corpus management](https://llvm.org/docs/LibFuzzer.html#corpus) | Keep small inputs that add new behaviour. Revisit rare transitions with targeted exploration. | Report new transitions per unit of work and keep concrete replays. |
+
 ### Start a session
 
 1. Read the [current handoff](TESTING_HANDOFF.md). Choose the smallest experiment that answers an open question and establish its baseline using the [command table](#current-entry-points).
@@ -37,12 +50,12 @@ Use Bash or WSL from the root with Java 17 and Python 3 for 1.20.1. Run one veri
 
 | Tier | Purpose | Command |
 | --- | --- | --- |
-| Edit | Select changed tests plus contract walks, widening on unknown files. Aim for 10–20 seconds warm | `./bc-test fast` or `python3 tools/verify-economy.py --changed` |
+| Edit | Select changed tests plus all walks, widening on unknown files. Aim for 10–20 seconds warm | `./bc-test fast` or `python3 tools/verify-economy.py --changed` |
 | Edit | Quick economy suite | `python3 tools/verify-economy.py --quick` |
 | Edit | Focus on one affected class | `python3 tools/verify-economy.py --tests '*ProductionSimulationTest'` |
-| Edit | Generate and shrink single-lot contract walks | `./bc-test stateful` |
+| Edit | Generate and shrink one or all stateful scenarios | `./bc-test stateful --scenario all` |
 | Edit | Focus on one seed | `./bc-test stateful --seed 29 --steps 5000` |
-| Edit | Replay single-lot actions | `./bc-test replay path/to/reduced.json` |
+| Edit | Replay a trace using its scenario | `./bc-test replay path/to/reduced.json` |
 | Merge | Common tests, all three walks, Python checks and content evidence. Excludes provisional balance policy and tuning. Aim for under three minutes | `./bc-test verify` |
 | Merge | Inspect evidence by feature and loader without running tests | `python3 tools/evidence_report.py` |
 | Release | Local chain including [full CI](tools/ci.sh), builds, baseline, contract restart and physical networks | `./bc-test release` |

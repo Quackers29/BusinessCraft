@@ -26,6 +26,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tourism_restart_evidence
+from verification_runs import WALKS, xml_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
 FEATURES = ("contracts", "tourism", "production")
@@ -132,6 +133,8 @@ class Reader:
         return entry(status, ", ".join(filter(None, (note, why))), shown, run, revision, loader)
 
     def _walk_id(self) -> str | None:
+        if (self.verdict or {}).get("runId"):
+            return self.verdict["runId"]
         evidence = ((self.verdict or {}).get("contracts") or {}).get("evidence")
         return Path(evidence).parent.name if isinstance(evidence, str) else None
 
@@ -148,6 +151,9 @@ class Reader:
         if problem:
             return [problem]
         results = self.root / "common/build/test-results/test"
+        if "commonXmlDigest" in self.verdict:
+            if self.verdict["commonXmlDigest"] != xml_fingerprint(results):
+                return [entry("unknown", "JUnit files changed since verification", VERDICT, self._walk_id())]
         total = skipped = ran = 0
         failed = []
         try:
@@ -156,7 +162,7 @@ class Reader:
                 count, missed = int(suite.get("tests", 0)), int(suite.get("skipped", 0))
                 total, skipped = total + count, skipped + missed
                 name = suite.get("name", "").removeprefix("com.quackers29.businesscraft.")
-                if UNIT[feature].match(name):
+                if UNIT[feature].match(name) and name.split(".")[-1] not in WALKS.values():
                     ran += count - missed
                     if int(suite.get("failures", 0)) + int(suite.get("errors", 0)):
                         failed.append(name)
@@ -187,6 +193,10 @@ class Reader:
         summary = read(path)
         if summary is None:
             return None, entry("missing", "latest common run did not walk this feature", run=run)
+        if "walks" in self.verdict:
+            receipt = self.verdict["walks"].get(feature)
+            if not receipt or {k: v for k, v in receipt.items() if k not in ("evidence", "replay")} != summary:
+                return None, entry("unknown", "summary differs from run receipt", path.relative_to(self.root), run)
         if summary.get("status") == "fail":
             return None, self._judge(False, str(summary.get("rule")), path, run, self.verdict)
         if summary.get("status") != "pass" or not summary.get("actions") or not summary.get("transitions"):
@@ -194,8 +204,13 @@ class Reader:
         return dict(summary, path=path, run=run), None
 
     def stateful(self, feature: str) -> list[dict]:
-        walk, problem = self._walk(feature)
-        return [problem or self._judge(True, f"{walk['actions']} actions", walk["path"], walk["run"], self.verdict)]
+        return [self._walk_row(name, False) for name in self._adapters(feature)]
+
+    def _adapters(self, feature: str) -> list[str]:
+        walks = (self.verdict or {}).get("walks", {})
+        if feature == "contracts" and "shared-inventory" in walks:
+            return ["contracts", "shared-inventory"]
+        return [feature]
 
     def reload(self, feature: str) -> list[dict]:
         if feature == "production":
@@ -209,14 +224,19 @@ class Reader:
                 return [entry("unknown", "saved transactions inside a failed run", VERDICT, self._walk_id())]
             return [self._judge(True, f"{sum(cases.values())} transactions on {len(cases)} rules, each saved once",
                                 self.verdict_path, self._walk_id(), self.verdict)]
+        return [self._walk_row(name, True) for name in self._adapters(feature)]
+
+    def _walk_row(self, feature: str, reload: bool) -> dict:
         walk, problem = self._walk(feature)
         if problem:
-            return [problem]
+            return problem
+        if not reload:
+            return self._judge(True, f"{feature} {walk['actions']} actions", walk["path"], walk["run"], self.verdict)
         reloads = sum(count for key, count in walk["transitions"].items()
-                      if key.split(".")[1] in ("reload", "stop", "crash"))
+                      if key.partition(".")[2].partition(".")[0] in ("reload", "stop", "crash"))
         if not reloads:
-            return [entry("missing", "the walk never reloaded", walk["path"].relative_to(self.root), walk["run"])]
-        return [self._judge(True, f"{reloads} reloads", walk["path"], walk["run"], self.verdict)]
+            return entry("missing", "the walk never reloaded", walk["path"].relative_to(self.root), walk["run"])
+        return self._judge(True, f"{feature} {reloads} reloads", walk["path"], walk["run"], self.verdict)
 
     def restart(self, feature: str) -> list[dict]:
         if feature == "tourism":

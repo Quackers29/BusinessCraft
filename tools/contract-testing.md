@@ -1,23 +1,26 @@
 # Contract verification
 
-Run from the repository root in Bash or WSL. The JVM suite uses Java 17. Add `--offline` for cached Gradle dependencies. Run a single verification command at a time because the common runner shares a verdict and Gradle results.
+Run from the repository root in Bash or WSL. The JVM suite uses Java 17. Add `--offline` for cached Gradle dependencies. A second common runner in this checkout exits 3 with `BUSY` before touching the current result. Direct Gradle and live tools do not take this lock. Run those sequentially.
 
 ```bash
 ./bc-test fast
 ./bc-test verify
 ./bc-test stateful
+./bc-test stateful --scenario all --seed 29 --steps 500
+./bc-test stateful --scenario tourism
+./bc-test replay common/build/refund.json
 ./bc-test stateful --seed 29 --steps 5000
 ./bc-test stateful --steps 10000
 ./bc-test world both
 ```
 
-`fast` runs the change selector with the contract campaign. `verify` runs the common suite, excluding tests tagged `balance-policy`, plus Python checks and the content report under `common/build/verification/verify/`. It skips parameter search. Use `./bc-test lab` for the full common suite and exploratory tuning. A rejected tuning candidate is a valid outcome.
+`fast` runs the change selector with all stateful campaigns. `verify` runs the common suite, excluding tests tagged `balance-policy`, plus Python checks and the content report under `common/build/verification/verify/`. It skips parameter search. Use `./bc-test lab` for the full common suite and exploratory tuning. A rejected tuning candidate is a valid outcome.
 
 ## Read the smallest evidence first
 
-Read `common/build/verification/result.json` for the current common run. If it includes `contracts`, open the named `evidence` file only for details. Each run has a fresh subdirectory under `common/build/verification/contracts/`. Transition counts group actions by state before, action and state after. The same state can include a rejected action or an accepted action that left the phase unchanged. The generated action count excludes the separately pinned examples and reducer tests.
+Read `common/build/verification/result.json` for the current common run. The `walks` entries point to `common/build/verification/<scenario>/<runId>/summary.json`. The runner requires every selected campaign to account for its actions. Every verdict has a fresh ID. The evidence reader checks the common XML fingerprint and tracks both auction and shared inventory under contracts. Transition counts group actions by state before, action and state after. The same state can include a rejected action or an accepted action that left the phase unchanged. The generated action count excludes the separately pinned examples and reducer tests.
 
-Use `./bc-test stateful` for the campaign and framework checks alone. The default campaign runs four seeds, 180 steps each. Choose a single signed 64-bit seed or a budget of 1–10,000 steps per seed. If a check fails, retain both `original.json` and `reduced.json` before cleaning the build. Copy the printed replay command or use `./bc-test replay path/to/reduced.json`. For a nonrepeatable failure the runner preserves the entire failing prefix. Reduction has a fixed budget of 96 candidate runs. It keeps the last action and failure rule, with no guarantee of a globally shortest example.
+Use `./bc-test stateful` for the original contract campaign. `--scenario` accepts `contracts`, `shared-inventory`, `tourism` or `all`. `./bc-test replay FILE` looks up the adapter from the trace's `scenario`. The default campaign runs four seeds, 180 steps each. Choose a single signed 64-bit seed or a budget of 1–10,000 steps per seed. If a check fails, retain both `original.json` and `reduced.json` before cleaning the build. Copy the printed replay command or use `./bc-test replay path/to/reduced.json`. For a nonrepeatable failure the runner preserves the entire failing prefix. Reduction has a fixed budget of 96 candidate runs. It keeps the last action and failure rule, with no guarantee of a globally shortest example.
 
 For example, save the following as `common/build/refund.json` and run `./bc-test replay common/build/refund.json`.
 
@@ -52,7 +55,7 @@ The oracle follows one live lot at a time and two buyers at fixed distances. Aft
 | `expire:L` | Close an auction without bids, hand an overdue delivery to the mail, or let the mail arrive. |
 | `tick`, `reload`, `clear` | Tick the board, rebuild towns and board from their NBT, or clear and reconcile the board. |
 
-This is the original example, in which incoming iron goes 32, 25, 25, 13, 0. Save it as `common/build/two-lots.json` and replay it. `./bc-test replay` is for the contract walk only.
+This is the original example, in which incoming iron goes 32, 25, 25, 13, 0. Save it as `common/build/two-lots.json` and replay it. `./bc-test replay common/build/two-lots.json` selects the shared inventory adapter.
 
 ```json
 {"version":1,"scenario":"shared-inventory","actions":["list:1:20","list:2:12","sell:1","sell:2","assign:1","drop:1:7","reload","assign:2","drop:2:12","expire:1","expire:1","drop:1:13"]}
@@ -95,7 +98,7 @@ The check does not cover a server killed while a chunk is saving, a player carry
 
 ## Tourist payments
 
-`TourismWalk` applies the same framework to tourists from two origins arriving at one town. It drives the real visit buffer, dwell timer, payment board, arrival bonus and town save code. `./bc-test verify` always runs it (`fast` only when the changed files select it), and its evidence goes to `common/build/verification/tourism/<run ID>/` with the same run ID as the contract walk. To run or replay it alone:
+`TourismWalk` applies the same framework to tourists from two origins arriving at one town. It drives the real visit buffer, dwell timer, payment board, arrival bonus and town save code. `./bc-test verify` always runs it (as does `fast`), and its evidence goes to `common/build/verification/tourism/<run ID>/` with the same run ID as the contract walk. To run or replay it alone:
 
 ```bash
 ./gradlew :common:test -PcontractWalk --tests '*TourismWalkTest'

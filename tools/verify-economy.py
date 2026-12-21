@@ -11,6 +11,8 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
+from verification_runs import (WALKS, RunBusy, collect_walks, exclusive_run, publish, trace_scenario,
+                               xml_fingerprint)
 from economy_checks import config_coverage
 from economy_graph import observed_report, write_report
 from economy_selection import changed_files, checkout_state, run_provenance, selection
@@ -51,10 +53,11 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--quick", action="store_true", help="focus on config and economy packages")
     mode.add_argument("--verify", action="store_true", help="common checks and content evidence without tuning or provisional balance policy")
-    mode.add_argument("--stateful", action="store_true", help="exercise the contract board with seeded sequences")
+    mode.add_argument("--stateful", action="store_true", help="exercise a stateful scenario with seeded sequences")
+    parser.add_argument("--scenario", choices=[*WALKS, "all"], help="walk to generate (default contracts)")
     parser.add_argument("--seed", type=int, help="one signed 64-bit seed for --stateful")
     parser.add_argument("--steps", type=int, help="actions per seed for --stateful")
-    parser.add_argument("--replay", type=Path, help="replay a saved contract action trace with --stateful")
+    parser.add_argument("--replay", type=Path, help="replay a saved action trace with --stateful")
     mode.add_argument("--diagnose", action="store_true", help="discover settings and test conditional effects")
     mode.add_argument("--catalog", action="store_true", help="export and analyse the loaded economy rules only")
     mode.add_argument("--mutations", action="store_true", help="verify targeted checks against isolated faults")
@@ -75,7 +78,29 @@ def main():
         parser.error("use 1 to 10000 actions per seed")
     if args.replay and not args.replay.is_file():
         parser.error(f"missing replay file {args.replay}")
+    if args.scenario and not args.stateful:
+        parser.error("--scenario requires --stateful")
+    if args.replay:
+        try:
+            scenario = trace_scenario(args.replay)
+        except (OSError, ValueError) as exc:
+            parser.error(f"cannot replay {args.replay}: {exc}")
+        if args.scenario and args.scenario != scenario:
+            parser.error("scenario differs from trace")
+        args.scenario = scenario
+    if args.probe is not None and not re.fullmatch(r"[a-zA-Z0-9_]+\.[a-zA-Z0-9_.-]+", args.probe):
+        parser.error("--probe needs one section.key")
     OUT.mkdir(parents=True, exist_ok=True)
+    try:
+        with exclusive_run(OUT):
+            return run(args, parser)
+    except RunBusy as exc:
+        print(f"BUSY  {exc}. Wait for it or use another worktree.", file=sys.stderr)
+        return 3
+
+
+def run(args, parser):
+    run_id = uuid.uuid4().hex
     verdict = OUT / "result.json"
     initial = checkout_state(ROOT)
 
@@ -84,22 +109,23 @@ def main():
             body.update(revision=initial[0], modified=initial[1])
         else:
             body.update(run_provenance(ROOT, initial))
-        data = json.dumps(body, indent=2) + "\n"
-        verdict.write_text(data, encoding="utf-8")
+        body["runId"] = run_id
+        publish(verdict, body)
         if args.deep:
-            (OUT / "deep.json").write_text(data, encoding="utf-8")
+            publish(OUT / "deep.json", body)
 
     write_verdict(dict(status="incomplete"))
-    if args.probe is not None and not re.fullmatch(r"[a-zA-Z0-9_]+\.[a-zA-Z0-9_.-]+", args.probe):
-        parser.error("--probe needs one section.key")
     prototype = bool(args.diagnose or args.probe or args.catalog)
     experiment = "probe-key" if args.probe else "verification"
     lab_dir = LAB / experiment
     filters = DIAGNOSE if prototype else QUICK if args.quick else args.tests or []
     if args.catalog:
         filters = ["*.CatalogTest"]
+    scenarios = list(WALKS)
     if args.stateful:
-        filters = ["*.ContractWalkTest.campaign", "*.StatefulWalkTest"]
+        if args.scenario != "all":
+            scenarios = [args.scenario or "contracts"]
+        filters = [f"*.{WALKS[name]}.campaign" for name in scenarios] + ["*.StatefulWalkTest"]
     plan = None
     if args.changed is not None:
         try:
@@ -110,7 +136,7 @@ def main():
         plan["base"] = revision
         filters = plan["filters"]
         if filters:
-            filters.extend(["*.ContractWalkTest", "*.StatefulWalkTest"])
+            filters.extend([f"*.{cls}" for cls in WALKS.values()] + ["*.StatefulWalkTest"])
         print(f"CHANGES  {len(paths)} files  {plan['scope']}  {len(filters)} filters", flush=True)
         for note in plan["notes"] + plan["reasons"][:2]:
             print(note, flush=True)
@@ -121,7 +147,7 @@ def main():
         command.append("-PquickEconomy")
     walk = None
     if args.stateful or args.deep or args.verify or plan is not None or args.quick:
-        walk = OUT / "contracts" / uuid.uuid4().hex
+        walk = OUT / "contracts" / run_id
         command.extend(["-PcontractWalk", "-Dwalk.id=" + walk.name])
         for key, value in (("seed", args.seed), ("steps", args.steps),
                            ("replay", args.replay.resolve() if args.replay else None)):
@@ -154,13 +180,15 @@ def main():
         (OUT / "mutations.json").write_text("[]\n", encoding="utf-8")
     log = OUT / "gradle.log"
     start = time.monotonic()
+    python_checks = []
     with log.open("wb") as stream:
         if args.deep or args.verify or prototype or plan is not None:
             for pattern in ("test_economy*.py", "test_rail_calibration.py"):
                 checks = [sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", pattern]
                 check_status = subprocess.run(checks, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT).returncode
+                python_checks.append(dict(pattern=pattern, exit=check_status))
                 if check_status:
-                    error = dict(status="fail", command=checks, log=str(log.relative_to(ROOT)))
+                    error = dict(status="fail", command=checks, python=python_checks, log=str(log.relative_to(ROOT)))
                     write_verdict(error)
                     print(f"FAIL  runner checks  {log.relative_to(ROOT)}")
                     return 1
@@ -186,7 +214,9 @@ def main():
                                          evidence=str(path.relative_to(ROOT))))
     ok = status == 0 and not failures and total > skipped
     result = dict(status="pass" if ok else "fail", total=total, skipped=skipped, failures=failures,
-                  seconds=elapsed, command=command, log=str(log.relative_to(ROOT)))
+                  seconds=elapsed, command=command, python=python_checks, log=str(log.relative_to(ROOT)))
+    if completed:
+        result["commonXmlDigest"] = xml_fingerprint(BUILD / "test-results/test")
     if plan is not None:
         details = OUT / "selection.json"
         details.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
@@ -200,24 +230,18 @@ def main():
             ok = False
             result["status"] = "fail"
     if walk:
-        evidence = walk / "summary.json"
-        try:
-            report = json.loads(evidence.read_text(encoding="utf-8"))
-            report["evidence"] = str(evidence.relative_to(ROOT))
-            result["contracts"] = report
-            if report["status"] == "fail":
-                ok = False
-                result["status"] = "fail"
-                trace = (walk / "reduced.json").relative_to(ROOT)
-                report["replay"] = f"python3 tools/verify-economy.py --stateful --replay {trace}"
+        reports = collect_walks(ROOT, OUT, run_id, scenarios)
+        result["walks"] = reports
+        if "contracts" in reports:
+            result["contracts"] = reports["contracts"]  # compatibility with older readers
+        for name, report in reports.items():
+            if report["status"] == "pass":
+                continue
+            ok = False
+            result["status"] = "fail"
+            print(f"WALK  {name}  {report.get('rule', report['status'])}  {report.get('detail', '')}")
+            if "replay" in report:
                 print(f"REPLAY  {report['replay']}")
-            elif report["status"] != "pass" or not report["actions"]:
-                raise ValueError("invalid stateful verdict")
-        except (OSError, KeyError, ValueError) as exc:
-            if ok:
-                ok = False
-                result.update(status="fail", evidenceError=str(exc))
-                print(f"EVIDENCE ERROR  {exc}")
     if ok and (prototype or args.deep or args.verify):
         try:
             ranking = None
@@ -244,9 +268,9 @@ def main():
     write_verdict(result)
     print(f"{result['status'].upper()}  {total} tests  {len(failures)} failures  {skipped} skipped  "
           f"{elapsed}s  {verdict.relative_to(ROOT)}")
-    if "contracts" in result:
-        c = result["contracts"]
-        print(f"CONTRACTS  {c['status']}  {c['actions']} actions  {c['evidence']}")
+    if "walks" in result:
+        counts = "  ".join(f"{name}={r.get('actions', r['status'])}" for name, r in result["walks"].items())
+        print(f"WALKS  {counts}  run={run_id}")
     if "mutations" in result:
         m = result["mutations"]
         print(f"MUTATIONS  {m['total'] - len(m['missed'])}/{m['total']} detected  {m['evidence']}")
