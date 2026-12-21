@@ -128,7 +128,8 @@ def explain(snapshot, key):
     settings = snapshot["settings"]
     if not key:
         review = snapshot["summary"]["effectsWithoutScenario"]
-        return [f"SETTINGS  {len(settings)} keys  {sum('scenarios' in s for s in settings.values())} focused",
+        focused = sum("scenarios" in s for s in settings.values())
+        return [f"SETTINGS  {len(settings)} keys  {focused} focused  {len(settings) - focused} without a scenario",
                 f"EFFECTS WITHOUT FOCUSED SCENARIO  {', '.join(review) or 'none'}",
                 "Use ./bc-test explain section.key to inspect a setting."]
     if key not in settings:

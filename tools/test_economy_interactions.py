@@ -37,6 +37,7 @@ class InteractionTests(unittest.TestCase):
         self.assertEqual(["c"], summary["outside"])
         self.assertEqual(["a"], summary["noTrial"])
         snapshot = dict(summary=dict(summary, path="effects.csv"), settings=index)
+        self.assertIn("2 without a scenario", explain(snapshot, None)[0])
         text = "\n".join(explain(snapshot, "b"))
         self.assertIn("GAP", text)
         self.assertIn("[2,3]→[4,6]", text)

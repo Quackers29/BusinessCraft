@@ -2,20 +2,17 @@
 
 **Next assignment — [verify safe boarding and compare real trip times](TESTING_PLAN.md#next-major-assignment-for-another-ai).** See [rail commands](tools/economy-lab.md#rail-calibration).
 
-Keep this under about 50 lines. Replace older runs, retain up to three open findings and put permanent lessons into tests. Previous evidence is recorded at `7c8fc537`, `b6e838a6` and `9718611a`.
-
 ## Common verification on `codex/economy-lab`
 
-- `d3bc89e8` passed `./bc-test verify --offline` with 2,060 JVM tests, five skipped and zero failures. All five walks accounted for 720 actions apiece. All four domains have unit, stateful and codec evidence.
-- [Config interactions](tools/economy-lab.md#during-development) found alternatives for 99/99 keys. Diagnosis exercised 786 isolated probes and 68,853 pairs in 60 rows. Removing one row lost a wage/payment pair and failed the independent recount. The first `./bc-test explain` sweep found five additional settings affecting existing measurements across 2,260 repeated trials. Check the rules for wage smoothing, labour allocation, day length, reserve floor and distress selling.
+- Run `./bc-test verify --offline` and read `common/build/verification/result.json` for the current run. Each of the five walks should report its own actions. Use `python3 tools/evidence_report.py` before relying on earlier live results.
+- [Config interactions](tools/economy-lab.md#during-development) found alternatives for 99/99 keys. Diagnosis exercised 786 isolated probes and 68,853 input pairs in 60 rows. Removing a row failed the independent recount.
+- `./bc-test explain` surfaced five missing rules, then a wage floor dependency. Seven added checks include both wage bounds. Diagnosis now has 41 scenarios on 39 keys and 2,729 repeated context pairs. All 13 isolated mutations were caught. The other 60 keys still lack focused scenarios. Look for triggers in `coverage.withoutScenario` and use `./bc-test explain section.key` before writing another fixture.
 - [Production](tools/contract-testing.md#production-across-interruptions) adds a mill with an independent integer ledger. The default 720 actions and 10,000 at seed 91001 passed. Removing carry or progress from the saved tag triggered distinct failures. The carry witness shrank to `supply step step step reload`.
 - [Replay any registered scenario](tools/contract-testing.md#read-the-smallest-evidence-first) with `./bc-test replay FILE --offline`. Inspect `common/build/verification/result.json` before opening logs. The [research walk](tools/contract-testing.md#research-and-upgrades) then added school prerequisites, scaled costs, capacity and a missing-project fault. A paired 10,000 actions per arm at seed 401 covered 50 transitions.
 - With the four original adapters, `./bc-test explore --offline` found 153 transitions in fresh walks, 154 guided and 157 combined. All 157 replayed in 42 cases totalling 524 actions. At `--seed 782 --steps 5000` the union was 163 in 459 replay actions. The fresh arm alone found all 163 on that seed. Keep both strategies and measure their cost.
 - [Split-price regressions](common/src/test/java/com/quackers29/businesscraft/town/components/TownUpgradeModifiersTest.java) reproduced underpayment on three custom CSV prices. A five-wood purchase started with just three units. Exact stock counts and combined spend checks now protect AI choices, UI and purchases. Bundled prices are unchanged.
 
-## Live progression
-
-The [three-boot check](tools/contract-testing.md#production-and-research-on-a-dedicated-server) passed on both loaders at `d3bc89e8`. Both half-unit balances and four seconds of paid research survived. Both towns finished with six wood, three planks and one upgrade. Normal stops only.
+- The [three-boot check](tools/contract-testing.md#production-and-research-on-a-dedicated-server) passed on both loaders at `d3bc89e8`. Both half-unit balances and four seconds of paid research survived. Both towns finished with six wood, three planks and one upgrade. Normal stops only.
 
 ## Rail calibration
 
@@ -49,4 +46,4 @@ Run `bash tools/verify-rail-calibration.sh scheduled-compare control PLAN --offl
 2. **Matching counts conceal different timings.** On `120-chain` each engine delivers 49.5 passengers per economy hour after excluding the live drain. Both layouts show virtual journeys much shorter than physical minecart journeys. Add demand and recovery checks before changing schedules or balance.
 3. **Distance attribution remains open.** Protected trips recorded 107.004–119.048 blocks versus 106 headlessly. A zero on-foot subtotal alone cannot attribute that difference to mounting. Sample positions across the transition before changing distance policy.
 
-Keep the unpaid-batch crash window, concurrent claims and public Payment Board pickup on the reliability backlog. See [the improvement list](tasks/toImprove.md).
+Keep this handoff under about 50 lines with at most three open findings. Keep the unpaid-batch crash window, concurrent claims and public Payment Board pickup on the reliability backlog. See [the improvement list](tasks/toImprove.md).

@@ -323,11 +323,13 @@ def run(args, parser):
     if "interactions" in result:
         i = result["interactions"]
         print(f"CONTEXT  {i['trials']} repeated pairs  {i['interactions']} interactions  {i['shifts']} shifts  "
-              f"{len(i['skipped'])} excluded  {len(i['effectsWithoutScenario'])} keys need focused rules")
+              f"{i['pinned']} fixed  {len(i['skipped'])} excluded  "
+              f"{len(i['effectsWithoutScenario'])} altered keys without focused scenarios")
     if "coverage" in result:
         c = result["coverage"]
         print(f"CONFIG  {c['keys']} keys  {c['eligible']} eligible  "
-              f"{c['scenarios']} scenarios on {c['focusedKeys']} keys  {c['path']}")
+              f"{c['scenarios']} scenarios on {c['focusedKeys']} keys  "
+              f"{len(c['withoutScenario'])} without a scenario  {c['path']}")
         if args.deep:
             print(f"EFFECT  {c['status']['world effect']} in sweep  {len(c['conditional'])} only in focused "
                   f"checks  {len(c['componentOnly'])} component only  {len(c['unresolved'])} unresolved")

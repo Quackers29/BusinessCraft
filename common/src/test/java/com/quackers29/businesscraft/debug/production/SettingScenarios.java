@@ -64,6 +64,18 @@ final class SettingScenarios {
             }
         }
 
+        // Keep the original first sample and its independently specified expectation as the shared control.
+        Scenario varyCondition(String name, String setting, Sample alternative) {
+            if (!(measure instanceof VariableConditions) || !conditions.containsKey(setting)) {
+                throw new IllegalArgumentException("not a variable condition " + setting);
+            }
+            var fixed = new TreeMap<String, Object>(conditions);
+            Object baseline = fixed.remove(setting);
+            fixed.put(key, before.value);
+            return new Scenario(name, setting, Map.copyOf(fixed), metric, measure,
+                    new Sample(baseline, before.expected), alternative, setup);
+        }
+
         double observe(Sample sample) {
             Map<String, Object> patch = new TreeMap<>(conditions);
             patch.put(key, sample.value);
@@ -266,7 +278,7 @@ final class SettingScenarios {
         cases.add(new Scenario("upkeep floor", "production.minPopForUpkeep",
                 Map.of("production.speedMultiplier", 1.0, "production.starvationPopulationLoss", 10), "population",
                 (VariableConditions) SettingScenarios::unfed, new Sample(3, 3), new Sample(7, 7), hunger));
-        cases.add(new Scenario("extra batches", "production.labourReservePercent",
+        var batches = new Scenario("extra batches", "production.labourReservePercent",
                 Map.of("production.speedMultiplier", 1.0, "production.labourAllocation", true,
                         "economy.buyWhenCheaper", false, "economy.idleWageShare", 0.0,
                         "economy.reserveFloorLow", 100, "economy.reserveFloorHigh", 300), "food", (VariableConditions) () -> {
@@ -279,7 +291,10 @@ final class SettingScenarios {
                     long food = town.getResourceCount("food");
                     assertEquals(45, town.getWorkUnits() + food * 10, "work paid for every batch");
                     return food;
-                }, new Sample(5, 4), new Sample(25, 2), recipe));
+                }, new Sample(5, 4), new Sample(25, 2), recipe);
+        cases.add(batches);
+        // Without allocation the mill runs a single batch, still charging ten work units.
+        cases.add(batches.varyCondition("single batch fallback", "production.labourAllocation", new Sample(false, 1)));
         cases.add(new Scenario("recipe pace", "production.speedMultiplier", Map.of(), "cycle minutes",
                 () -> town().getProduction().getCycleMinutes(ProductionRegistry.get("probe_farm")),
                 new Sample(1.0, 0.1), new Sample(2.0, 0.05), recipe));
