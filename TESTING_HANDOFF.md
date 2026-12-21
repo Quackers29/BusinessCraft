@@ -4,15 +4,15 @@
 
 Keep this under about 50 lines. Replace older runs, retain up to three open findings and put permanent lessons into tests. Previous evidence is recorded at `7c8fc537`, `b6e838a6` and `9718611a`.
 
-## Separate station movement & matched service on `codex/economy-lab`
+## Common verification on `codex/economy-lab`
 
-Integrated `feat/separate-station-movement` through `4e0ed798`. Commits `ea9f2a25` and `6ecd31bb` require `depart` and `cart_arrive` on v2 physical rides, validate `distance_breakdown` subtotals against `raw_distance`, tighten strict comparison eligibility, add a showcase-only `protect-inbound` control (discarding terminating carts inside `onTouristDismounted` before `mountTouristsToVehicles` runs), and add matched scheduled departure slots (`headwayTicks` / `headwayMs`) with per-link slot summaries and separate time bases (`ticks`, `window_ticks`, `drain_ticks`, `real_wall_ms`, `economy_sim_ms`). Production gameplay code, fare policy, defaults and balance baselines are unchanged.
+- `98f93f7a` passed `./bc-test verify --offline` with 2,045 JVM tests, five skipped and zero failures. All three original walks accounted for 720 actions apiece. An overlapping verifier returned `BUSY` without changing the first run.
+- [Production](tools/contract-testing.md#production-across-interruptions) adds a mill with an independent integer ledger. The default 720 actions and 10,000 at seed 91001 passed. Removing carry or progress from the saved tag triggered distinct failures. The carry witness shrank to `supply step step step reload`.
+- [Replay any registered scenario](tools/contract-testing.md#read-the-smallest-evidence-first) with `./bc-test replay FILE --offline`. Inspect `common/build/verification/result.json` before opening logs. Next extend generated testing to research and retain minimal witnesses for rare transitions.
 
-### Earlier verification at `6ecd31bb` before clock normalization
+## Rail calibration
 
-- `./bc-test verify --offline`: **PASS** — 2,045 JVM tests, 0 failures, 5 skipped (38.2s), run `7afed0c038b14cf09b3462f2a38e8865`, 720 contract actions passed. Includes `BounceDistanceConsequenceTest` (5/5), `RailCalibrationRegressionTest` (2/2), and `test_rail_calibration.py` (18/18).
-- Fault proofs against saved Forge v2 trace (`forge-control-120-chain-hold-bounce-r2-20261219103549-2aea11`): **9/9 caught** — `dup-fare`, `drop-fare`, `bad-vid`, `bad-board-link`, `bad-riding-subtotal` → FAIL (exit 1); `no-board`, `no-dismount`, `no-depart`, `no-cart-arrive` → INCONCLUSIVE (exit 3).
-- Original `verify-network 120-chain`: **Forge PASS** (`common/build/rail-check.PkGmvcdz/`, 11 arrivals, 11 fares, 8 deliveries, 1 research); **Fabric PASS** (`common/build/rail-check.YJiNnheB/`, 11 arrivals, 11 fares, 1 delivery, 1 research).
+The original network checks passed on Forge and Fabric at `6ecd31bb`. Nine faulty saved traces were rejected. The following are historical controls. No gameplay or balance changes.
 
 ### Paired 12-run `protect-inbound` matrix (`120-chain`, `6ecd31bb`, `dirty: false`)
 

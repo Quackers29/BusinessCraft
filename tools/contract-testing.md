@@ -20,7 +20,7 @@ Run from the repository root in Bash or WSL. The JVM suite uses Java 17. Add `--
 
 Read `common/build/verification/result.json` for the current common run. The `walks` entries point to `common/build/verification/<scenario>/<runId>/summary.json`. The runner requires every selected campaign to account for its actions. Every verdict has a fresh ID. The evidence reader checks the common XML fingerprint and tracks both auction and shared inventory under contracts. Transition counts group actions by state before, action and state after. The same state can include a rejected action or an accepted action that left the phase unchanged. The generated action count excludes the separately pinned examples and reducer tests.
 
-Use `./bc-test stateful` for the original contract campaign. `--scenario` accepts `contracts`, `shared-inventory`, `tourism` or `all`. `./bc-test replay FILE` looks up the adapter from the trace's `scenario`. The default campaign runs four seeds, 180 steps each. Choose a single signed 64-bit seed or a budget of 1–10,000 steps per seed. If a check fails, retain both `original.json` and `reduced.json` before cleaning the build. Copy the printed replay command or use `./bc-test replay path/to/reduced.json`. For a nonrepeatable failure the runner preserves the entire failing prefix. Reduction has a fixed budget of 96 candidate runs. It keeps the last action and failure rule, with no guarantee of a globally shortest example.
+Use `./bc-test stateful` for the original contract campaign. `--scenario` accepts `contracts`, `shared-inventory`, `tourism`, `production` or `all`. `./bc-test replay FILE` looks up the adapter from the trace's `scenario`. The default campaign runs four seeds, 180 steps each. Choose a single signed 64-bit seed or a budget of 1–10,000 steps per seed. If a check fails, retain both `original.json` and `reduced.json` before cleaning the build. Copy the printed replay command or use `./bc-test replay path/to/reduced.json`. For a nonrepeatable failure the runner preserves the entire failing prefix. Reduction has a fixed budget of 96 candidate runs. It keeps the last action and failure rule, with no guarantee of a globally shortest example.
 
 For example, save the following as `common/build/refund.json` and run `./bc-test replay common/build/refund.json`.
 
@@ -146,6 +146,16 @@ From the second boot on, both worlds must hold two paid visitors, one open fare 
 
 Logs and provenance are under `common/build/verification/tourism-restarts/<loader>-<id>/<case>/`. Fault runs are in `fault-*` folders next to them, which the evidence report ignores. The check does not cover a crash, a player claiming the fare, a real journey by cart, or towns making their own decisions: production, contracts, trading and research are off.
 
+## Production across interruptions
+
+Run `./bc-test stateful --scenario production --offline`. The [mill](../common/src/test/java/com/quackers29/businesscraft/town/components/ProductionWalk.java) pays half a wood and produces one and a half planks every three seconds. The independent ledger uses whole cycle counts and external transfers. Each action checks stock, both fractional balances, capacity and progress. Missing wood resets partial work. Blocked storage preserves it. Reloads use the full town codec at whole-second boundaries. The fixture excludes labour allocation, contracts in transit and the balance of bundled recipes.
+
+```json
+{"version":1,"scenario":"production","actions":["supply","step","fill","step","reload","drain","step","step","reload","withdraw"]}
+```
+
+Two tests remove carry or progress from a saved tag before reading it. Both must fail on that reload with different rules. The evidence report lists walk reloads separately from saved content transactions.
+
 ## See what the evidence covers
 
 ```bash
@@ -160,4 +170,4 @@ The common runner records the starting Git revision in `result.json` and, for de
 
 ## Extend the framework
 
-Implement [StatefulWalk.Machine](../common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) in a test fixture. Give each attempt fresh state, a controlled clock and a deterministic action vocabulary. Put randomness only in `choose`. Keep expected values independent of the system under test. Call `StatefulWalk.expect` with a stable rule ID. Preserve previous trace semantics or bump the trace version. Demonstrate both a real failure or injected fault and a passing replay before adding the new adapter to the fast suite.
+Implement [StatefulWalk.Machine](../common/src/test/java/com/quackers29/businesscraft/testutil/StatefulWalk.java) in a test fixture. Give each attempt fresh state, a controlled clock and a deterministic action vocabulary. Put randomness only in `choose`. Keep expected values independent of the system under test. Call `StatefulWalk.expect` with a stable rule ID. Preserve previous trace semantics or bump the trace version. Show a real failure or inject one, then replay a passing control. Register the scenario and test class in [WALKS](verification_runs.py). `fast`, `verify`, `--scenario all` and replay use this catalogue.

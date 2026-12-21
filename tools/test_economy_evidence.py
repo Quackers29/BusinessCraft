@@ -239,6 +239,17 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(["fail", "pass"], [row["status"] for row in cell["evidence"]])
         self.assertEqual(("fail", "two winners"), (cell["status"], cell["evidence"][0]["note"]))
 
+    def test_production_walk_has_its_own_reload_witness(self):
+        for graph, count in [(None, 1), (dict(transactions={"mill": 1}), 2)]:
+            for action, outcome in [("reload", "pass"), ("step", "missing")]:
+                mill = dict(status="pass", actions=1, transitions={f"partial.{action}.partial": 1})
+                self.common_run(runId=WALK, graph=graph, walks={"production": mill})
+                self.put(f"common/build/verification/production/{WALK}/summary.json", mill)
+                production = report(self.root)["features"]["production"]
+                self.assertEqual("pass", production["stateful"]["status"])
+                self.assertEqual(outcome, production["codec reload"]["status"])
+                self.assertEqual(count, len(production["codec reload"]["evidence"]))
+
     def test_a_walk_from_an_earlier_run_does_not_count(self):
         self.common_run()
         os.rename(self.root / f"common/build/verification/tourism/{WALK}", self.root / "common/build/verification/tourism/old")

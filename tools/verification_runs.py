@@ -11,6 +11,7 @@ WALKS = {
     "contracts": "ContractWalkTest",
     "shared-inventory": "SharedInventoryWalkTest",
     "tourism": "TourismWalkTest",
+    "production": "ProductionWalkTest",
 }
 
 

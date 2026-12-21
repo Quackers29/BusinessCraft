@@ -187,8 +187,8 @@ class Reader:
         run = self._walk_id()
         if problem:
             return None, problem
-        if feature == "production" or run is None:
-            return None, entry("missing", "no walk for this feature" if run else "latest common run had no walks")
+        if run is None:
+            return None, entry("missing", "latest common run had no walks")
         path = self.root / "common/build/verification" / feature / run / "summary.json"
         summary = read(path)
         if summary is None:
@@ -218,11 +218,12 @@ class Reader:
             if problem:
                 return [problem]
             cases = ((self.verdict.get("graph") or {}).get("transactions")) or {}
+            walks = [self._walk_row(feature, True)] if feature in self.verdict.get("walks", {}) else []
             if not cases:
-                return [entry("missing", "latest common run had no saved transactions")]
+                return walks or [entry("missing", "latest common run had no saved transactions")]
             if self.verdict["status"] != "pass":
-                return [entry("unknown", "saved transactions inside a failed run", VERDICT, self._walk_id())]
-            return [self._judge(True, f"{sum(cases.values())} transactions on {len(cases)} rules, each saved once",
+                return walks + [entry("unknown", "saved transactions inside a failed run", VERDICT, self._walk_id())]
+            return walks + [self._judge(True, f"{sum(cases.values())} transactions on {len(cases)} rules, each saved once",
                                 self.verdict_path, self._walk_id(), self.verdict)]
         return [self._walk_row(name, True) for name in self._adapters(feature)]
 
