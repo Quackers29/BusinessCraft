@@ -252,6 +252,60 @@ class TownUpgradeModifiersTest {
 
     // --- research ---
 
+    private record Receipt(boolean affordable, boolean started, long food, long stock, long population) {}
+
+    private Receipt tryPurchase(String id, String resource, int level, long stock) {
+        Town buyer = new Town(new UUID(0, 32), new BlockPos(0, 64, 0), "Buyer");
+        var upgrades = buyer.getUpgrades();
+        if (level == 1) upgrades.unlockNode(id);
+        buyer.setPopulation(6);
+        buyer.addResource("food", 3);
+        if (resource.equals("wu")) buyer.setWorkUnits(stock);
+        else buyer.addResource(resource, stock);
+
+        boolean affordable = upgrades.canAffordResearch(id);
+        upgrades.startResearch(id);
+        long left = resource.equals("wu") ? buyer.getWorkUnits() : buyer.getResourceCount(resource);
+        return new Receipt(affordable, id.equals(upgrades.getCurrentResearchNode()),
+                buyer.getResourceCount("food"), left, buyer.getPopulation());
+    }
+
+    @Test
+    void splittingAndReorderingIntegerCostsCannotDiscountAProject() throws Exception {
+        for (String resource : new String[]{"wood", "wu"}) {
+            String header = ",cat,Store,max=2;cost=2,,d,1,pop:2;food:1;pop:3;";
+            nodes("single" + header + resource + ":5,stat:storage_cap_all:1\n"
+                    + "split" + header + resource + ":2;" + resource + ":3,stat:storage_cap_all:1\n"
+                    + "reverse" + header + resource + ":3;" + resource + ":2,stat:storage_cap_all:1\n");
+            for (int level = 0; level < 2; ++level) {
+                int scale = 1 << level;
+                for (int stock = 0; stock <= 5 * scale + 1; ++stock) {
+                    boolean paid = stock >= 5 * scale;
+                    var expected = new Receipt(paid, paid, 3 - (paid ? scale : 0),
+                            stock - (paid ? 5L * scale : 0), 6);
+                    for (String id : new String[]{"single", "split", "reverse"}) {
+                        assertEquals(expected, tryPurchase(id, resource, level, stock),
+                                id + " " + resource + " level=" + level + " stock=" + stock);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void aRoundedFloatCannotStandInForAnExtraUnitOfInventory() throws Exception {
+        nodes("large,cat,Large,,,d,1,wood:16777220,stat:storage_cap_all:1\n");
+        assertEquals(new Receipt(false, false, 3, 16_777_219L, 6), tryPurchase("large", "wood", 0, 16_777_219L));
+        assertEquals(new Receipt(true, true, 3, 0, 6), tryPurchase("large", "wood", 0, 16_777_220L));
+    }
+
+    @Test
+    void aSplitCostStillRoundsEachLineBeforeCheckingTheTotal() throws Exception {
+        nodes("halves,cat,Halves,,,d,1,wood:0.5;wood:0.5,stat:storage_cap_all:1\n");
+        assertEquals(new Receipt(false, false, 3, 1, 6), tryPurchase("halves", "wood", 0, 1));
+        assertEquals(new Receipt(true, true, 3, 0, 6), tryPurchase("halves", "wood", 0, 2));
+    }
+
     @Test
     void startResearch_deductsCost_andCompletesAfterScaledTime() throws Exception {
         nodes("farm,cat,Farm,,,d," + SIX + ",wood:10,unlock:farming\n");

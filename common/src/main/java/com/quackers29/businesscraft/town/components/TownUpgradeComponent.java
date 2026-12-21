@@ -189,11 +189,23 @@ public class TownUpgradeComponent implements TownComponent {
                 return false;
         }
 
-        List<ResourceAmount> costs = getUpgradeCost(nodeId);
-        for (ResourceAmount ra : costs) {
-            float stock = town.getStock(ra.resourceId);
-            if (stock < ra.amount)
-                return false;
+        return canPay(getUpgradeCost(nodeId));
+    }
+
+    /** Scaled prices are rounded per line. A spendable unit may fund only one line. */
+    private boolean canPay(List<ResourceAmount> costs) {
+        Map<String, Long> required = new HashMap<>();
+        for (ResourceAmount cost : costs) {
+            String id = cost.resourceId;
+            if (isRequirement(id)) {
+                // A population of three meets both pop:2 and pop:3.
+                if (town.getStock(id) < cost.amount) return false;
+                continue;
+            }
+            // Preserve whole stock counts above the exact integer range of float.
+            long stock = id.equals("wu") ? town.getWorkUnits() : town.getResourceCount(id);
+            long total = required.merge(id, Math.max(0L, (long) cost.amount), Long::sum);
+            if (stock < total) return false;
         }
         return true;
     }
@@ -249,14 +261,9 @@ public class TownUpgradeComponent implements TownComponent {
         // Calculate dynamic costs
         List<ResourceAmount> costs = getUpgradeCost(nodeId); // Use helper
 
-        // Check if can afford
-        for (ResourceAmount ra : costs) {
-            float stock = town.getStock(ra.resourceId);
-            if (stock < ra.amount) {
-                LOGGER.debug("StartResearch failed: {} cannot afford {}. Has {}, needs {}",
-                        nodeId, ra.resourceId, stock, ra.amount);
-                return; // Cannot afford
-            }
+        if (!canPay(costs)) {
+            LOGGER.debug("StartResearch failed: {} cannot afford the full cost", nodeId);
+            return;
         }
         // Before paying, so the log judges the purchase on the stock the town chose it with.
         com.quackers29.businesscraft.api.ProductionTelemetry.get().researchChosen(town, nodeId);

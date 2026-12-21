@@ -6,10 +6,11 @@ Keep this under about 50 lines. Replace older runs, retain up to three open find
 
 ## Common verification on `codex/economy-lab`
 
-- `74939b1f` passed `./bc-test verify --offline` with 2,053 JVM tests, five skipped and zero failures. All four walks accounted for 720 actions apiece. An overlapping verifier returned `BUSY` without changing the first run.
+- `c9f754b1` passed `./bc-test verify --offline` with 2,056 JVM tests, five skipped and zero failures. All five walks accounted for 720 actions apiece. All four domains have unit, stateful and codec evidence.
 - [Production](tools/contract-testing.md#production-across-interruptions) adds a mill with an independent integer ledger. The default 720 actions and 10,000 at seed 91001 passed. Removing carry or progress from the saved tag triggered distinct failures. The carry witness shrank to `supply step step step reload`.
 - [Replay any registered scenario](tools/contract-testing.md#read-the-smallest-evidence-first) with `./bc-test replay FILE --offline`. Inspect `common/build/verification/result.json` before opening logs. The [research walk](tools/contract-testing.md#research-and-upgrades) then added school prerequisites, scaled costs, capacity and a missing-project fault. A paired 10,000 actions per arm at seed 401 covered 50 transitions.
 - With the four original adapters, `./bc-test explore --offline` found 153 transitions in fresh walks, 154 guided and 157 combined. All 157 replayed in 42 cases totalling 524 actions. At `--seed 782 --steps 5000` the union was 163 in 459 replay actions. The fresh arm alone found all 163 on that seed. Keep both strategies and measure their cost.
+- [Split-price regressions](common/src/test/java/com/quackers29/businesscraft/town/components/TownUpgradeModifiersTest.java) reproduced underpayment on three custom CSV prices. A five-wood purchase started with just three units. Exact stock counts and combined spend checks now protect AI choices, UI and purchases. Bundled prices are unchanged.
 
 ## Rail calibration
 

@@ -110,6 +110,7 @@ Pair a passing control with one deliberate defect in a disposable copy or synthe
 
 | Area | Fault to exercise | Required observation |
 | --- | --- | --- |
+| Research cost | Split or reorder a whole-unit price and test just below, at and above the total | The AI, upgrade screen and actual purchase agree. Repeated thresholds are requirements. Repeated charges compete for the same stock. Check each fractional line after rounding. |
 | Research reload | Forget a paid project during a save | Fail at the read even if no further tick runs. Recheck costs, unlocked levels, storage gains and requirements across ordinary saves. |
 | Production reload | Drop fractions or partial progress from the town save | A whole-cycle ledger distinguishes the two losses on the reload itself. |
 | Stateful settlement | Pay a courier twice on retry | The per-contract ledger catches the second reward on that action. |

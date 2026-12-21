@@ -56,6 +56,19 @@ class UpgradeStatusViewModelBuilderTest extends ViewModelBuilderFixture {
     }
 
     @Test
+    void aSplitCostIsOnlyAvailableWhenTheTownCanPayEveryLine() throws Exception {
+        env.writeCsv("upgrades.csv", "node_id,category,display_name,repeat,prereq_nodes,benefit_description,"
+                + "research_minutes,required_items,effects\n"
+                + "homes,general,Homes,,,d,1,wood:2;wood:3,stat:pop_cap:100\n");
+        UpgradeRegistry.load();
+        town.addResource("wood", 3);
+        assertFalse(build().getUpgradeInfo("homes").canResearch());
+        assertEquals("Cannot Afford", build().getUpgradeInfo("homes").getStatusText());
+        town.addResource("wood", 2);
+        assertTrue(build().getUpgradeInfo("homes").canResearch());
+    }
+
+    @Test
     void aTownWithNothingUnderResearchIsWaitingForResources() {
         assertEquals("Idle - waiting for resources", build().getCurrentResearchStatus());
     }

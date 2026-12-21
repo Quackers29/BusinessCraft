@@ -77,7 +77,7 @@ public class UpgradeStatusViewModelBuilder {
             boolean prerequisitesMet = checkPrerequisites(node, unlockedNodes, town.getBiome());
 
             // SERVER-SIDE: Check if can afford
-            boolean canAfford = checkCanAfford(town, upgrades, nodeId);
+            boolean canAfford = upgrades.canAffordResearch(nodeId);
 
             // Determine status
             boolean isCurrentResearch = nodeId.equals(currentResearchId);
@@ -261,19 +261,6 @@ public class UpgradeStatusViewModelBuilder {
             }
         }
 
-        return true;
-    }
-
-    private static boolean checkCanAfford(Town town, TownUpgradeComponent upgrades, String nodeId) {
-        List<ResourceAmount> costs = upgrades.getUpgradeCost(nodeId);
-        
-        for (ResourceAmount cost : costs) {
-            float stock = town.getStock(cost.resourceId);
-            if (stock < cost.amount) {
-                return false;
-            }
-        }
-        
         return true;
     }
 
