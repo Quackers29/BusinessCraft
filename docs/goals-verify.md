@@ -5,3 +5,7 @@
 ## 1. Player-Driven Economy *(accepted in broad terms — 26 Dec 2026)*
 
 BusinessCraft is fundamentally a player-driven economy mod where every system — shops, transport, tourism, towns — exists to serve the player's choices rather than running on rails.
+
+## 2. Alive, Self-Sustaining Economy *(accepted in broad terms — 26 Dec 2026)*
+
+The economy should feel alive and self-sustaining, with supply, demand, and prices emerging from player and NPC behaviour rather than fixed tables.
