@@ -1,4 +1,4 @@
-> **Source document:** Drawn from the [Verified Master Plan](VERIFIED_MASTER_PLAN.md) (dated 2 December 2026, from the Neon high review — commit `fbca9af7`, PR #64, including principles P2, P12, and P26).
+> **Source document:** Drawn from the [Verified Master Plan](VERIFIED_MASTER_PLAN.md) (dated 2 December 2026, from the Neon high review).
 
 # Verified Goals
 
