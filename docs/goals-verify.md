@@ -1,3 +1,7 @@
 # Verified Goals
 
 *Verified goals will be added here one by one as Gareth accepts them.*
+
+## 1. Player-Driven Economy *(accepted in broad terms — 26 Dec 2026)*
+
+BusinessCraft is fundamentally a player-driven economy mod where every system — shops, transport, tourism, towns — exists to serve the player's choices rather than running on rails.
